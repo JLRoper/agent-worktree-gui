@@ -556,10 +556,18 @@ export function reusableTests({ previous = null, blobs = {}, testedTree = null }
 
 /**
  * The report-version verdict for the pages this PR touched, read through tools/report-landing-version.mjs at the
- * merge commit. Never re-implemented: the field, the release tag that first carried the page and the `undeclared`
- * rule are that tool's, and this function only scopes its answer to the pages the PR touched.
+ * commit that CARRIES the release, not only at the merge commit. Never re-implemented: the field, the release tag
+ * that first carried the page and the `undeclared` rule are that tool's, and this function only scopes its answer to
+ * the pages the PR touched.
+ *
+ * WHY `ref` AND NOT ALWAYS THE MERGE COMMIT (queue row 1577). The version a landing carries is written by the lander
+ * in its own commit AT THE MERGED TIP, above the merge, so the merge commit declares the TARGET's number and the
+ * landing's number is one commit higher. A page judged at the merge commit would be compared with a number its
+ * release does not carry - the mismatch this gate exists to catch, manufactured by the landing itself. The caller
+ * passes the commit the landing left (the base's tip); `releaseCarrying` then finds the FIRST tag that ships the
+ * page, which is the right answer however far main has moved since.
  */
-export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = null } = {}) {
+export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = null, ref = null } = {}) {
   const pages = (pagePaths || []).filter(isReportPage);
   if (!pages.length) return { judged: false, ok: true, pages: [], findings: [], why: "the PR touched no page under docs/reports" };
   if (!mergeCommit) return { judged: true, ok: false, pages, findings: pages.map((p) => ({ path: p, message: `${p} cannot be judged: the PR names no merge commit` })) };
@@ -567,7 +575,7 @@ export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = 
   // often tagged at the merge commit or after it, and a base of `mergeCommit^1` stops the first-parent walk one
   // commit too early to see its own tag. `changedPages` then reads an empty range (the merge is an ancestor of the
   // base), so the `undeclared` rule cannot misfire on the pages that landed after this one.
-  const read = checkReportVersions({ root: repo, ref: mergeCommit, base: base || `${mergeCommit}^1`, limit: 0 });
+  const read = checkReportVersions({ root: repo, ref: ref || mergeCommit, base: base || `${mergeCommit}^1`, limit: 0 });
   if (read.code === 2) {
     return { judged: true, ok: false, pages, findings: pages.map((p) => ({ path: p, message: `${p} could not be judged - ${read.error}` })), error: read.error };
   }
@@ -790,7 +798,11 @@ export function verifyLanding({
   }
 
   // ---- (d) the pages, through the rule's own tool ----
-  const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
+  // Judged at the BASE'S TIP, not at the merge commit: the landing's number is written one commit above the merge
+  // (row 1577), so the merge commit declares the number the landing raised FROM. The tip's first tag that ships the
+  // page is the release that carries it, which is the comparison the rule wants.
+  const tipRef = git(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]) || record.mergeCommit;
+  const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef, ref: tipRef }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
 
   const verdict = landingVerdict({ pr: record, files, tests, reports, phase: mode });
   for (const why of redsEarly) verdict.reds.unshift({ kind: mode === "pre" ? "rebase" : "git", path: null, message: why });

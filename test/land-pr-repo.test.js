@@ -717,7 +717,7 @@ test("a render that fails after the merge is reported as merged with the failing
     assert.doesNotMatch(text, /throw new Error\(/, text);
 
     // Nothing after the merge rendered: the checkout is clean on the tip, and the ONE commit on top of the merge is
-    // the landing's own version step (row 1577) - the number is written before the render, and it is not the render.
+    // the landing's own version step (row 1577) - the number is written after the merge, and it is not the render.
     const head = git(box.work, ["rev-parse", "HEAD"]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
     assert.equal(git(box.work, ["log", "-1", "--format=%s"]), "chore: 1.1.0 - the version this landing carries");
@@ -982,14 +982,13 @@ test("a branch whose bump was taken takes the target's number at the merge and l
     const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${checkText}${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
-    assert.match(text, /land-pr: the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main \(1\.1\.0\)/);
-    assert.match(text, /land-pr: step the version and the changelog entry: done - wrote 1\.2\.0 into package\.json/);
+    assert.ok(text.includes("land-pr: the branch carries neither a number nor a changelog entry, so neither file is rewritten before the merge"), text);
+    assert.match(text, /land-pr: step the version and the changelog entry: done - wrote 1\.2\.0 into package\.json; no entry was owed; v1\.2\.0 is tagged at [0-9a-f]{7}/);
     assert.match(text, /changelog --check reads current - \d+ releases/);
 
-    // The branch now carries the target's number, and no landing's bump was ever pushed to it: the number is the
-    // merging side's, which is what makes two landings order-independent.
+    // The branch now carries the target's number, and no landing's bump was pushed to it: the number is the merging
+    // side's, which is what makes two landings order-independent.
     assert.equal(JSON.parse(git(box.work, ["show", "feature:package.json"])).version, "1.1.0", "the branch carries the target's number");
-    assert.equal(git(box.work, ["rev-parse", "feature"]), git(box.work, ["rev-parse", "origin/feature"]), "the alignment was pushed");
     assert.doesNotMatch(git(box.work, ["log", "--format=%s", "feature"]), /chore: 1\.2\.0/, "the landing's number is never a branch commit");
 
     // Main carries the unchanged target under the merge, and the landing's own bump one commit above it, where the
@@ -1060,10 +1059,10 @@ test("a salvage commit is folded into its successor before the merge, and main c
     // The branch the merge carried no longer has the machine commit, and no content moved: the tip's tree is the
     // one the branch had before the fold.
     assert.doesNotMatch(git(box.work, ["log", "--format=%s", "origin/feature"]), /wip:|salvaged from run/, "the folded branch carries no machine subject");
-    // The tip's tree is the facing the landing gave the branch: the same content, with its version line and its
-    // changelog taken from the target.
+    // The aligned tip carries the target's number, and the fold's own line is the tree proof: this case is about the
+    // machine subject leaving the branch, not about either file's content.
     assert.equal(JSON.parse(git(box.work, ["show", "origin/feature:package.json"])).version, "1.0.0", "the aligned tip carries the target's number");
-    assert.equal(git(box.work, ["show", "origin/feature:CHANGELOG.md"]), git(box.work, ["show", "origin/main:CHANGELOG.md"]), "and the target's changelog");
+    assert.match(text, /the tip's tree is unchanged at [0-9a-f]{7}/, "the fold proved the content did not move");
 
     // main carries the fold's successor, not the salvage commit, at the branch's own tree.
     const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;

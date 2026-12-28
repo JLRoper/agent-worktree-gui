@@ -773,8 +773,8 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   const firstParent = gitOk(root, ["rev-parse", `${merged}^1`]);
   const atMerge = firstParent ? readVersionAt(root, firstParent) : null;
   const plan = takeoverPlan({ tipVersion, tipText, record, level, mergedVersion: tipVersion, targetAtMergeVersion: atMerge, baseRef });
-  // `tip` is where the render starts on a re-run: the tip this step leaves, so the render step reads "nothing was
-  // owed" instead of claiming the version step's own commit as a render.
+  // `tip` is where the render starts: the tip this step leaves, so the render step reads "nothing was owed" instead
+  // of claiming the version step's own commit as a render.
   if (plan.action === "noop") return { done: true, version: plan.version, why: plan.why, carried: [], tip: merged };
   if (plan.action === "refuse") {
     return { done: false, said: plan.why, left: "settle the number, then run npm run land:pr again; nothing was written" };
