@@ -1289,6 +1289,18 @@ function main(argv) {
   }
 
   if (plan.action === "merge") {
+    // THE LANDING RECEIPT'S PRE-FLIGHT (queue row 1576), and the only test run this landing pays for. It rebases the
+    // branch onto current origin/main in a THROWAWAY worktree that is never pushed, runs the touched test files there
+    // whole (bounded, counts printed), records the tested sha and tree, and discards the worktree. That content is
+    // what main will contain, so a green there is a green at main - which is why the run happens BEFORE the merge and
+    // never again after it, unless main moves underneath. It REPORTS: a red pre-flight does not stop this landing
+    // (the merge is the reader's decision to make), and the QUEUE is what refuses the row's done. A PR that touched
+    // no test file cuts no worktree here and starts no process. A stand-in host (--gh-script) is not a landing on a
+    // remote, so it says so instead of asking gh about a fixture.
+    if (!opt.gh) {
+      const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false });
+      for (const line of preflight.lines) console.log(line);
+    }
     if (opt.method === "squash") {
       // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
       // asked for, so a refusal is reported as a refusal and nothing is retried behind their back.
@@ -1528,16 +1540,18 @@ function main(argv) {
   steps.push(checkStep);
   console.log(stepLine(checkStep));
 
-  // 7. THE LANDING RECEIPT (queue row 1576), and the last thing this run does. Every landing now ends with the
-  //    second run at main that used to be done by hand: the merge is re-read, every touched file's blob at
-  //    origin/main is compared with the branch tip's, the touched test files are run WHOLE in a clean detached
-  //    worktree of main (skipped entirely when the PR touched none - no worktree is cut to run nothing), and the
-  //    touched pages under docs/reports are judged by tools/report-landing-version.mjs's own rule.
+  // 7. THE LANDING RECEIPT'S POST-MERGE PROOF (queue row 1576), and the last thing this run does. The expensive half
+  //    already ran BEFORE the merge (the pre-flight above: one test run, on a throwaway rebase of the branch onto
+  //    main), so this half is cheap and starts no test process: the merge is re-read, every touched file's blob at
+  //    origin/main is compared with the TESTED commit's, and the touched pages under docs/reports are judged by
+  //    tools/report-landing-version.mjs's own rule. The pre-flight's counts are reused unless the merge does not carry
+  //    the tested tree (main moved underneath), in which case the touched tests run again at main and the receipt
+  //    says so - the one re-run the cost model allows.
   //
   //    IT REPORTS AND NEVER DECIDES THIS RUN. The merge cannot be undone, so a red receipt must not turn a landed
   //    landing into a failed command: the exit code below is the landing's, decided by `finish()` from the merge,
   //    the fast-forward, the render, the tag and the check. What acts on the receipt is the QUEUE: `state: "done"`
-  //    on a row that names a PR is refused without a green one, and the refusal prints the command to run.
+  //    on a row that names a PR is refused without a green post-merge receipt, and the refusal prints the command.
   //
   //    RECOMMENDATION 2 (the version/changelog takeover) ADDS ITS STEP DIRECTLY BELOW THIS BLOCK, as one more entry
   //    in `steps` before `finish()`: the landing record is already a list of judged steps, and that step belongs in
@@ -1548,7 +1562,7 @@ function main(argv) {
   //    pull request that only exists in a fixture.
   const receipt = opt.gh
     ? { lines: ["landing-receipt: not produced - this run landed through a stand-in gh (--gh-script), so there is no origin/main to verify against"] }
-    : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, fetch: false });
+    : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "post", fetch: false });
   for (const line of receipt.lines) console.log(line);
 
   return finish();
