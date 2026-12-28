@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1563 - the turnover stamp the board answered up to 8.8 s late - 2026-12-28</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  .num{ font-variant-numeric:tabular-nums; }
+  .right{ text-align:right; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The turnover stamp the board answered up to 8.8 seconds late</h1>
+<p class="sub">Queue row 1563 (found while reading row 1559's release-stamp pass). Measured on version <b>3.43.192</b>, branch
+<code>20261227_1933_KEY-741984_turnoverStampLag</code> at <code>11e09540</code>, base <code>origin/main</code> at
+<code>1dd3eca6</code>. The fix is a patch in <code>server.js</code> plus <code>test/turnover-stamp-board-text.test.js</code>.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad num">8792 ms</b><span>worst stamp write, before: /api/state carried it 8.8 s later</span></div>
+  <div class="card"><b class="num">6255 ms</b><span>median lag before (18 writes, 55 s window)</span></div>
+  <div class="card"><b class="bad num">56</b><span>consecutive answers that still named the previous stamp</span></div>
+  <div class="card"><b class="ok num">158 ms</b><span>worst lag after the fix (22 writes, same harness)</span></div>
+</div>
+
+<h2>1. The shape of the defect</h2>
+
+<p>The turnover check resolves every entry a project names and stamps its answer onto the board record. The stamp is
+what the chip's age, the absent row, the released row and the SPAWN FROM line all read. The write was two statements,
+and nothing else:</p>
+
+<pre>// server.js:3894-3895 at 11e09540, before this patch (now server.js:3757 writeTurnoverStamp)
+project.turnoverRef = stamp;
+store.patchProject(name, { turnoverRef: stamp });</pre>
+
+<p><code>store.patchProject</code> emits a <code>project</code> event, and that event <b>invalidates</b> the board: a
+generation bump, unconditional, before any client is consulted (<code>server.js:2350</code>). An invalidation is not a
+drop. <code>/api/state</code> is answered by <code>snapshotText</code> (<code>server.js:1764</code>), which returns
+<code>snapshotCache.freshText()</code> when the cached text matches the live generation and otherwise
+<code>lastText()</code>, the last text this process built, while a rebuild is scheduled behind it.</p>
+
+<p>That rebuild is on a floor, not on the write: <code>SNAPSHOT_REFRESH_FLOOR_MS = 3000</code>
+(<code>server.js:1718</code>) while the panel is idle, and <code>SNAPSHOT_REFRESH_FLOOR_PASS_MS = 10000</code>
+(<code>server.js:1723</code>) while a full scan holds the loop. So the cached board text stayed answerable with the
+previous stamp in it for up to ten seconds. The path that would have dropped it is <code>dropBoardText</code>
+(<code>server.js:1566</code>): it invalidates <b>both</b> caches, drops both texts and arms a commit that builds the
+board the change left on the write's own turn. The stamp write never called it.</p>
+
+<div class="note">The read the panel was answering, in one sentence: a text built <i>before</i> the stamp, whose
+<code>turnoverCheckedAt</code> and <code>turnoverRef.checkedAt</code> both named the previous pass, served as the
+current state of a board whose own store already held the new stamp.</div>
+
+<h2>2. The measurement, before the fix</h2>
+
+<p>Harness: eight fixture projects, each a real repository with one turnover container, booted through
+<code>tools/panel-testkit.mjs</code> with <code>slowSeconds 5</code> and <code>turnoverCheckSeconds 10</code> so the loop
+spends its wall clock inside a <code>full scan</code> pass (the 10 s floor). The <b>write</b> is witnessed on the
+panel's own event stream: a <code>project</code> frame carries the live record, so the frame naming a new
+<code>turnoverRef.checkedAt</code> is the instant the panel wrote that stamp. The <b>read</b> is <code>/api/state</code>
+polled every 150 ms. The gap between the two is the lag.</p>
+
+<table>
+  <tr><th>window</th><th class="right">stamp writes</th><th class="right">min</th><th class="right">median</th><th class="right">p90</th><th class="right">max</th></tr>
+  <tr><td>55 s, 8 projects, before the fix</td><td class="right num">18</td><td class="right num">404 ms</td><td class="right num bad">6255 ms</td><td class="right num">8584 ms</td><td class="right num bad">8792 ms</td></tr>
+</table>
+
+<p>The worst six samples, as the probe printed them (lag after the write, and how many <code>/api/state</code> answers
+in between still carried the previous stamp):</p>
+
+<pre>stamp-lag-4  2026-12-28T00:38:44.047Z  wrote +0ms   lag 7723ms  staleAnswers 49
+stamp-lag-2  2026-12-28T00:38:53.217Z  wrote +1ms   lag 8584ms  staleAnswers 54
+stamp-lag-3  2026-12-28T00:38:53.010Z  wrote +0ms   lag 8792ms  staleAnswers 56</pre>
+
+<p>And the cache's own account of the same moment, from <code>GET /api/diagnostics</code> at the end of the window:
+<code>generation 650</code>, <code>textGeneration 520</code>, <code>textDrops 2</code>. The answerable text described
+generation 520 while the store was 130 generations further on: the stamp was one of the things in those 130.</p>
+
+<div class="note warnbox">The bound is the floor, so the lag is not random: a stamp written just after a rebuild waits
+almost the whole floor (8.8 s of 10 s here), and a stamp written just before one is answered in 0.4 s. That is why the
+same board looks right on one poll and a pass behind on the next.</div>
+
+<h2>3. The fix</h2>
+
+<p>Both stamp writes now go through one function, so no future stamp write can be added without the drop, and the two
+field writes stay in their own order inside it:</p>
+
+<pre>// server.js:3757
+function writeTurnoverStamp(name, project, stamp) {
+  project.turnoverRef = stamp;
+  store.patchProject(name, { turnoverRef: stamp });
+  dropBoardText();
+}</pre>
+
+<p>The two call sites are the main stamp (<code>server.js:3911</code>) and the empty-list stamp the delete route
+reaches after it removes the last entry (<code>server.js:3768</code>). The drop is unscoped, because the projects are
+not a spliceable part of the frame (<code>SNAPSHOT_PARTS</code>, <code>server.js:1632</code>, knows only
+<code>settings</code> and <code>jobs</code>): the commit at the end of the turn is one board build, which is the same
+price every other write that moves a drawn value pays.</p>
+
+<h2>4. The measurement, after the fix</h2>
+
+<p>The identical harness, one run, 55 s window:</p>
+
+<table>
+  <tr><th>window</th><th class="right">stamp writes</th><th class="right">min</th><th class="right">median</th><th class="right">p90</th><th class="right">max</th></tr>
+  <tr><td>55 s, 8 projects, after the fix</td><td class="right num">22</td><td class="right num">3 ms</td><td class="right num ok">91 ms</td><td class="right num">155 ms</td><td class="right num ok">158 ms</td></tr>
+</table>
+
+<p>Zero stale answers in every sample, against 44 to 56 before. <code>textDrops</code> reached 24 and the answerable
+text's generation sat within 12 of the store's (<code>generation 624</code>, <code>textGeneration 612</code>) instead of
+130 behind. The bound the fix states is one board build on the write's own turn plus one poll: on the live board a
+build measured 300-585 ms, so the answer is bounded by well under a second, not by the floor.</p>
+
+<h2>5. What did not move</h2>
+
+<ul>
+  <li><b>The same fields.</b> The test asserts every field the board reads is still on the stamp:
+    <code>checkedAt</code>, <code>byBranch</code>, <code>absent</code>, <code>released</code>, <code>noTree</code>,
+    <code>renamed</code>, <code>retired</code>, <code>waiting</code>, <code>notStamped</code>, <code>clocks</code>; that
+    <code>byBranch</code> is still keyed by the branch name the list carries and still holds
+    <code>state</code>/<code>branch</code>/<code>sha</code>/<code>at</code>; that the chip's
+    <code>turnoverCheckedAt</code> is the stamp's own <code>checkedAt</code>; and that a live container is still offered
+    as a base for a cut.</li>
+  <li><b>The same order of writes.</b> <code>project.turnoverRef = stamp</code> precedes
+    <code>store.patchProject</code>, and the SSE witness proves it from outside: the <code>project</code> frame emitted
+    by the store write already carries the NEW stamp, which can only be so if the in-memory field was set first.</li>
+  <li><b>The same fallback when the store cannot take the write.</b> The drop is the third statement, after both
+    writes, so a store that refuses the patch leaves no drop and the same failure the caller already catches
+    (<code>await checkTurnoverRefs(found).catch(() =&gt; null)</code>, <code>server.js:4028</code>; the scheduler's own
+    catch, <code>lib/scheduler-passes.js:742</code>). No stamp is claimed either way. A read that failed still changes
+    nothing: the hook returns before the stamp exists.</li>
+  <li><b>No corner of the answer was traded for the speed.</b> The read path is untouched: <code>snapshotText</code>'s
+    own fallbacks (fresh text, compact board while the boot frame is the only one held, last text, the served last
+    frame, then an inline build) are the same code. In the measured window <b>201 of 201</b> reads answered 200 and
+    carried all eight projects, through 17 drops.</li>
+</ul>
+
+<h2>6. The test that pins it</h2>
+
+<p><code>test/turnover-stamp-board-text.test.js</code> boots the eight-project fixture, waits for a stamp to reach the
+board, then watches the stream and polls for 32 s. It asserts, on every sample: the lag is at most 2000 ms, and at most
+one answer carried the previous stamp. It also asserts the mechanism directly, so the speed cannot be attributed to
+something else: <code>snapshot.textDrops</code> must grow by at least one per stamp write.</p>
+
+<table>
+  <tr><th>run</th><th>result</th><th>own numbers</th></tr>
+  <tr><td>before the fix (the same file, on <code>11e09540</code> + the test)</td><td class="bad">red</td><td class="num">worst lag 8644 ms, 54 stale answers</td></tr>
+  <tr><td>after the fix</td><td class="ok">green, 45.1 s</td><td class="num">17 writes, worst lag 145 ms, 0 stale answers, textDrops 3 to 20, 201 reads all 200</td></tr>
+</table>
+
+<p>Run beside it, the turnover set (targeted, never the full suite): <code>turnover-ask-holds-row</code> 8 pass,
+<code>turnover-bar-released</code> 4, <code>turnover-bar-text</code> 5, <code>turnover-base</code> 13,
+<code>turnover-branch-delete</code> 4, <code>turnover-container-rows</code> 5, <code>turnover-no-tree-container</code> 9,
+<code>turnover-no-tree-server</code> 1, <code>turnover-prune</code> 15, <code>turnover-ref</code> 18,
+<code>turnover-release</code> 11, <code>turnover-release-stamp-server</code> 1, <code>turnover-retire</code> 9, and the
+cache and read path the drop uses: <code>snapshot-cache</code> 17, <code>snapshot-commit</code> 1,
+<code>state-write</code> 12, <code>state-during-boot</code> 4. No failures.</p>
+
+<h2>7. The cost, stated</h2>
+
+<p>One board build per stamp write, paid by the pass that wrote the stamp, not by a poll. On the live board (134
+projects, 20 of them carrying a turnover stamp) the stamps that exist read 424 s to 1072 s old, so a stamp write lands
+about once every 45 s across the panel, against a build of 300-585 ms. A project with no turnover branch is skipped
+before the check is called at all (<code>lib/scheduler-passes.js:733</code>), so nothing is dropped for a board that
+draws no turnover entry.</p>
+
+<p class="muted">Reproduce: <code>node --test test/turnover-stamp-board-text.test.js</code> (about 45 s, one panel).
+The lag table comes from the same harness with a 55 s window; the numbers above are one run each, frozen at the
+version named at the top of this page.</p>
+
+</main>
+</body>
+</html>
