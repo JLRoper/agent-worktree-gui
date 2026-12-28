@@ -4,18 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.44.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.45.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1451 releases from v0.1.0 (2026-10-20) to v3.44.4 (2026-12-27), 4093 commits listed between the tags. The landing's own version bump
+1452 releases from v0.1.0 (2026-10-20) to v3.45.0 (2026-12-27), 4098 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.45.0 — 2026-12-27 · 5 commits
+
+[`ccf3d74`](https://github.com/JLRoper/agent-worktree-gui/commit/ccf3d744f5bfd9691a7e97aebcd5445b6375b44f) · [compare v3.44.4...v3.45.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.44.4...v3.45.0)
+
+### Added
+
+- feat(click-arm): a warm sandbox the 625-row arm can be re-taken against (row 1541) ([`9f56023`](https://github.com/JLRoper/agent-worktree-gui/commit/9f560230b09829297cbc922b6f0ac9c698568893))
+
+### Fixed
+
+- fix(click-arm): the warm gate waits for a quiet board and can take the busy set on purpose (row 1541) ([`a30ebcb`](https://github.com/JLRoper/agent-worktree-gui/commit/a30ebcbc21e9288b0a04bd0cd89de1506e2a2cfe))
+
+### Docs & tests
+
+- docs: render the changelog - 1451 releases ([`3daafc8`](https://github.com/JLRoper/agent-worktree-gui/commit/3daafc8cdb8fad65927eac1217f766077cd8eb8a))
+- test(click-arm): the warm run's three refusals, and a --dry-run that stops at the gate (row 1541) ([`99ae98a`](https://github.com/JLRoper/agent-worktree-gui/commit/99ae98a72b8c0b97c85292c6da0225604d197ec3))
+- docs(reports): the warm click arm on one booted panel - 5.0 to 15.5 ms busy, 37.5 minutes of board paid once (row 1541) ([`b99cc29`](https://github.com/JLRoper/agent-worktree-gui/commit/b99cc2953b29fbc6f9fd2b50cf34d174f75a426a))
 
 ## v3.44.4 — 2026-12-27 · 3 commits
 
