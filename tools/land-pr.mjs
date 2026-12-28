@@ -86,11 +86,11 @@ import {
   readAt,
   readRecord,
   repoKey,
+  takeoverStep,
   readTakeover,
   readVersionAt,
   remoteVersions,
   suggestLevel,
-  takeoverStep,
   versionFor,
   writeRecord,
   CHANGELOG_FILE,
@@ -1309,7 +1309,7 @@ function main(argv) {
     console.log(`land-pr: ${takeover.why}`);
     console.log(
       `land-pr: the landing carries ${takeover.version} at the ${level.level} the branch judged (${level.source}), and ` +
-        `${entries.length ? `the branch's entry is placed at the top of ${baseRef}'s ${CHANGELOG_FILE} after the merge` : `the branch carries no changelog entry to place`}`,
+        `${entries.length ? `the branch's entry is placed at the top of ${CHANGELOG_FILE} under v${takeover.version}, on the branch, before the merge` : `the branch carries no changelog entry, so the number is written alone`}`,
     );
   }
 
@@ -1556,6 +1556,12 @@ function main(argv) {
     );
   }
 
+  // 3b. THE VERSION AND THE CHANGELOG ENTRY (queue row 1577), written HERE and not beside the record: the render
+  //     and the tag move below both read the version this step writes, so it has to come first. It is one more
+  //     entry in the landing's own list of judged steps, and its DONE is the state it leaves - the target declares
+  //     the number, the file carries the entry, and the tag anchors the commit that declares it - never the exit
+  //     code of a command. A step that cannot place the entry fails by name, with the file and the reason: a
+  //     CHANGELOG that has lost one must never be what this run lands.
   // 3b. THE VERSION AND THE CHANGELOG ENTRY (queue row 1577), written HERE and not beside the record: the render
   //     and the tag move below both read the version this step writes, so it has to come first. It is one more
   //     entry in the landing's own list of judged steps, and its DONE is the state it leaves - the target declares

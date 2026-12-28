@@ -198,8 +198,8 @@ test("the landing's record is one file per pull request, and a record that canno
   const dir = mkdtempSync(path.join(os.tmpdir(), "wag-land-version-test-"));
   try {
     assert.equal(recordFile(dir, 12), path.join(dir, "landing-versions", "pr-12-shared.json"), "a record with no repository is keyed shared, never bare");
-    assert.equal(recordFile(dir, 12, "C:/repo/.git").startsWith(path.join(dir, "landing-versions", "pr-12-")), true, "and a repository's own key is in its name");
-    assert.notEqual(recordFile(dir, 12, "C:/repo/.git"), recordFile(dir, 12, "C:/other/.git"), "two repositories' PR #12 are two records");
+    assert.equal(recordFile(dir, 12, "/repo/.git").startsWith(path.join(dir, "landing-versions", "pr-12-")), true, "and a repository's own key is in its name");
+    assert.notEqual(recordFile(dir, 12, "/repo/.git"), recordFile(dir, 12, "/other/.git"), "two repositories' PR #12 are two records");
     assert.equal(recordFile(dir, null), null);
     assert.equal(readRecord(dir, 12), null, "a missing record is null, not a throw");
     const wrote = writeRecord(dir, { schema: "landing-version/1", pr: 12, level: "minor", version: "1.2.0", entries: [{ body: "x" }] });
