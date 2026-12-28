@@ -250,6 +250,10 @@ import { createHeldReplies } from "./lib/held-replies.js";
 // writes, built here for a turn the PANEL starts (a replayed hold has no page behind it to build them).
 import { inheritAttachments, inheritanceBlock } from "./lib/attachments.js";
 import { pickDock } from "./lib/assistant/config.js";
+// The board's half of the loop-lag sampler: a suspend longer than SLEEP_GAP_WAKE_MS raises the assistant's `sleepgap`
+// wake on the one path every other rule uses (`raiseSleepGapWake`). The sampler starts above the assistant, so the
+// board is bound to it once the assistant is built below (`bindSleepGapWake`); before that a pause is a log line.
+import { bindSleepGapWake, noteHostSleep } from "./lib/assistant/wakes.js";
 // The two live-tree caps: the compiled defaults, the range the reader may set, and the one reading that says WHAT the
 // file held, which number is in force and which file supplied it (`treeCapReading`, served on /api/state beside the
 // caps). The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
@@ -1154,8 +1158,15 @@ const loopLag = createLoopLag({
   // wall clock for backward-compatible stall counting.
   mono: realMonotonicMs,
   gcMs: () => gcTotalMs,
-  onPause: ({ wallMs, monoMs, uptimeSeconds, activity, kind, cpuPct }) =>
-    logger.warn(`event loop pause classified ${kind}: wall ${Math.round(wallMs)}ms, monotonic ${Math.round(monoMs)}ms, uptime ${uptimeSeconds}s, cpu ${cpuPct}%, activity ${activity}`),
+  onPause: (evidence) => {
+    const { wallMs, monoMs, uptimeSeconds, activity, kind, cpuPct } = evidence;
+    logger.warn(`event loop pause classified ${kind}: wall ${Math.round(wallMs)}ms, monotonic ${Math.round(monoMs)}ms, uptime ${uptimeSeconds}s, cpu ${cpuPct}%, activity ${activity}`);
+    // THE LOG LINE IS NOT THE BOARD (queue row 1570). A system-sleep gap longer than the rule's threshold is news the
+    // assistant has to read in its digest, so the classifier's verdict goes down the same wake path every rule uses.
+    // The gate (kind, threshold) is lib/assistant/wakes.js `sleepGapOf`'s, not this callback's: a clock jump, a held
+    // loop and a descheduled process all reach here and none of them is a host that slept.
+    noteHostSleep(evidence);
+  },
 });
 loopLag.start();
 // ---- one panel per port, asked before this one touches anything ----------------------------------
@@ -4371,6 +4382,10 @@ assistant = new Assistant({
   onEvent: broadcast,
   onLog: log,
 });
+// THE BOARD IS BOUND TO THE SAMPLER HERE (queue row 1570). The loop-lag sampler starts near the top of the boot,
+// before this assistant exists, so a pause in between is the log line it has always been; from this line on a
+// system-sleep gap longer than SLEEP_GAP_WAKE_MS raises the `sleepgap` wake (lib/assistant/wakes.js).
+bindSleepGapWake(assistant);
 // THE WAVE DRIVER (lib/waves-driver.js): one advance per settle, no clock of its own. The job store's own settle is the
 // only door (`jobs.onTurnSettled`, set below), and the driver reads the queues, folds the wave, starts at most one
 // member and writes its decision on the card it read - so a replayed settle, a restart or a second pass starts nothing
