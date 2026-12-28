@@ -5,6 +5,7 @@
 // for is that command, run N times, with every number and the state of the machine recorded beside it:
 //
 //   node tools/click-arm-warm-runs.mjs [--runs 3] [--rounds 5] [--dir <sandbox>] [--json <file>] [--dry-run]
+//                                       [--settle-wait 300] [--allow-busy]
 //
 // The sandbox is tools/click-arm-sandbox.mjs's (boot it first, and wait for `status` to say READY):
 //
@@ -41,6 +42,15 @@ const RUNS = Math.max(1, Number(opt("--runs", 3)));
 // A readiness check: the same refusals and the same gate, then nothing measured. It exists so `--dry-run` can prove
 // the sandbox is ready without spending an arm, and so a test can pin the gate without a browser.
 const DRY = argv.includes("--dry-run");
+// How long the gate waits for an idle scan queue once every row carries a verdict. The scheduler re-scans read rows
+// on their own cadence, so a 625-row board is busy most of the time even when it is fully read; the arm needs a
+// quiet board (the instrument's own rule), so the gate polls for one instead of refusing on the first busy read.
+const SETTLE_WAIT_MS = Math.max(0, Number(opt("--settle-wait", 300))) * 1000;
+// A board that is fully read but never idles (every row due on a short cadence, so the pool is saturated) has no
+// quiet reading to take. The instrument marks each such sample busy and names no comparable one; refusing outright
+// would throw away a real busy set, so the operator decides - and the summary records `gate.settled: false`, which
+// is what stops the busy set from being read as the quiet one.
+const ALLOW_BUSY = argv.includes("--allow-busy");
 const ROUNDS = Math.max(1, Number(opt("--rounds", 5)));
 const DIR = path.resolve(opt("--dir", "") || sandboxDir());
 const OUT = path.resolve(opt("--json", "") || path.join(DIR, "runs", "warm-summary.json"));
@@ -142,6 +152,31 @@ function armFacts(measureJson) {
   };
 }
 
+// Poll the board until it is read AND its scan queue is idle, or the wait runs out. The scheduler re-scans read rows
+// on their own cadence, so on a 625-row board "read" arrives minutes before "quiet" and can come and go; the marks are
+// kept so a refused run says what it saw rather than that it saw nothing.
+async function waitSettled(base) {
+  const startedAt = Date.now();
+  const marks = [];
+  let last = null;
+  const readOk = (b) => b && b.rows > 0 && b.read === b.rows;
+  const quietOk = (b) => b && b.queue && b.queue.inFlight === 0 && b.queue.size === 0;
+  for (;;) {
+    try {
+      last = await boardRead(base);
+    } catch (err) {
+      return { board: null, read: false, settled: false, marks, error: String((err && err.message) || err) };
+    }
+    const settled = readOk(last) && quietOk(last);
+    marks.push({ atMs: Date.now() - startedAt, read: last.read, rows: last.rows, queue: last.queue, settled });
+    // A HALF-READ BOARD IS A REFUSAL, NOT A WAIT: the wait is only for a board that has every verdict and is being
+    // re-scanned. Waiting on a board still reading would turn the run into the budget that killed the earlier attempts.
+    if (!readOk(last)) return { board: last, read: false, settled: false, marks, ms: Date.now() - startedAt };
+    if (settled || Date.now() - startedAt >= SETTLE_WAIT_MS) return { board: last, read: true, settled, marks, ms: Date.now() - startedAt };
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
+
 // ---- the run ----------------------------------------------------------------------------------------------------
 const record = readRecord(DIR);
 const fail = (why) => {
@@ -158,22 +193,26 @@ if (!record || !pidAlive(record.pid)) {
   const live = liveBase();
   const before = await liveFacts(live, "before the runs");
 
-  // THE BOARD HAS TO BE READ FIRST. An arm on a half-read board is the busy reading this row exists to replace, so
-  // the run says how far the board got rather than taking a number anyway.
-  let board = null;
-  try {
-    board = await boardRead(base);
-  } catch (err) {
-    console.log(`REFUSED: the sandbox at ${base} did not answer /api/state (${String((err && err.message) || err)})`);
-  }
-  const settled = board && board.rows > 0 && board.read === board.rows && board.queue && board.queue.inFlight === 0 && board.queue.size === 0;
-  if (board && !settled) {
+  // THE BOARD HAS TO BE READ FIRST, and then QUIET. An arm on a half-read board is the busy reading this row exists
+  // to replace; an arm taken with a scan applying is the same defect one notch smaller. The gate therefore polls: a
+  // fully read board whose queue is re-scanning read rows is not a refusal, it is a wait, and the wait is bounded.
+  const gate = await waitSettled(base);
+  const board = gate.board;
+  if (!board) {
+    console.log(`REFUSED: the sandbox at ${base} did not answer /api/state`);
+    process.exitCode = 2;
+  } else if (!gate.read) {
     console.log(`REFUSED: the board is not read yet - ${board.read} of ${board.rows} rows, queue ${JSON.stringify(board.queue)}`);
     console.log("nothing was measured. `node tools/click-arm-sandbox.mjs status` reports the read rate; re-run this when it says READY.");
     process.exitCode = 2;
-  } else if (board) {
+  } else if (!gate.settled && !ALLOW_BUSY) {
+    console.log(`REFUSED: every row is read but the scan queue did not idle in ${Math.round(SETTLE_WAIT_MS / 1000)}s (last: ${board.read} of ${board.rows}, queue ${JSON.stringify(board.queue)})`);
+    console.log(`nothing was measured. The arm needs a quiet board; re-run with a longer --settle-wait, wait for the scheduler's next idle window, or pass --allow-busy to take the busy set the instrument marks.`);
+    process.exitCode = 2;
+  } else {
     mkdirSync(RUNS_DIR, { recursive: true });
     console.log(`warm sandbox ${base}  pid ${record.pid}  version ${record.version || "?"}  threads ${record.threads}  board ${board.read}/${board.rows} read`);
+    if (!gate.settled) console.log(`      THE BOARD IS BUSY: every row is read but the scan queue never idled in ${Math.round(gate.ms / 1000)}s (${JSON.stringify(board.queue)}). Every sample this run takes is a busy reading, and the instrument will name no comparable one.`);
     console.log(`runs: ${RUNS} x ${ROUNDS} click rounds, three arms per invocation (warm, warm, folder-collapsed)`);
 
     if (DRY) {
@@ -256,6 +295,7 @@ if (!record || !pidAlive(record.pid)) {
       runs: RUNS,
       rounds: ROUNDS,
       board,
+      gate: { waitMs: gate.ms, settled: gate.settled, marks: gate.marks },
       cold,
       live: liveProof,
       armCount: arms.length,
