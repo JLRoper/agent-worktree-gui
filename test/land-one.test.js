@@ -164,10 +164,14 @@ test("the landing source itself runs no test, waits no longer than ten seconds a
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
+  // THE LANDING'S OWN IMPORTS, copied whole: land-pr.mjs imports the landing receipt's verifier
+  // (tools/verify-landing.mjs, row 1576), and that imports lib/landing-receipt.js. A fixture that omits them dies at
+  // module resolution before the landing can refuse anything.
   for (const f of [
     "land-one.mjs",
     "land-pr.mjs",
     "report-landing-version.mjs",
+    "verify-landing.mjs",
     "land.mjs",
     "changelog.mjs",
     "changelog-scope.mjs",
@@ -180,6 +184,8 @@ function copyTools(dest) {
   ]) {
     writeFileSync(path.join(dest, "tools", f), readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF), "utf8");
   }
+  mkdirSync(path.join(dest, "lib"), { recursive: true });
+  writeFileSync(path.join(dest, "lib", "landing-receipt.js"), readFileSync(path.join(ROOT, "lib", "landing-receipt.js"), "utf8").split(CR + LF).join(LF), "utf8");
 }
 
 // The stand-in host. `pr view` answers with the state file (and says "no pull request" until `pr create` has run),
