@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The host slept 4h 40m and every rule was silent - the board now says so when it wakes (row 1570)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta {
+    margin: 18px 0 8px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre {
+    background: #0c1015; border: 1px solid var(--line); border-radius: 8px;
+    padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3;
+  }
+  pre .c { color: var(--faint); }
+  .file { color: var(--faint); font-size: 12.4px; font-family: ui-monospace, Consolas, monospace; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; font-size: 13.4px; }
+  .card h4 { margin: 0 0 6px; font-size: 13px; color: var(--acc); font-weight: 600; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } main { padding: 26px 16px 70px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The host slept 4h 40m and every rule was silent</h1>
+<p class="lede">On 2026-12-28 the board was dark from 08:18:42Z to 13:01:08Z. The panel's own sampler knew, wrote it to a log file, and told nobody. This is the rule that now says it out loud when the host wakes: what it measures, the threshold it uses, the three proofs, and the one choice left to the reader.</p>
+
+<div class="meta">
+  <div><b>Measured on:</b> 3.45.2 plus this branch's feat commit <code>8819a2b8</code>, in the turnover tree <code>wtgui/20261228_0925_ASSISTANT-3_sleepGapWake</code>. The landing carries <code>3.46.0</code> (minor: a new rule and a new capability, nothing existing changes shape).</div>
+  <div><b>Event measured:</b> 2026-12-28. Dark 08:18:42Z to 13:01:08Z. The sampler's line at 13:00:58Z reads wall 16820665 ms, monotonic 16820812 ms, uptime 66379 s, cpu 0 per cent, activity idle. The loop's first pass back stopped the stalled turn eight seconds later (journal j111640).</div>
+  <div><b>What ran:</b> <code>node --test test/sleep-gap-wake.test.js</code> (8 of 8 green, the three proofs printed), <code>npm run test:changed</code> (109 files, the changed surfaces green), <code>npm run verify:row-chips</code> (178 checks, 0 failed).</div>
+  <div><b>Not done by this run:</b> the panel and the gateway were not restarted. Nothing here needs one for the code to be exercised: the panel-boot tests run the real <code>server.js</code>, and the sampler rig runs the real classifier.</div>
+</div>
+
+<h2>1. What was silent, and for how long</h2>
+
+<p>Three darks in one week, and every one was found by a person reading the board and noticing it was stale:</p>
+
+<table>
+  <tr><th>Dark</th><th>How it was found</th><th>What the board said</th></tr>
+  <tr><td class="n">15h 44m</td><td>a person</td><td>nothing</td></tr>
+  <tr><td class="n">23h 13m</td><td>a person</td><td>nothing</td></tr>
+  <tr><td class="n">4h 42m (2026-12-28)</td><td>a person</td><td>nothing</td></tr>
+</table>
+
+<p>Row 1569 closed the other half of this and must not be reopened: a TOOL CALL in flight is its own clock, and PR #1647 (3.45.2, <code>lib/assistant.js</code> and <code>lib/stale-record.js</code>) is that fix. It answers "how long has this one call been out". It cannot answer "the process was not running", because the code that would notice is the code that stopped.</p>
+
+<h2>2. What the panel already knew</h2>
+
+<p><code>lib/loop-lag.js</code> samples its own timer against the wall clock every 250 ms and classifies every late tick by what the PROCESS did across the gap. The classification, from <code>lib/loop-lag.js:27-31</code>:</p>
+
+<table>
+  <tr><th>Verdict</th><th>The evidence behind it</th><th>Is it a host sleep?</th></tr>
+  <tr><td class="n">loop-pause</td><td>the loop burned at least a quarter of the gap in CPU: synchronous JS or GC</td><td><span class="tag bad">no</span></td></tr>
+  <tr><td class="n">gc-pause</td><td>a GC observer's own time covers at least half the gap</td><td><span class="tag bad">no</span></td></tr>
+  <tr><td class="n">descheduled</td><td>no CPU, but a pass was active, or the gap is short</td><td><span class="tag bad">no</span></td></tr>
+  <tr><td class="n">clock-jump</td><td>the wall clock leapt ahead of the monotonic one</td><td><span class="tag bad">no</span></td></tr>
+  <tr><td class="n">system-sleep</td><td>no CPU, activity idle, gap of 15 s or more, both clocks advancing together</td><td><span class="tag good">yes</span></td></tr>
+</table>
+
+<p>So the evidence already existed on 2026-12-28, in the shape the classifier had written it: <code>event loop pause classified system-sleep: wall 16820665ms, monotonic 16820812ms, uptime 66379s, cpu 0%, activity idle</code>. It went to <code>server.out.log</code> through the sampler's <code>onPause</code> callback, and that callback was its only reader. A log line is not the board: no card, no wake, no digest entry.</p>
+
+<h2>3. What was built</h2>
+
+<div class="answer">
+  <p><b>The pause classifier's callback now raises a wake.</b> The sampler's verdict goes to <code>noteHostSleep</code> (<code>server.js:1168</code>), which decides with <code>sleepGapOf</code> and files through <code>raiseSleepGapWake</code> (<code>lib/assistant/wakes.js:186</code> and <code>:242</code>). That path ends in the same <code>fired</code> door every other rule uses, so the suspend becomes a card in Alerts and a turn on the assistant's thread, with the rule's level read from the reader's own table.</p>
+  <ol>
+    <li><code>sleepgap</code> is a RULE in the table the page renders (<code>lib/assistant/config.js:37</code>), shipping at <code>wake</code>. It is an EVENT, not in <code>SWEEP_WAKE_RULES</code>, so a spent hour cannot drop it: a suspend is one fact with no second chance.</li>
+    <li>The gate is the KIND, not the length. Only <code>system-sleep</code> raises it, so a clock correction, a held loop and a descheduled process are never called "the host slept" (<code>lib/assistant/wakes.js:186-200</code>).</li>
+    <li>One suspend is one card: the subject is the moment the host stopped, so a replayed verdict folds and a second, real sleep is its own card.</li>
+  </ol>
+</div>
+
+<h3>The threshold: 5 minutes, and why</h3>
+
+<p><code>SLEEP_GAP_WAKE_MS = 5 * 60_000</code> (<code>lib/assistant/config.js:142</code>). The classifier's own floor is 15 s, and that number is about NAMING a pause correctly, not about spending a turn on it. Five minutes is the first moment the board has already failed to say something it is otherwise built to say:</p>
+
+<ul>
+  <li><code>quietSeconds</code> is 240 s: at five minutes, a silence the board should already have filed exists and was not filed.</li>
+  <li>The sentry pass is 5 s by default: five minutes is sixty passes that did not happen.</li>
+  <li>The queue sweep's failsafe is 30 minutes: five minutes has already missed a sixth of it.</li>
+  <li>Every measured dark is far above it (4h 42m, 15h 44m, 23h 13m), so this default would have caught all three.</li>
+</ul>
+
+<p>Below five minutes a suspend is indistinguishable in cost terms from a slow disk, an antivirus scan or a laptop lid, and a wake for each of those is the noise that gets a rule switched off inside a week.</p>
+
+<h3>What the wake says</h3>
+
+<p>The card title names the gap. The detail names the gap in WALL and MONOTONIC terms, the CPU the process spent and the activity breadcrumb, then says in so many words that this is the host suspended rather than the panel blocking or a slow tick, and ends with what did not run across it: sentry passes, watch deadlines that passed, queue sweeps that came due, live runs nobody read. The turn's own instruction (<code>lib/assistant/config.js:157</code>) is to read the board once before starting anything and name what has to be revived, re-queued or re-watched.</p>
+
+<h2>4. The three proofs, from real runs</h2>
+
+<p>All three are in <code>test/sleep-gap-wake.test.js</code>, which drives the REAL classifier (<code>createLoopLag</code> with injected clocks, the technique <code>test/loop-lag-clock.test.js</code> uses) into the REAL wake path. The rig's <code>onPause</code> calls <code>noteHostSleep</code>, exactly as <code>server.js</code> does. The output below is the test file's own diagnostics from <code>node --test test/sleep-gap-wake.test.js</code>.</p>
+
+<h3>Proof 1: a planted suspend of 4h 40m raises the wake, naming the duration</h3>
+<pre><span class="c">✔ a planted 4h 40m suspend raises the sleepgap wake naming that duration, wall and monotonic</span>
+PROOF 1 (planted 4h 40m suspend) wake text:
+One thing on the board needs a look:
+- [sleepgap] the host slept 4h 40m, so the board was dark across it - the panel's loop-lag sampler came back
+  at 2026-12-28T12:59:03Z from a 4h 40m (16821s) wall gap it classified system-sleep: the monotonic clock
+  advanced 4h 40m (16821s) with it, the process spent 0 ms of CPU (0%) and the activity breadcrumb read idle.
+  Both clocks advancing together with no CPU is the HOST suspended, not this panel blocking and not a slow tick:
+  a held loop burns CPU and a clock correction moves the wall clock alone. Across the gap the 5s sentry made
+  none of its 3364 due passes, so no rule was evaluated: the 30m queue sweep came due 9 times and ran none,
+  1 live run went unread. The turns were frozen with the host, not failed, and the first pass back reads them again.</pre>
+
+<p>The assertions under it: the card is one, severity warn, the title carries <code>4h 40m</code>, the detail carries the wall gap in seconds, the word <code>system-sleep</code>, the monotonic duration, the phrase HOST suspended, the 3364 passes and the one live run that went unread. The wake is one turn, with <code>event: true</code> in its origin, so a digest gate can treat it as an event.</p>
+
+<h3>Proof 2: an ordinary tick produces nothing</h3>
+<pre><span class="c">✔ an ordinary pass produces nothing: no pause, no card, no wake</span>
+PROOF 2 (240 ordinary passes): pauses 0, cards 0, wakes 0</pre>
+
+<p>240 on-time passes never reach <code>onPause</code> at all: the classifier only speaks about a tick that was late by at least <code>warnMs</code> (1000 ms).</p>
+
+<h3>Proof 3: a suspend shorter than the threshold produces nothing</h3>
+<pre><span class="c">✔ a suspend shorter than the threshold produces nothing, though the classifier still calls it a sleep</span>
+PROOF 3 (a 240s suspend): pauses 1 (system-sleep), cards 0, wakes 0 - a suspend of 240s is below the 300s threshold</pre>
+
+<p>The classifier still labels a 240 s gap a sleep, and that is the point: labelling and spending a turn are two decisions, and the second one is the threshold's.</p>
+
+<h3>And the negatives that keep the rule honest</h3>
+
+<ul>
+  <li>A wall-clock correction of 4 hours: no card. A held loop of 4 hours (the CPU burned the gap): no card. A descheduled process across 4 hours (activity busy, no CPU): no card. The rig proves the classifier's own verdicts are <code>clock-jump</code>, <code>loop-pause</code> and <code>descheduled</code> first, so the gate, not the rig, is what refuses them.</li>
+  <li>The same verdict seen twice is one card, not two.</li>
+  <li>With the hour's budget at zero, the suspend still goes out: the sweep list does not hold it.</li>
+  <li>A tick before the board is bound is a log line and nothing else (<code>noteHostSleep</code> answers "no assistant bound yet").</li>
+</ul>
+
+<h2>5. What did not change</h2>
+
+<ul>
+  <li><code>lib/stale-record.js</code>, its in-flight call clock and <code>lib/assistant.js</code>'s tool-call timing: untouched. Row 1569 owns them.</li>
+  <li>The classifier itself (<code>lib/loop-lag.js</code>): untouched. Its verdicts, its counters and its stats are the same; one callback now has a second reader.</li>
+  <li>The click-arm tools, the docs shape gate and every other route: untouched.</li>
+  <li><code>server.js</code> changed in exactly three places: one import, the body of the existing <code>onPause</code> callback (the log line is unchanged, <code>noteHostSleep(evidence)</code> follows it), and one <code>bindSleepGapWake(assistant)</code> line after the assistant is constructed. No other line of that file moved.</li>
+  <li>The bind order is deliberate: the sampler starts before the assistant exists, so a pause during the boot is the log line it has always been, never a half-built board.</li>
+</ul>
+
+<h2>6. The choice this report leaves to the reader</h2>
+
+<p>Two knobs could be added and neither is shipped, because both change who hears about a sleep and the row asked for a working default rather than a silent decision:</p>
+
+<div class="grid">
+  <div class="card">
+    <h4>A quiet-hours exception</h4>
+    <p>I would not add one. A suspend is an EVENT, the darkness it reports is exactly the kind that happens overnight, and suppressing it at night recreates the silence this row exists to end. The measured 23h 13m dark would have been suppressed by it.</p>
+  </div>
+  <div class="card">
+    <h4>A reader-set threshold</h4>
+    <p>This is the one I would add, and only when it proves noisy: a <code>sleepGapSeconds</code> knob in the watchdog tier, bounded 60 s to 24 h, beside <code>quietSeconds</code>. Until then the constant is the default, and the rule's own level (log, alert, wake, act) already lets a reader turn the wake down per assistant without touching the bar.</p>
+  </div>
+</div>
+
+<h2>7. Files touched</h2>
+
+<table>
+  <tr><th>File</th><th>What</th></tr>
+  <tr><td class="file">lib/assistant/config.js:26-37</td><td>the <code>sleepgap</code> rule def, its label and hint, default <code>wake</code></td></tr>
+  <tr><td class="file">lib/assistant/config.js:126-142</td><td><code>SLEEP_GAP_WAKE_MS</code> and the reasoning for five minutes</td></tr>
+  <tr><td class="file">lib/assistant/config.js:155-157</td><td>the turn's hint: what to do when it is woken by a gap</td></tr>
+  <tr><td class="file">lib/assistant/wakes.js:152-320</td><td>the gap section: <code>gapText</code>, <code>sleepGapOf</code>, <code>raiseSleepGapWake</code>, <code>bindSleepGapWake</code>, <code>noteHostSleep</code></td></tr>
+  <tr><td class="file">server.js:1153-1169</td><td>the sampler's <code>onPause</code>: same log line, then <code>noteHostSleep(evidence)</code></td></tr>
+  <tr><td class="file">server.js:4386-4388</td><td>the board is bound to the sampler once it exists</td></tr>
+  <tr><td class="file">test/sleep-gap-wake.test.js</td><td>8 tests: the three proofs, the threshold floor, the three non-sleeps, one card per sleep, the event class, the unbound tick</td></tr>
+</table>
+
+<h2>8. How to check it yourself</h2>
+
+<pre><span class="c"># the three proofs, printed by the test itself</span>
+node --test test/sleep-gap-wake.test.js
+
+<span class="c"># the changed set for this diff</span>
+npm run test:changed
+
+<span class="c"># the project's recorded verify gate</span>
+npm run verify:row-chips</pre>
+
+<h2>9. What the gate said, honestly</h2>
+
+<p><code>node --test test/sleep-gap-wake.test.js</code> is 8 of 8 green and prints the three proofs above. <code>npm run verify:row-chips</code> is 178 checks, 0 failed.</p>
+
+<p><code>npm run test:changed</code> selects 109 files for this diff (a change to <code>server.js</code> names almost every panel-boot test). It ran twice, and both runs had reds that moved between runs: the panel-boot files that bind ports and boot a child panel, run eight at a time, collide on this host. Every one of those files was then run ALONE and passed: <code>push-permissions</code> 18 of 18, <code>spawn-forms-suite</code> 16 of 16, <code>turnover-ask-holds-row</code> and <code>worktree-layer-rules</code> 13 of 13 together, <code>turnover-retire</code> and <code>turnover-stamp-board-text</code> 10 of 10 together. No red named the sleep-gap test, the rule table, or the sampler, and no red survived being run by itself.</p>
+
+<footer>
+  Report frozen at commit <code>8819a2b8</code> plus the report commit, panel 3.45.2 + this branch, 2026-12-28.
+  A later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
