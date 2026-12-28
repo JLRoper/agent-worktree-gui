@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1574 - the watchdog's Last Result now raises the board's own wake</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #161b22;
+    --panel-2: #1b212a;
+    --ink: #dfe6ee;
+    --muted: #93a1b1;
+    --line: #2a323d;
+    --pass: #4fd08a;
+    --fail: #ff6b6b;
+    --warn: #f0c05a;
+    --accent: #79b8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  main { max-width: 1060px; margin: 0 auto; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .card.hard { border-color: var(--warn); }
+  .card.hard h3 { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 8px 0; }
+  .ok { color: var(--pass); font-weight: 600; }
+  .bad { color: var(--fail); font-weight: 600; }
+  .warnc { color: var(--warn); font-weight: 600; }
+  .muted { color: var(--muted); }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--muted); }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .cite { color: var(--muted); font-size: 12px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1574 - the guard that could prove a frozen panel, and told nobody</h1>
+<p class="sub">Measured on this host 2026-12-28 between 10:19 and 10:24 ET. The page is frozen at agent-worktree-gui
+<b>3.47.1</b> (branch <code>20261228_1008_ASSISTANT-3_watchdogResultWake</code>), on top of origin/main
+<code>ac5f3988</code>. A later main is a new report, not an edit to this one.</p>
+
+<div class="verdict">
+  <span class="chip">rule <b>watchdogresult</b></span>
+  <span class="chip">class <b>EVENT</b> (never budget-dropped)</span>
+  <span class="chip">read <b>schtasks</b>, one per 5 min</span>
+  <span class="chip">probe cost <b>80 to 236 ms</b></span>
+  <span class="chip">off-cycle pass <b>2.1 us</b></span>
+  <span class="chip">tests <b>15 pass</b></span>
+</div>
+
+<h2>What was broken</h2>
+<p>Row 1571 replaced a socket check with a real tick probe (<code>tools/panel-watchdog.ps1</code>), and row 1572 made the
+probe's failure visible where a machine can see it: the launcher propagates the child's exit code, so a failed pass
+lands in Task Scheduler's <b>Last Result</b> and in <code>~/.wag/logs/panel-watchdog.log</code>. Row 1572 then wrote the
+sentence this row exists to close:</p>
+<div class="card">
+  <p class="muted">"Nothing yet alerts a reader when that Last Result turns 1; the log line and the task result are
+  honest, but someone still has to look."</p>
+</div>
+<p>All three dark spells of 2026-12 were found that way, by a person looking: <b>15h 44m</b>, <b>23h 13m</b>,
+<b>4h 42m</b>. The evidence was recorded the whole time and no rule read it. That is the last link this row builds:
+the task's own result now travels the wake path every other rule uses, so the freeze arrives as a card and a digest
+instead of as a line in a log nobody opens.</p>
+
+<h2>What was built</h2>
+<table>
+  <thead><tr><th>Piece</th><th>Where</th><th>What it decides</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>The read</td>
+      <td><code>lib/watchdog-result.js:224</code> <code>readCommand</code>, <code>:208</code> <code>taskResultFromQuery</code>, <code>:250</code> <code>probeWatchdogTask</code></td>
+      <td><code>schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO CSV /NH</code>: Task Scheduler's own
+      <b>Last Result</b>, read from the seventh CSV column by POSITION (every column name is localized, the order is
+      not), plus the check's last log line as the sentence. Not a log scrape: the log line is the wording, the task
+      result is the signal.</td>
+    </tr>
+    <tr>
+      <td>The decision</td>
+      <td><code>lib/watchdog-result.js:294</code> <code>watchdogFailureOf</code>, <code>:351</code>
+      <code>raiseWatchdogResultWake</code></td>
+      <td>Five shapes: <b>pass</b> (0), <b>pending</b> (a scheduler state: running right now, never run, disabled),
+      <b>unreadable</b> (the question could not be asked), <b>failed</b> (a real non-zero code), and the confirmed
+      flag the debounce turns on.</td>
+    </tr>
+    <tr>
+      <td>The rule row</td>
+      <td><code>lib/assistant/config.js:50</code>, hint at <code>:173</code></td>
+      <td><code>watchdogresult</code>, label "Panel watchdog failed", ships at <b>wake</b>. It is not in
+      <code>SWEEP_WAKE_RULES</code> (<code>config.js:122</code>), so the hour's budget cannot drop it.</td>
+    </tr>
+    <tr>
+      <td>The sentry's clock</td>
+      <td><code>lib/assistant.js:5732</code>, <code>lib/watchdog-result.js:385</code> <code>pollWatchdogResult</code></td>
+      <td>The LAST check of a sentry pass, after the cadence and the daily clock, because it is the only rule that
+      starts a child process: a slow scheduler cannot delay another rule's evaluation. It answers at once and the
+      wake lands when the read does.</td>
+    </tr>
+    <tr>
+      <td>The wiring</td>
+      <td><code>server.js:4396</code> <code>bindWatchdogResultWake(assistant)</code></td>
+      <td>The same two-line shape row 1570 gave the host-sleep rule: the bind is the arming switch, and the wake is
+      filed against the board that a failure is news to.</td>
+    </tr>
+    <tr>
+      <td>The test</td>
+      <td><code>test/watchdog-result-wake.test.js</code></td>
+      <td>15 tests: the three proofs below, the scheduler states, the debounce both ways, the flap bound, the
+      unreadable answer, the CSV and locale parsing, the live read, and the sentry's own pass reaching the rule.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Where it sits in the wake order, and what stops it flapping</h2>
+<p>A wake is a reason and a rule, and every rule ends in the same place: <code>fired</code> writes the card, then
+<code>wake</code> queues it, and the 150 ms coalescing window turns everything that arrived together into ONE turn
+(<code>lib/assistant/wakes.js:332</code> and <code>:142</code>). This rule joins that path and adds no second engine.
+Its own three bounds:</p>
+<ol>
+  <li><b>One read per task cycle.</b> <code>WATCHDOG_RESULT_EVERY_MS</code> is 5 minutes
+  (<code>lib/watchdog-result.js:71</code>), the task's own repeat interval: the value only changes when the task runs,
+  so reading faster cannot learn anything. Every other pass of the 5 s sentry does one comparison
+  (<code>:394</code>) and starts nothing.</li>
+  <li><b>A second look, unless the failure predates the boot.</b> A panel that restarts while a pass is in flight
+  records one UNREACHABLE pass that says nothing about its health, so a failure whose pass ran after this process
+  started is a sighting, and the next read (one cycle later) must see the same code and the same log shape before a
+  turn is spent (<code>:322</code> <code>confirmed: predatesBoot || repeated</code>). A failure whose pass ran
+  BEFORE the boot needs no second look: a restart here cannot have caused it, and that is exactly the shape a board
+  that was dark for hours comes back in.</li>
+  <li><b>One card per code and shape.</b> The subject is <code>0x1|stale</code>, not the sentence, so a check that
+  fails every pass raises one card, not twelve an hour: <code>fired</code>'s rearm window and its open-card fold do
+  the rest (<code>lib/assistant.js:5779</code>). A failure that changes shape (STALE to TIMEOUT, or 1 to 2) is a
+  different failure and earns its own card.</li>
+</ol>
+<p><b>Not a failure, on purpose:</b> 267009 (the task is running right now), 267011 (has not run yet), 267008,
+267012 and 267013 (<code>lib/watchdog-result.js:87</code>). Without that list, a read that landed inside the ten
+second pass it was reading about would raise a card every time. And <b>unreadable is not failure</b>: a host with no
+task registered, or a timeout, writes one journal line and asks again in an hour
+(<code>WATCHDOG_RESULT_RETRY_MS</code>, <code>:79</code>), because "we could not ask" must never read as "the panel
+is broken".</p>
+
+<h2>Proof 1 - the Last Result forced non-zero, the wake names the code and the log line</h2>
+<p>A scratch task (<code>WTGU_WatchdogResultProof</code>, deleted in the same run) was created to write a FAIL line and
+exit 1, so the code and the sentence come from one real pass. The exact command the rule runs, and what it answered:</p>
+<pre>== the exact command this rule runs ==
+  schtasks /Query /TN WTGU_WatchdogResultProof /V /FO CSV /NH
+  create: {"ok":true,"out":"SUCCESS: The scheduled task \"WTGU_WatchdogResultProof\" has successfully been created."}
+  run:    {"ok":true,"out":"SUCCESS: Attempted to run the scheduled task \"WTGU_WatchdogResultProof\"."}
+== read 1 (a real task whose pass failed) ==
+  code=1 (0x1) lastRun="12/28/2026 10:23:07 AM" ok=true ms=203
+  log line: 2026-12-28 08:20:44 FAIL STALE pid=27508 version=3.43.175 samples=169069 unchanged over 10s (min 2, sampleMs=250); the HTTP answer came back but the loop did not tick
+  1a first read: {"raised":false,"reason":"first sighting of 0x1|stale while this panel is up; the next read has to agree before a turn is spent on it","kind":"failed","confirmed":false}
+     cards after the first read: 0
+  1a second read one cycle later: {"raised":true,"alertId":"0b3d93a2","code":1,"codeHex":"0x1","shape":"stale","subject":"0x1|stale","kind":"failed","confirmed":true}
+     cards: 1
+     card title: the panel watchdog failed - Last Result 1 (0x1)
+     card evidence: [{"label":"Last Result","value":"1 (0x1)"},{"label":"pass","value":"12/28/2026 10:23:07 AM"},{"label":"log shape","value":"stale"},{"label":"read via","value":"schtasks in 203 ms"}]
+     wakes: 1
+  delete: {"ok":true,"out":"SUCCESS: The scheduled task \"WTGU_WatchdogResultProof\" was successfully deleted."}
+  delete again (proves it is gone): {"ok":false,"out":"ERROR: The system cannot find the file specified. exit 1"}</pre>
+<p>The wake text from the run. The board's own <code>fired</code> template joins the title and the detail with an em
+dash; it is shown here as a hyphen, because this repo's prose uses hyphens:</p>
+<pre>One thing on the board needs a look:
+- [watchdogresult] the panel watchdog failed - Last Result 1 (0x1) - the scheduled task WTGU_WatchdogResultProof recorded Last Result 1 (0x1) on its 12/28/2026 10:23:07 AM pass: the check itself failed: a timeout, an unreachable panel, a stale tick or a stopped sampler. Its last log line reads: "2026-12-28 08:20:44 FAIL STALE pid=27508 version=3.43.175 samples=169069 unchanged over 10s (min 2, sampleMs=250); the HTTP answer came back but the loop did not tick". The check proves the event loop ticked (window 10s, minTicks 2, timeout 3s) and it never restarts the panel, so the decision above a frozen board is still the reader's.</pre>
+<p>The recovered-board arm, same read, on a board whose boot is <i>after</i> the failing pass. It needs no second
+look, which is the 4h 42m dark board coming back:</p>
+<pre>  1b a board that booted after the pass: {"raised":true,"alertId":"7a4f89c1","code":1,"codeHex":"0x1","shape":"stale","subject":"0x1|stale","kind":"failed","confirmed":true}
+     cards: 1, wakes: 1
+  ... That pass ran before this panel started, so a restart here cannot have caused it. ...</pre>
+
+<h2>Proof 2 - with the Last Result at zero, nothing is raised</h2>
+<p>The installed task, read the same way, and the rule fed that read on the same board that had just raised a card
+for a failure:</p>
+<pre>== read 2 (the installed task) ==
+  schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO CSV /NH
+  code=0 (0x0) lastRun="12/28/2026 10:19:01 AM" ok=true ms=236
+  verdict: {"raised":false,"kind":"pass","reason":"the last pass read 0"}
+  new cards: 0
+  new wakes: 0</pre>
+<p>And on a fresh board in the test, a pass writes no card and starts no turn
+(<code>test/watchdog-result-wake.test.js</code>, "PROOF 2"). The sentry's own pass is covered too: one
+<code>assistant.tick()</code> after the bind read the live task and landed as <code>pass - the last pass read 0</code>,
+with no card and no turn.</p>
+
+<h2>Proof 3 - the read is cheap enough for the normal cadence</h2>
+<p>Two costs, both measured. The gate first: 59 off-cycle sentry passes, timed.</p>
+<pre>PROOF 3 (cost): 59 off-cycle sentry passes = 2.142 us/pass, 0 reads started; one probe per 5 min cycle</pre>
+<p>Then the probe itself, five real reads of the installed task in the same run:</p>
+<pre>== cost ==
+  one real probe, five reads, ms: 93, 90, 183, 148, 123
+  mean: 127.4 ms, once per 5 min cycle</pre>
+<p>Across the runs on this host a single probe measured between <b>80 ms</b> and <b>236 ms</b> (one read against a
+task created a second earlier took 1.6 s, which is the scheduler creating its record, not the steady state; while
+the machine was busy under a test batch the same read measured up to 1.1 s). At one probe per five minutes the
+steady-state cost is about 0.04 percent of the wall clock, and it is a child process, so the panel's loop is never
+held for it. The read is bounded at 10 s (<code>WATCHDOG_RESULT_TIMEOUT_MS</code>) and a timeout is a read that
+could not be made, never a pass.</p>
+
+<div class="card hard">
+  <h3>The hard case, stated plainly</h3>
+  <p><b>When the panel is the thing that is broken, the panel cannot raise its own wake.</b> This rule runs inside
+  the process it is reporting on. A held event loop runs no sentry pass, writes no card and starts no turn, so while
+  the panel is dead the only record is Task Scheduler's Last Result and the log line, which is exactly where row 1572
+  started. Nothing in this row changes that.</p>
+  <p>What it buys is <b>the moment the panel is back</b>. Two shapes:</p>
+  <ul>
+    <li><b>The loop is held and released</b> (the 4h 40m of 2026-12-28): the process keeps running, so the first pass
+    after the release reads the failed pass. That pass ran BEFORE the boot only if the panel restarted; if the loop
+    merely released, the failure is younger than the boot and needs the second read one cycle later, by which time
+    the check has almost certainly failed again. The reader is told within about ten minutes of the release.</li>
+    <li><b>The panel is restarted</b> (a person, a crash, the handover): the first pass after the boot reads a failed
+    pass that PREDATES the boot, which is confirmed at once, so the wake goes out on the first pass and names the
+    code, the pass time and the log line. This is the arm Proof 1b shows.</li>
+  </ul>
+  <p><b>A panel that never comes back is still a person having to look.</b> No rule inside the panel can report the
+  panel's own death; that needs a reader outside it (a mail or a chat message sent by the task itself, or a monitor
+  on another machine). This row does not build one, and it does not pretend the loop is closed: what is closed is
+  "the failure was recorded and nobody was ever told". What is still open is "the failure was recorded and the panel
+  never came back to tell anyone".</p>
+  <p>One more boundary, in the same voice: a hold <b>shorter than the ten second probe window</b> that releases
+  before the second read moves the counter by two or more ticks and reads as alive. That is the probe's own
+  documented limit (<code>tools/panel-watchdog.ps1</code> writes it down) and this rule inherits it.</p>
+</div>
+
+<h2>What this row deliberately does not do</h2>
+<ul>
+  <li><b>The check is untouched.</b> Window 10 s, <code>minTicks</code> 2, request timeout 3 s, and the same
+  <code>PASS</code>/<code>FAIL</code> line shapes. A test pins all three defaults and the file's "never starts,
+  restarts or stops the panel" sentence, so a later edit that changes the check to make this rule look good goes red.</li>
+  <li><b>No automatic restart.</b> Row 1571 left that decision with the reader; this rule writes a card and a turn,
+  and the card says so. A test asserts the module has no path to a restart, a kill or a task write.</li>
+  <li><b>The scheduled task is not disabled or re-registered.</b> The rule only reads it. The scratch task used for
+  Proof 1 was created, run, read and deleted, and a second delete proves it is gone.</li>
+</ul>
+
+<h2>How to check it</h2>
+<pre>node --test test/watchdog-result-wake.test.js
+schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO CSV /NH
+tail -3 ~/.wag/logs/panel-watchdog.log</pre>
+<p>The first prints the three proofs (and, where the task is installed, the live read and the log line it quotes).
+The second is the exact read the rule makes: the seventh field is the Last Result. The third is the sentence a wake
+would quote.</p>
+
+<footer>
+  <p>Queue row 1574 of assistant-3, in the turnover tree <code>20261228_1008_ASSISTANT-3_watchdogResultWake</code>.
+  Rows this builds on: 1569 (the tool-call clock), 1570 (the host-sleep wake), 1571 (the tick probe and the restart
+  decision left with the reader), 1572 (the deploy and the exit code, and the sentence this row closes).
+  Version measured: agent-worktree-gui 3.47.1 on origin/main <code>ac5f3988</code>.</p>
+</footer>
+
+</main>
+</body>
+</html>
