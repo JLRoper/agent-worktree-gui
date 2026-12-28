@@ -19,6 +19,18 @@
 // (1.2 GB) running. Proof now also covers a supervisor whose command line names the sandbox directory, and the
 // `server.js` children of that supervisor — the respawned replacement included.
 //
+// A PLAIN TEMP TREE HAS NO SANDBOX FILE, SO NONE OF THE PROOF ABOVE CAN SEE IT. On 2026-12-27 the host held 6668
+// `wtgui-attach-spawn-*` directories, five per run of test/assistant-attachment-spawn.test.js: the test makes a temp
+// tree per panel, and a write that lands after its teardown hook puts the tree back. The sweeps above never looked at
+// them - the prefix was not on the list, and even with it there the directory carries no `sandbox.json`, so
+// readSandbox() answers null and nothing is a candidate. This sweep owns one plain family by its EXACT name, never a
+// wildcard: `wtgui-attach-spawn-` followed by mkdtemp's six alphanumeric characters, which is the only shape that
+// test writes (all 6668 names on the host measured that shape). A bare `wtgui-` is never a candidate: it names some
+// 950 different test families and a person could own any of them. The proof available for a plain tree is its own
+// quiet: no sandbox file, a real directory (never a link), and no entry anywhere in the tree written in the last
+// 30 minutes - the same age rule the sandboxes use. A tree a live runner is using is younger than that by orders of
+// magnitude, and a tree a process still holds refuses rmSync on Windows, so it is counted as left, never forced.
+//
 // Run it as test:full's first step:
 //
 //   node tools/reap-test-panels.mjs            # report and kill
@@ -27,7 +39,7 @@
 //
 // It never throws the test run: a probe that cannot answer kills nothing and exits 0.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +50,10 @@ const CREATION_SLACK_MS = 5 * 60_000;
 // The testkit's own prefix, and the one the verify harnesses use. `wag` itself is the live panel's scratch folder,
 // not a sandbox, and is never a candidate.
 const SANDBOX_PREFIXES = ["wtgui-test-", "wag-"];
+// Plain temp families this sweep owns, each matched EXACTLY: the prefix, then mkdtemp's own six alphanumeric
+// characters. Nothing here is a wildcard, and a bare `wtgui-` is deliberately absent.
+const PLAIN_TREE_PREFIXES = ["wtgui-attach-spawn-"];
+const PLAIN_SUFFIX = /^[A-Za-z0-9]{6}$/;
 const SKIP_NAMES = new Set(["wag"]);
 
 const normPath = (p) => {
@@ -140,6 +156,120 @@ export function selectDead(sandboxes, { now = Date.now(), maxAgeMs = DEFAULT_MAX
   return (Array.isArray(sandboxes) ? sandboxes : []).filter(
     (s) => s && Number.isFinite(s.startedAtMs) && now - s.startedAtMs >= maxAgeMs && !alive(s.pid),
   );
+}
+
+// A plain tree's name, matched as a whole: one owned prefix, then exactly the six characters mkdtemp appends. The
+// bare prefix, a longer suffix, a separator or a traversal is not a plain tree and is never collected.
+export function plainTreePrefix(name) {
+  const text = String(name || "");
+  for (const prefix of PLAIN_TREE_PREFIXES) {
+    if (!text.startsWith(prefix)) continue;
+    if (!PLAIN_SUFFIX.test(text.slice(prefix.length))) continue;
+    return prefix;
+  }
+  return null;
+}
+
+// The newest mtime anywhere in a tree. A directory's own mtime moves when an entry is added or removed, but a write
+// into an entry that already exists does not move it, so the age of a tree is read from the whole tree. A link is
+// stat'ed for its own time and never descended: a junction must not pull another tree's age into this one.
+export function newestEntryMs(dir) {
+  let newest = 0;
+  const stack = [dir];
+  while (stack.length) {
+    const cur = stack.pop();
+    let st = null;
+    try {
+      st = lstatSync(cur);
+    } catch {
+      continue; // vanished between the read and the stat: its absence is not an age
+    }
+    if (st.mtimeMs > newest) newest = st.mtimeMs;
+    if (!st.isDirectory() || st.isSymbolicLink()) continue;
+    let kids = [];
+    try {
+      kids = readdirSync(cur);
+    } catch {
+      continue;
+    }
+    for (const kid of kids) stack.push(path.join(cur, kid));
+  }
+  return newest;
+}
+
+// Every plain tree the sweep may own, with the facts the selection needs. Only a real directory counts: a name that
+// is a file, a link or a junction pointing elsewhere is left alone without being read.
+export function scanPlainTrees(root = os.tmpdir()) {
+  const out = [];
+  let entries = [];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const prefix = plainTreePrefix(entry.name);
+    if (!prefix) continue;
+    const dir = path.join(root, entry.name);
+    try {
+      if (!samePath(realpathSync(dir), dir)) continue;
+    } catch {
+      continue;
+    }
+    out.push({
+      dir,
+      name: entry.name,
+      prefix,
+      // A sandbox file means the sandbox class owns this directory, with the process proof that class needs.
+      hasSandbox: existsSync(path.join(dir, SANDBOX_FILE)),
+      newestMs: newestEntryMs(dir),
+    });
+  }
+  return out;
+}
+
+// The pure selection for a plain tree: no sandbox file, and nothing anywhere inside it written within the age bound.
+// `left` carries the reason, so a dry run can say what it is leaving rather than only how much.
+export function selectPlainTrees(rows, { now = Date.now(), maxAgeMs = DEFAULT_MAX_AGE_MS } = {}) {
+  const due = [];
+  const left = [];
+  const bound = Math.round(maxAgeMs / 60000);
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || !Number.isFinite(row.newestMs) || row.newestMs <= 0) {
+      left.push({ row, reason: "no readable entry" });
+      continue;
+    }
+    if (row.hasSandbox) {
+      left.push({ row, reason: "carries sandbox.json (sandbox class)" });
+      continue;
+    }
+    if (now - row.newestMs < maxAgeMs) {
+      left.push({ row, reason: `written within ${bound} min` });
+      continue;
+    }
+    due.push(row);
+  }
+  return { due, left };
+}
+
+// Directories this sweep does not own, counted and named, for the dry run: the wtgui- neighbours come first because
+// they are the sharpest evidence that the match is one exact family and not a wildcard.
+export function untouched(root = os.tmpdir(), count = 3) {
+  let entries = [];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return { count: 0, examples: [] };
+  }
+  const owned = (name) =>
+    SKIP_NAMES.has(name) ||
+    SANDBOX_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    Boolean(plainTreePrefix(name));
+  const names = entries.filter((entry) => entry.isDirectory() && !owned(entry.name)).map((entry) => entry.name);
+  const near = names.filter((name) => name.startsWith("wtgui-")).sort();
+  const rest = names.filter((name) => !name.startsWith("wtgui-")).sort();
+  return { count: names.length, examples: [...near, ...rest].slice(0, count) };
 }
 
 function sandboxDirs(tmp = os.tmpdir()) {
@@ -257,19 +387,42 @@ function killTree(pid) {
   }
 }
 
+// The act for the plain class: remove each due tree, counting what went and what a holder refused. `remove` is
+// injectable so the failure path is pinned without a locked directory. Nothing here retries with force or widens
+// the match: a refusal is a tree somebody still holds, and it is left.
+export function collectPlainTrees(due, { dryRun = false, now = Date.now(), remove = null } = {}) {
+  const removed = [];
+  const failed = [];
+  const list = Array.isArray(due) ? due : [];
+  for (const row of list) {
+    if (dryRun) continue;
+    try {
+      if (remove) remove(row.dir);
+      else rmSync(row.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      removed.push(row);
+    } catch (e) {
+      failed.push({ row, error: String((e && e.message) || e) });
+    }
+  }
+  return { removed, failed };
+}
+
 function main(argv = process.argv.slice(2)) {
   const dryRun = argv.includes("--dry-run");
   const quiet = argv.includes("--quiet");
-  const dirs = sandboxDirs();
-  const found = dirs.map(readSandbox).filter(Boolean);
+  const bound = Math.round(DEFAULT_MAX_AGE_MS / 60000);
   const now = Date.now();
-  const old = found.filter((s) => now - s.startedAtMs >= DEFAULT_MAX_AGE_MS);
-  if (!old.length) {
-    if (!quiet) console.log(`reap-test-panels: no sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min (${found.length} sandbox file(s) seen)`);
-    return;
-  }
 
-  const rows = process.platform === "win32" ? probeWindowsAll() : probePosixAll();
+  const found = sandboxDirs().map(readSandbox).filter(Boolean);
+  const old = found.filter((s) => now - s.startedAtMs >= DEFAULT_MAX_AGE_MS);
+
+  // The plain class is selected whether or not any sandbox is old: the two are independent, and an early return on
+  // the sandbox list is exactly what kept this family on disk while the sweep reported nothing to do.
+  const plainAll = scanPlainTrees();
+  const plain = selectPlainTrees(plainAll, { now, maxAgeMs: DEFAULT_MAX_AGE_MS });
+
+  // The process probe is one query for the whole sweep, and it is only needed when a sandbox is old.
+  const rows = old.length ? (process.platform === "win32" ? probeWindowsAll() : probePosixAll()) : [];
   const rowByPid = new Map(rows.map((r) => [Number(r.pid), r]));
   const due = [];
   const dead = [];
@@ -337,14 +490,39 @@ function main(argv = process.argv.slice(2)) {
     }
   }
 
+  // PLAIN TEST TREES. Nothing to kill and no file to read: the tree is old, real, and carries no sandbox, so the
+  // removal is the whole act. A removal that fails is a tree somebody still holds: count it left, never retry with
+  // force and never widen the match to take it.
+  const quietMin = (row) => (Number.isFinite(row?.newestMs) ? Math.round((now - row.newestMs) / 60000) : null);
+  for (const row of plain.due) {
+    if (dryRun) console.log(`would remove plain tree ${row.dir} (quiet for ${quietMin(row)} min)`);
+  }
+  const collected = collectPlainTrees(plain.due, { dryRun, now });
+  const plainFailed = collected.failed.map((entry) => entry.row);
+  for (const row of collected.removed) console.log(`removed plain tree ${row.dir} (quiet for ${quietMin(row)} min)`);
+  for (const entry of collected.failed) console.log(`could not remove plain tree ${entry.row.dir} (${entry.error})`);
+  const plainRemoved = collected.removed.length;
+
   if (!quiet) {
-    const deadPart = dead.length ? `${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}; ` : "";
-    if (!due.length && !unknown.length) {
-      console.log(`reap-test-panels: ${deadPart}no live sandbox older than ${Math.round(DEFAULT_MAX_AGE_MS / 60000)} min`);
+    const parts = [];
+    if (dead.length) parts.push(`${dead.length} dead sandbox dir(s) ${dryRun ? "would be removed" : `removed (${removed})`}`);
+    if (due.length) parts.push(`${due.length} live sandbox panel(s) ${dryRun ? "would be reaped" : `reaped (${reaped})`}`);
+    if (unknown.length) parts.push(`left ${unknown.length} old sandbox(es) that did not prove ownership`);
+    if (plain.due.length) parts.push(`${plain.due.length} plain test tree(s) ${dryRun ? "would be removed" : `removed (${plainRemoved})`}`);
+    const reasons = new Map();
+    for (const entry of plain.left) reasons.set(entry.reason, (reasons.get(entry.reason) || 0) + 1);
+    if (plainFailed.length) reasons.set("held at remove time", plainFailed.length);
+    const plainLeft = plain.left.length + plainFailed.length;
+    if (plainLeft) parts.push(`left ${plainLeft} plain test tree(s) (${[...reasons].map(([why, n]) => `${n} ${why}`).join(", ")})`);
+    if (!parts.length) {
+      console.log(`reap-test-panels: nothing older than ${bound} min (${found.length} sandbox file(s), ${plainAll.length} plain tree(s) seen)`);
     } else {
-      const duePart = due.length ? `${due.length} live sandbox panel(s) ${dryRun ? "would be reaped" : `reaped (${reaped})`}; ` : "";
-      const unknownPart = unknown.length ? `left ${unknown.length} old sandbox(es) that did not prove ownership` : "";
-      console.log(`reap-test-panels: ${deadPart}${duePart}${unknownPart}`.trim());
+      console.log(`reap-test-panels: ${parts.join("; ")}`);
+    }
+    if (dryRun) {
+      const rest = untouched();
+      const names = rest.examples.length ? `, e.g. ${rest.examples.join(", ")}` : "";
+      console.log(`reap-test-panels: dry run left ${rest.count} other director(ies) under ${os.tmpdir()} alone as not candidates${names}`);
     }
   }
 }
