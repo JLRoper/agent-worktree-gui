@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The 625-row click arm with the board made quiet on purpose: four arms, the spread, and row 1541's busy set beside them</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --warn:#8a5a00; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 26px; line-height:1.22; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .owed { color: var(--warn); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--good); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The 625-row click arm with the board made quiet on purpose: four arms, the spread, and row 1541's busy set beside them</h1>
+<p class="sub">Row 1541 closed with one warm arm on a 625-row board and no quiet number at all: every sample had scans in flight, because the scan queue never read <code>inFlight 0 / size 0</code> at the sandbox's boot cadence. This page is the same arm on the same fixture with the board made quiet deliberately, and it reports the spread rather than a single number.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.45.0</strong>, measured on the tree of commit <code>2ca736ad</code> (this report is added on top of it). Arms taken 2026-12-28 between <strong>03:31:50</strong> and <strong>03:35:35 UTC</strong> on this host, against one sandbox booted at 03:20:56 and never restarted. A later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<strong>The quiet number exists now.</strong> On a board made quiet on purpose, four arms against one booted panel gave <strong>15 quiet samples of 23</strong> at <strong>4.4 to 12.8 ms, median 6.8 ms, mean 8.2 ms</strong>, with <code>rowsInState 625</code>, <code>drawn 10</code> and <code>liveRuns 0</code> at every one. Row 1541's busy set (5.0 to 15.5 ms, median 9.1, 0 of 5 quiet) is on the same page in section 5, so both readings are visible side by side. The board was not waited for: its own config was pushed to a 24-hour cadence and the scan mode to <code>visible</code>, and <code>POST /api/reload</code> took the numbers without dropping the read rows.
+</div>
+
+<h2>1. What was asked, and what this page answers</h2>
+<table>
+<tr><th>Asked</th><th>Standing</th><th>Evidence</th></tr>
+<tr><td>A quiet board, made quiet on purpose, not waited for.</td><td class="win">DONE. The sandbox's own <code>config.json</code> was set to 86400 s on every cadence and <code>scanMode: visible</code>, then <code>POST /api/reload</code> applied it live with the row store kept. Before that change the same booted panel read 0 of 5 quiet (section 4).</td><td>sections 3, 4</td></tr>
+<tr><td>At least three arms on that one booted panel.</td><td class="win">FOUR ARMS, 23 samples, one panel, one boot (pid 9864, never restarted).</td><td>section 5</td></tr>
+<tr><td>The spread, per arm, with ms / taskMs / layoutMs / paints / rowsInState / drawn and whether the board read quiet.</td><td class="win">DONE, sample by sample in four tables, then combined.</td><td>sections 5, 6</td></tr>
+<tr><td>Row 1541's busy numbers beside them.</td><td class="win">DONE, same columns, its own quiet flags.</td><td>section 6</td></tr>
+<tr><td>The sandbox on its own port and state; never 7331, never the live store.</td><td class="win">PROVED. Port 56182 (the OS picked it; 7331 and the live port are refused by name in <code>tools/click-arm-sandbox.mjs</code>), <code>PANEL_CONFIG</code> inside the sandbox so its state is <code>&lt;sandbox&gt;/logs</code>.</td><td>section 2</td></tr>
+<tr><td>The live panel's pid and version unchanged, with the numbers.</td><td class="win">PROVED. pid 27508 / version 3.43.175 before and after; uptime 31607 s to 32605 s, so it was neither restarted nor replaced.</td><td>section 2</td></tr>
+<tr><td>Nothing left running; the sandbox directory left in place.</td><td class="win">PROVED. pid 9864 gone, no LISTENING socket on 56182, 3.1 MB and 205 files left on disk for the next run.</td><td>section 2</td></tr>
+</table>
+
+<h2>2. The sandbox, and the live panel it must not touch</h2>
+<p>The sandbox is the row 1541 fixture, reused rather than rebuilt: <code>boot</code> found <code>25 projects x 25 rows</code> already at <code>%LOCALAPPDATA%/Temp/wag/click-arm-warm/repos</code> and said so (<code>fixture already on disk ... not rebuilt</code>, <code>builtMs 0</code>). It booted in 959 ms on pid 9864 and served this tree's <strong>3.45.0</strong>. It was stopped at the end of the run and has not been booted again.</p>
+<div class="grid">
+  <div class="tile"><div class="k">sandbox</div><div class="v mono">127.0.0.1:56182</div></div>
+  <div class="tile"><div class="k">sandbox pid / version</div><div class="v">9864 / 3.45.0</div></div>
+  <div class="tile"><div class="k">board at every sample</div><div class="v">625 / drawn 10</div></div>
+  <div class="tile"><div class="k">scan threads</div><div class="v">4</div></div>
+  <div class="tile"><div class="k">live panel before</div><div class="v">27508 / 3.43.175</div></div>
+  <div class="tile"><div class="k">live panel after</div><div class="v">27508 / 3.43.175</div></div>
+</div>
+<p>The two live readings are <code>GET /api/diagnostics</code> and <code>GET /api/build</code> on the reader's own panel at 7331, taken at <strong>03:19:34 UTC</strong> (pid 27508, version 3.43.175, uptime 31607 s, build <code>b3a67b52c577</code>, bootedAt 18:34:07) and at <strong>03:36:15 UTC</strong> (the same pid, the same version, the same build, uptime 32605 s). Uptime grew by 998 s while the same pid kept its socket, so the run neither restarted nor replaced the reader's panel. The live port was still <code>LISTENING 27508</code> in <code>netstat -ano</code> after the sandbox was stopped.</p>
+<p class="muted">Own state, not the reader's: the panel is started with <code>PANEL_CONFIG=&lt;sandbox&gt;/config.json</code>, and <code>lib/paths.js</code> puts a <code>PANEL_CONFIG</code> instance's state under that config's directory, so jobs, the projects cache and the queue all live in <code>&lt;sandbox&gt;/logs</code>. Nothing in this run wrote to <code>~/.wag</code> or to 7331.</p>
+
+<h2>3. Making the board quiet, deliberately</h2>
+<p>Row 1541's diagnosis was right and this run confirms it: at the cadence the sandbox boots with (60 s on every row) a 625-row fixture keeps the four-worker pool fed for ever. Every row is due on its own clock, so the queue is never empty at the moment a sample is taken; waiting is the one thing that cannot work, which is exactly what row 1541 found after an hour.</p>
+<p>Two levers are in the panel, and the second is the one that worked:</p>
+<ul>
+<li><code>POST /api/settings/scan {mode:"visible"}</code> (routes/settings.js:591) writes <code>scanMode</code> into the scheduler's own cfg live, but on its own it is not enough: with a page open, the page's visibility report re-reads the projects it reports (lib/scheduler-lifecycle.js:273).</li>
+<li><code>POST /api/settings/general</code> (routes/settings.js:1055) only accepts <code>worktreeSeconds</code> from 5 to 120, and the other cadences (<code>midSeconds</code>, <code>dormantSeconds</code>, <code>slowSeconds</code>, <code>projectStaleSeconds</code>) have no route at all. So the numbers were pushed out <strong>in the sandbox's own file</strong> and applied with <code>POST /api/reload</code> (server.js:11494), which re-reads <code>config.json</code>, keeps the row store, and rebuilds the scheduler (lib/scheduler.js:218 spreads the whole config into the scheduler's cfg).</li>
+</ul>
+<p>The config that was applied, all in the sandbox's own <code>config.json</code> (backup kept at <code>&lt;sandbox&gt;/backups/config.json.&lt;stamp&gt;</code>):</p>
+<pre>{
+ &quot;scanMode&quot;: &quot;visible&quot;,
+ &quot;worktreeSeconds&quot;: 86400,
+ &quot;liveSeconds&quot;: 86400,
+ &quot;midSeconds&quot;: 86400,
+ &quot;dormantSeconds&quot;: 86400,
+ &quot;slowSeconds&quot;: 86400,
+ &quot;projectStaleSeconds&quot;: 86400,
+ &quot;registrySeconds&quot;: 86400,
+ &quot;prCacheSeconds&quot;: 86400,
+ &quot;remoteCacheSeconds&quot;: 86400,
+ &quot;refreshSeconds&quot;: 3600,
+ &quot;fetchSeconds&quot;: -1,
+ &quot;appliedBy&quot;: &quot;the file edited in the sandbox&#x27;s own directory, then POST /api/reload (the store is kept, the scheduler takes the new numbers)&quot;
+}</pre>
+<p>Two numbers say it worked. The board went from <strong>612 of 625 read with the queue idle but 13 rows still due</strong> to <strong>625 of 625</strong> in <strong>603 s</strong> from the boot - against row 1541's <strong>1998 s</strong> for the same read at the boot cadence, because the reload's boot pass runs <code>rows: false</code> in <code>visible</code> mode (lib/scheduler-lifecycle.js:192) and the tick was no longer re-feeding the pool. And the same booted panel, before the change, read <strong>0 of 5 quiet</strong>:</p>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">6.2</td><td class="n">8.4</td><td class="n">2.1</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">2 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">2</td><td class="n">4.7</td><td class="n">5</td><td class="n">1.3</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">4 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">3</td><td class="n">4.1</td><td class="n">5</td><td class="n">1.4</td><td class="n">8</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">10 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">4</td><td class="n">12.8</td><td class="n">3.7</td><td class="n">1.1</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">7 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">5</td><td class="n">17.5</td><td class="n">3.9</td><td class="n">1.2</td><td class="n">8</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+</table>
+<p class="muted">That arm is <code>&lt;sandbox&gt;/runs/pre-quiet-arm-1.json</code>, taken at 2026-12-28T03:26:38.743Z with <code>--quiet-wait 90000</code> and the same 60 s boot cadence, before the reload. It is kept as the before picture, not counted into the quiet spread.</p>
+
+<h2>4. The gate this page measures against</h2>
+<p>A sample is quiet only when all three hold, read on the same beat as the click (tools/measure-main-loop.mjs:567 <code>quietVerdict</code>): the scan queue read <code>inFlight 0</code> and <code>size 0</code> when the board was read, <strong>no scan completed between that read and the click's first paint</strong>, and <code>liveRuns 0</code>. <code>waitQuiet</code> (tools/measure-main-loop.mjs:543) drains the queue before each round, and <code>--quiet-wait 0</code> is the explicit opt-out that takes the busy set on purpose. Every arm below was run with <code>--quiet-wait 90000</code>, the instrument's own default, so no round is a busy reading taken by choice.</p>
+
+<h2>5. The arms, sample by sample</h2>
+<p>One booted panel (pid 9864), one project opened by the arm itself (<code>arm-25</code>, 25 rows, <code>real 25</code> after the page's first visibility read), viewport 1440x900, <code>--only clicks</code>, <code>--quiet-wait 90000</code>. Arms 1 to 3 took 5 rounds; arm 4 took 8 to see whether the quiet state holds past the first few rounds.</p>
+<table>
+<tr><th class="n">arm</th><th>run at UTC</th><th class="n">rounds</th><th class="n">quiet</th><th class="n">min ms</th><th class="n">median ms</th><th class="n">max ms</th><th>quiet samples (ms)</th></tr>
+<tr><td class="n">1</td><td class="mono">2026-12-28T03:31:50.324Z</td><td class="n">5</td><td class="n">4 of 5</td><td class="n">4.9</td><td class="n">8</td><td class="n">12.6</td><td class="mono">6.3, 12.6, 9.7, 4.9</td></tr>
+<tr><td class="n">2</td><td class="mono">2026-12-28T03:33:03.087Z</td><td class="n">5</td><td class="n">3 of 5</td><td class="n">5.5</td><td class="n">6</td><td class="n">6.8</td><td class="mono">6.8, 5.5, 6</td></tr>
+<tr><td class="n">3</td><td class="mono">2026-12-28T03:34:22.796Z</td><td class="n">5</td><td class="n">3 of 5</td><td class="n">5.7</td><td class="n">8.3</td><td class="n">12.4</td><td class="mono">5.7, 8.3, 12.4</td></tr>
+<tr><td class="n">4</td><td class="mono">2026-12-28T03:35:35.898Z</td><td class="n">8</td><td class="n">5 of 8</td><td class="n">4.4</td><td class="n">9.7</td><td class="n">12.8</td><td class="mono">5.2, 4.4, 12.1, 9.7, 12.8</td></tr>
+</table>
+
+<h3>Arm 1 - 2026-12-28T03:31:50.324Z</h3>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th class="n">real</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">6.3</td><td class="n">8.7</td><td class="n">1.9</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">2</td><td class="n">13.4</td><td class="n">5.5</td><td class="n">1.6</td><td class="n">8</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">8 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">3</td><td class="n">12.6</td><td class="n">6.1</td><td class="n">1.8</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">4</td><td class="n">9.7</td><td class="n">6.4</td><td class="n">1.8</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">5</td><td class="n">4.9</td><td class="n">5</td><td class="n">1.5</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+</table>
+<h3>Arm 2 - 2026-12-28T03:33:03.087Z</h3>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th class="n">real</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">6.8</td><td class="n">9.5</td><td class="n">2</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">2</td><td class="n">3.9</td><td class="n">4.1</td><td class="n">1.3</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">3</td><td class="n">5.5</td><td class="n">5.9</td><td class="n">1.7</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">4</td><td class="n">14.8</td><td class="n">4.8</td><td class="n">1.7</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">5</td><td class="n">6</td><td class="n">6.2</td><td class="n">1.8</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+</table>
+<h3>Arm 3 - 2026-12-28T03:34:22.796Z</h3>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th class="n">real</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">7.3</td><td class="n">15.3</td><td class="n">2.3</td><td class="n">16</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">23 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">2</td><td class="n">15.5</td><td class="n">5.1</td><td class="n">1.8</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">3</td><td class="n">5.7</td><td class="n">6</td><td class="n">1.8</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">4</td><td class="n">8.3</td><td class="n">3.5</td><td class="n">1.1</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">5</td><td class="n">12.4</td><td class="n">3.6</td><td class="n">1.1</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+</table>
+<h3>Arm 4 - 2026-12-28T03:35:35.898Z (8 rounds)</h3>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th class="n">real</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">5.2</td><td class="n">5.7</td><td class="n">1.2</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">2</td><td class="n">4.4</td><td class="n">3.6</td><td class="n">1.1</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">3</td><td class="n">12.1</td><td class="n">6.1</td><td class="n">1.6</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">4</td><td class="n">9.7</td><td class="n">5.8</td><td class="n">1.7</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+<tr><td class="n">5</td><td class="n">9.3</td><td class="n">4.6</td><td class="n">1.1</td><td class="n">8</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">6</td><td class="n">5.9</td><td class="n">3.5</td><td class="n">1.1</td><td class="n">2</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">4 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">7</td><td class="n">3.2</td><td class="n">3.5</td><td class="n">1.1</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">12 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">8</td><td class="n">12.8</td><td class="n">4.8</td><td class="n">1.4</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td class="n">10</td><td><span class="win">quiet</span> <span class="muted">queue idle before, nothing applied during</span></td></tr>
+</table>
+
+<h2>6. The spread, per arm and combined</h2>
+<div class="grid">
+  <div class="tile"><div class="k">quiet samples</div><div class="v">15 of 23</div></div>
+  <div class="tile"><div class="k">quiet min</div><div class="v">4.4 ms</div></div>
+  <div class="tile"><div class="k">quiet median</div><div class="v">6.8 ms</div></div>
+  <div class="tile"><div class="k">quiet max</div><div class="v">12.8 ms</div></div>
+  <div class="tile"><div class="k">quiet mean</div><div class="v">8.2 ms</div></div>
+  <div class="tile"><div class="k">busy samples kept</div><div class="v">8</div></div>
+</div>
+<p>Quiet set, all four arms: <span class="mono">6.3, 12.6, 9.7, 4.9, 6.8, 5.5, 6, 5.7, 8.3, 12.4, 5.2, 4.4, 12.1, 9.7, 12.8</span>. Busy set, all four arms: <span class="mono">13.4, 3.9, 14.8, 7.3, 15.5, 9.3, 5.9, 3.2</span>. The spread across arms is the honest shape of this click: the per-arm quiet medians are 8, 6, 8.3, 9.7 ms, and the per-arm quiet ranges overlap each other heavily.</p>
+<h3>Row 1541's busy set, on the same instrument, for comparison</h3>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint ms</th><th class="n">renderer task ms</th><th class="n">layout ms</th><th class="n">paints</th><th class="n">rows in state</th><th class="n">drawn</th><th>board at the sample</th></tr>
+<tr><td class="n">1</td><td class="n">10.2</td><td class="n">8.9</td><td class="n">2.3</td><td class="n">12</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">4 scan(s) in flight, 1 queued when the board was read; 17 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">2</td><td class="n">6.2</td><td class="n">4.4</td><td class="n">1.4</td><td class="n">6</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">4 scan(s) in flight, 4 queued when the board was read; 20 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">3</td><td class="n">5</td><td class="n">5.2</td><td class="n">1.4</td><td class="n">4</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">2 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">4</td><td class="n">9.1</td><td class="n">3.7</td><td class="n">1.2</td><td class="n">26</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">3 scan(s) completed during the sample</span></td></tr>
+<tr><td class="n">5</td><td class="n">15.5</td><td class="n">6.9</td><td class="n">1.9</td><td class="n">44</td><td class="n">625</td><td class="n">10</td><td><span class="owed">busy</span> <span class="muted">4 scan(s) in flight, 3 queued when the board was read; 8 scan(s) completed during the sample</span></td></tr>
+</table>
+<p class="muted">From <code>docs/reports/click-arm-warm-sandbox-3.44.4-2026-12-27.json</code>, build 3.44.4, <code>--click-rounds 5 --quiet-wait 0</code>: 5 samples, 5.0 to 15.5 ms, median 9.1 ms, 0 quiet because the queue was busy at every read. Its <code>comparable</code> block said so itself: <em>no quiet sample in this run</em>.</p>
+<p><strong>What the two sets say together.</strong> The click costs 4.4 to 12.8 ms on a quiet board and 5.0 to 15.5 ms on row 1541's busy one, and the two ranges overlap: on this build the applied scans did not add a visible tax to this particular click, so the missing quiet number was a missing <em>confidence</em>, not a missing millisecond. What the quiet arm adds is a number a reader can compare against a baseline without asking which scans were running when it was taken.</p>
+
+<h2>7. What is still not quiet, and why that is not hidden</h2>
+<p>8 of 23 samples are still busy, and every one of them says the same thing: <code>N scan(s) completed during the sample</code> with the queue reading <code>inFlight 0 / size 0</code> immediately before the click. That is the click's own doing, and the instrument's own rule catches it: opening a row changes the page's layout, the next project moves into the visibility margin, and the page's report makes that project due at once (lib/scheduler-lifecycle.js:273), so a short block of row reads lands inside the one second the sample covers. <code>waitQuiet</code> cannot see it, because the block is enqueued after the pre-click read.</p>
+<p>Three things follow, and none of them is smoothed over:</p>
+<ul>
+<li>A quiet reading on this board is takeable and repeatable, but not every round of every arm is quiet at this cadence; the quiet set is 15 samples, and the page reports the busy ones instead of dropping them.</li>
+<li>The first rounds of an arm carry the page-open burst (arm 3's rounds 1 and 2 lost two samples to 23 and 12 completions); later rounds settle, which is why arm 4 was run to 8 rounds and why its last round is quiet again.</li>
+<li>The cadence that produced this reading is a sandbox setting, not a panel default. Anything measured on a live 625-row board is back to the busy set until the panel offers a cadence like this one.</li>
+</ul>
+
+<h2>8. Evidence, and how to take this again</h2>
+<p>The aggregate this page was rendered from is <code>docs/reports/click-arm-quiet-3.45.0-2026-12-27.json</code>: every arm, every sample, the config applied, the pre-quiet arm, the live panel readings, and the stop facts. The raw per-arm JSON is in the sandbox at <code>&lt;sandbox&gt;/runs/quiet-arm-1..4.json</code> and <code>pre-quiet-arm-1.json</code>.</p>
+<pre>node tools/click-arm-sandbox.mjs boot
+# in &lt;sandbox&gt;/config.json: the quietConfig values in section 3, then
+curl -s -X POST http://127.0.0.1:&lt;port&gt;/api/reload
+node tools/click-arm-sandbox.mjs status        # wait for "625 of 625 rows read"
+node tools/measure-main-loop.mjs --base http://127.0.0.1:&lt;port&gt; --only clicks   --click-rounds 5 --viewport 1440x900 --quiet-wait 90000 --out &lt;sandbox&gt;/runs/quiet-arm-1.json
+node tools/click-arm-sandbox.mjs stop</pre>
+<p class="muted">The live panel is read with <code>GET /api/diagnostics</code> and <code>GET /api/build</code> only, before and after, and never written to.</p>
+
+<footer>
+Measured on agent-worktree-gui 3.45.0, tree of commit <code>2ca736ad</code>, 2026-12-28 03:20 to 03:36 UTC. Sandbox pid 9864 on port 56182, stopped; directory left at <code>%LOCALAPPDATA%/Temp/wag/click-arm-warm</code>. Live panel pid 27508 / 3.43.175, unchanged. Instrument: <code>tools/measure-main-loop.mjs --only clicks</code>. Sandbox lifecycle: <code>tools/click-arm-sandbox.mjs</code>.
+</footer>
+</main>
+</body>
+</html>
