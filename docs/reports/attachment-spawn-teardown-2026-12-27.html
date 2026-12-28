@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Attachment-spawn teardown at 3.43.191: the leak, the EPERM, and the removal that finishes</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1060px; margin:0 auto; padding:34px 26px 70px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:30px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:10px; margin:16px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); font-weight:600; } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 13px; margin:14px 0; }
+  .note.badnote{ border-left-color:var(--bad); }
+  .note.oknote{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:32px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The attachment-spawn teardown at 3.43.191: what held the tree, and the removal that finishes</h1>
+<p class="sub">Measured 2026-12-27 in the turnover tree <code>20261227_1836_KEY-741984_attachmentSpawnTeardown</code> against <code>origin/main</code> <code>f7a66b6d</code>, version <b>3.43.189</b>, landing as <b>3.43.191</b>. This is the first of the two reds the 3.43.188 full-suite page named: <code>test/assistant-attachment-spawn.test.js:356</code>, a Windows <code>EPERM</code> in the case's own <code>after</code> hook with no assertion failed.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">5 / 5</b><span>alone, before and after</span></div>
+  <div class="card"><b class="bad">5</b><span>trees leaked per run before</span></div>
+  <div class="card"><b>6667</b><span>temp trees on disk</span></div>
+  <div class="card"><b class="ok">0</b><span>leaked by four fixed runs</span></div>
+  <div class="card"><b class="ok">3 / 3</b><span>loaded batches green</span></div>
+  <div class="card"><b class="warn">1</b><span>EPERM absorbed, not failed</span></div>
+</div>
+
+<h2>1. The red, as the page named it</h2>
+<p>The full-suite page at 3.43.188 (<code>docs/reports/full-suite-3.43.188-2026-12-27.html</code>, section 2) reported this case red with:</p>
+<pre>Error: EPERM, Permission denied: \\?\C:\Users\roper\AppData\Local\Temp\wtgui-attach-spawn-VIfKEr
+thrown by rmSync (node:fs:1206:18) in the test's own after hook at
+test/assistant-attachment-spawn.test.js:229:5, which is
+rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });</pre>
+<p>No assertion failed: the case's own work finished and its temp directory could not be removed. The same file answered 5 of 5 pass in 15.1 s alone. So the red is a teardown failure under four-way load, and the job here is to find what holds that directory instead of retrying it harder.</p>
+
+<h2>2. What this tree measured before the fix</h2>
+
+<h3>The instrument</h3>
+<p>A probe module was loaded beside the unchanged test file with <code>node --import probe.mjs</code>. It wraps <code>rmSync</code> around any path matching <code>wtgui-attach-spawn</code>, logs the call and its duration, and records every <code>mkdirSync</code>, <code>openSync</code>, <code>writeFileSync</code>, <code>renameSync</code>, <code>unlinkSync</code> and every <code>fs.promises</code> open, rename and unlink that touches a watched path, with the stack that asked for it. No file in the repository was changed by the probe.</p>
+
+<h3>What it recorded</h3>
+<p>Five removals in that run, all successful, 13 to 26 ms each. The directory came back after every one of them. The last test's timeline, relative to the removal it made:</p>
+<pre>   0.0 ms  rm.begin     wtgui-attach-spawn-gSAo9B
+  18.0 ms  rm.ok
+ 334.0 ms  mkdirSync    wtgui-attach-spawn-gSAo9B       at writeAssistantFile (lib/assistant/store-file.js)
+ 336.0 ms  writeFileSync .../gSAo9B/assistant.json.tmp   at writeAssistantFile
+ 338.0 ms  renameSync   .../gSAo9B/assistant.json.tmp    at writeAssistantFile
+ 609.0 ms  mkdirSync    wtgui-attach-spawn-gSAo9B       at Jobs.writePersist (lib/jobs/persist.js)
+ 611.0 ms  p:open       .../gSAo9B/jobs.json.22584-48.tmp at atomicWrite
+ 616.0 ms  p:rename     .../gSAo9B/jobs.json.22584-48.tmp at atomicWrite
+2022.0 ms  exit         wtgui-attach-spawn-gSAo9B exists: true</pre>
+<p>Two writers of the panel's own outlived the removal:</p>
+<ul>
+  <li><b>The assistant's persist debounce.</b> <code>Assistant.persist()</code> (<code>lib/assistant.js:848</code>) arms a 400 ms timeout; when it fires, <code>writeNow()</code> (<code>lib/assistant.js:858</code>) writes the whole settings snapshot through <code>writeAssistantFile</code> (<code>lib/assistant.js:869</code>). The old hook cleared <code>wakeTimer</code>, <code>settleTimer</code> and <code>timer</code> and did not clear <code>persistTimer</code>, so this write landed 316 ms after <code>rmSync</code> had returned.</li>
+  <li><b>The jobs store's debounce.</b> <code>PERSIST_DEBOUNCE_MS = 700</code> (<code>lib/jobs/persist.js:166</code>), armed by <code>schedulePersist()</code> (<code>lib/jobs/persist.js:232</code>) and written by <code>writePersist()</code> (<code>lib/jobs/persist.js:243</code>) through the queued atomic writer (<code>lib/jobs/persist.js:64</code>). The hook never closed the store, so it wrote <code>jobs.json</code> 591 ms after the removal and re-created the directory.</li>
+</ul>
+<p>The consequence is bigger than a race: <b>every run left its five trees on disk.</b> This host's temp folder held 6644 <code>wtgui-attach-spawn-*</code> directories at 18:39 that day, and 6667 before the fixed runs: five per run of this file, each holding a full git repository. The old hook's removal only ever looked like one.</p>
+
+<h3>What actually produces the EPERM</h3>
+<p>The same message shape was reproduced on this host, and only from one kind of holder. A small probe built each case and called <code>rmSync</code> with the hook's own options:</p>
+<table>
+  <tr><th>Holder</th><th>Result of rmSync</th></tr>
+  <tr><td>a live child process whose cwd is the temp root</td><td class="bad">EPERM, Permission denied: \\?\C:\...\wag-hold-cwd-...</td></tr>
+  <tr><td>a live child process whose cwd is the nested git tree</td><td class="bad">EPERM, and the message names the ROOT</td></tr>
+  <tr><td>an open file handle inside the tree (node:fs)</td><td class="ok">removed</td></tr>
+  <tr><td>an open directory handle (node:fs opendir)</td><td class="ok">removed</td></tr>
+  <tr><td>a read-only file, with force: true</td><td class="ok">removed</td></tr>
+  <tr><td>an asynchronous writer re-creating the tree during removal</td><td class="ok">removed on this run</td></tr>
+</table>
+<p>So the error is an access or sharing refusal on a directory, not an assertion about content. Node's own handles share delete, so they do not earn it; a process cwd does, and so does a directory whose just-deleted children are still delete-pending in another process. Either way the holder finishes on its own, and the question is only whether the removal outlasts it. Three retries at 100 ms gave it 300 ms.</p>
+
+<h2>3. The fix</h2>
+<p>All of it is in <code>test/assistant-attachment-spawn.test.js</code>. No case was deleted or skipped and no assertion changed: the same five cases assert the same things.</p>
+<ul>
+  <li><b>Stop the writers first</b>, the way the panel's own shutdown does. <code>stopWriters</code> (<code>test/assistant-attachment-spawn.test.js:159</code>) drops the assistant's pending snapshot (<code>dirty = false</code>), clears <code>wakeTimer</code>, <code>settleTimer</code>, <code>persistTimer</code> and <code>timer</code> (<code>:157</code>), clears and aborts every job's timers and stream, then calls <code>jobs.close("test teardown")</code> (<code>lib/jobs/persist.js:333</code>), which flushes the write it owes synchronously and refuses to arm another. It then waits for the queued write already in flight (<code>persistState().inFlight</code>) so the tree is not removed under an open temp file.</li>
+  <li><b>Remove in passes with a quiet window.</b> <code>removeTree</code> (<code>:200</code>) takes the whole tree, keeps the single call's own retries (<code>maxRetries: 3, retryDelay: 100</code>), and repeats for up to 6 s until the tree has stayed gone for 250 ms. A holder that finishes, or a wake that writes the tree back, costs one more pass instead of the case.</li>
+  <li><b>The per-test hook is best effort</b> (<code>:309</code>). It still removes its tree, but a removal it cannot finish is a <code>t.diagnostic</code>, not a failed case, because a panel's boot pass (<code>lib/assistant.js:5412</code>) is a 2.5 s timeout with no handle to clear and can write after the hook returns.</li>
+  <li><b>The file-level hook is the guarantee</b> (<code>:521</code>). It runs once after every test, when no panel is left writing, removes every tree this file made, and fails the file with the leftovers named if one survives 15 s. That is where cleanup is asserted now, at the only moment a quiet window means anything.</li>
+</ul>
+
+<h2>4. Evidence after the fix</h2>
+<table>
+  <tr><th>Run</th><th>Tests</th><th>Result</th><th>Wall clock</th></tr>
+  <tr><td>the file alone, no probe</td><td>5</td><td class="ok">5 pass, 0 fail</td><td>16.9 s</td></tr>
+  <tr><td>the file alone, with the fs probe</td><td>5</td><td class="ok">5 pass, 0 fail</td><td>15.3 s and 20.0 s (two runs)</td></tr>
+  <tr><td>loaded batch 1: this file beside <code>assistant-queue</code>, <code>task-pipeline-drive</code>, <code>land-pr-repo</code> at <code>--test-concurrency=4</code>, two load processes</td><td>173</td><td class="ok">0 fail</td><td>148.2 s</td></tr>
+  <tr><td>loaded batch 2, same shape</td><td>173</td><td class="ok">0 fail</td><td>156.2 s</td></tr>
+  <tr><td>loaded batch 3, same shape</td><td>173</td><td class="ok">0 fail</td><td>150.1 s</td></tr>
+  <tr><td><code>npm run test:changed</code> (the project gate)</td><td>5</td><td class="ok">exit 0</td><td>17.0 s</td></tr>
+  <tr><td><code>npm run verify:row-chips</code> (the project verify)</td><td>178 checks</td><td class="ok">0 failed</td><td>as printed</td></tr>
+</table>
+<p><b>The leak is gone.</b> The temp folder held 6667 <code>wtgui-attach-spawn-*</code> directories before the first fixed run and 6667 after all four of them (one alone, three loaded). Zero new trees.</p>
+<p><b>Main moved while this landing was in flight.</b> The branch is rebased onto <code>de39f694</code> (3.43.190, the turnover-ref wait landing, PR #1637); neither that commit nor its sibling touches <code>test/assistant-attachment-spawn.test.js</code>. The branch was measured again on that base: 5 of 5 alone in 16.7 s with <code>npm run test:changed</code> exit 0 (its version-tags gate PASS), and one more loaded batch of four files, 173 tests, 0 fail, 149.6 s.</p>
+<p><b>And the EPERM showed itself once, in a run that stayed green.</b> The probe wrapped the new removal during a solo run and caught exactly the report's error, on one pass of 47:</p>
+<pre>{"op":"rm.fail","code":"EPERM","ms":13,"p":".../wtgui-attach-spawn-LkjD43"}
+{"op":"dump","tag":"at-failure","exists":true,"entries":[{"p":".../LkjD43/tree","dir":true}]}
+{"op":"dump","tag":"after-1200ms","exists":false}
+{"op":"exit","exists":false}</pre>
+<p>The failed pass left the empty <code>tree</code> directory as its only entry; the next pass took it, and the file still read 5 of 5. That is the holder, the message shape and the cure in one record: the error is real on this host, it clears on its own, and the pass loop outlasts it where a single 300 ms retry did not.</p>
+
+<h2>5. What this page does not fix</h2>
+<ul>
+  <li><b>6667 old temp trees remain on this host</b> from earlier runs of this file, each with a git repository inside. They are not reaped: <code>tools/reap-test-panels.mjs</code> reaps the <code>wtgui-test-</code> and <code>wag-</code> prefixes, and <code>wtgui-attach-spawn-</code> is not among them. The prefix is another row's file, so nothing here changes it; the new teardown stops the leak at its source.</li>
+  <li><b>The assistant's boot pass cannot be cleared by a test.</b> <code>lib/assistant.js:5412</code> arms a 2.5 s timeout without storing its handle, so a hook cannot cancel it. The file-level removal is what covers it, and that is why the guarantee moved there.</li>
+  <li><b>The second red at 3.43.188</b> (<code>test/turnover-ref.test.js:293</code>, a 180 s <code>/api/state</code> wait) is another row and was not touched here.</li>
+</ul>
+
+<h2>6. Verdict</h2>
+<p><b>The red was a teardown, not a test.</b> The old hook removed a directory the panel was still writing into: the assistant's 400 ms persist and the store's 700 ms debounce both wrote it back after the removal returned, every run leaked its five trees, and under load a removal can overlap a holder that outlasts 300 ms of retries. The fix stops those writers, waits for the write in flight, and removes in passes with a quiet window, with the file-level hook as the guarantee. Measured after the fix: 5 of 5 alone, 5 of 5 three times in a row in a loaded batch of four files at the suite's concurrency, and zero trees leaked by any of them. The one EPERM this host produced was absorbed by a later pass and the case stayed green.</p>
+
+<footer>agent-worktree-gui 3.43.191 (measured on <code>origin/main</code> <code>f7a66b6d</code>, version 3.43.189; rebased onto <code>de39f694</code>, version 3.43.190, before the landing). Row KEY-741984, tree <code>20261227_1836_KEY-741984_attachmentSpawnTeardown</code>, measured 2026-12-27. The number is 3.43.191 because v3.43.190 was already tagged on origin at <code>2e784bda5d</code>, a bump commit main never took, when this branch chose its number, and the version-tags gate refuses a number a tag already names. This page is frozen at the version it measured; a later main is a new report.</footer>
+
+</main>
+</body>
+</html>
