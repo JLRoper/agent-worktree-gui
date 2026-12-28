@@ -4,7 +4,7 @@
 // (warm, warm, folder-collapsed) against a panel it never boots and never re-reads. So the measurement this row asks
 // for is that command, run N times, with every number and the state of the machine recorded beside it:
 //
-//   node tools/click-arm-warm-runs.mjs [--runs 3] [--rounds 5] [--dir <sandbox>] [--json <file>]
+//   node tools/click-arm-warm-runs.mjs [--runs 3] [--rounds 5] [--dir <sandbox>] [--json <file>] [--dry-run]
 //
 // The sandbox is tools/click-arm-sandbox.mjs's (boot it first, and wait for `status` to say READY):
 //
@@ -24,6 +24,9 @@
 //   4. THE LIVE PANEL, BEFORE AND AFTER: pid, version and job count from the reader's own panel. A sandbox that
 //      clobbered the live store would show it here, and the run refuses to publish numbers without both readings.
 //
+// `--dry-run` takes the same three refusals and the same ready gate and stops there, so an operator can ask
+// "is the board read yet" without spending an arm.
+//
 // The arm is REFUSED, never faked: a sandbox that is not answering, a board still reading, or an invocation that
 // exits non-zero leaves the run with no number to publish and says which of the three it was.
 import { spawn } from "node:child_process";
@@ -35,6 +38,9 @@ import { sandboxDir, readRecord, liveBase, getJson, pidAlive, boardRead } from "
 const argv = process.argv.slice(2);
 const opt = (name, dflt = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
 const RUNS = Math.max(1, Number(opt("--runs", 3)));
+// A readiness check: the same refusals and the same gate, then nothing measured. It exists so `--dry-run` can prove
+// the sandbox is ready without spending an arm, and so a test can pin the gate without a browser.
+const DRY = argv.includes("--dry-run");
 const ROUNDS = Math.max(1, Number(opt("--rounds", 5)));
 const DIR = path.resolve(opt("--dir", "") || sandboxDir());
 const OUT = path.resolve(opt("--json", "") || path.join(DIR, "runs", "warm-summary.json"));
@@ -170,6 +176,10 @@ if (!record || !pidAlive(record.pid)) {
     console.log(`warm sandbox ${base}  pid ${record.pid}  version ${record.version || "?"}  threads ${record.threads}  board ${board.read}/${board.rows} read`);
     console.log(`runs: ${RUNS} x ${ROUNDS} click rounds, three arms per invocation (warm, warm, folder-collapsed)`);
 
+    if (DRY) {
+      console.log("dry run: the sandbox is ready and nothing was measured (drop --dry-run to take the arms)");
+      process.exitCode = 0;
+    } else {
     const invocations = [];
     for (let n = 1; n <= RUNS; n += 1) {
       const res = await runVerify(n, base);
@@ -286,6 +296,7 @@ if (!record || !pidAlive(record.pid)) {
     } else {
       console.log(`OK  ${invocations.length} invocation(s), ${arms.length} arms, every verify check passed`);
       process.exitCode = 0;
+    }
     }
   }
 }
