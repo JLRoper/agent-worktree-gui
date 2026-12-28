@@ -64,6 +64,7 @@ import { ALLOW_FILE, evaluate, loadAllowlist, refusalLines, scanWorktree } from 
 import { carriedAtBase, scan as scanStalePins } from "./stale-source-pins.mjs";
 import { originHalf, pinHalf } from "./verify-css-split.mjs";
 import { findingIdentity, repairHint } from "./verify-version-tags.mjs";
+import { REPORT_DIR, checkReportVersions, landingField } from "./report-landing-version.mjs";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -534,27 +535,74 @@ export function landingGates({ root = ROOT, base = null } = {}) {
   const versionTags = versionTagsGate({ root, base });
   const sessionCost = sessionCostGate({ root });
   const stalePins = staleSourcePinsGate({ root, base });
-  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok && stalePins.ok;
+  const reportVersions = reportVersionsGate({ root, base });
+  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok && stalePins.ok && reportVersions.ok;
   // EACH GATE'S NOTES PRINT UNDER ITS OWN SUMMARY (row 1506). The summaries used to be listed first and every note
   // appended after them, so the anchor gate's carried repair instructions landed under the NEXT gate's summary - and
   // with a fourth gate refusing, five tag commands read as that refusal's output. The order a reader sees is now the
   // order the checks run in, and a refusal block is only ever the refusing gate's.
   const lines = [];
-  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins]) {
+  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions]) {
     lines.push(gate.summary);
     if (gate.notes) lines.push(...gate.notes);
     if (gate.ok) continue;
     lines.push(...gate.lines);
     lines.push("");
   }
-  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, lines };
+  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, lines };
+}
+
+// THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573). Three pages landed naming a release they did not ship in: one
+// said in prose that its landing carries 3.46.0 and landed as 3.47.0, and two carried the number in their file names
+// from the same cause. A page cannot know its own landing version - the number is spent on the base at merge time and
+// another lane can take it first - so a page declares the release it ships in with one field, and tools/land-pr.mjs
+// rewrites that field inside the landing. This is the reading that a landing meets BEFORE any test file is selected:
+// a disagreement (or a page added with a number and no declaration) refuses the landing, and the lines name the file,
+// what it claims and the release that carries it.
+//
+// The comparison is inside the tree - a page that a release already carries is judged against that release, and a
+// page no release carries yet against the number this tree declares - so the check is as useful on a branch as it is
+// on main, which is what makes it a gate rather than a post-mortem. The change's own pages (a page this branch adds,
+// with a version bump in the same branch) must declare: that rule needs the base, and a base that cannot be read is
+// said in the summary rather than passed over.
+export function reportVersionsGate({ root = ROOT, base = null } = {}) {
+  if (!existsSync(path.join(root, "tools", "report-landing-version.mjs"))) {
+    const skipped = "this tree carries no tools/report-landing-version.mjs";
+    return { ok: true, skipped, summary: `report-versions: SKIPPED - ${skipped}, so it has no page claiming a landing version`, lines: [] };
+  }
+  const read = checkReportVersions({ root, base, limit: 20 });
+  if (read.code === 2) {
+    return {
+      ok: false,
+      summary: `report-versions: REFUSED - ${read.error}`,
+      lines: [`  nothing was compared: a report's landing version cannot be judged without the tree it lives in`],
+    };
+  }
+  const mismatched = read.findings.filter((f) => f.kind === "mismatch" || f.kind === "unreadable" || f.kind === "ambiguous").length;
+  const undeclared = read.findings.filter((f) => f.kind === "undeclared").length;
+  const summary = read.claimed
+    ? `report-versions: ${read.claimed} landing-time report${read.claimed === 1 ? "" : "s"} under ${REPORT_DIR}, ` +
+      `${read.claimed - mismatched} naming the release that carries ${read.claimed === 1 ? "it" : "them"}` +
+      `${read.inFlight ? ` (${read.inFlight} still in flight)` : ""}` +
+      `${undeclared ? `, ${undeclared} page${undeclared === 1 ? "" : "s"} added with a number and no declaration` : ""}` +
+      `${read.base ? "" : " - no base ref, so this change's own pages were not judged"}`
+    : `report-versions: ${read.pages} page${read.pages === 1 ? "" : "s"} under ${REPORT_DIR}, none claims a landing version, so nothing was compared`;
+  if (read.ok) return { ok: true, summary, lines: [], claimed: read.claimed, pages: read.pages };
+  const lines = [];
+  for (const f of read.printed) lines.push(`  ${f.kind.padEnd(10)} ${f.message}`);
+  if (read.more) lines.push(`  ... and ${read.more} more (node tools/report-landing-version.mjs --limit 0)`);
+  lines.push(
+    `  fix: declare the release that will carry the page, ${landingField(read.version)}, then run this again`,
+    "       (node tools/report-landing-version.mjs --write <version> writes it into every page this change touches)",
+  );
+  return { ok: false, summary, lines, claimed: read.claimed, findings: read.findings };
 }
 
 // ---------- the command line ----------
 
 function main(argv) {
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all five checks, six readings, on this working tree)");
+    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all six checks, seven readings, on this working tree)");
     return 0;
   }
   let base = null;
@@ -565,7 +613,7 @@ function main(argv) {
   }
   if (rest.length) {
     console.error(`landing-gates: unknown argument "${rest[0]}"`);
-    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all five checks, six readings, on this working tree)");
+    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all six checks, seven readings, on this working tree)");
     return 2;
   }
   let root = process.cwd();
@@ -578,7 +626,7 @@ function main(argv) {
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
     console.log("");
-    console.log("landing gates: PASS - all five checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, and every test pin's literal found in a file its binding reads; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global or empties a file a pin greps must record it");
+    console.log("landing gates: PASS - all six checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, every landing-time report naming the release that carries it, and every test pin's literal found in a file its binding reads; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global or empties a file a pin greps must record it");
     return 0;
   }
   console.log("");

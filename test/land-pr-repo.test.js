@@ -69,7 +69,7 @@ test("primaryCheckout names the primary checkout, not the linked tree asking", {
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["land.mjs", "land-pr.mjs", "land-pr-command.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs"]) {
+  for (const f of ["land.mjs", "land-pr.mjs", "land-pr-command.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs", "report-landing-version.mjs"]) {
     writeFileSync(
       path.join(dest, "tools", f),
       readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),
