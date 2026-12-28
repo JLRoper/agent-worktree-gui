@@ -805,7 +805,14 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   // and rewriting them fails the commit over paths the ignore file refuses.
   const recordedPages = Array.isArray(record && record.pages) ? record.pages : [];
   const mergedPages = (gitOk(root, ["diff", "--name-only", `${merged}^1`, merged, "--", "docs/reports"]) || "").split("\n").filter(Boolean);
-  const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter((rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)));
+  // AND ONLY THE PAGES THIS LANDING ADDED carry its number. The rule the gate reads is "the page declares the FIRST
+  // release whose commit carries it" (tools/report-landing-version.mjs, the position of the page's ADD commit), so a
+  // landing that merely TOUCHES an older page must not rewrite its claim: the page would then name a release that is
+  // not the one that shipped it, which is the finding the gate exists to raise. A page the base already carries keeps
+  // the number it landed as.
+  const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter(
+    (rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null,
+  );
   const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, date, previous: tipVersion });
   if (!wrote.ok) {
     const file = String(wrote.error).split(":")[0];
