@@ -52,9 +52,35 @@
 // STATE_STORES below; a store this tool does not know is REPORTED, not rewritten. Every file it rewrites is backed up
 // first through `lib/state-backup.js` (`backups/<file>.<YYYYMMDD-HHMM>`).
 //
-// Nothing here pushes, merges or fetches: it removes local trees and local branches only.
-import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+// A FINISHED RUN LEAVES A GHOST DIRECTORY UNDER `.worktrees`, AND THIS TOOL USED TO LOOK STRAIGHT PAST IT. Every read
+// above starts from `git worktree list`, so a directory git no longer registers is not a row at all: the panel
+// unregisters a tree when its run settles, Windows refuses `git worktree remove --force` ("not a working tree") and
+// `rm -rf` ("Device or resource busy") while a handle still holds it, and the empty directory stays for ever. Measured
+// on 2026-12-28: `.worktrees/20261228_0903_ASSISTANT-3_hungToolStall` and `.worktrees/20261228_1008_ASSISTANT-3_watchdogResultWake`
+// were both empty, both unknown to git, both unremovable at the moment they were measured. So this file also owns the
+// HUSK class: a directory under the repository's own `.worktrees` that is (a) not a path git lists, (b) EMPTY, and
+// (c) quiet for HUSK_MAX_AGE_MS. A husk has no branch, no commit and no file, so there is nothing to export and
+// nothing to prove: the removal is the whole act.
+//
+// THE LINE THIS RULE MUST NOT CROSS is the one that separates a husk from somebody's work, and it is drawn by three
+// facts, each read at the moment of use, never inferred from a name:
+//   - NOT REGISTERED. `git worktree list --porcelain` is asked immediately before the sweep, and a path it lists is
+//     left without regard to age or emptiness. If that read fails, NOTHING is collected: a sweep without the
+//     registered list cannot tell a husk from a live tree.
+//   - EMPTY, re-read at remove time. The scan's count is not trusted: a file written between the scan and the rmdir
+//     makes the directory somebody's work, and the row is refused by name. The removal itself is a bare `rmdir`, which
+//     cannot take a non-empty directory even under a race.
+//   - A REAL DIRECTORY, never a link or junction, and never a dot name (`.board-header-shots` is a person's scratch
+//     folder and proves the shape exists in this very directory). A directory named by one of these is reported as
+//     left, with its reason.
+// A refusal is never silent: the OS's own error code is printed, and so is every process that can be shown to name the
+// directory - by its command line, or on POSIX by its working directory. On Windows this account cannot enumerate an
+// arbitrary open handle, so when no process names the directory the line says exactly that, rather than claiming the
+// directory is free.
+//
+// Nothing here pushes, merges or fetches: it removes local trees, local husks and local branches only.
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -514,6 +540,367 @@ export async function guardedPrune({ repo, run, protectedPaths = [] } = {}) {
   return { ok: true, pruned: true, error: null, cleared: missing.length, remaining: count };
 }
 
+// ---- the husk class: an EMPTY directory under .worktrees that git does not know ------------------------------------
+
+/** The directory the panel cuts its trees into, relative to the repository. */
+export const HUSK_DIR_NAME = ".worktrees";
+
+/**
+ * The husk threshold: a directory must have been quiet this long before it can be collected. Three windows have to
+ * clear: a CUT (`git worktree add` creates the directory, then populates and registers it inside one call - a window
+ * measured in milliseconds, and the directory is empty only inside it), a HOLDER RELEASING a killed run's directory
+ * (the handle goes when the process holding it exits - seconds, and the retry below covers 1.5 s of it), and a WRITE
+ * into the directory, which moves its mtime. One hour is about 3600 times the cut window and thousands of times the
+ * release window, and still collects a husk inside the same working day. Waiting longer costs only disk: a husk is
+ * empty, unregistered, and holds nothing anyone can name, so there is no work to lose by being late.
+ */
+export const HUSK_MAX_AGE_MS = 60 * 60_000;
+
+/** Removal retries: Windows holds a directory for a moment after the process that held it lets go. */
+export const HUSK_RETRY_DELAYS_MS = [0, 300, 1200];
+
+/** The registered paths, in the shape a comparison uses. Never inferred from a directory name. */
+export function registeredPaths(listText) {
+  const set = new Set();
+  for (const tree of parseWorktreeList(listText)) set.add(pathKey(tree.path));
+  return set;
+}
+
+/** One entry under .worktrees, with the facts the husk rule reads. Nothing is decided here. */
+export function huskFacts(dir) {
+  const row = { dir: norm(dir), name: path.basename(dir), entries: null, mtimeMs: null, link: false, notDirectory: false, readError: null };
+  let st = null;
+  try {
+    st = lstatSync(dir); // never statSync: a junction must not lend another tree's age or entries to this one
+  } catch (error) {
+    row.readError = String((error && error.message) || error);
+    return row;
+  }
+  row.mtimeMs = st.mtimeMs;
+  row.link = st.isSymbolicLink();
+  if (!st.isDirectory() || row.link) {
+    row.notDirectory = !st.isDirectory();
+    return row;
+  }
+  try {
+    row.entries = readdirSync(dir).length;
+  } catch (error) {
+    row.readError = String((error && error.message) || error);
+  }
+  return row;
+}
+
+/** Every entry under the worktrees directory that could be a tree or a husk. Plain files are counted by nothing. */
+export function scanHusks({ worktreesDir, registered = new Set() } = {}) {
+  const out = [];
+  let entries = [];
+  try {
+    entries = readdirSync(worktreesDir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue; // a file here is never a tree, and never a husk
+    const dir = path.join(worktreesDir, entry.name);
+    const row = huskFacts(dir);
+    row.registered = registered.has(pathKey(dir));
+    out.push(row);
+  }
+  return out;
+}
+
+/**
+ * The pure selection. An entry is due only when it is a real directory, not a dot name, NOT registered with git, EMPTY,
+ * and quiet for the bound. Everything else is returned in `left` with the reason it was left, so a dry run can name
+ * what it refuses instead of silently walking past it.
+ */
+export function selectHusks(rows, { now = Date.now(), maxAgeMs = HUSK_MAX_AGE_MS, ownPaths = [] } = {}) {
+  const due = [];
+  const left = [];
+  const bound = Math.round(maxAgeMs / 60000);
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row) continue;
+    if (row.readError) {
+      left.push({ row, reason: `unreadable (${row.readError})` });
+      continue;
+    }
+    if (row.notDirectory) {
+      left.push({ row, reason: "not a directory" });
+      continue;
+    }
+    if (row.link) {
+      left.push({ row, reason: "a link or junction, not a directory" });
+      continue;
+    }
+    if (row.name.startsWith(".")) {
+      left.push({ row, reason: "a dot name (a person's folder, not a run's tree)" });
+      continue;
+    }
+    if (row.registered) {
+      left.push({ row, reason: "registered with git" });
+      continue;
+    }
+    if (row.entries === null) {
+      left.push({ row, reason: "entries unreadable" });
+      continue;
+    }
+    if (row.entries > 0) {
+      left.push({ row, reason: `holds ${row.entries} ${row.entries === 1 ? "entry" : "entries"}` });
+      continue;
+    }
+    if (!Number.isFinite(row.mtimeMs)) {
+      left.push({ row, reason: "no readable mtime" });
+      continue;
+    }
+    if (ownPaths.some((own) => isInsidePath(row.dir, own) || isInsidePath(own, row.dir))) {
+      left.push({ row, reason: "the tree this run is standing in" });
+      continue;
+    }
+    if (now - row.mtimeMs < maxAgeMs) {
+      left.push({ row, reason: `younger than ${bound} min (quiet for ${Math.round((now - row.mtimeMs) / 60000)} min)` });
+      continue;
+    }
+    due.push({ ...row, quietMin: Math.round((now - row.mtimeMs) / 60000) });
+  }
+  return { due, left };
+}
+
+const PATH_EDGE = new Set(["", "/", "\\", '"', "'", " ", "\t", "\r", "\n", "=", ":", ",", ";", "(", ")", "<", ">", "|", "&"]);
+
+/** Does this text name the directory itself, and not a longer name that merely starts with it? */
+export function namesPathIn(text, dir) {
+  const hay = norm(text).toLowerCase();
+  const needle = pathKey(dir);
+  if (!hay || !needle) return false;
+  let from = 0;
+  while (from <= hay.length) {
+    const at = hay.indexOf(needle, from);
+    if (at < 0) return false;
+    const before = at === 0 ? "" : hay[at - 1];
+    const after = hay.slice(at + needle.length, at + needle.length + 1);
+    if (PATH_EDGE.has(before) && (after === "" || PATH_EDGE.has(after))) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+/**
+ * The processes that can be shown to name a directory: their command line carries it, or their working directory is it
+ * (or inside it). Pure, so the refusal line is testable without a real holder. On Windows the working directory is not
+ * readable for another process, so only the command line can answer there.
+ */
+export function holdersOf(dir, rows = []) {
+  const out = [];
+  const seen = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row) continue;
+    const pid = Number(row.pid);
+    if (!Number.isInteger(pid) || pid <= 0 || seen.has(pid)) continue;
+    const why = [];
+    if (namesPathIn(row.commandLine, dir)) why.push("its command line names it");
+    if (row.cwd && (pathKey(row.cwd) === pathKey(dir) || isInsidePath(dir, row.cwd))) why.push("its working directory is the tree");
+    if (!why.length) continue;
+    seen.add(pid);
+    out.push({ pid, name: String(row.name || "").trim(), why: why.join(", ") });
+  }
+  return out;
+}
+
+/** Every process this account can name, with its command line and (on POSIX) its working directory. One query. */
+export function probeHolders() {
+  if (process.platform !== "win32") {
+    const rows = [];
+    let names = [];
+    try {
+      names = readdirSync("/proc");
+    } catch {
+      return rows;
+    }
+    for (const name of names) {
+      if (!/^\d+$/.test(name)) continue;
+      const pid = Number(name);
+      try {
+        const commandLine = readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ").trim();
+        let cwd = "";
+        try {
+          cwd = realpathSync(`/proc/${pid}/cwd`);
+        } catch {
+          /* an unreadable cwd is one fewer fact, never a reason to widen the match */
+        }
+        rows.push({ pid, commandLine, cwd });
+      } catch {
+        /* the process vanished: it holds nothing now */
+      }
+    }
+    return rows;
+  }
+  const script = [
+    "Get-CimInstance Win32_Process | ForEach-Object {",
+    "  [pscustomobject]@{ pid = [int]$_.ProcessId; name = $_.Name; commandLine = $_.CommandLine }",
+    "} | ConvertTo-Json -Compress -Depth 3",
+  ].join(" ");
+  let text = "";
+  try {
+    text = execFileSync("powershell", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 20_000,
+    });
+  } catch {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(String(text || "[]").trim() || "[]");
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    return rows.filter((r) => r && r.pid);
+  } catch {
+    return [];
+  }
+}
+
+/** One OS error as a reader reads it: the code once, then the message the runtime gave (which usually repeats it). */
+function errorLine(error) {
+  const code = String((error && error.code) || "error");
+  const message = String((error && error.message) || error || "");
+  return message.startsWith(code) ? message : `${code}: ${message}`;
+}
+
+/**
+ * The act for the husk class: an rmdir per due row, retried for a moment for a handle that is letting go. Emptiness is
+ * re-read HERE, never trusted from the scan. A refusal carries the OS error and every process that names the
+ * directory; nothing is forced, nothing is widened, and a refusal is never silent.
+ */
+export async function collectHusks(due, { dryRun = false, remove = null, holders = () => [], sleep = sleepMs, delays = HUSK_RETRY_DELAYS_MS } = {}) {
+  const removed = [];
+  const held = [];
+  const refused = [];
+  if (dryRun) return { removed, held, refused };
+  for (const row of Array.isArray(due) ? due : []) {
+    let entries = null;
+    try {
+      entries = readdirSync(row.dir).length;
+    } catch (error) {
+      refused.push({ row, why: `entries unreadable at remove time (${String((error && error.message) || error)})`, holders: [] });
+      continue;
+    }
+    if (entries > 0) {
+      refused.push({ row, why: `not empty at remove time (${entries} ${entries === 1 ? "entry" : "entries"} appeared since the scan)`, holders: [] });
+      continue;
+    }
+    let last = null;
+    for (const delay of delays) {
+      if (delay) await sleep(delay);
+      try {
+        if (remove) await remove(row.dir);
+        else rmdirSync(row.dir);
+        last = null;
+        break;
+      } catch (error) {
+        last = error;
+        if (!HELD_RE.test(`${(error && error.code) || ""} ${(error && error.message) || ""}`)) break;
+      }
+    }
+    if (!last) {
+      removed.push(row);
+      continue;
+    }
+    held.push({ row, why: errorLine(last), holders: holders(row.dir) });
+  }
+  return { removed, held, refused };
+}
+
+/**
+ * The whole husk sweep: the registered list read at use time, the scan, the selection, the collection, and one line per
+ * row that was collected, refused, held or left. A dry run writes nothing and removes nothing, and it cannot report a
+ * held directory: nothing short of the rmdir ask tells Windows a handle is on it.
+ */
+export async function sweepHusks({
+  repo,
+  worktreesDir = null,
+  now = Date.now(),
+  apply = false,
+  maxAgeMs = HUSK_MAX_AGE_MS,
+  ownPaths = [],
+  run,
+  log = () => {},
+  probe = probeHolders,
+  remove = null,
+  sleep = sleepMs,
+} = {}) {
+  const dir = path.resolve(String(worktreesDir || path.join(repo, HUSK_DIR_NAME)));
+  const out = {
+    ok: true,
+    error: null,
+    dir: norm(dir),
+    maxAgeMs,
+    dryRun: !apply,
+    registered: 0,
+    seen: 0,
+    due: [],
+    left: [],
+    removed: [],
+    held: [],
+    refused: [],
+    missing: false,
+  };
+  if (!isInsidePath(repo, dir) || pathKey(dir) === pathKey(repo)) {
+    out.ok = false;
+    out.error = `${out.dir} is not a directory inside ${repo}: this sweep collects only this repository's own ${HUSK_DIR_NAME}`;
+    return out;
+  }
+  if (!existsSync(dir)) {
+    out.missing = true;
+    return out;
+  }
+  const listed = await run(repo, ["worktree", "list", "--porcelain"]);
+  if (!listed.ok) {
+    out.ok = false;
+    out.error = `git worktree list failed (${listed.err || "no answer"}): nothing can be collected without the registered list`;
+    return out;
+  }
+  const registered = registeredPaths(listed.raw);
+  out.registered = registered.size;
+  const rows = scanHusks({ worktreesDir: dir, registered });
+  out.seen = rows.length;
+  const picked = selectHusks(rows, { now, maxAgeMs, ownPaths });
+  out.due = picked.due;
+  out.left = picked.left;
+  // A registered tree is never printed by name: it is somebody's live work, and the only fact this sweep has about it
+  // is that it is not a candidate. It is counted in the summary instead.
+  const namedLeft = out.left.filter((entry) => entry.reason !== "registered with git");
+  if (!apply) {
+    for (const row of out.due) log(`would remove husk ${row.dir} (quiet for ${row.quietMin} min)`);
+    for (const entry of namedLeft) log(`left husk ${entry.row.name}: ${entry.reason}`);
+    return out;
+  }
+  let processRows = null;
+  const collected = await collectHusks(out.due, {
+    remove,
+    // The process list is one query for the whole sweep, taken only when a removal was refused: a run with nothing held
+    // never pays for it, and every held row reads the same snapshot of the machine.
+    holders: (dir) => {
+      if (!processRows) processRows = probe();
+      return holdersOf(dir, processRows);
+    },
+    sleep,
+  });
+  out.removed = collected.removed;
+  out.held = collected.held;
+  out.refused = collected.refused;
+  for (const row of out.removed) log(`removed husk ${row.dir} (quiet for ${row.quietMin} min)`);
+  for (const entry of out.refused) log(`refused husk ${entry.row.dir}: ${entry.why}`);
+  for (const entry of out.held) {
+    const named = entry.holders.slice(0, 6);
+    const more = entry.holders.length > named.length ? ` and ${entry.holders.length - named.length} more` : "";
+    const who = named.length
+      ? `${named.map((h) => `pid ${h.pid} ${h.name || "(unnamed)"} (${h.why})`).join(", ")}${more}`
+      : "no process command line or working directory names it, and the OS still refused the removal";
+    log(`held husk ${entry.row.dir}: ${entry.why} - held by: ${who}`);
+  }
+  for (const entry of namedLeft) log(`left husk ${entry.row.name}: ${entry.reason}`);
+  return out;
+}
+
 // ---- the state records that point at a removed tree -----------------------------------------------------------------
 
 const readJson = (file) => {
@@ -927,7 +1314,19 @@ export async function primaryOf({ repo, run } = {}) {
 }
 
 export function parseArgs(argv = []) {
-  const opts = { apply: false, json: false, prs: true, olderThanDays: DEFAULT_OLDER_THAN_DAYS, repo: null, stateDir: null, exportRoot: null, help: false };
+  const opts = {
+    apply: false,
+    json: false,
+    prs: true,
+    olderThanDays: DEFAULT_OLDER_THAN_DAYS,
+    repo: null,
+    stateDir: null,
+    exportRoot: null,
+    worktreesDir: null,
+    husksOnly: false,
+    huskOlderThanMin: HUSK_MAX_AGE_MS / 60000,
+    help: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--apply") opts.apply = true;
@@ -935,15 +1334,19 @@ export function parseArgs(argv = []) {
     else if (arg === "--json") opts.json = true;
     else if (arg === "--no-prs") opts.prs = false;
     else if (arg === "--help" || arg === "-h") opts.help = true;
+    else if (arg === "--husks-only") opts.husksOnly = true;
     else if (arg === "--older-than-days") opts.olderThanDays = Number(argv[(i += 1)]);
+    else if (arg === "--husk-older-than-min") opts.huskOlderThanMin = Number(argv[(i += 1)]);
     else if (arg === "--repo") opts.repo = argv[(i += 1)];
     else if (arg === "--state-dir") opts.stateDir = argv[(i += 1)];
     else if (arg === "--export-root") opts.exportRoot = argv[(i += 1)];
+    else if (arg === "--worktrees-dir") opts.worktreesDir = argv[(i += 1)];
     else if (arg === "--now") opts.now = new Date(argv[(i += 1)]);
     else if (arg === "--resume-from") opts.resumeFrom = argv[(i += 1)];
     else throw new Error(`unknown option: ${arg}`);
   }
   if (!Number.isFinite(opts.olderThanDays) || opts.olderThanDays < 0) throw new Error("--older-than-days needs a number of days");
+  if (!Number.isFinite(opts.huskOlderThanMin) || opts.huskOlderThanMin < 0) throw new Error("--husk-older-than-min needs a number of minutes");
   return opts;
 }
 
@@ -970,6 +1373,9 @@ export async function reap({
   mergedFixture = null,
   resumeFrom = null,
   cwd = process.cwd(),
+  worktreesDir = null,
+  husksOnly = false,
+  huskMaxAgeMs = HUSK_MAX_AGE_MS,
   run,
   log = () => {},
 } = {}) {
@@ -977,6 +1383,38 @@ export async function reap({
   if (!primary) return { ok: false, error: `not a git repository: ${repo}` };
   const context = resolveContext({ repo: primary, stateDir, exportRoot, now, cwd });
   const journalFile = path.join(context.exportRoot, "reap-journal.json");
+
+  // THE HUSK CLASS ALONE. `--husks-only` reads no PR, exports nothing, removes no tree, deletes no branch and writes no
+  // state: it is the sweep, and only the sweep, so a claim about it can be checked without any of the bulk machinery
+  // running around it.
+  if (husksOnly) {
+    const husks = await sweepHusks({ repo: primary, worktreesDir, now: now.getTime(), apply, maxAgeMs: huskMaxAgeMs, ownPaths: [cwd], run, log });
+    return {
+      ok: husks.ok,
+      error: husks.error,
+      dryRun: !apply,
+      husksOnly: true,
+      repo: primary,
+      stateDir: context.stateDir,
+      exportRoot: context.exportRoot,
+      olderThanDays,
+      resumed: 0,
+      now: now.toISOString(),
+      mainRef: null,
+      prs: { ok: false, total: 0, error: "skipped (--husks-only)" },
+      rows: [],
+      counts: countsOf([]),
+      exported: [],
+      removed: [],
+      failures: [],
+      kept: [],
+      scrub: null,
+      prune: null,
+      branchesBefore: null,
+      branchesAfter: null,
+      husks,
+    };
+  }
 
   const jobsDoc = readJson(path.join(context.stateDir, "jobs.json"));
   const jobs = (jobsDoc && Array.isArray(jobsDoc.jobs) && jobsDoc.jobs) || [];
@@ -1028,11 +1466,26 @@ export async function reap({
     prune: null,
     branchesBefore,
     branchesAfter: null,
+    husks: null,
   };
 
   for (const row of measured.rows) {
     if (row.verdict === VERDICT.KEEP) result.kept.push({ path: row.path, branch: row.branch, sha: row.sha, why: row.why });
   }
+
+  // THE HUSK SWEEP RUNS IN BOTH MODES, and before the bulk pass: it reads the directory the trees stand in, so it is
+  // measured before this run starts removing things from it. A husk is not a tree, has no branch, and is never a
+  // candidate for export: the removal is the whole act.
+  result.husks = await sweepHusks({
+    repo: primary,
+    worktreesDir,
+    now: now.getTime(),
+    apply,
+    maxAgeMs: huskMaxAgeMs,
+    ownPaths: [cwd],
+    run,
+    log,
+  });
 
   if (!apply) {
     result.branchesAfter = result.branchesBefore;
@@ -1111,6 +1564,10 @@ function usage() {
 
   --apply                  do it: export, remove, delete branches, prune, scrub state. Default is the dry run.
   --older-than-days <n>    the cutoff (default ${DEFAULT_OLDER_THAN_DAYS})
+  --husks-only             the husk sweep alone: no PR read, no export, no tree, no branch, no state write
+  --husk-older-than-min <n>  how quiet an empty unregistered directory must be to be collected
+                           (default ${HUSK_MAX_AGE_MS / 60000})
+  --worktrees-dir <dir>    the directory the husk sweep reads (default <repo>/${HUSK_DIR_NAME})
   --repo <dir>             the repository (default: this checkout)
   --export-root <dir>      where the patch folders go (default C:/ProjectDevelopment/worktree-exports/<today>)
   --state-dir <dir>        the panel state directory (default: resolved from config, else ~/.wag/state)
@@ -1118,6 +1575,28 @@ function usage() {
   --resume-from <file>     a {removed:[...]} list from an earlier, killed run whose records still need clearing
   --json                   print the run as JSON
 `);
+}
+
+/**
+ * One line for the husk stage: what it saw, what it collected, and what it left, grouped by reason. A registered tree
+ * is only ever one of these numbers: it is somebody's live work, and this sweep has no other fact about it.
+ */
+export function huskSummary(result) {
+  const h = result && result.husks;
+  if (!h) return null;
+  if (h.missing) return `husks: no ${HUSK_DIR_NAME} directory at ${h.dir}`;
+  if (!h.ok) return `husks: ${h.error}`;
+  const reasons = new Map();
+  for (const entry of h.left) {
+    const base = String(entry.reason).replace(/\s*\(.*\)$/, "");
+    reasons.set(base, (reasons.get(base) || 0) + 1);
+  }
+  const bits = [`seen ${h.seen} director(ies) under ${h.dir}`];
+  bits.push(result.dryRun ? `${h.due.length} would be removed` : `${h.due.length} due, ${h.removed.length} removed`);
+  if (h.left.length) bits.push(`left ${h.left.length} (${[...reasons].map(([why, n]) => `${n} ${why}`).join(", ")})`);
+  if (h.held.length) bits.push(`held ${h.held.length}`);
+  if (h.refused.length) bits.push(`refused ${h.refused.length}`);
+  return `husks: ${bits.join("; ")}`;
 }
 
 async function main() {
@@ -1133,6 +1612,9 @@ async function main() {
     return;
   }
   const run = makeRunner();
+  // The per-row lines are buffered: node writes them during the run, and the header and the counts are written after
+  // it, so printing them straight through puts the rows above the title. `--json` must not carry a log line at all.
+  const logLines = [];
   const result = await reap({
     repo: opts.repo || path.join(HERE, ".."),
     stateDir: opts.stateDir,
@@ -1142,8 +1624,11 @@ async function main() {
     apply: opts.apply,
     readPrs: opts.prs,
     resumeFrom: opts.resumeFrom || null,
+    worktreesDir: opts.worktreesDir,
+    husksOnly: opts.husksOnly,
+    huskMaxAgeMs: opts.huskOlderThanMin * 60000,
     run,
-    log: (line) => process.stdout.write(`${line}\n`),
+    log: (line) => logLines.push(line),
   });
   if (!result.ok && result.error) {
     process.stderr.write(`worktree-reap: ${result.error}\n`);
@@ -1153,16 +1638,23 @@ async function main() {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else {
     const head = result.dryRun ? "DRY RUN (nothing written, nothing removed)" : "APPLIED";
-    process.stdout.write(`${head} ${result.repo} cutoff ${result.olderThanDays} d, base ${result.mainRef}, export root ${result.exportRoot}\n`);
+    if (result.husksOnly) {
+      process.stdout.write(`${head} ${result.repo} husks under ${result.husks.dir}, older than ${Math.round(result.husks.maxAgeMs / 60000)} min\n`);
+    } else {
+      process.stdout.write(`${head} ${result.repo} cutoff ${result.olderThanDays} d, base ${result.mainRef}, export root ${result.exportRoot}\n`);
+    }
     for (const row of result.rows) process.stdout.write(`${formatRow(row)}\n`);
     const c = result.counts;
-    process.stdout.write(`\ncounts: seen ${c.seen}, PROVABLE ${c.provable} (${c.provable_dirty} with a dirty copy, exported first), EXPORT_THEN_REMOVE ${c.export_then_remove}, KEEP ${c.keep} (younger ${c.keep_younger}, protected ${c.keep_protected}, live ${c.keep_live}, primary/own ${c.keep_primary_or_own}, other ${c.keep_other})\n`);
-    if (!result.dryRun) {
+    if (!result.husksOnly) process.stdout.write(`\ncounts: seen ${c.seen}, PROVABLE ${c.provable} (${c.provable_dirty} with a dirty copy, exported first), EXPORT_THEN_REMOVE ${c.export_then_remove}, KEEP ${c.keep} (younger ${c.keep_younger}, protected ${c.keep_protected}, live ${c.keep_live}, primary/own ${c.keep_primary_or_own}, other ${c.keep_other})\n`);
+    if (!result.dryRun && !result.husksOnly) {
       process.stdout.write(`removed ${result.removed.length} tree(s), exported ${result.exported.length}, failed ${result.failures.length}, branches ${result.branchesBefore} -> ${result.branchesAfter}\n`);
       for (const failure of result.failures) process.stdout.write(`FAILED ${failure.branch} ${String(failure.sha).slice(0, 12)} (${failure.stage}): ${failure.error}\n`);
       if (result.prune && result.prune.pruned) process.stdout.write(`pruned ${result.prune.cleared} stale record(s), ${result.prune.remaining} tree(s) remain registered\n`);
       if (result.scrub) process.stdout.write(`state: ${result.scrub.records} record(s) removed across ${result.scrub.stores.filter((s) => s.records).length} store(s) in ${result.scrub.stateDir}\n`);
     }
+    for (const line of logLines) process.stdout.write(`${line}\n`);
+    const husks = huskSummary(result);
+    if (husks) process.stdout.write(`${husks}\n`);
   }
   if (!result.ok) process.exitCode = 1;
 }

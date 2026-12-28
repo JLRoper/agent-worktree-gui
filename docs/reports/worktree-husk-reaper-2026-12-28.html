@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.51.0">
+<title>Row 1575 - the husk reaper - 2026-12-28</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-due{ color:var(--accent); border-color:#4b3a75; }
+  .v-left{ color:var(--warn); border-color:#6a5520; }
+  .v-held{ color:var(--bad); border-color:#6b2b27; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1575 - the husk reaper: empty, unregistered directories under <code>.worktrees</code></h1>
+<p class="sub">agent-worktree-gui, branch <code>20261228_1037_ASSISTANT-3_worktreeHuskReaper</code>, cut from <code>de1567a2</code> and measured while <code>package.json</code> read <code>3.49.1</code>; the landing carries <code>3.51.0</code> (a minor). Measured on 2026-12-28 between 10:37 and 11:05 EST. The change is in <code>tools/worktree-reap.mjs</code> and <code>test/worktree-reap.test.js</code>. No file under <code>lib/</code>, <code>public/</code>, <code>server.js</code>, the docs shape gate, the report-version gate or the watchdog script was written.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>rule, asked in a fixed order, decided by facts read at use time</span></div>
+  <div class="card"><b class="ok">4</b><span>proofs, each a real run on real disk, all four reproduced below</span></div>
+  <div class="card"><b>8</b><span>shapes the sweep refuses by name, and one it refuses without naming</span></div>
+  <div class="card"><b>16</b><span>tests in <code>test/worktree-reap.test.js</code>, 16 pass, 0 fail (7 of them new)</span></div>
+  <div class="card"><b>41</b><span>directories under the real <code>.worktrees</code>: 3 unregistered, 0 collected today</span></div>
+</div>
+
+<h2>The defect, measured before anything was written</h2>
+<p>A finished run leaves a directory that git no longer knows and Windows will not let go. Two existing sweeps walk past it, for two different reasons, and neither is a bug in either sweep - the class simply was not in anybody's rule:</p>
+<ul>
+  <li><b>The bulk worktree reaper</b> starts every read from <code>git worktree list</code>: <code>parseWorktreeList</code> (<code>tools/worktree-reap.mjs:152</code>) has no row for a path git does not list, so <code>measureAll</code> (<code>tools/worktree-reap.mjs:280</code>) cannot see the directory at all. Its removal path is <code>git worktree remove --force</code> (<code>tools/worktree-reap.mjs:491</code>), which answers "not a working tree" for exactly these directories, and then <code>rm -rf</code> answers EBUSY while a handle is on it.</li>
+  <li><b>The temp-tree reaper</b> owns plain families under the OS temp directory by EXACT prefix (<code>tools/reap-test-panels.mjs:66</code>) and selects them by age alone (<code>tools/reap-test-panels.mjs:293</code>). It never reads <code>.worktrees</code>, and <code>.worktrees</code> is not one of its families.</li>
+</ul>
+<p>What was on disk at first read, in the repository that owns this tree:</p>
+<pre>node tools/worktree-reap.mjs --husks-only --repo &lt;tree&gt;
+
+DRY RUN (nothing written, nothing removed) &lt;tree&gt; husks under &lt;tree&gt;/.worktrees, older than 60 min
+left husk .board-header-shots: a dot name (a person's folder, not a run's tree)
+left husk 20261228_1008_ASSISTANT-3_watchdogResultWake: younger than 60 min (quiet for 14 min)
+left husk wag-wave-lane-counts: holds 5 entries
+husks: seen 41 director(ies) under &lt;tree&gt;/.worktrees; 0 would be removed;
+  left 41 (1 a dot name, 38 registered with git, 1 younger than 60 min, 1 holds 5 entries)</pre>
+<p>Three of the 41 directories are unknown to git: <code>.board-header-shots</code> (a person's screenshots, dot-named, 3 files), <code>wag-wave-lane-counts</code> (5 entries) and <code>20261228_1008_ASSISTANT-3_watchdogResultWake</code> - which is the ghost this row is about. It reads empty and unregistered, and at that read it was 14 minutes old, inside the threshold. So today's run names it and refuses it as too young; a later pass collects it. The other ghost the brief named, <code>20261228_0903_ASSISTANT-3_hungToolStall</code>, was <b>already gone</b> when this pass first read the directory at 10:39 EST - the panel or another run had taken it - so there is no row for it here, and no claim is made about how it went.</p>
+
+<h2>The rule, in the order it is asked</h2>
+<p>One exported pure function decides, and it never reads the disk: the facts are measured first, so a line this page quotes is a line the run actually decided on. The order is the whole safety argument, because each check is a reason to leave the directory alone:</p>
+<table>
+  <tr><th>#</th><th>Fact</th><th>If it is true</th><th>Reason printed</th></tr>
+  <tr><td>1</td><td>the entry could not be stat'ed, or its entries could not be read</td><td><span class="verdict v-left">LEFT</span></td><td><code>unreadable (...)</code> / <code>entries unreadable</code></td></tr>
+  <tr><td>2</td><td>it is not a directory</td><td><span class="verdict v-left">LEFT</span></td><td><code>not a directory</code></td></tr>
+  <tr><td>3</td><td>it is a link or a junction (read with <code>lstat</code>, never followed)</td><td><span class="verdict v-left">LEFT</span></td><td><code>a link or junction, not a directory</code></td></tr>
+  <tr><td>4</td><td>its name starts with a dot</td><td><span class="verdict v-left">LEFT</span></td><td><code>a dot name (a person's folder, not a run's tree)</code></td></tr>
+  <tr><td>5</td><td><b>git lists it</b> as a worktree, read immediately before the sweep</td><td><span class="verdict v-left">LEFT</span></td><td><code>registered with git</code></td></tr>
+  <tr><td>6</td><td><b>it holds any entry at all</b></td><td><span class="verdict v-left">LEFT</span></td><td><code>holds N entry/entries</code></td></tr>
+  <tr><td>7</td><td>there is no readable mtime</td><td><span class="verdict v-left">LEFT</span></td><td><code>no readable mtime</code></td></tr>
+  <tr><td>8</td><td>it is the directory this run is standing in</td><td><span class="verdict v-left">LEFT</span></td><td><code>the tree this run is standing in</code></td></tr>
+  <tr><td>9</td><td>it was written within the threshold</td><td><span class="verdict v-left">LEFT</span></td><td><code>younger than 60 min (quiet for N min)</code></td></tr>
+  <tr><td>10</td><td>none of the above</td><td><span class="verdict v-due">DUE</span></td><td>collected, or refused at the rmdir with what holds it</td></tr>
+</table>
+<p>The decision itself is <code>selectHusks</code> (<code>tools/worktree-reap.mjs:617</code>); the facts are <code>huskFacts</code> (<code>:570</code>) over <code>scanHusks</code> (<code>:594</code>); the registered set is <code>registeredPaths</code> (<code>:563</code>) built from the same <code>git worktree list --porcelain</code> that the rest of the file already trusts. <b>If that read fails, the sweep collects nothing at all</b> and says so in its own line (<code>tools/worktree-reap.mjs:817</code>): a sweep without the registered list cannot tell a husk from a live tree, so it does not try.</p>
+<p>How the rule tells a husk from somebody's work, in one sentence per fact: a husk is a path <b>git does not list</b> (so it is not a worktree), <b>with no entry in it</b> (so it is not a tree with files, and not a tree whose <code>.git</code> file makes it a worktree), <b>that is not a link</b> (so it cannot be another tree wearing this name), <b>whose name is not a dot name</b> (so it is not a person's scratch folder), and <b>that has been quiet for an hour</b> (so no cut and no write is still in flight). Anything else is somebody's work and is left, with its reason on a line.</p>
+
+<h2>Why one hour, and what it has to clear</h2>
+<p><code>HUSK_MAX_AGE_MS = 60 * 60_000</code> (<code>tools/worktree-reap.mjs:557</code>), overridable with <code>--husk-older-than-min</code>. Three windows decide it:</p>
+<ul>
+  <li><b>A cut.</b> <code>git worktree add</code> creates the directory, then populates and registers it inside one call. The directory is empty only inside that call, and the window is milliseconds. One hour is roughly 3600 times it.</li>
+  <li><b>A holder releasing.</b> When the process holding a killed run's directory exits, Windows drops the handle. The measured retry window in this file is <code>HUSK_RETRY_DELAYS_MS = [0, 300, 1200]</code> (<code>:560</code>) - 1.5 seconds, which covers a process that has already exited; a directory still standing an hour later was not released by a process that was on its way out.</li>
+  <li><b>A write.</b> Any write into the directory moves its mtime, and the rule reads the directory's own mtime, so an hour of quiet is an hour in which nothing was written into it.</li>
+</ul>
+<p>The cost of being late is only disk. The cost of being early is somebody's work, so the number is chosen to be far outside every window rather than as tight as it could be, and it is a flag so a reader who wants it tighter can say so. The threshold applies to an <b>empty</b> directory only; a directory with any entry in it is never age-eligible at all, at any threshold.</p>
+
+<h2>When it cannot remove one: what holds it</h2>
+<p>The removal is a bare <code>rmdir</code> (<code>collectHusks</code>, <code>tools/worktree-reap.mjs:773</code>), never recursive and never forced, so a directory that stopped being empty between the scan and the rmdir cannot be taken by the removal call even under a race. Emptiness is re-read at that moment, and a file that appeared is its own refusal: <code>not empty at remove time (N entries appeared since the scan)</code>. The call is retried for 1.5 seconds for a handle that is letting go, and then the row is <b>held</b>, with three facts on the line:</p>
+<pre>held husk &lt;dir&gt;: EBUSY: resource busy or locked, rmdir '&lt;dir&gt;' - held by: pid 9084 bash.exe
+  (its command line names it), pid 32792 bash.exe (its command line names it), pid 8788 node.exe
+  (its command line names it)</pre>
+<p>Who can be named, and how: <code>holdersOf</code> (<code>:692</code>) keeps a process whose <b>command line names the directory</b> (<code>namesPathIn</code>, <code>:671</code>, which requires a path boundary on both sides so <code>..._husk2</code> never matches <code>..._husk</code>) or whose <b>working directory is the directory</b> or inside it. The process list is one query, taken only when a removal was refused (<code>probeHolders</code>, <code>:710</code>): <code>Get-CimInstance Win32_Process</code> on Windows, <code>/proc</code> on POSIX.</p>
+<div class="note"><b>The limit, stated rather than papered over.</b> On Windows this account cannot enumerate an arbitrary open handle: a <code>bash</code> shell sitting in a directory with nothing on its command line is invisible to the probe. When no process can be named the line says exactly that - <code>no process command line or working directory names it, and the OS still refused the removal</code> - and the OS's own error stays on the line. So a held directory is always reported, and only sometimes named. A dry run cannot report a hold at all: nothing short of the rmdir ask tells Windows a handle is on a directory, and a dry run does not ask. That is why the dry run below lists the held directory as due and the apply run reports it as held.</div>
+
+<h2>The four proofs, with the runs that produced them</h2>
+<p>Fixture: a real git repository at <code>&lt;scratch&gt;/proof</code> with a real <code>git worktree add</code> and four planted shapes under its own <code>.worktrees</code>. All four planted shapes are older than the threshold (mtime 2026-12-20), so <b>only the rule decides</b>, never age. Before either run, the held directory was proved held by an independent rmdir attempt: <code>REFUSED EBUSY</code> with <code>entries 0</code>.</p>
+<table>
+  <tr><th>Proof</th><th>Shape on disk</th><th>What the run said</th><th>What was on disk afterwards</th></tr>
+  <tr><td><b>1</b> a planted empty unregistered directory is named, then removed</td><td><code>20261228_0903_ASSISTANT-3_plantedHusk</code>, empty, unknown to git, quiet 11571 min</td><td><span class="verdict v-due">DUE</span> <code>would remove husk ..._plantedHusk (quiet for 11571 min)</code>, then <code>removed husk ...</code></td><td class="ok">gone</td></tr>
+  <tr><td><b>2</b> a registered worktree is never named</td><td><code>20261228_0903_ASSISTANT-3_registered</code>, a real <code>git worktree add</code> on branch <code>wtgui/registered</code></td><td>0 occurrences of its name in either output; counted only, as <code>1 registered with git</code></td><td class="ok">tree, file, registration and branch intact</td></tr>
+  <tr><td><b>3</b> a directory holding one file is never named in the collection</td><td><code>20261228_0903_ASSISTANT-3_oneFile</code> holding <code>keep.txt</code></td><td><span class="verdict v-left">LEFT</span> <code>left husk ..._oneFile: holds 1 entry</code>; 0 <code>would remove</code> lines name it</td><td class="ok"><code>keep.txt</code> intact</td></tr>
+  <tr><td><b>4</b> a held directory reports what holds it</td><td><code>20261228_0903_ASSISTANT-3_heldHusk</code>, empty, unknown to git, cwd of a live child</td><td><span class="verdict v-held">HELD</span> <code>held husk ...: EBUSY: resource busy or locked, rmdir '...' - held by: pid 9084 bash.exe (...), pid 8788 node.exe (...)</code></td><td class="ok">still on disk, never forced</td></tr>
+</table>
+
+<h3>Proof 1, 2 and 3: the dry run</h3>
+<pre>node tools/worktree-reap.mjs --repo &lt;scratch&gt;/proof \
+  --worktrees-dir .../.worktrees --husks-only --husk-older-than-min 60
+
+DRY RUN (nothing written, nothing removed) &lt;scratch&gt;/proof husks under
+  &lt;scratch&gt;/proof/.worktrees, older than 60 min
+would remove husk &lt;scratch&gt;/proof/.worktrees/20261228_0903_ASSISTANT-3_heldHusk (quiet for 11571 min)
+would remove husk &lt;scratch&gt;/proof/.worktrees/20261228_0903_ASSISTANT-3_plantedHusk (quiet for 11571 min)
+left husk .board-header-shots: a dot name (a person's folder, not a run's tree)
+left husk 20261228_0903_ASSISTANT-3_oneFile: holds 1 entry
+husks: seen 5 director(ies) under &lt;scratch&gt;/proof/.worktrees; 2 would be removed; left 3
+  (1 a dot name, 1 holds 1 entry, 1 registered with git)</pre>
+<p>The registered worktree is the third of the three left, and it is only a number on that line: its name appears nowhere in the dry run's output. The one-file directory is named as left, with the reason, and appears on no <code>would remove</code> line. Nothing was written or removed: the planted directory still stood, and the one-file directory still held its file.</p>
+
+<h3>Proof 1, 3 and 4: the apply run</h3>
+<pre>node tools/worktree-reap.mjs ... --husks-only --husk-older-than-min 60 --apply
+
+APPLIED &lt;scratch&gt;/proof husks under
+  &lt;scratch&gt;/proof/.worktrees, older than 60 min
+removed husk &lt;scratch&gt;/proof/.worktrees/20261228_0903_ASSISTANT-3_plantedHusk (quiet for 11571 min)
+held husk  &lt;scratch&gt;/proof/.worktrees/20261228_0903_ASSISTANT-3_heldHusk: EBUSY: resource busy or locked,
+  rmdir '&lt;scratch&gt;\proof\.worktrees\20261228_0903_ASSISTANT-3_heldHusk'
+  - held by: pid 9084 bash.exe (its command line names it), pid 32792 bash.exe (its command line names it),
+  pid 8788 node.exe (its command line names it)
+left husk .board-header-shots: a dot name (a person's folder, not a run's tree)
+left husk 20261228_0903_ASSISTANT-3_oneFile: holds 1 entry
+husks: seen 5 director(ies) under &lt;scratch&gt;/proof/.worktrees; 2 due, 1 removed; left 3
+  (1 a dot name, 1 holds 1 entry, 1 registered with git); held 1</pre>
+<p>The three holders named are the shell that started the child, its wrapper and the child itself; the child's working directory is the held directory, which is what makes Windows refuse the rmdir, and its argv names the same path, which is what the probe reads back.</p>
+
+<h3>The independent read-back, not a re-run of the tool</h3>
+<pre>ls -1a .../proof/.worktrees
+  .  ..  .board-header-shots  20261228_0903_ASSISTANT-3_heldHusk
+  20261228_0903_ASSISTANT-3_oneFile  20261228_0903_ASSISTANT-3_registered
+git -C .../proof worktree list
+  &lt;scratch&gt;/proof                                                 0f29765 [main]
+  &lt;scratch&gt;/proof/.worktrees/20261228_0903_ASSISTANT-3_registered 0f29765 [wtgui/registered]
+git -C .../proof branch --format="%(refname:short)"
+  main
+  wtgui/registered
+cat .../proof/.worktrees/20261228_0903_ASSISTANT-3_oneFile/keep.txt      -> somebody's work
+cat .../proof/.worktrees/20261228_0903_ASSISTANT-3_registered/registered.txt -> work
+grep -c "20261228_0903_ASSISTANT-3_registered" dry.txt apply.txt
+  dry.txt:0
+  apply.txt:0
+grep -c "would remove husk.*oneFile" dry.txt        -> 0
+grep -c "would remove husk.*plantedHusk" dry.txt    -> 1</pre>
+<p>So proof 2 is measured twice: the registered tree's name is absent from both outputs, and the tree is still registered, still standing, and still on its branch after the apply run. No branch was deleted: the repository had two leaves and still has two. This sweep has no code path that deletes a branch at all - branch deletion lives in <code>removeTree</code> (<code>tools/worktree-reap.mjs:491</code>), which only runs for a tree git lists.</p>
+
+<h2>What it still refuses, and what it would still miss</h2>
+<table>
+  <tr><th>Shape</th><th>What happens</th><th>Why that is the right answer</th></tr>
+  <tr><td>a registered worktree, empty or not, young or old</td><td>left, counted only</td><td>it is a tree git is tracking, and a run may be standing in it</td></tr>
+  <tr><td>a directory with one file, one directory, or a <code>.git</code> file</td><td>left, named, <code>holds N entry/entries</code></td><td>any entry at all may be the only copy of somebody's work</td></tr>
+  <tr><td>a link or a junction</td><td>left, named, never followed</td><td>removing it would either do nothing or take another tree's name</td></tr>
+  <tr><td>a dot-named directory</td><td>left, named</td><td><code>.board-header-shots</code> is the measured example: a person's folder in this very directory</td></tr>
+  <tr><td>anything younger than the threshold</td><td>left, named, with its quiet minutes</td><td>a cut or a write may still be in flight</td></tr>
+  <tr><td>the directory this run stands in, and any directory outside this repository's own <code>.worktrees</code></td><td>left / the whole sweep refuses</td><td>a sweep pointed elsewhere is not this repository's sweep</td></tr>
+  <tr><td>any of it, when <code>git worktree list</code> cannot answer</td><td>the whole sweep refuses, nothing removed</td><td>without the registered list a live tree and a husk look identical</td></tr>
+  <tr><td>a non-empty directory left behind by a dead run</td><td><b>still there</b></td><td>it is somebody's work by this rule, and it needs a row of its own: an export, or a person's decision. This row does not widen to take it.</td></tr>
+  <tr><td>a dot-named ghost</td><td><b>still there</b></td><td>refused by name. A dot name is not a name the panel gives a tree, so the rule treats it as a person's</td></tr>
+  <tr><td>a held husk</td><td><b>still there</b>, reported with its holder</td><td>the handle outlives the run; the next pass, an hour after the handle drops, collects it</td></tr>
+</table>
+
+<h2>The gate this ran, and what it said</h2>
+<pre>node --test test/worktree-reap.test.js
+  tests 16   pass 16   fail 0   duration_ms 31232.7
+  (9 existing tests unchanged and green, 7 new: selectHusks 484, holdersOf 514, huskSummary 532,
+   collectHusks 555, the no-registered-list guard 599, parseArgs 616, the real-repository sweep 643)</pre>
+<p><code>--husks-only</code> (<code>tools/worktree-reap.mjs:1337</code> and <code>:1390</code>) exists so the four proofs above can be checked with none of the bulk machinery running: no PR read, no export, no tree removal, no branch deletion, no state write. The husk sweep also runs inside a normal run, in both modes, before the bulk pass removes anything from the directory it reads (<code>:1479</code>).</p>
+
+<footer>
+Frozen at <code>3.49.1</code>, the version this tree measured; the landing carries <code>3.51.0</code> (minor: a new capability - a collection class that did not exist - that changes no existing contract). <b>Redaction:</b> every machine path in a quoted line is shown as <code>&lt;tree&gt;</code> (this repository) or <code>&lt;scratch&gt;</code> (the throwaway fixture root, a folder no reader can open); nothing else in a quoted line was changed, and the tool prints the real path. Commands run for this page: <code>node tools/worktree-reap.mjs --husks-only --repo &lt;tree&gt;</code> (the real directory, dry run), the fixture dry run and apply run quoted above, <code>ls</code>, <code>git worktree list</code>, <code>git branch</code>, <code>grep -c</code> over the two captured outputs, and <code>node --test test/worktree-reap.test.js</code>. The scratch fixture was removed with the run; nothing in this page depends on it.
+</footer>
+
+</main>
+</body>
+</html>

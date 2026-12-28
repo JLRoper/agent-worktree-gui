@@ -9,24 +9,31 @@
 //
 // Throwaway repositories under the OS temp dir; nothing here touches this checkout, the panel or its state.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import { configureRepo, git, GIT_TEST_ENV, ROOT } from "../tools/panel-testkit.mjs";
 import {
+  collectHusks,
   countsOf,
   exportDirFor,
   formatRow,
   githubCoordsFromRemote,
   grepState,
+  holdersOf,
+  huskSummary,
+  HUSK_MAX_AGE_MS,
   makeRunner,
   makeTargets,
+  namesPathIn,
   parseArgs,
   parseWorktreeList,
   reap,
+  selectHusks,
+  sweepHusks,
   verdictFor,
   VERDICT,
 } from "../tools/worktree-reap.mjs";
@@ -449,4 +456,239 @@ test("an export that fails keeps its tree and is reported by name", async () => 
   assert.match(result.failures[0].error, /could not create/);
   assert.equal(existsSync(tree), true, "a tree whose export failed is not removed");
   assert.ok(git(repo, ["rev-parse", "--verify", "--quiet", "refs/heads/wtgui/old-one"]));
+});
+
+// ---- the husk class: an EMPTY directory under .worktrees that git does not know -----------------------------------
+//
+// Four proofs, one rule. The pure selection proves the rule tells a husk from somebody's work; the fixture proves it on
+// a real repository with a real `git worktree add`, a real file, and a real live holder; the collection test proves the
+// refusal is never silent; the guard test proves a sweep that cannot read git collects nothing at all.
+
+const HUSK_NOW = Date.parse("2026-12-28T15:00:00.000Z");
+// One made-up root, so the fixtures read as paths without the file carrying a path concrete enough to open.
+const HUSK_ROOT = "C:/repo/.worktrees";
+const HUSK_LEAF = "20261228_0903_ASSISTANT-3_plantedHusk";
+
+function huskRow(extra = {}) {
+  const dir = extra.dir || `${HUSK_ROOT}/${HUSK_LEAF}`;
+  return {
+    dir,
+    name: path.basename(slash(dir)),
+    entries: 0,
+    mtimeMs: HUSK_NOW - 3 * 60 * 60_000,
+    link: false,
+    notDirectory: false,
+    registered: false,
+    readError: null,
+    ...extra,
+  };
+}
+
+test("selectHusks: only an unregistered, EMPTY, quiet directory is due; every other shape is left with its reason", () => {
+  const picked = selectHusks([huskRow()], { now: HUSK_NOW });
+  assert.equal(picked.due.length, 1);
+  assert.equal(picked.left.length, 0);
+  assert.equal(picked.due[0].quietMin, 180);
+  const reason = (extra) => selectHusks([huskRow(extra)], { now: HUSK_NOW }).left[0].reason;
+  // a registered tree wins over emptiness and age alike: this is the line the rule must not cross
+  assert.equal(reason({ registered: true }), "registered with git");
+  // one file in it is somebody's work
+  assert.equal(reason({ entries: 1 }), "holds 1 entry");
+  assert.equal(reason({ entries: 7 }), "holds 7 entries");
+  // younger than the bound
+  assert.equal(reason({ mtimeMs: HUSK_NOW - 5 * 60_000 }), "younger than 60 min (quiet for 5 min)");
+  // a link or a junction is never followed
+  assert.match(reason({ link: true }), /link or junction/);
+  // a dot name is a person's folder, not a run's tree
+  assert.match(reason({ dir: `${HUSK_ROOT}/.board-header-shots` }), /dot name/);
+  // a file is not a directory
+  assert.equal(reason({ notDirectory: true }), "not a directory");
+  // an unreadable entry is never assumed to be empty
+  assert.match(reason({ readError: "EPERM: operation not permitted" }), /^unreadable/);
+  // the tree this run is standing in
+  assert.match(
+    selectHusks([huskRow()], { now: HUSK_NOW, ownPaths: [`${HUSK_ROOT}/${HUSK_LEAF}`] }).left[0].reason,
+    /standing in/,
+  );
+  // an unreadable entry count is refused, not read as zero
+  assert.equal(reason({ entries: null }), "entries unreadable");
+});
+
+test("holdersOf: a holder is named by its command line or its working directory, never by a longer name", () => {
+  const dir = `${HUSK_ROOT}/${HUSK_LEAF}`;
+  const rows = [
+    { pid: 11, name: "node.exe", commandLine: `node -e "process.chdir('${dir}')"` },
+    { pid: 12, name: "bash.exe", commandLine: `bash -lc cd ${HUSK_ROOT}/someOtherTree && npm test` },
+    { pid: 13, name: "node.exe", commandLine: "node server.js", cwd: `${dir}/logs` },
+    { pid: 14, name: "cmd.exe", commandLine: `cmd /c cd ${dir}2` },
+    { pid: 15, name: "powershell.exe", commandLine: `powershell -Command Get-ChildItem '${dir.toUpperCase()}'` },
+  ];
+  const found = holdersOf(dir, rows);
+  assert.deepEqual(found.map((h) => h.pid), [11, 13, 15]);
+  assert.match(found[0].why, /command line names it/);
+  assert.match(found[1].why, /working directory is the tree/);
+  assert.equal(found[0].name, "node.exe");
+  assert.equal(namesPathIn(`"${dir}"`, dir), true);
+  assert.equal(namesPathIn(`${dir}2`, dir), false, "a longer name that starts with the directory is not the directory");
+});
+
+test("huskSummary counts the left rows by reason, and a registered tree is only ever a number", () => {
+  const line = huskSummary({
+    dryRun: true,
+    husks: {
+      ok: true,
+      dir: HUSK_ROOT,
+      seen: 4,
+      due: [{}],
+      left: [
+        { row: { name: "a-registered-tree", dir: `${HUSK_ROOT}/a-registered-tree` }, reason: "registered with git" },
+        { row: { name: "b", dir: `${HUSK_ROOT}/b` }, reason: "holds 1 entry" },
+      ],
+      removed: [],
+      held: [],
+      refused: [],
+    },
+  });
+  assert.match(line, /seen 4 director\(ies\) under/);
+  assert.match(line, /1 would be removed/);
+  assert.match(line, /left 2 \(1 registered with git, 1 holds 1 entry\)/);
+  assert.equal(line.includes("a-registered-tree"), false);
+});
+
+test("collectHusks: a refusal carries the OS error and the holder, and emptiness is re-read at remove time", async () => {
+  const dir = scratch("husk-collect");
+  const empty = path.join(dir, "held");
+  mkdirSync(empty);
+  const row = { dir: slash(empty), name: "held", entries: 0, mtimeMs: 0, quietMin: 100 };
+  const busy = Object.assign(new Error("EBUSY: resource busy or locked, rmdir"), { code: "EBUSY" });
+  const held = await collectHusks([{ ...row }], {
+    remove: () => {
+      throw busy;
+    },
+    holders: () => [{ pid: 4242, name: "node.exe", why: "its command line names it" }],
+    sleep: async () => {},
+  });
+  assert.deepEqual(held.removed, []);
+  assert.deepEqual(held.refused, []);
+  assert.equal(held.held.length, 1);
+  assert.equal(held.held[0].why.startsWith("EBUSY: "), true);
+  assert.equal(held.held[0].holders[0].pid, 4242);
+  assert.equal(existsSync(empty), true, "a refused directory is still standing");
+
+  // a file that appeared after the scan makes the directory somebody's work: refused by name, and never rmdir'd
+  const occupied = path.join(dir, "occupied");
+  mkdirSync(occupied);
+  writeFileSync(path.join(occupied, "late.txt"), "late\n");
+  let asked = false;
+  const refused = await collectHusks([{ ...row, dir: slash(occupied), name: "occupied" }], {
+    remove: () => {
+      asked = true;
+    },
+    sleep: async () => {},
+  });
+  assert.equal(asked, false, "no removal was attempted on a directory that stopped being empty");
+  assert.equal(refused.refused.length, 1);
+  assert.match(refused.refused[0].why, /not empty at remove time \(1 entry appeared since the scan\)/);
+  assert.equal(existsSync(path.join(occupied, "late.txt")), true);
+
+  // and a real empty directory is really removed, with no injected remover at all
+  const real = path.join(dir, "real");
+  mkdirSync(real);
+  const done = await collectHusks([{ ...row, dir: slash(real), name: "real" }], { sleep: async () => {} });
+  assert.equal(done.removed.length, 1);
+  assert.equal(existsSync(real), false);
+});
+
+test("the husk sweep refuses everything it cannot prove: no registered list, and a directory that is not this repo's own", async () => {
+  const repo = initRepo("husk-guard");
+  const worktrees = path.join(repo, ".worktrees");
+  mkdirSync(worktrees, { recursive: true });
+  const planted = path.join(worktrees, "20261228_0903_ASSISTANT-3_plantedHusk");
+  mkdirSync(planted);
+  const old = new Date("2026-12-20T10:00:00.000Z");
+  utimesSync(planted, old, old);
+  const blind = await sweepHusks({ repo, worktreesDir: worktrees, apply: true, run: async () => ({ ok: false, err: "boom", out: "", raw: "" }) });
+  assert.equal(blind.ok, false);
+  assert.match(blind.error, /git worktree list failed \(boom\)/);
+  assert.equal(existsSync(planted), true, "nothing is removed without the registered list");
+  const outside = await sweepHusks({ repo, worktreesDir: path.dirname(repo), apply: true, run: makeRunner() });
+  assert.equal(outside.ok, false);
+  assert.match(outside.error, /not a directory inside/);
+});
+
+test("parseArgs carries the husk options, and refuses a minute count that is not a number", () => {
+  const opts = parseArgs(["--husks-only", "--husk-older-than-min", "15", "--worktrees-dir", HUSK_ROOT]);
+  assert.equal(opts.husksOnly, true);
+  assert.equal(opts.huskOlderThanMin, 15);
+  assert.equal(opts.worktreesDir, HUSK_ROOT);
+  assert.equal(parseArgs([]).huskOlderThanMin, HUSK_MAX_AGE_MS / 60000);
+  assert.equal(parseArgs([]).husksOnly, false);
+  assert.throws(() => parseArgs(["--husk-older-than-min", "soon"]), /needs a number of minutes/);
+});
+
+function buildHuskFixture() {
+  const repo = initRepo("husk");
+  const worktrees = path.join(repo, ".worktrees");
+  mkdirSync(worktrees, { recursive: true });
+  const planted = path.join(worktrees, "20261228_0903_ASSISTANT-3_plantedHusk");
+  mkdirSync(planted);
+  const registered = addTree(repo, "20261228_0903_ASSISTANT-3_registered", "wtgui/registered", OLDER);
+  const oneFile = path.join(worktrees, "20261228_0903_ASSISTANT-3_oneFile");
+  mkdirSync(oneFile);
+  writeFileSync(path.join(oneFile, "keep.txt"), "somebody's work\n");
+  const held = path.join(worktrees, "20261228_0903_ASSISTANT-3_heldHusk");
+  mkdirSync(held);
+  const old = new Date("2026-12-20T10:00:00.000Z");
+  for (const dir of [planted, oneFile, held]) utimesSync(dir, old, old);
+  return { repo, worktrees, planted, registered, oneFile, held };
+}
+
+test("the husk sweep on a real repository: the planted husk is named and removed, the registered tree and the one-file directory are not", async () => {
+  const fixture = buildHuskFixture();
+  // The holder is real: its working directory is the husk (which is what makes Windows refuse the rmdir), and its argv
+  // names the same directory (which is what a live run's argv looks like, and what the probe can read back).
+  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 120000)", fixture.held], {
+    cwd: fixture.held,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const tool = path.join(ROOT, "tools", "worktree-reap.mjs");
+    const args = ["--repo", fixture.repo, "--worktrees-dir", fixture.worktrees, "--husks-only", "--husk-older-than-min", "60"];
+
+    const dry = execFileSync(process.execPath, [tool, ...args], { encoding: "utf8", env: { ...GIT_TEST_ENV } });
+    // (1) the planted husk is in the collection, named by its full path
+    assert.match(dry, /would remove husk .*20261228_0903_ASSISTANT-3_plantedHusk \(quiet for \d+ min\)/);
+    // (2) a registered worktree is never named at all, not even as a survivor
+    assert.equal(dry.includes("20261228_0903_ASSISTANT-3_registered"), false, "a registered worktree is never named");
+    // (3) a directory holding one file is never in the collection
+    assert.equal(/would remove husk .*20261228_0903_ASSISTANT-3_oneFile/.test(dry), false, "a one-file directory is not a husk");
+    // the survivor is named with the reason it was left
+    assert.match(dry, /left husk 20261228_0903_ASSISTANT-3_oneFile: holds 1 entry/);
+    // the held husk IS due: nothing short of the rmdir tells Windows a handle is on it, and a dry run does not try
+    assert.match(dry, /would remove husk .*20261228_0903_ASSISTANT-3_heldHusk/);
+    // nothing was written or removed by the dry run
+    assert.equal(existsSync(fixture.planted), true);
+    assert.equal(readFileSync(path.join(fixture.oneFile, "keep.txt"), "utf8"), "somebody's work\n");
+    assert.equal(git(fixture.repo, ["rev-parse", "--abbrev-ref", "HEAD"]), "main");
+
+    const apply = execFileSync(process.execPath, [tool, ...args, "--apply"], { encoding: "utf8", env: { ...GIT_TEST_ENV } });
+    // (1) the planted husk is gone
+    assert.equal(existsSync(fixture.planted), false, "the planted husk was removed");
+    assert.match(apply, /removed husk .*20261228_0903_ASSISTANT-3_plantedHusk/);
+    // (4) the held husk is still there, and the line says what holds it
+    assert.equal(existsSync(fixture.held), true, "a held husk is never forced");
+    assert.match(apply, /held husk .*20261228_0903_ASSISTANT-3_heldHusk: (EBUSY|EPERM|EACCES): /);
+    assert.match(apply, new RegExp(`pid ${holder.pid} `), "the holder is named by pid");
+    assert.match(apply, /its command line names it/);
+    // (2) and (3) stand, with their contents, and the branch behind the registered tree is untouched
+    assert.equal(readFileSync(path.join(fixture.oneFile, "keep.txt"), "utf8"), "somebody's work\n");
+    assert.equal(existsSync(path.join(fixture.registered, "20261228_0903_ASSISTANT-3_registered.txt")), true);
+    assert.match(git(fixture.repo, ["worktree", "list", "--porcelain"]), /20261228_0903_ASSISTANT-3_registered/);
+    assert.ok(git(fixture.repo, ["rev-parse", "--verify", "--quiet", "refs/heads/wtgui/registered"]));
+    assert.equal(git(fixture.repo, ["branch", "--format=%(refname:short)"]).split(/\r?\n/).filter(Boolean).length, 2, "no branch was deleted");
+  } finally {
+    holder.kill();
+  }
 });
