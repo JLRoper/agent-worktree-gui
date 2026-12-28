@@ -69,12 +69,30 @@ test("primaryCheckout names the primary checkout, not the linked tree asking", {
 
 function copyTools(dest) {
   mkdirSync(path.join(dest, "tools"), { recursive: true });
-  for (const f of ["land.mjs", "land-pr.mjs", "land-pr-command.mjs", "changelog.mjs", "changelog-scope.mjs", "changelog-scope.json", "release-history.mjs", "release-tag.mjs", "verify-version-tags.mjs", "version-number.mjs", "report-landing-version.mjs"]) {
-    writeFileSync(
-      path.join(dest, "tools", f),
-      readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF),
-      "utf8",
-    );
+  // THE LANDING'S OWN IMPORTS, copied whole: a tool that imports a module the fixture does not carry dies at module
+  // resolution before it can refuse anything, and land-pr.mjs now imports the landing receipt's verifier
+  // (tools/verify-landing.mjs, row 1576), which imports report-landing-version.mjs and
+  // lib/landing-receipt.js. Both are copied beside it for the same reason.
+  const root = [
+    "land.mjs",
+    "land-pr.mjs",
+    "land-pr-command.mjs",
+    "changelog.mjs",
+    "changelog-scope.mjs",
+    "changelog-scope.json",
+    "release-history.mjs",
+    "release-tag.mjs",
+    "verify-version-tags.mjs",
+    "version-number.mjs",
+    "report-landing-version.mjs",
+    "verify-landing.mjs",
+    "landing-receipt.mjs",
+  ];
+  for (const f of root) {
+    const from = f === "landing-receipt.mjs" ? path.join(ROOT, "lib", "landing-receipt.js") : path.join(ROOT, "tools", f);
+    const to = f === "landing-receipt.mjs" ? path.join(dest, "lib", "landing-receipt.js") : path.join(dest, "tools", f);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(from, "utf8").split(CR + LF).join(LF), "utf8");
   }
 }
 
