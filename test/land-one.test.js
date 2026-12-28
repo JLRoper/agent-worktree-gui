@@ -167,6 +167,7 @@ function copyTools(dest) {
   for (const f of [
     "land-one.mjs",
     "land-pr.mjs",
+    "report-landing-version.mjs",
     "land.mjs",
     "changelog.mjs",
     "changelog-scope.mjs",
