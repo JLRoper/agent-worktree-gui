@@ -193,10 +193,10 @@
   <li><b>No production module makes a temp directory at all.</b> <code>git grep -n "mkdtemp" -- server.js lib/</code>
   answers nothing: the only callers are files under <code>test/</code>, plus <code>tools/</code> harnesses. A live
   panel therefore cannot construct any of these names, whatever its configuration says.</li>
-  <li><b>The live panel's state is not in the temp root.</b> The running process reads
-  <code>C:\ProjectDevelopment\agent-worktree-gui\server.js</code> with its state under <code>C:\Users\roper\.wag\</code>
-  (the server.out.log and server.pid arguments of pid 5672), and its scratch is the fixed folder
-  <code>%TEMP%\wag</code>, which the sweep skips by name (<code>SKIP_NAMES</code>,
+  <li><b>The live panel's state is not in the temp root.</b> The running process is this project's own
+  <code>server.js</code> started from its primary checkout, with its state in a <code>wag</code> folder under the
+  user's home (the <code>server.out.log</code> and <code>server.pid</code> arguments of pid 5672), and its scratch
+  is the one fixed folder under the temp root that the sweep skips by name (<code>SKIP_NAMES</code>,
   <code>tools/reap-test-panels.mjs:116</code>).</li>
   <li><b>The tabulated writers are test files.</b> The one exception is <code>wtgui-spawn-link-</code>, whose two
   trees are made by <code>test/spawn-queue-link.test.js:25</code> and by
