@@ -254,6 +254,10 @@ import { pickDock } from "./lib/assistant/config.js";
 // wake on the one path every other rule uses (`raiseSleepGapWake`). The sampler starts above the assistant, so the
 // board is bound to it once the assistant is built below (`bindSleepGapWake`); before that a pause is a log line.
 import { bindSleepGapWake, noteHostSleep } from "./lib/assistant/wakes.js";
+// THE MACHINE WATCHDOG'S OWN RESULT (queue row 1574). The scheduled task AgentWorktreeGui_PanelWatchdog writes its
+// verdict where nothing read it; the sentry's own pass now reads it (lib/assistant.js `tick`), and this binds the
+// board that a failure is news to - the same two-line shape the host-sleep rule got in row 1570.
+import { bindWatchdogResultWake } from "./lib/watchdog-result.js";
 // The two live-tree caps: the compiled defaults, the range the reader may set, and the one reading that says WHAT the
 // file held, which number is in force and which file supplied it (`treeCapReading`, served on /api/state beside the
 // caps). The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
@@ -4386,6 +4390,10 @@ assistant = new Assistant({
 // before this assistant exists, so a pause in between is the log line it has always been; from this line on a
 // system-sleep gap longer than SLEEP_GAP_WAKE_MS raises the `sleepgap` wake (lib/assistant/wakes.js).
 bindSleepGapWake(assistant);
+// THE MACHINE WATCHDOG IS BOUND TO THE SAME BOARD. The sentry's own pass reads the scheduled task's Last Result
+// (the last check of the pass, lib/assistant.js `tick`); this is the instance a non-zero result is filed against,
+// so the wake lands on #1's thread like every other rule's. Nothing here starts, stops or re-registers the task.
+bindWatchdogResultWake(assistant);
 // THE WAVE DRIVER (lib/waves-driver.js): one advance per settle, no clock of its own. The job store's own settle is the
 // only door (`jobs.onTurnSettled`, set below), and the driver reads the queues, folds the wave, starts at most one
 // member and writes its decision on the card it read - so a replayed settle, a restart or a second pass starts nothing
