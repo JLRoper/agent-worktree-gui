@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A listening socket is not a running loop: the watchdog now proves a tick (row 1571)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta {
+    margin: 18px 0 8px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .kpi { display: flex; gap: 14px; flex-wrap: wrap; margin: 16px 0; }
+  .kpi div { flex: 1 1 210px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .kpi b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink); }
+  .kpi span { color: var(--faint); font-size: 12.4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: #11151b; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 12.6px; color: #cfe3ff; }
+  pre { background: #11151b; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.4px; line-height: 1.55; color: #cfe3ff; }
+  .cite { color: var(--faint); font-size: 12.6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .good { color: var(--good); }
+  .bad { color: var(--bad); }
+  .warn { color: var(--warn); }
+  .note { margin: 16px 0; padding: 12px 16px; background: #141a22; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font-size: 13.6px; }
+  footer { margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.4px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A listening socket is not a running loop</h1>
+<p class="lede">Row 1569 found a panel whose event loop was held for 4h 40m while its listening socket stayed
+up. The machine-level watchdog read that socket, logged nothing and exited 0 for all 58 of its five-minute
+passes. This row replaces that check with one that asks the panel for a stamp only a running loop can
+produce, fails when the stamp does not move, and fails on a timeout instead of calling it a pass. It logs
+and exits non-zero; it does not restart anything.</p>
+
+<div class="meta">
+  <div><b>Measured version</b> agent-worktree-gui 3.45.2 (this tree's <code>package.json</code> and branch tip)</div>
+  <div><b>Live panel measured</b> version 3.43.175, pid 27508, <code>GET /api/diagnostics</code> on this host</div>
+  <div><b>Queue row</b> 1571, assistant-3, turnover tree cut from main at 3cc9b993</div>
+  <div><b>Finding</b> row 1569 (PR #1647), <code>docs/reports/turn-stall-inflight-call-2026-12-28.html</code>, "What this release does not fix", item 2</div>
+  <div><b>Evidence read</b> the live <code>/api/diagnostics</code> answer, the three fixture runs below, <code>node --test test/panel-watchdog.test.js</code>, and the 1569 report's read of <code>~/.wag/logs/panel-watchdog.log</code></div>
+  <div><b>Reproduce</b> <code>node --test test/panel-watchdog.test.js</code>, then <code>pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/panel-watchdog.ps1</code></div>
+</div>
+
+<h2>What the old check proved</h2>
+
+<p>The old file asked the operating system one question and stopped there:</p>
+
+<pre>$listen = Get-NetTCPConnection -LocalPort 7331 -State Listen -ErrorAction SilentlyContinue
+if ($listen) { exit 0 }   # up: nothing to say, nothing written</pre>
+<p class="cite">~/.wag/panel-watchdog.ps1, 11-14</p>
+
+<p>A LISTENING socket is held by the kernel once the process has bound and called <code>listen()</code>. It
+does not need the process's event loop, and it does not go away when that loop stops. On 2026-12-28 the
+host slept and the panel's loop was held from 08:18:42Z to 13:01:07Z, a dark window the panel's own loop
+sampler later reported as <code>maxMs: 16820665</code> with zero CPU <span class="cite">lib/loop-lag.js:132-188;
+the live <code>/api/diagnostics</code> answer on this host still carries that <code>maxMs</code></span>. In
+that window the old check ran 58 times, found the socket, wrote no line and exited 0
+<span class="cite">docs/reports/turn-stall-inflight-call-2026-12-28.html, "What this release does not fix"</span>.
+The brief for this row names three dark windows this week: 15h 44m, 23h 13m and 4h 42m. The 4h 42m one is
+the 1569 measurement above (4h 40m 55s with no panel log line). All three passed the same socket test.</p>
+
+<h2>What the check asks for now</h2>
+
+<p>The panel serves every request from one event loop, and it already samples that loop: a timer fires every
+<code>sampleMs</code> (250 ms), increments a counter, and re-arms. <code>GET /api/diagnostics</code> exposes
+that counter as <code>loopLag.samples</code> <span class="cite">lib/loop-lag.js:112-126, 213-232;
+server.js:7809</span>. The counter is a fact about execution, not about existence: a held loop cannot fire
+the timer, so the counter cannot advance. It is also monotonic inside one process, which is what lets two
+reads be compared without a clock.</p>
+
+<p>The check reads it twice, waits <code>-TickWindowSeconds</code>, and compares. It does not ask for a
+timestamp that the request handler could compute from <code>Date.now()</code>: a frozen loop cannot answer at
+all, but a loop that answers and computes a clock would make a wall-clock field move even if no tick had
+run. The counter is the stamp because only the sampler's callback writes it.</p>
+
+<p>A request that does not come back is a failure. Each read carries <code>-RequestTimeoutSeconds</code> and
+a <code>System.Threading.Tasks.TaskCanceledException</code> (or a message naming the HttpClient timeout) is
+reported as <code>TIMEOUT</code> and exits 1. A connection that is refused or a panel that is not listening
+also exits 1; this check never starts a panel to make its own read succeed.</p>
+
+<h2>The threshold, named and justified</h2>
+
+<p>The default window is <b>10 seconds</b> and the default floor is <b>2 samples</b>. At
+<code>sampleMs</code> 250 a 10 second window nominally carries about 40 samples, so the floor is 5 percent
+of nominal. That tolerance is deliberate: ordinary timer jitter, one GC pause, or one long scan that
+releases inside the window cannot fail the check, because they still leave more than two ticks. A loop
+that is not running produces 0. A hold that covers almost the whole window leaves only the single
+coalesced timer firing that Node performs on release (it does not replay the missed intervals), which is
+1, and 1 is still below the floor. A floor of 1 would accept that coalesced tick, so 2 is the smallest
+honest floor for a 10 second window.</p>
+
+<div class="kpi">
+  <div><b class="good">0</b><span>samples a frozen loop produces in the window: FAIL</span></div>
+  <div><b class="warn">1</b><span>samples a hold that covers the window leaves: still FAIL</span></div>
+  <div><b class="good">36</b><span>samples the live pass read in 10s: PASS</span></div>
+</div>
+
+<p>The check is a liveness probe, not a stall detector. A hold shorter than the window that releases
+before the second read can still leave two or more ticks and pass. The panel's own loop-lag sampler is the
+instrument that measures those shorter stalls; this check's job is to answer the one question the socket
+cannot: is the loop executing at all.</p>
+
+<h2>Proof 1: a live panel passes</h2>
+
+<p>Run from this tree against the panel already running on this host, with the production defaults
+(10 second window, floor 2, 3 second timeout):</p>
+
+<pre>pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/panel-watchdog.ps1
+2026-12-28 09:35:54 PASS pid=27508 version=3.43.175 samples 162253 -> 162289 delta=36 min=2 window=10s timeout=3s sampleMs=250 readMs=5
+EXIT=0</pre>
+
+<p>The pass line names the process, the version it answered with, both readings of the counter, the delta,
+the floor, the window and the request time. It is written to the console and appended to
+the log file, which defaults to <code>~/.wag/logs/panel-watchdog.log</code>, so a pass is evidence that the
+check ran and what it saw, not silence that could mean either.</p>
+
+<h2>Proof 2: a listening socket that never answers fails inside the timeout</h2>
+
+<p>A trivial TCP server accepts the connection and never writes a byte, which is the shape a held loop has
+from the outside: the kernel completes the handshake and the process never answers. Run with the production
+defaults:</p>
+
+<pre>pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/panel-watchdog.ps1 -BaseUri http://127.0.0.1:7412
+2026-12-28 09:36:12 FAIL TIMEOUT after 3064ms - The request was canceled due to the configured HttpClient.Timeout of 3 seconds elapsing.; a held event loop cannot answer, so this is a failure, not a pass
+2026-12-28 09:36:12 FAIL check failed at http://127.0.0.1:7412 with window=10s minTicks=2 timeout=3s
+EXIT=1</pre>
+
+<p>The read failed at 3064 ms against a 3 second bound, and the failure reached the exit code. This is the
+case the old check could not see: the port was listening the whole time.</p>
+
+<h2>Proof 3: an answer with a stale tick stamp fails</h2>
+
+<p>A fixture answers <code>/api/diagnostics</code> normally, with a valid <code>pid</code>, a valid
+<code>loopLag</code> object, <code>running: true</code> and <code>samples</code> fixed at 900. It is a panel
+that talks, so there is no timeout to catch; only the counter comparison can fail it. Run with the
+production defaults:</p>
+
+<pre>pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/panel-watchdog.ps1 -BaseUri http://127.0.0.1:7413
+2026-12-28 09:36:23 FAIL STALE pid=9999 version=fixture-frozen samples=900 unchanged over 10s (min 2, sampleMs=250); the HTTP answer came back but the loop did not tick
+EXIT=1</pre>
+
+<p>Both reads succeeded and answered in milliseconds. The failure is the one the row asks for: a stamp that
+has not moved inside a named threshold, even though the HTTP surface is perfectly healthy.</p>
+
+<h2>The three runs side by side</h2>
+
+<table>
+<tr><th>Run</th><th>What answered</th><th>Verdict</th><th>Exit</th></tr>
+<tr><td>1. live</td><td>the panel on this host, pid 27508, version 3.43.175</td><td class="good">PASS, samples 162253 to 162289, delta 36 against a floor of 2</td><td class="good">0</td></tr>
+<tr><td>2. silent socket</td><td>a TCP server that accepts and writes nothing</td><td class="bad">FAIL TIMEOUT at 3064 ms against a 3 second bound</td><td class="bad">1</td></tr>
+<tr><td>3. frozen stamp</td><td>a normal diagnostics answer with samples fixed at 900</td><td class="bad">FAIL STALE, unchanged over 10s against a floor of 2</td><td class="bad">1</td></tr>
+</table>
+
+<h2>The harness that repeats them</h2>
+
+<p><code>test/panel-watchdog.test.js</code> starts four fixtures on ephemeral loopback ports and runs the
+real script against each: a counter that moves, a socket that never answers, a normal answer with a frozen
+counter, and a normal answer with <code>loopLag.running: false</code>. Each run gets its own log file under
+the test's temp directory, so the harness never writes <code>~/.wag</code>. The file is skipped with a named
+reason where <code>pwsh</code> is not installed, rather than passing by doing nothing.</p>
+
+<pre>node --test --test-timeout=120000 test/panel-watchdog.test.js
+✔ a panel whose tick moves passes (4052.662ms)
+✔ a listening socket that never answers fails inside the timeout (3459.9115ms)
+✔ an answer whose tick stamp is stale fails even though it answers normally (3313.2549ms)
+✔ an answer from a stopped sampler fails without waiting for a window (1628.6915ms)
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ duration_ms 14584.8348</pre>
+
+<h2>What this file does not do</h2>
+
+<p>It never starts, restarts or stops the panel. A failed check logs one or more lines and exits 1; the
+scheduler or a person sees the exit code. The file also does not install itself: the scheduled task
+<code>AgentWorktreeGui_PanelWatchdog</code> still runs <code>%USERPROFILE%\.wag\panel-watchdog.ps1</code>
+through <code>~/.wag/panel-watchdog-launch.py</code>, so the new check is live only after that file is
+replaced with this one (or the task action names this file). One caveat belongs on the record: the
+launcher runs the child with <code>check=False</code> and ignores the returned code, so the task itself
+always sees exit 0 today. The log line is the durable signal in the current install; the non-zero code is
+there for a scheduler or a person that runs this file directly, and making the launcher propagate it is a
+separate change to the launcher.</p>
+
+<h2>Automatic restart: the case for and against</h2>
+
+<p>The old file did one thing beyond checking: when nothing listened, it ran
+<code>start-background.cmd</code>. The brief for this row says not to add an automatic restart to the new
+check, and this is the decision it leaves to a reader:</p>
+
+<table>
+<tr><th>For a restart on a failed tick</th><th>Against a restart on a failed tick</th></tr>
+<tr>
+<td>A listening panel with a frozen loop serves nothing; a restart is the only action that clears the
+state without a person. The old check already accepted automatic action for the closed-port case, and a
+frozen loop is at least as dead as a closed port.</td>
+<td>A restart kills every in-flight turn, every gateway stream and every pending tool call. The panel lost
+its streams once already in the 2026-12-27 restart (<code>docs/reports/panel-restart-stream-loss-2026-12-27.html</code>),
+and a host sleep is not a crash: restarting after a resume throws away work that was still on disk. A
+false positive (a long scan that holds the loop for ten seconds) would then be destructive.</td>
+</tr>
+<tr>
+<td>A crash loop is visible in the log either way, and the old check would have restarted on every pass;
+the launcher's pid check refuses a double start.</td>
+<td>The check cannot tell a held loop from a machine that has been suspended, and it cannot tell a slow
+scan from a dead one. Restarting is a policy with a blast radius; detecting is not. The launcher, the pid
+file and the stream replay are a separate change with their own proof.</td>
+</tr>
+</table>
+
+<p>The recommendation this row ships with is the narrow one: log and exit non-zero, and let a reader decide
+whether an external supervisor should act on that signal. Nothing in <code>tools/panel-watchdog.ps1</code>
+starts a process.</p>
+
+<h2>A stop that survives a frozen loop (proposal, not a change)</h2>
+
+<p>Row 1569 found that the panel's own stall stop is a timer on the same event loop it watches, so while
+the loop is held the stop cannot run, cannot log and cannot end anything. A stop that survives a frozen
+loop has to live outside that loop: a supervisor process (the scheduled task itself, or a small service)
+that reads the same <code>loopLag.samples</code> stamp on its own clock and, when the stamp is stale past
+the threshold, terminates the panel's pid by an OS signal and starts a fresh process under its own
+supervision, with the panel's existing pid file and launcher as the handover. That is a different change
+from this one: it needs a decision on what a restart does to in-flight work and streams, a pid and
+handover proof, and its own failure modes (a supervisor that dies, a pid that is reused, a crash loop). It
+is written here as the shape the next row would have to prove, not as something this file does.</p>
+
+<h2>Version and level</h2>
+
+<p>This change adds a check that can now fail a panel whose loop is held, where the repo previously had no
+such reading at all. That is a new capability, so the level judged for this PR is <b>minor</b>; the reason
+is stated in the PR body, and the landing writes the number. The measured version in this page stays
+3.45.2, the branch tip this report was written at; a later main is a new report, never an edit to this
+one.</p>
+
+<footer>
+Frozen at agent-worktree-gui 3.45.2, 2026-12-28. The live evidence was read from the panel on this host
+(version 3.43.175, pid 27508) and the three fixture runs above; the code citations are file and line at
+this tree's branch tip. The 58-pass and 4h 40m 55s figures are row 1569's read, cited to its report.
+</footer>
+
+</main>
+</body>
+</html>
