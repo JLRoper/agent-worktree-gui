@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The docs shape gate's two digit-runs in the panel restart page - what the number is, and the split decision</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89; --acc: #7cc4ff;
+    --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 26px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 24px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+  code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 12.8px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre .c { color: var(--faint); }
+  .file { color: var(--faint); font-size: 12.4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.6px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 12.6px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .verdict { border-left: 3px solid var(--good); background: var(--panel); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .verdict.bad { border-left-color: var(--bad); }
+  .verdict.warn { border-left-color: var(--warn); }
+  .verdict b { color: var(--ink); }
+  ul { margin: 10px 0; padding-left: 22px; }
+  li { margin: 7px 0; }
+  .tag { display: inline-block; font-size: 11.4px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.ok { color: var(--good); border-color: #2f5b36; }
+  .tag.no { color: var(--bad); border-color: #6a2f2f; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The docs shape gate was red on main over two digit-runs. One was prose and one was the card.</h1>
+<p class="lede">Row 1546. <code>npm run docs:shapes:check</code> flagged <code>docs/reports/panel-restart-stream-loss-2026-12-27.html</code> with two twelve-digit runs, at line 156 and line 285. Both are the same number, and it is a timestamp. The prose line was reworded; the evidence line was pinned, because quoted output is not prose.</p>
+
+<div class="meta">
+  <div><b>Version measured:</b> 3.44.1 (the tree as found, gate red, exit 1). <b>Fix carried by:</b> 3.44.3</div>
+  <div><b>Gate:</b> <code>npm run docs:shapes:check</code> (<code>tools/docs-shape-scan.mjs --check</code>)</div>
+  <div><b>Scope touched:</b> the report page above, <code>tools/docs-shape-baseline.json</code>, this page</div>
+  <div><b>Not touched:</b> <code>server.js</code>, the scanner, any other file's justification</div>
+</div>
+
+<h2>1. What the number is</h2>
+<p>It is a timestamp, not an id and not a secret: the gateway's process start time, recorded as Windows centiseconds since the Unix epoch. It is a pid-reuse fingerprint that happens to be readable as a wall clock, which is exactly why the report already translated it next to the raw value.</p>
+<table>
+  <thead><tr><th>Where it comes from</th><th>What the code says</th></tr></thead>
+  <tbody>
+    <tr><td>The gateway's runtime state</td><td><code>start_time</code> is read into the panel's identity as <code>startTime</code> (<span class="file">lib/hermes-runtime.js:79</span>)</td></tr>
+    <tr><td>The card's field</td><td><code>j.gatewayStart = identity?.startTime ?? null</code>, stamped on the job card (<span class="file">lib/jobs.js:5853</span>)</td></tr>
+    <tr><td>The one place that reads it as a clock</td><td><code>gatewayStartMs</code>: "Windows records centiseconds since the epoch", banded by magnitude, and "a number in no epoch band is honestly unknown" (<span class="file">lib/gateway-boot.js:21-37</span>)</td></tr>
+    <tr><td>What it reads as</td><td>2026-12-25T19:01:34Z, the gateway start the report's section 4.1 gives</td></tr>
+  </tbody>
+</table>
+<p>The scanner saw twelve digits and nothing else; the same twelve digits are the fingerprint the page uses to say the gateway was the same process 69 minutes later. So the shape finding is real, and the value behind it is legitimate evidence.</p>
+
+<h2>2. The decision, and why it splits</h2>
+<p>The pin file states its own admission rule: "Add an entry only when the hit cannot be scrubbed without changing what the file says" (<span class="file">tools/docs-shape-baseline.json:3</span>). That rule separates the two lines cleanly.</p>
+<table>
+  <thead><tr><th>Line</th><th>What it is</th><th>Treatment</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="file">docs/reports/panel-restart-stream-loss-2026-12-27.html:156</span></td>
+      <td>prose the author wrote: "whose start is stamped on the card as &lt;the run&gt;, i.e. 2026-12-25T19:01:34Z"</td>
+      <td><span class="tag ok">reworded</span></td>
+      <td>The sentence already gave the clock. It now names the field (<code>gatewayStart</code>), states the unit, cites the code that reads it, and points at 10.1 for the raw value. Scrubbing cost the page no claim, so a pin would have been an exemption the page did not need.</td>
+    </tr>
+    <tr>
+      <td><span class="file">docs/reports/panel-restart-stream-loss-2026-12-27.html:285</span></td>
+      <td>the card's own fields, quoted verbatim in the evidence appendix: <code>gatewayPid</code> beside <code>gatewayStart</code> with the raw run</td>
+      <td><span class="tag no">pinned</span></td>
+      <td>That block's one claim is that it is the card, field for field. Splitting the number or dropping it would make the appendix a paraphrase of the card, which changes what the file says. One entry, one hit, at that line.</td>
+    </tr>
+  </tbody>
+</table>
+<div class="verdict">
+  <b>Why not one route for both.</b> Rewording 285 would have falsified evidence; pinning 156 would have spent a permanent exemption on a sentence that could carry the same meaning without the digits. The split keeps the pin count at one for this page and keeps every pin an argument about the text, not about the page.
+</div>
+
+<h2>3. The pin, as written</h2>
+<pre>{
+  "path": "docs/reports/panel-restart-stream-loss-2026-12-27.html",
+  "line": 285,
+  "shape": "digits",
+  "reason": "the card's own gatewayStart field, quoted verbatim in the evidence appendix:
+             it is a timestamp, the gateway process start as Windows centiseconds since the
+             epoch, the pid-reuse fingerprint the prose at 4.1 converts to 2026-12-25T19:01:34Z;
+             splitting or dropping it would make the appendix stop being the card's fields,
+             which is the one thing that section claims"
+}
+<span class="c">// tools/docs-shape-baseline.json:341-346, the only entry added by this fix</span></pre>
+<p>Nothing in the scanner changed. The naked-number rule is untouched (<span class="file">tools/docs-shape-scan.mjs:10-14</span>), there is no per-file exemption, and the pin mechanism still consumes one entry per hit (<span class="file">tools/docs-shape-scan.mjs:474-507</span>), which is the property section 4 proves directly.</p>
+
+<h2>4. Proof both ways</h2>
+
+<h3>4.1 The gate is green, and the page has no new finding</h3>
+<pre>$ npm run docs:shapes:check
+docs/reports/panel-restart-stream-loss-2026-12-27.html  address 0  digit-run 1  credential 0  justified 1  new 0
+<span class="c">... scanned 956 files (897 judged, 59 not judged as generated data): 5 with hits, address 0,
+    digit-run 20, credential 37, 57 hits total (57 justified, 0 new, 0 stale)</span>
+EXIT=0
+<span class="c">// one digit-run left on the page, and it is the pinned one</span></pre>
+<p>The one hit still counted on the page is the pinned line 285, so the page did not "pass" by losing the shape: the shape is there and justified.</p>
+
+<h3>4.2 The same page with the pin ignored still reads as a hit</h3>
+<pre>$ node tools/docs-shape-scan.mjs docs/reports/panel-restart-stream-loss-2026-12-27.html --no-baseline
+docs/reports/panel-restart-stream-loss-2026-12-27.html  address 0  digit-run 1  credential 0  justified 0  new 1
+  line 285  digit-run  12 digits  col 100</pre>
+<p>With the baseline out of the picture the scanner sees the run and names the line. The check was not taught to ignore anything.</p>
+
+<h3>4.3 A planted run in a scratch report of my own still fails</h3>
+<pre>$ node tools/docs-shape-scan.mjs &lt;scratch&gt;/planted-digit-run.html --check
+&lt;scratch&gt;/planted-digit-run.html  address 0  digit-run 1  credential 0  justified 0  new 1
+  line 1  digit-run  12 digits  col 72
+EXIT=1</pre>
+<p>A file with a twelve-digit run and no pin is refused. The gate is still a gate.</p>
+
+<h3>4.4 One pin justifies one hit, not a line and not a file</h3>
+<pre>$ node tools/docs-shape-scan.mjs &lt;scratch&gt;/two-runs.html --baseline &lt;scratch&gt;/pin-one.json --check
+&lt;scratch&gt;/two-runs.html  address 0  digit-run 2  credential 0  justified 1  new 1
+  line 1  digit-run  12 digits  col 70
+EXIT=1
+<span class="c">// one scratch entry, two runs on that one line: the second is still new</span></pre>
+<p>So the route chosen for line 285 cannot be read as a blanket exemption for that page, that line, or digit runs generally: a second run at the same file:line, shape and key still fails.</p>
+
+<h2>5. What this page does not do, and one thing it deliberately omits</h2>
+<ul>
+  <li><b>It does not delete the report.</b> <code>panel-restart-stream-loss-2026-12-27.html</code> is the row 1546 finding landed at 3.43.178; section 4.1's evidence is why the page exists.</li>
+  <li><b>It does not weaken the check.</b> No edit to <code>tools/docs-shape-scan.mjs</code>, no new allow-list family, no file-level or kind-level exemption.</li>
+  <li><b>It does not touch <code>server.js</code>.</b> Another row holds it.</li>
+  <li><b>It does not restate the raw run.</b> Quoting the twelve digits here would plant the very shape in a second file and make this page a new finding. The value is on the report at 10.1, pinned, and this page cites it by <code>file:line</code> and by its clock reading instead.</li>
+  <li><b>It is a patch, not a capability.</b> The pin file already existed with three files in it and the scan already documented the justified-hit route; this adds one entry and one rewording. No new level.</li>
+</ul>
+
+<h2>6. Reproducing all of it</h2>
+<pre>cd &lt;this worktree, the turnover tree the fix landed in&gt;
+npm run docs:shapes:check                                    <span class="c"># exits 0, page new 0</span>
+node tools/docs-shape-scan.mjs docs/reports/panel-restart-stream-loss-2026-12-27.html --no-baseline
+                                                             <span class="c"># shows line 285 as a hit</span>
+node tools/docs-shape-scan.mjs &lt;scratch-file-with-a-run&gt; --check   <span class="c"># exits 1</span></pre>
+
+<p class="file">Frozen at 3.44.1 as found and 3.44.3 as fixed. A later main is a new measurement, never an edit to this page.</p>
+
+</main>
+</body>
+</html>
