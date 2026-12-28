@@ -10,18 +10,18 @@
   "pid": 33240,
   "port": 58538,
   "base": "http://127.0.0.1:58538",
-  "dir": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm",
-  "root": "C:\\ProjectDevelopment\\agent-worktree-gui\\.worktrees\\20261227_2120_KEY-741984_clickArmWarm",
+  "dir": "<sandbox>/",
+  "root": "<tree>/",
   "version": "3.44.4",
   "node": "v26.3.0",
   "startedAt": "2026-12-28T02:29:05.834Z",
   "threads": 4,
   "projects": 25,
   "rows": 625,
-  "configPath": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\config.json",
+  "configPath": "<sandbox>/config.json",
   "logs": {
-   "out": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\logs\\panel.out.log",
-   "err": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\logs\\panel.err.log"
+   "out": "<sandbox>/logs/panel.out.log",
+   "err": "<sandbox>/logs/panel.err.log"
   },
   "builtMs": 250943,
   "bootMs": 667,
@@ -52,7 +52,7 @@
   "03:13:27 625 of 625 read, queue {\"inFlight\":4,\"size\":12,\"completed\":266,\"loopLagMax1m\":333}"
  ],
  "busyArm": {
-  "file": "C:/Users/roper/AppData/Local/Temp/wag/click-arm-warm/runs/busy-arm.json",
+  "file": "<sandbox>/runs/busy-arm.json",
   "command": "node tools/measure-main-loop.mjs --base http://127.0.0.1:58538 --only clicks --click-rounds 5 --viewport 1440x900 --quiet-wait 0",
   "samples": [
    {
@@ -308,7 +308,7 @@
     "project": "arm-25",
     "rows": 25,
     "real": 25,
-    "root": "C:/Users/roper/AppData/Local/Temp/wag/click-arm-warm/repos"
+    "root": "<sandbox>/repos"
    },
    "opened": {
     "folder": false,
