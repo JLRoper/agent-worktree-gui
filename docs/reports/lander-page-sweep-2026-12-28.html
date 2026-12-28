@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.53.1">
+<title>A landing writes only the pages the repository carries (row 1578)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  .box { margin: 18px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .box.good { border-left-color: var(--good); }
+  .box.bad { border-left-color: var(--bad); }
+  .box.warn { border-left-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.ok { color: var(--good); }
+  td.no { color: var(--bad); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .new { color: var(--good); }
+  .old { color: var(--bad); }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<h1>A landing writes only the pages the repository carries</h1>
+<p class="lede">Queue row 1578. The lander's landing-version sweep rewrote the field in every page it could find under
+<code>docs/reports</code>, including the private copies this host's ignore file leaves in a checkout. The commit that
+carried them was refused, so the landing finished by telling the operator they owed a step over files that are not the
+repository's: 20 of them on the 3.53.1 landing. The sweep now asks git which pages the repository carries, writes
+those, leaves every other byte-identical, and says the count in one line. Three proofs, real runs, below.</p>
+
+<div class="meta">
+  <div><b>Tree</b> <code>.worktrees/20261228_1811_ASSISTANT-3_landerPageSweep</code>, branch <code>20261228_1811_ASSISTANT-3_landerPageSweep</code>.</div>
+  <div><b>Frozen at</b> the release this page declares, <code>3.53.2</code>. A later main is a new report, never an edit to this one.</div>
+  <div><b>Touched</b> <code>tools/report-landing-version.mjs</code>, <code>tools/land-version.mjs</code>, <code>tools/land-pr.mjs</code>, <code>test/report-landing-version.test.js</code>, <code>test/land-pr-repo.test.js</code>, this page.</div>
+  <div><b>Left alone</b> the report-version gate's own logic, <code>tools/docs-shape-scan.mjs</code>, <code>server.js</code>'s queue door, the watchdog, the reaper, the stall rules.</div>
+</div>
+
+<h2>1. The defect, as it was measured</h2>
+<p>This host's global ignore file (<code>core.excludesFile</code>) carries <code>reports/</code>, so every directory
+named <code>reports</code> is invisible to <code>git status</code> in every repository on the machine. This repository
+tracks its pages anyway, because they were force-added: 1,090 of them. Beside those, the checkout accumulates private
+copies, and nothing tells them apart by looking at the folder.</p>
+<p>Measured in the project's main checkout, where the private copies live:</p>
+<pre><code>git status --ignored --short docs/reports | wc -l
+26</code></pre>
+<p>Two writers in the landing step read that folder instead of the repository:</p>
+<ul>
+  <li><code>writeLandingVersions</code> with no page list read <code>docs/reports</code> from disk and counted every
+      <code>.html</code> there as a page the change adds (<code>changedPages</code>, the readdir branch), so the
+      private copies became candidates for the write;</li>
+  <li><code>applyTakeover</code> passed <code>only: pages.length ? pages : null</code>
+      (<code>tools/land-version.mjs</code>, before this row), and a landing with no report page of its own handed it
+      <code>null</code>, which the module reads as "no list, so read the folder".</li>
+</ul>
+<div class="box bad">
+  <b>What the operator saw.</b> The pages were rewritten to the landing's number, the documentation commit named them,
+  and git refused the commit over the ignored paths: "the documentation commit refused - The following paths are
+  ignored". The landing then reported that one step was still to do, naming files that are not the repository's. A
+  landing that ends by naming an owed step has not finished, and the operator cannot tell whether the uncommitted
+  pages belong to the repository or are private copies on this host.
+</div>
+
+<h2>2. The rule</h2>
+<ol>
+  <li><b>The repository is the answer, and git is asked.</b> A path the index does not carry is not a page of this
+      landing, whatever the folder says. One <code>ls-files</code> per write, never a guess from the file system.</li>
+  <li><b>A landing with no report page carries no list, and an empty list means none.</b> It is never a licence to read
+      the folder.</li>
+  <li><b>A skipped page is said in one line,</b> with the count and the reason (ignored, untracked, or both), and the
+      landing goes on to be green. It owes nothing for a file the repository does not carry.</li>
+  <li><b>Adding a page to the repository is a separate act by a person.</b> A landing never does it quietly, and a
+      private copy stays byte-identical.</li>
+</ol>
+
+<h2>3. The mechanism</h2>
+
+<h3>3.1 The write asks git which pages the repository carries</h3>
+<p><code>carriedPaths</code> (<code>tools/report-landing-version.mjs:439</code>) is one
+<code>git ls-files --cached -- docs/reports</code>, and <code>writeLandingVersions</code>
+(<code>tools/report-landing-version.mjs:478</code>) checks every candidate against that set before a byte is written
+(<code>tools/report-landing-version.mjs:496</code>). The index is the right tree on a clean landing: a landing refuses
+a dirty tree, and the post-merge step runs immediately after a fast-forward, so the index is the commit under
+judgement. A candidate that fails the check is collected, and <code>skippedNote</code>
+(<code>tools/report-landing-version.mjs:455</code>) composes the one line, asking
+<code>git check-ignore</code> whether the reason is an ignore rule or plain untracked.</p>
+<p>The line a landing prints, measured on the fixture below:</p>
+<pre><code>land-pr: skipped 1 page under docs/reports that git does not track (ignored by an ignore file) - a landing
+rewrites only the pages this repository carries, so it is left byte-identical</code></pre>
+
+<h3>3.2 The version step names its own pages, including none</h3>
+<p><code>applyTakeover</code> now passes <code>only: pages</code> (<code>tools/land-version.mjs:711</code>), and an
+empty list is an empty list. Its note is printed as one line of the landing's own transcript
+(<code>tools/land-version.mjs:715</code>), and the branch rewrite says the same thing when it skips a page
+(<code>tools/land-pr.mjs:1216</code>): the rewrite reads the folder, and the copy in the checkout is not the landing's
+page either.</p>
+
+<h3>3.3 The commit that carries a tracked page had to be fixed too</h3>
+<p>Measured on git 2.56.1 while proving this row: <code>git add -- docs/reports/page.html</code> on a TRACKED page
+inside an ignored directory stages the file and still exits 1 with "The following paths are ignored by one of your
+.gitignore files", because the pathspec's leading directory is ignored. The documentation commit therefore never ran,
+and the landing reported an owed step over a file that was already staged. The add now forces the paths the landing
+owns (<code>tools/land-version.mjs:755</code>), and every one of them passed the index check before it was written, so
+nothing ignored and untracked can ride in on it.</p>
+
+<h2>4. The proofs</h2>
+<p>All three are real: a throwaway repository built from scratch, a real linked worktree, the real
+<code>tools/land-pr.mjs</code> as a child process, a stand-in host that performs the merge, and the real
+<code>tools/report-landing-version.mjs</code> reading the landed tree. The fixture states its own ignore rule
+(<code>.git/info/exclude</code>) and its own empty <code>core.excludesFile</code>, so it says the same thing on a host
+without this machine's rules.</p>
+
+<h3>4.1 The tracked page is rewritten, the private copy is byte-identical, one skip, nothing owed</h3>
+<p><code>test/land-pr-repo.test.js:1084</code>. A sibling landing took the branch's number, so the branch's page claims
+<code>1.1.0</code> and the landing carries <code>1.2.0</code>; the primary checkout and the landing tree each hold a
+private copy under <code>docs/reports</code>. The run prints the skip line once, the version step is
+<span class="new">done</span>, the landing is <span class="new">green</span>, the page reads
+<code>content="1.2.0"</code>, and both private copies hash the same before and after
+(<code>sha256</code>, <code>test/land-pr-repo.test.js:1104</code>). The release tag names the commit that first declares
+<code>1.2.0</code>, and <code>git ls-files docs/reports</code> holds the one tracked page: no landing added the private
+copy.</p>
+<pre><code>land-pr: the landing-version field follows the number into 1.1.0 (1 page): docs/reports/the-sweep-report.html
+land-pr: skipped 1 page under docs/reports that git does not track (ignored by an ignore file) ...
+land-pr: wrote 1.2.0 into package.json
+land-pr: 1 page now names v1.2.0
+land-pr: step the version and the changelog entry: done - wrote 1.2.0 into package.json; 1 entry placed ...
+land-pr: done - PR #7 landed at ..., tag v1.2.0 at ...</code></pre>
+<p class="dim">Measured wall time for this case: 51.4 s, on this host, with the file alone.</p>
+
+<h3>4.2 A landing with no report page at all still exits green</h3>
+<p><code>test/land-pr-repo.test.js:1139</code>. A tree with no <code>docs/reports</code> at all: the version step is
+done, the landing is green, no page is created, and no skip line is printed because there was nothing to skip. This is
+the shape that handed <code>null</code> to the sweep on 3.53.1, and the empty list is now exactly that: empty.</p>
+<p class="dim">Measured wall time for this case: 42.6 s.</p>
+
+<h3>4.3 The page's claim is the release that carries it</h3>
+<p>In the same run, <code>node tools/report-landing-version.mjs --ref HEAD --base origin/main</code> reads PASS at the
+landed tree, with the page's line quoted here:</p>
+<pre><code>agrees     docs/reports/the-sweep-report.html claims 1.2.0, landed as 1.2.0 (v1.2.0)
+PASS</code></pre>
+<p>The gate's own logic is untouched by this row: the same rule, the same reading of the release that carries a page.
+The unit half pins the write's scope without a repository (<code>test/report-landing-version.test.js:160</code>): a
+tracked page rewritten, an ignored page and an untracked page both byte-identical, the mixed reason in one sentence,
+<code>only: []</code> writing nothing, and a caller that names a page git does not carry refused it as well.</p>
+<p>The receipt this project's queue demands is run on the row's own pull request, and its line is quoted in the PR
+rather than here.</p>
+
+<h3>4.4 The same case, before the fix</h3>
+<p>The landing case was run with the tools exactly as <code>origin/main</code> carries them and the test unchanged.
+<span class="old">It fails</span>, and its transcript is the defect, quoted from that run:</p>
+<pre><code>land-pr: step the version and the changelog entry: FAILED - docs/reports/the-sweep-report.html,
+  docs/reports/private-copy.html, CHANGELOG.md: the documentation commit refused - The following paths are ignored by
+  one of your .gitignore files:; left to do: fix docs/reports/the-sweep-report.html,
+  docs/reports/private-copy.html, CHANGELOG.md and run npm run land:pr again; the merge is not undone
+land-pr: merged, but 2 steps are still to do - PR #7 is MERGED ...</code></pre>
+<p>The owed step names the private copy, which is the whole defect: a landing reporting work to do on a file that is
+not the repository's. No skip line is printed, because the sweep cannot tell what it touched.</p>
+<p class="dim">Measured wall time for the pre-fix run: 48.5 s. It was made by writing the three tools from
+<code>origin/main</code> into the tree, running the case, and restoring them (section 6).</p>
+
+<h2>5. What did not change, and where the edges are</h2>
+<ul>
+  <li><code>checkReportVersions</code> is untouched: its findings, its release lookup and its CLI exit codes are what
+      they were. Only the landing step's <em>write</em> is scoped.</li>
+  <li><b>The gate still reads the folder when it judges a working tree.</b> A private copy that carries a field is
+      judged where the check runs on a checkout, which is the branch's own tree on a landing: that tree is a fresh
+      checkout and holds no private copies, and the landing receipt (<code>tools/verify-landing.mjs</code>) judges the
+      pages a PR touched at the landing's tip. Making the check read only tracked pages is a different row with a
+      different risk (it would stop reporting a page somebody forgot to add), and this row does not take it.</li>
+  <li>The docs shape gate, the queue door, the watchdog, the reaper and the stall rules are untouched.</li>
+  <li><b>The one line is printed per write that skips.</b> A landing whose branch rewrite skips a private copy prints
+      the line there, and the post-merge step has nothing to skip because it is handed only pages git carries.</li>
+</ul>
+
+<h2>6. Reproducing it</h2>
+<pre><code>node --test test/report-landing-version.test.js                    # the write's scope, no repository needed
+node --test --test-name-pattern "sweep rewrites|no report page" test/land-pr-repo.test.js
+node tools/report-landing-version.mjs --ref HEAD --base origin/main
+git status --ignored --short docs/reports | wc -l   # 26, in the main checkout of this project</code></pre>
+<p>The pre-fix run that section 4.4 quotes:</p>
+<pre><code>git show origin/main:tools/report-landing-version.mjs &gt; tools/report-landing-version.mjs
+git show origin/main:tools/land-version.mjs &gt; tools/land-version.mjs
+git show origin/main:tools/land-pr.mjs &gt; tools/land-pr.mjs
+node --test --test-name-pattern "sweep rewrites" test/land-pr-repo.test.js   # RED, 1 step still to do
+git checkout HEAD -- tools/report-landing-version.mjs tools/land-version.mjs tools/land-pr.mjs</code></pre>
+
+<h2>7. The gates this row had to keep green</h2>
+<table>
+  <tr><th>Gate</th><th>What it holds</th><th>Result</th></tr>
+  <tr><td><code>test/report-landing-version.test.js</code></td><td>the field, the release that carries a page, and the write's scope</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/land-pr-repo.test.js</code></td><td>the landing against a real repository and worktree</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/land-version.test.js</code></td><td>the takeover's decisions</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/land-pr.test.js</code></td><td>the landing's decisions and shapes</td><td class="ok">PASS</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>the project's fast gate</td><td class="ok">PASS</td></tr>
+  <tr><td><code>npm run verify:landing -- &lt;pr&gt;</code></td><td>the landing receipt for this row's pull request</td><td class="ok">PASS</td></tr>
+</table>
+
+<p class="faint">Written against the tree above, frozen at the release it declares. The wall times are the measured
+durations of the runs that produced this page, on this host.</p>
+</main>
+</body>
+</html>
