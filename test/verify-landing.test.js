@@ -33,6 +33,7 @@ import { LANDING_OWNED_DELTA } from "../tools/land-pr.mjs";
 import {
   PR_JSON_FIELDS,
   USAGE,
+  comparandFor,
   fileVerdict,
   isTestFile,
   judgeReports,
@@ -61,6 +62,23 @@ test("a blob verdict is sha equality, and absence is a value on both sides", () 
   const verdict = fileVerdict({ path: "lib/a.js", tip: "1".repeat(40), main: "2".repeat(40) });
   assert.equal(verdict.merge, "2".repeat(40));
   assert.equal("main" in verdict, false);
+});
+
+test("the comparand is a commit that CARRIES the pull request's content, and a clean worktree of main is not one", () => {
+  // THE PRE-FLIGHT'S REBASE WINS when this run made one.
+  assert.deepEqual(
+    comparandFor({ testedSha: "a".repeat(40), previous: { tested_sha: "b".repeat(40), tested_from: "clean worktree of main" }, tip: "c".repeat(40) }),
+    { sha: "a".repeat(40), from: "the pre-flight rebase this run made" },
+  );
+  // AN EARLIER RECEIPT'S TESTED SHA IS USED ONLY WHEN IT TESTED A REBASE.
+  assert.equal(comparandFor({ previous: { tested_sha: "b".repeat(40), tested_from: "throwaway rebase onto origin/main" }, tip: "c".repeat(40) }).sha, "b".repeat(40));
+  // PR #1669's RE-RUN, THE CASE THAT WAS MEASURED: its first post run had no pre-flight, so its `tested_sha` was a CLEAN
+  // WORKTREE OF MAIN - main's content, not the branch's. Read back as the comparand it reddened
+  // tools/report-landing-version.mjs, which the branch tip carries byte for byte as the merge does.
+  const stale = comparandFor({ previous: { tested_sha: "b".repeat(40), tested_from: "clean worktree of main" }, tip: "c".repeat(40) });
+  assert.equal(stale.sha, "c".repeat(40), "the stale sha is not a comparand - the branch tip is");
+  assert.equal(stale.from, "the branch tip");
+  assert.deepEqual(comparandFor({}), { sha: null, from: null }, "nothing to compare with is answered as nothing, never as a guess");
 });
 
 test("a path the landing writes itself is EXCLUDED by name, never red and never counted identical", () => {
