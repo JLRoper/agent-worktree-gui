@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.61.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.62.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1479 releases from v0.1.0 (2026-10-20) to v3.61.0 (2026-12-29), 4194 commits listed between the tags. The landing's own version bump
+1480 releases from v0.1.0 (2026-10-20) to v3.62.0 (2026-12-29), 4198 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.62.0 — 2026-12-29 · 4 commits
+
+[`c783bdf`](https://github.com/JLRoper/agent-worktree-gui/commit/c783bdf5560874a17f0b947a3adc1b3be593cbd9) · [compare v3.61.0...v3.62.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.61.0...v3.62.0)
+
+### Fixed
+
+- fix: a receipt excludes the paths the lander writes and reads the merge commit's own tree (row 1573) ([`34a75d6`](https://github.com/JLRoper/agent-worktree-gui/commit/34a75d6f87974e1637b0857353f8e20e4fbf314c))
+
+### Docs & tests
+
+- docs: render the changelog - 1479 releases ([`2aa93c0`](https://github.com/JLRoper/agent-worktree-gui/commit/2aa93c0cce7424422f7c0c0c90ce4c5f403e3969))
+- test: the tree proof's sentence is the one the lander prints now (row 1573) ([`4495de5`](https://github.com/JLRoper/agent-worktree-gui/commit/4495de51b2b0a9af0806ffcb348b3435fbe86233))
+- test: the page gate's sentence is the one f66c36f7 landed (row 1573) ([`3dfd466`](https://github.com/JLRoper/agent-worktree-gui/commit/3dfd466444df847127118ccdc61ac0c0014c2ef7))
 
 ## v3.61.0 — 2026-12-29 · 3 commits
 
