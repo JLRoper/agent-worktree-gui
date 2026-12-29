@@ -22,12 +22,14 @@
 // test/tree-seed-list.test.js (the listing goes to the pool). What this file gates is the contract the row states:
 // the panel answers during the pass, the pass still does all of its work.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { pidsReadStats, runningPids } from "../lib/activity.js";
 import { DEFAULT_SEED_FILE, Hosts } from "../lib/hosts.js";
 import { Scheduler } from "../lib/scheduler.js";
 import { Store } from "../lib/store.js";
@@ -241,4 +243,29 @@ test("a chunked pass scans what an unchunked one scans, and writes the same tree
   const a = file("chunked");
   const b = file("control");
   assert.deepEqual(cacheOf(chunked.store, a), cacheOf(control.store, b), "the tree cache holds the same entries either way");
+});
+
+// ---- the process table, off the panel's thread (queue row 1589) -----------------------------------------------
+//
+// The pass's row phase and the board pass both want the pids set, and the read that produced it was ONE `tasklist`
+// on the panel's own thread: 1252 ms of held loop in the row's measurement, 21-1252 ms per spawn on this host. A
+// fixture cannot pay that spawn, so this gates the two things a host cannot be asked to prove twice: the answer is
+// still the REAL process table (a child this test started is on it), and the spawn that read it happened on a
+// worker thread, not on the loop that serves /api/jobs.
+test("the process table is read on a worker thread and still answers the live pids the callers check", async () => {
+  // A real live child, so the assertion is about liveness and not about this process happening to be listed.
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore", windowsHide: true });
+  try {
+    const pids = await runningPids();
+    assert.ok(pids instanceof Set, "the read answers a Set, which is what every caller indexes");
+    assert.ok(pids.has(process.pid), "this test's own pid is on the table");
+    assert.ok(pids.has(child.pid), `the live child ${child.pid} is on the table - a board claim against it would read live`);
+    for (const pid of pids) assert.ok(Number.isInteger(pid) && pid >= 0, `a pid is a number (${pid})`);
+    const stats = pidsReadStats();
+    assert.ok(stats, "the read records what it cost");
+    assert.ok(Number(stats.threadId) > 0, `the tasklist spawn ran on a worker thread (threadId ${stats.threadId}), not the panel's own`);
+    assert.ok(stats.count >= pids.size, "its count covers the set it answered");
+  } finally {
+    child.kill();
+  }
 });
