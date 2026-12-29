@@ -1114,7 +1114,9 @@ test("the sweep rewrites the page the repository carries and leaves the private 
     const html = readFileSync(page, "utf8");
     assert.match(html, /<meta name="landing-version" content="1\.2\.0">/, text);
     assert.doesNotMatch(html, /content="1\.(0\.1|1\.0)"/, "the claim is the release that carries the page");
-    assert.match(text, /land-pr: 1 page now names v1\.2\.0/);
+    // The page gate's own sentence, in the wording f66c36f7 (#1651) gave it: the report it compared and the number this
+    // landing writes. It read "1 page now names v1.2.0" before that landing, and this assertion was left behind.
+    assert.match(text, /land-pr: 1 landing-time report name the release that carries it \(1 in flight at 1\.2\.0, the number this landing writes\)/);
 
     // 2. THE PRIVATE COPIES ARE BYTE-IDENTICAL, by digest, in both checkouts the sweep can reach.
     assert.equal(digest(priv), privBefore, "the private copy in the primary checkout is untouched");
