@@ -38,6 +38,18 @@
 // thing worse than a stale changelog is a merge that cannot be followed by its render, because then nobody owns
 // the render.
 //
+// TWO ORDERING DEFECTS ON A MOVED BASE (queue row 1596, bugs #9 and #10). A refusal that runs before the step that
+// would settle it strands the landing, and both of these did. The CONFLICTING check came BEFORE the alignment, so a
+// branch whose base moved over its version bump could never reach the rewrite that removes exactly that disagreement:
+// the only way through was a hand rebase and a force-push. The alignment now runs first when this clone's own merge
+// shows the conflict is over the files the landing writes - and only then; any other conflict is refused where it was.
+// And the tree proof compared the merged tree with `mergeCommit^1`, which is the base only on a branch that collapsed
+// to one commit: on a longer one it is the previous replayed commit, so `merge-tree` of it and the tip counts the
+// branch's earlier work twice and a merge GitHub had already made read as dropped - the version, render and tag steps
+// never ran. The proof now resolves the base the merge used (the tree of a merge between it and the tip), and when no
+// candidate answers it compares the branch's own delta path by path. Only a path the merge really dropped stops the
+// landing there.
+//
 // A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
 // commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
@@ -144,6 +156,27 @@ function gitHas(root, rev) {
   }
 }
 
+// THE PATHS GITHUB READS AS CONFLICTING, read from this clone (queue row 1596, bug #10). `merge-tree --write-tree`
+// writes the merge's tree and lists the conflicted paths, exiting 1 when there is a conflict; the tree line comes
+// first, so the paths are what follows it. A merge that is clean answers []; a command that could not run answers
+// `ok: false`, because "the merge did not run" is not "nothing conflicts".
+export function conflictedPaths({ root, base, tip }) {
+  if (!base || !tip) return { ok: false, paths: [], why: "no base and branch tip to compare" };
+  // The tree is always the first line, clean or not: what follows it is the conflicted paths, and nothing else can be
+  // read as one - a clean merge must answer [] rather than the tree's own oid.
+  const parse = (text) => String(text || "").split("\n").map((line) => line.trim()).filter(Boolean).slice(1);
+  try {
+    const out = run("git", ["-C", root, "merge-tree", "--write-tree", "--no-messages", "--name-only", base, tip]);
+    return { ok: true, paths: parse(out) };
+  } catch (e) {
+    const status = e && typeof e.status === "number" ? e.status : null;
+    if (status !== 1) {
+      return { ok: false, paths: [], why: `git merge-tree did not run - ${String((e && (e.stderr || e.message)) || e).trim().split("\n")[0] || "unknown error"}` };
+    }
+    return { ok: true, paths: parse(e.stdout) };
+  }
+}
+
 // ---------- the pure half: what is this landing ----------
 
 export function parseArgs(argv) {
@@ -228,13 +261,13 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
       ? `merge ${base} into the branch, push it and run this again`
       : `rebase it onto ${base}, force-push and run this again`;
   if (!pr || !pr.state) {
-    return { action: "refuse", why: "gh did not report a pull request - nothing to land" };
+    return { action: "refuse", code: "no-pr", why: "gh did not report a pull request - nothing to land" };
   }
   if (pr.state === "CLOSED") {
-    return { action: "refuse", why: `PR #${pr.number} is CLOSED, not MERGED - there is nothing to land; reopen it, or open a new pull request` };
+    return { action: "refuse", code: "closed", why: `PR #${pr.number} is CLOSED, not MERGED - there is nothing to land; reopen it, or open a new pull request` };
   }
   if (pr.base && pr.base !== base) {
-    return { action: "refuse", why: `PR #${pr.number} targets ${pr.base}, not ${base} - this command lands ${base} and renders its changelog` };
+    return { action: "refuse", code: "base", why: `PR #${pr.number} targets ${pr.base}, not ${base} - this command lands ${base} and renders its changelog` };
   }
   // GitHub's own answer, refused by name BEFORE anything is merged. A branch GitHub cannot rebase (a turnover
   // branch carrying merge commits) and a branch GitHub reads as conflicting both used to surface only after the
@@ -246,12 +279,14 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
       const read = mergeRead(pr);
       return {
         action: "refuse",
+        code: "unknown",
         why: `GitHub has not finished computing whether PR #${pr.number} can merge (mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}) - that is not a no and not a yes, so this command will not guess; re-read it in a moment`,
       };
     }
     if (blocked) {
       return {
         action: "refuse",
+        code: blocked.value === "CONFLICTING" ? "conflicting" : "dirty",
         why:
           blocked.value === "CONFLICTING"
             ? `PR #${pr.number} is CONFLICTING against ${base} (mergeable CONFLICTING) - GitHub cannot merge it until the branch carries ${base}: ${clearConflict}`
@@ -262,6 +297,7 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
   if (primaryBranch !== base) {
     return {
       action: "refuse",
+      code: "primary-branch",
       why: `the primary checkout is on ${primaryBranch || "a detached HEAD"}, not ${base} - the render belongs to ${base}'s own tip, so switch it there and run again`,
     };
   }
@@ -269,12 +305,14 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
     const sample = dirtyLines.slice(0, 5).join("; ");
     return {
       action: "refuse",
+      code: "tracked",
       why: `the primary checkout carries ${tracked} tracked change${tracked === 1 ? "" : "s"} (${sample}) - the render is one commit of one file, and a checkout somebody is editing cannot show that the commit is the whole of it`,
     };
   }
   if (ahead > 0) {
     return {
       action: "refuse",
+      code: "ahead",
       why: `the primary checkout carries ${ahead} commit${ahead === 1 ? "" : "s"} ${pr.base || base} does not have - the fast-forward would have to rewrite them, and a render made after that is not a render of the merged tip; move those commits to a branch first`,
     };
   }
@@ -375,6 +413,127 @@ export function landingOwnedDelta(statusLines = []) {
     }
   }
   return paths.length > 0 && paths.every((at) => LANDING_OWNED_DELTA.includes(at));
+}
+
+// The same question about a bare path list (a CONFLICTING read is a set of paths, not a `--name-status` delta). Used
+// by the one conflict the lander can settle itself (bug #10, below): the two files it rewrites are the only ones a
+// conflict may touch for the alignment to be allowed to run BEFORE the refusal.
+export function allLandingOwned(paths = []) {
+  const list = (Array.isArray(paths) ? paths : []).map((at) => String(at ?? "").trim()).filter(Boolean);
+  return list.length > 0 && list.every((at) => LANDING_OWNED_DELTA.includes(at));
+}
+
+// ---------- the moved base (queue row 1596, bug #9) ----------
+//
+// THE MERGED TREE CANNOT BE PROVED AGAINST `mergeCommit^1` ON A MOVED BASE. A rebase merge re-creates the branch's
+// commits on the base, so `mergeCommit^1` is the base ONLY when the branch collapsed to one commit. For a branch
+// carrying more than one, that parent is the PREVIOUS REPLAYED COMMIT, already holding the branch's earlier work,
+// and `merge-tree` of it and the branch tip counts that work twice: measured on a two-commit branch whose base moved,
+// the merge's tree was 7e20568f, the branch tip's f1dc6bc5, and `merge-tree` of the parent and the tip exited 1 with a
+// conflict on the one file the branch appends to. Neither comparandum could match, so a merge GitHub had already made
+// was reported as a dropped landing and the version, render and tag steps never ran.
+//
+// THE PROOF IS RESOLVED, NOT LOOSENED. First the base the merge actually used: every candidate base is asked for the
+// tree of a merge between itself and the tip, and the merged tree is proved against the one that answers. When no
+// candidate answers (the base is no longer in the clone, or the three-way merge of the whole delta conflicts where the
+// commit-by-commit replay did not), the branch's OWN delta is compared path by path: every path the branch changed -
+// except the files this landing rewrites and the paths the base moved too, where a three-way result is a resolution
+// and not a drop - must carry the branch's bytes in the merged tree. A path the merge really dropped fails there by
+// name, which is the only thing that may stop a landing after GitHub has merged it.
+
+export function droppedBranchPaths({ branchDelta = [], baseTouched = [], tipBlobs = {}, mergedBlobs = {}, owned = LANDING_OWNED_DELTA }) {
+  const touched = new Set((Array.isArray(baseTouched) ? baseTouched : []).map((at) => String(at ?? "").trim()).filter(Boolean));
+  const dropped = [];
+  const checked = [];
+  for (const raw of Array.isArray(branchDelta) ? branchDelta : []) {
+    const parts = String(raw ?? "").trim().split(/\s+/);
+    const status = parts[0] || "";
+    const at = (parts[1] || "").trim();
+    if (!at) continue;
+    if (owned.includes(at)) continue;
+    if (touched.has(at)) continue;
+    checked.push(at);
+    const wants = Object.prototype.hasOwnProperty.call(tipBlobs, at) ? tipBlobs[at] : null;
+    const has = Object.prototype.hasOwnProperty.call(mergedBlobs, at) ? mergedBlobs[at] : null;
+    // A deletion the branch made must stay deleted; anything else must be there, with the branch's own bytes.
+    if (status.startsWith("D")) {
+      if (has !== null) dropped.push(at);
+    } else if (wants === null || has !== wants) {
+      dropped.push(at);
+    }
+  }
+  return { ok: dropped.length === 0 && checked.length > 0, dropped, checked };
+}
+
+// `path -> blob` for a whole tree, read once: the delta proof compares blobs, never file contents on disk.
+export function treeBlobs(root, rev) {
+  const text = gitOk(root, ["ls-tree", "-r", rev]);
+  const map = {};
+  if (!text) return map;
+  for (const line of text.split("\n")) {
+    const tab = line.indexOf("\t");
+    if (tab < 0) continue;
+    const meta = line.slice(0, tab).trim().split(/\s+/);
+    const at = line.slice(tab + 1).trim();
+    if (meta.length >= 3 && at) map[at] = meta[2];
+  }
+  return map;
+}
+
+// The proof, resolved. Returns the step's own answer: `ok` with the sentence that says which comparison proved the
+// merge, or `ok: false` with the paths the merge really dropped. Never the last command's exit code.
+export function resolveMovedBase({ root, baseRef, tipCommit, mergedCommit, mergedTree, bases = [] }) {
+  const candidates = [];
+  for (const candidate of [mergedCommit ? `${mergedCommit}^1` : null, ...bases, baseRef]) {
+    if (!candidate) continue;
+    const sha = gitOk(root, ["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]);
+    if (sha && !candidates.includes(sha)) candidates.push(sha);
+  }
+  for (const base of candidates) {
+    const tree = gitOk(root, ["merge-tree", "--write-tree", "--no-messages", base, tipCommit]);
+    if (tree && mergedTree && tree === mergedTree) {
+      return {
+        ok: true,
+        how: "merge",
+        base,
+        tree,
+        why: `the merged tree ${short(mergedTree)} is the merge of ${short(base)} and the branch tip ${short(tipCommit)}, so every branch change is present (the base moved between the alignment and the merge)`,
+      };
+    }
+  }
+  const from = gitOk(root, ["merge-base", baseRef, tipCommit]);
+  if (!from) {
+    return { ok: false, how: "none", dropped: [], why: `the merged tree ${short(mergedTree)} cannot be proved: ${baseRef} and ${short(tipCommit)} have no merge base this clone can read` };
+  }
+  const branchDelta = (gitOk(root, ["diff", "--name-status", "--no-renames", from, tipCommit]) || "").split("\n").filter(Boolean);
+  const baseTouched = (gitOk(root, ["diff", "--name-only", "--no-renames", from, baseRef]) || "").split("\n").filter(Boolean);
+  const verdict = droppedBranchPaths({
+    branchDelta,
+    baseTouched,
+    tipBlobs: treeBlobs(root, tipCommit),
+    mergedBlobs: mergedCommit ? treeBlobs(root, mergedCommit) : {},
+  });
+  if (verdict.ok) {
+    return {
+      ok: true,
+      how: "delta",
+      base: from,
+      checked: verdict.checked,
+      why:
+        `the merged tree ${short(mergedTree)} carries the branch's own bytes on every path it changed that the base did not ` +
+        `(${verdict.checked.length}: ${verdict.checked.slice(0, 4).join(", ")}${verdict.checked.length > 4 ? ", ..." : ""}), so nothing was dropped ` +
+        `(the base moved between the alignment and the merge; ${baseTouched.length} path${baseTouched.length === 1 ? "" : "s"} of it, and the files this landing writes, are resolved at the merged tip)`,
+    };
+  }
+  return {
+    ok: false,
+    how: "delta",
+    dropped: verdict.dropped,
+    checked: verdict.checked,
+    why:
+      `the merge at ${short(mergedCommit)} dropped or changed ` +
+      `${verdict.dropped.join(", ") || "content"} - the branch's own bytes are not at that path, and nothing in this run rewrites it`,
+  };
 }
 
 // ---------- the salvage fold ----------
@@ -997,6 +1156,26 @@ export function ghView(gh, pr) {
   return readPullRequest(gh(args));
 }
 
+// GITHUB COMPUTES MERGEABILITY LAZILY (queue row 1596, bug #10): a branch aligned and pushed a second ago answers
+// UNKNOWN, and refusing that would strand the very landing the alignment repaired. A bounded re-read, then the
+// answer as it stands - never a guess, and never an unbounded wait.
+const sleepSync = (ms) => {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    /* a host without SharedArrayBuffer reads once and moves on */
+  }
+};
+
+export function rereadMergeable({ gh, pr, tries = 6, waitMs = 5000, sleep = sleepSync }) {
+  let view = ghView(gh, String(pr.number));
+  for (let i = 1; i < tries && mergeRead(view).mergeable === "UNKNOWN"; i += 1) {
+    sleep(waitMs);
+    view = ghView(gh, String(pr.number));
+  }
+  return view;
+}
+
 // The merge this process has already made, or null. Set the moment the PR reads MERGED, and read by the CLI's
 // last-resort handler below: BEFORE a merge a stack trace is the honest report, and AFTER one it is the report that
 // leaves an operator unable to tell a good landing from a broken one.
@@ -1087,6 +1266,32 @@ function main(argv) {
   const behind = remoteKnown ? Number(git(primary, ["rev-list", "--count", `HEAD..${baseRef}`]) || 0) : 0;
 
   let plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+
+  // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
+  // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
+  // base moved over its version bump could never reach the rewrite that removes exactly that disagreement, and the
+  // only way through was a hand rebase and a force-push. When this clone's own merge shows the conflict is over those
+  // files alone, the landing aligns first and judges GitHub's next answer; any other conflict is refused here.
+  let alignedForConflict = null;
+  if (plan.action === "refuse" && (plan.code === "conflicting" || plan.code === "dirty")) {
+    const read = conflictedPaths({ root, base: baseRef, tip: tipCommit });
+    const paths = read.ok ? read.paths : [];
+    if (read.ok && allLandingOwned(paths)) {
+      alignedForConflict = paths;
+      plan = {
+        action: "merge",
+        code: "align-first",
+        why:
+          `PR #${pr.number} reads ${plan.code === "dirty" ? "DIRTY" : "CONFLICTING"} against ${base} only over the files this landing writes ` +
+          `(${paths.join(", ")}), so the branch is aligned onto ${base} first and merged after - the conflict is the one the alignment removes`,
+      };
+      console.log(`land-pr: ${plan.why}`);
+    } else if (read.ok && paths.length) {
+      console.log(
+        `land-pr: the conflict is over ${paths.join(", ")}, which the alignment does not rewrite, so it is not aligned away`,
+      );
+    }
+  }
 
   // THE NUMBER AND THE ENTRY ARE THE LANDING'S, TAKEN FROM THE TARGET (queue row 1577). A branch's number is a
   // guess made when it was cut, and two branches make it at once - that is the conflict this row removes. What the
@@ -1304,6 +1509,13 @@ function main(argv) {
         );
       }
     }
+    if (alignedForConflict && !takeover.needsAlign) {
+      console.error(
+        `land-pr: refused - PR #${pr.number} reads CONFLICTING only over ${alignedForConflict.join(", ")}, but the branch carries neither a number nor an entry for ${baseRef} to take, ` +
+          `so the alignment has nothing to rewrite; resolve the conflict on the branch and run this again`,
+      );
+      return 1;
+    }
     if (takeover.needsAlign) {
       if (!pr.head || branchName !== pr.head) {
         console.error(
@@ -1359,7 +1571,7 @@ function main(argv) {
           `(${short(moved.before)} -> ${short(moved.sha)} pushed to ${pr.head})`,
       );
       try {
-        pr = ghView(gh, String(pr.number));
+        pr = rereadMergeable({ gh, pr });
       } catch (e) {
         console.error(
           `land-pr: the branch was aligned and pushed, but gh could not read the pull request back - ` +
@@ -1405,7 +1617,7 @@ function main(argv) {
         tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
         takeover = { ...takeover, targetVersion: now, targetText: nowText };
         try {
-          pr = ghView(gh, String(pr.number));
+          pr = rereadMergeable({ gh, pr });
         } catch {
           /* the aligner read the remote itself; the merge below is what would fail, and it names its own reason */
         }
@@ -1651,16 +1863,9 @@ function main(argv) {
     const differs = proof.ok
       ? []
       : (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean);
-    if (!proof.ok && !landingOwnedDelta(differs)) {
-      for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
-      return stopAt({
-        name: "the tree proof",
-        done: false,
-        said: proof.why,
-        left: `inspect the merge at ${short(mergeCommit)}: it did not carry the branch whole, and nothing was fast-forwarded or rendered`,
-      });
-    }
-    if (!proof.ok) {
+    if (proof.ok) {
+      console.log(`land-pr: ${proof.why}`);
+    } else if (landingOwnedDelta(differs)) {
       // THE DELTA A MOVED BASE LEAVES IS THE ONE THIS LANDING REWRITES (queue row 1593). Both paths named here are
       // written from the merged history by the version step and the render below, so stopping on them is what left
       // PR #1664's announced number unwritten. The run continues, and says which files the base moved under it and
@@ -1671,7 +1876,26 @@ function main(argv) {
           `rewrite them from the merged history, so the number and the tag still run`,
       );
     } else {
-      console.log(`land-pr: ${proof.why}`);
+      // BUG #9 (queue row 1596): THE BASE THAT PRODUCED THE MERGE IS RESOLVED, NOT ASSUMED. `mergeCommit^1` is the
+      // base only when the branch collapsed to one commit; on a longer branch it is the previous replayed commit, and
+      // the merge of it and the tip double-counts the branch's earlier work, so a merge GitHub made reads as dropped.
+      // The resolver asks every candidate base for the tree of a merge with the tip, then compares the branch's own
+      // delta path by path; a path the merge really dropped still stops the landing here, by name.
+      const resolved = resolveMovedBase({ root: primary, baseRef, tipCommit, mergedCommit: mergeCommit, mergedTree });
+      if (resolved.ok) {
+        console.log(`land-pr: ${resolved.why}`);
+      } else {
+        // The tree comparison's own sentence is kept beside the resolved one: the first says what was compared, the
+        // second names the path the merge lost, and a reader needs both to tell a moved base from a dropped file.
+        console.error(`land-pr: ${proof.why}`);
+        for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
+        return stopAt({
+          name: "the tree proof",
+          done: false,
+          said: resolved.why || proof.why,
+          left: `inspect the merge at ${short(mergeCommit)}: it did not carry the branch whole, and nothing was fast-forwarded or rendered`,
+        });
+      }
     }
   }
 
