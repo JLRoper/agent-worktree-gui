@@ -24,6 +24,14 @@
 // whose content matches reuses the counts instead of starting a process. `npm run verify:landing -- <pr>` twice in a
 // row costs one test run and then nothing.
 //
+// WHAT COUNTS AS A TEST, AND WHAT RUNS IT (queue row 1577). A touched file is a test when it is a `.<test|spec>.<ext>`
+// file anywhere (js, mjs, cjs, and TypeScript's ts/tsx/mts/cts), a `test-*.<ext>` script anywhere, or any script under
+// test/ or tests/. Each run NAMES its file, the runner (`node --test`) and the convention that matched, so a receipt
+// answers "what ran this and why does it count" and not only the binary ok/RED. `node --test` strips TypeScript types
+// itself; it cannot transform JSX, so a .tsx test is named and RED rather than skipped. The throwaway tree carries the
+// commit's content and LINKS the checkout's installed node_modules into it, because dependencies are not content and a
+// test that imports a package cannot run in a tree that has none.
+//
 // WHAT IT PROVES, in the two phases:
 //
 //   BEFORE THE MERGE (`--pre`, or automatically when the PR is not MERGED yet)
@@ -82,7 +90,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -106,17 +114,82 @@ export const TEST_BOUND_S = 600;
 // ---------- what counts as a touched test, and as a touched page ----------
 
 // The suite is one node process per test file (tools/test-changed.mjs says so in its own header), so "the tests it
-// touched" is a set of FILES, and a file is run whole. TWO SHAPES, BECAUSE THIS REPO FAMILY USES BOTH (queue row
-// 1563, fourth defect): a `.<test|spec>.<js|mjs|cjs>` file anywhere (`tools/s504-exit-fixture.test.mjs` is how
-// IA/ai-development-factory names its tests, and it was counted as a plain file - the receipt said "the PR touched no
-// test file" and a green could hide an unproven test), and ANY script under a `test/` or `tests/` directory, because
-// a test there need not carry the suffix. The old rule demanded both `^test/` and the suffix, so a test in `tools/`
-// was never run.
-export const TEST_FILE = /(?:^|\/)(?:test|tests)\/[^]*\.(?:js|mjs|cjs)$|(?:^|\/)[^/]+\.(?:test|spec)\.(?:js|mjs|cjs)$/i;
+// touched" is a set of FILES, and a file is run whole. THREE SHAPES, BECAUSE THIS REPO FAMILY USES ALL THREE (queue row
+// 1577 widened it from two):
+//   1. a `.<test|spec>.<ext>` file ANYWHERE, for every extension this tool can run - js, mjs, cjs, and now TypeScript:
+//      a `.test.ts` is how `CITDEV/sales-territory-poc` names its unit tests
+//      (`artifacts/territory-planner/src/lib/google-keys-view.test.ts`), and the js/mjs/cjs-only rule counted it as a
+//      plain file, so the receipt said "the PR touched no test file" and proved nothing about it;
+//   2. a `test-*.<ext>` SCRIPT anywhere, because a second convention in the same repository names its end-to-end tests
+//      by prefix (`scripts/test-load-real-territory.mjs` is a test-*.mjs and not a *.test.mjs, so the suffix rule
+//      cannot see it either);
+//   3. ANY script under a `test/` or `tests/` directory, because a test there need not carry the suffix. The old rule
+//      demanded both `^test/` and the suffix, so a test in `tools/` or `scripts/` was never run.
+export const TEST_EXTENSIONS = ["js", "mjs", "cjs", "jsx", "ts", "tsx", "mts", "cts"];
+const TEST_EXT = TEST_EXTENSIONS.join("|");
+export const TEST_FILE = new RegExp(
+  `(?:^|\\/)(?:test|tests)\\/[^]*\\.(?:${TEST_EXT})$` +
+    `|(?:^|\\/)[^/]+\\.(?:test|spec)\\.(?:${TEST_EXT})$` +
+    `|(?:^|\\/)test-[^/]+\\.(?:${TEST_EXT})$`,
+  "i",
+);
 export const REPORT_PAGE = new RegExp(`^${REPORT_DIR}/.*\\.html$`, "i");
 
 export const isTestFile = (p) => TEST_FILE.test(String(p || "").replace(/\\/g, "/"));
 export const isReportPage = (p) => REPORT_PAGE.test(String(p || "").replace(/\\/g, "/"));
+
+/**
+ * THE CONVENTIONS, as sentences a receipt can print beside the matcher it used. Kept next to the regular expression
+ * so a rule added there is a line added here, and the "no test file" sentence names every shape that was looked for
+ * instead of leaving a reader to guess (queue row 1577).
+ */
+export const TEST_CONVENTIONS = [
+  `.<test|spec>.<${TEST_EXT}> anywhere`,
+  `test-*.<${TEST_EXT}> anywhere`,
+  `any script under test/ or tests/`,
+];
+
+/**
+ * THE RUNNER A MATCHED FILE WILL BE RUN WITH, AND WHY IT WAS CHOSEN (queue row 1577). `node --test <file>` is this
+ * tool's one runner - the whole suite is tools/test-changed.mjs's job, never this tool's - and it runs JavaScript
+ * directly and TypeScript by STRIPPING THE TYPES (node >= 22.6, on by default >= 23.6; `process.features.typescript`
+ * says whether this node can). It cannot transform JSX, so a `.jsx`/`.tsx` test is NAMED AND RED rather than quietly
+ * skipped: the receipt must say the file needs the repository's own runner, because "not run" is never green.
+ */
+export function runnerFor(rel) {
+  const ext = /\.([a-z0-9]+)$/i.exec(String(rel || "").replace(/\\/g, "/"));
+  const e = ext ? ext[1].toLowerCase() : "";
+  if (e === "jsx" || e === "tsx") {
+    return { runner: null, runner_why: `node's test runner does not transform JSX, so a .${e} test needs the repository's own runner` };
+  }
+  if (e === "ts" || e === "mts" || e === "cts") {
+    if (!process.features || !process.features.typescript) {
+      return { runner: null, runner_why: `this node (${process.version}) does not strip TypeScript types, so a .${e} test cannot be run here` };
+    }
+    return { runner: "node --test", runner_why: `node strips the TypeScript types itself (node ${process.version})` };
+  }
+  return { runner: "node --test", runner_why: `node runs .${e} directly` };
+}
+
+/**
+ * WHY THIS FILE IS A TEST, and what will run it: `{path, base, convention, runner, runner_why}`, or null. The
+ * convention is the rule that matched - `the .test.ts suffix`, `the test-* prefix (test-load-real-territory.mjs)` or
+ * `a script under test/` - so a receipt names the file, the reason it counts, and the runner it used (queue row 1577;
+ * the binary ok/RED answer alone could not tell a reader which file was chosen or what ran it).
+ */
+export function testFileMatch(p) {
+  const rel = String(p || "").replace(/\\/g, "/");
+  if (!rel || !TEST_FILE.test(rel)) return null;
+  const base = rel.slice(rel.lastIndexOf("/") + 1);
+  const suffix = /\.(test|spec)\.[a-z0-9]+$/i.exec(base);
+  const under = /(?:^|\/)(test|tests)\//i.exec(rel);
+  const convention = suffix
+    ? `the ${suffix[0].toLowerCase()} suffix`
+    : /^test-/i.test(base)
+      ? `the test-* prefix (${base})`
+      : `a script under ${under ? under[1].toLowerCase() : "test"}/`;
+  return { path: rel, base, convention, ...runnerFor(rel) };
+}
 
 /**
  * One touched file's verdict: the TESTED commit's blob and the MERGE COMMIT's blob, compared as shas (absence is a
@@ -532,6 +605,94 @@ function armCleanup() {
 }
 
 /**
+ * INSTALLED DEPENDENCIES ARE NOT CONTENT, AND A FRESH WORKTREE HAS NONE (queue row 1577).
+ *
+ * A throwaway tree is cut from a commit, and `node_modules` is never in a commit - so a test that imports a package
+ * (`google-keys-view.test.ts` imports react, react-dom and typescript; `test-load-real-territory.mjs` builds the
+ * planner and starts it) could not run in it at all, and the receipt read RED for a reason that says nothing about the
+ * change. The fix is not to run the test in the live checkout, where untracked files could make it pass: every
+ * `node_modules` directory the checkout has is LINKED into the throwaway tree at the same relative path, so the tree
+ * still carries exactly the commit's content while the packages it imports resolve as they do in the checkout.
+ *
+ * The link is a junction on Windows and a directory symlink elsewhere, and no directory inside a `node_modules` is
+ * ever walked: a package manager's own symlinks (pnpm's .pnpm store) must not be treated as dependencies of their own.
+ * Nothing here is written to the checkout; the links live in the throwaway box and are removed with it, by
+ * `unlinkDependencies` before the box is deleted so the delete never walks through a link into the real tree.
+ */
+const WALK_SKIP = new Set([".git", ".worktrees", "node_modules", ".cache", ".next", ".turbo", "coverage", "dist", "build", "out", "tmp", "logs"]);
+
+export function linkDependencies(repo, dir, { maxDepth = 7 } = {}) {
+  const out = { linked: [], skipped: [], errors: [] };
+  const source = path.resolve(repo);
+  const target = path.resolve(dir);
+  if (!source || !target || source === target) return out;
+  const walk = (at, rel, depth) => {
+    if (depth > maxDepth) return;
+    let entries;
+    try {
+      entries = readdirSync(at, { withFileTypes: true });
+    } catch (e) {
+      out.errors.push(`${rel || "."}: ${(e && e.code) || "unreadable"}`);
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.name === "node_modules") {
+        const dest = path.join(target, ...childRel.split("/"));
+        if (existsSync(dest)) {
+          out.skipped.push(childRel);
+          continue;
+        }
+        try {
+          mkdirSync(path.dirname(dest), { recursive: true });
+          symlinkSync(path.join(source, ...childRel.split("/")), dest, process.platform === "win32" ? "junction" : "dir");
+          out.linked.push(childRel);
+        } catch (e) {
+          out.errors.push(`${childRel}: ${(e && e.code) || "link failed"}`);
+        }
+        continue;
+      }
+      if (WALK_SKIP.has(entry.name)) continue;
+      walk(path.join(at, entry.name), childRel, depth + 1);
+    }
+  };
+  walk(source, "", 0);
+  return out;
+}
+
+/** Remove the dependency links this tool put in a box, BEFORE the box is deleted: a recursive delete must never
+ *  follow a junction into the live checkout's `node_modules`. */
+export function unlinkDependencies(dir) {
+  const removed = [];
+  const root = path.resolve(dir);
+  const walk = (at) => {
+    let entries;
+    try {
+      entries = readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(at, entry.name);
+      if (entry.isSymbolicLink()) {
+        if (entry.name !== "node_modules") continue;
+        try {
+          rmSync(full, { recursive: true, force: true });
+          removed.push(full);
+        } catch {
+          /* a link the delete could not take is left to the caller's own removal */
+        }
+        continue;
+      }
+      if (entry.isDirectory()) walk(full);
+    }
+  };
+  walk(root);
+  return removed;
+}
+
+/**
  * A registered worktree of `ref` in a fresh box, or an error. The box carries an owner stamp (`owner.json`: the pid
  * and the time) that the sweep reads to tell a live check from a dead one, and every path out of this module removes
  * it: see the three layers above.
@@ -550,7 +711,8 @@ export function makeWorktree(repo, ref, { parent = null } = {}) {
     dropWorktree(repo, { dir: null, box });
     return { ok: false, dir: null, box: null, error: why };
   }
-  const live = { repo, dir, box, commit: git(dir, ["rev-parse", "HEAD"]) };
+  const deps = linkDependencies(repo, dir);
+  const live = { repo, dir, box, commit: git(dir, ["rev-parse", "HEAD"]), deps };
   LIVE_SANDBOXES.add(live);
   armCleanup();
   return { ok: true, ...live };
@@ -564,6 +726,13 @@ export function dropWorktree(repo, made) {
   if (!made) return;
   const dir = made.dir || null;
   if (dir && existsSync(dir)) {
+    // THE LINKS OUT FIRST: a recursive delete that walked a node_modules junction would delete the live checkout's
+    // packages, so every dependency link this tool made is removed before anything else touches the tree.
+    try {
+      unlinkDependencies(dir);
+    } catch {
+      /* an unlink that fails is still ahead of the delete below, which git performs itself */
+    }
     const target = repo || null;
     const removed = spawnSync("git", target ? ["-C", target, "worktree", "remove", "--force", dir] : ["-C", dir, "worktree", "remove", "--force", dir], {
       encoding: "utf8",
@@ -669,6 +838,13 @@ export function sweepSandboxes(repo, { root = os.tmpdir(), olderMs = 30 * 60 * 1
   return out;
 }
 
+/** The one line a run prints when it linked installed packages into its throwaway tree, or null when it linked none. */
+function depsLine(deps) {
+  if (!deps || !Array.isArray(deps.linked) || !deps.linked.length) return null;
+  const bad = deps.errors && deps.errors.length ? `; ${deps.errors.length} could not be linked` : "";
+  return `linked ${deps.linked.length} installed node_modules into the throwaway tree (dependencies are not content; the tree still carries only the commit)${bad}`;
+}
+
 /**
  * THE THROWAWAY REBASE: the branch tip, rebased onto the base, in a detached worktree that is never pushed and is
  * removed by the caller. That content is what main will contain after a rebase or squash merge, so a test run there
@@ -690,20 +866,29 @@ export function rebaseOnto({ repo, tip, baseRef, timeoutS = 120 } = {}) {
     ok: true,
     dir: made.dir,
     box: made.box,
+    deps: made.deps,
     sha: git(made.dir, ["rev-parse", "HEAD"]),
     tree: git(made.dir, ["rev-parse", "HEAD^{tree}"]),
   };
 }
 
 /**
- * Run one test file. `node --test <file>` is the file's own run (the whole suite is tools/test-changed.mjs's job,
- * never this tool's), with a bound on the child AND on node's own per-test clock, so a wedged file is a red with a
- * name rather than a hang.
+ * Run one test file with the runner `testFileMatch` chose for it, and record WHICH RUNNER and WHICH RULE matched
+ * (queue row 1577): the counts alone could not tell a reader what ran the file or why the receipt counted it as a
+ * test. `node --test <file>` is the file's own run (the whole suite is tools/test-changed.mjs's job, never this
+ * tool's), with a bound on the child AND on node's own per-test clock, so a wedged file is a red with a name rather
+ * than a hang. A matched file this node cannot run (a .tsx test, which needs a JSX transform node does not do) is RED
+ * with the reason - never a skip.
  */
 export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S } = {}) {
+  const match = testFileMatch(rel) || { path: rel, convention: null, runner: "node --test", runner_why: "named explicitly" };
   const file = path.join(worktree, rel);
+  const who = { runner: match.runner, runner_why: match.runner_why, matched: match.convention };
   if (!existsSync(file)) {
-    return { path: rel, ok: false, ran: false, why: "the file is not in the tree the change carries", pass: null, fail: null, ms: 0 };
+    return { path: rel, ok: false, ran: false, why: "the file is not in the tree the change carries", pass: null, fail: null, ms: 0, ...who };
+  }
+  if (!match.runner) {
+    return { path: rel, ok: false, ran: false, why: match.runner_why, pass: null, fail: null, ms: 0, ...who };
   }
   // THE CHILD IS NOT INSIDE THE PARENT'S TEST RUN. When this tool is called from a test (this repo's own suite does
   // exactly that), the process it runs in carries node's test-runner context in the environment, and a `node --test`
@@ -750,6 +935,7 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S } = {}) {
     tests: counts.tests,
     skipped: counts.skipped,
     why: ok ? null : timedOut ? `did not finish inside ${timeoutS}s` : failure,
+    ...who,
   };
 }
 
@@ -767,7 +953,12 @@ export function runTests({ worktree, files = [], timeoutS = TEST_BOUND_S, budget
       continue;
     }
     const bound = Math.max(10, Math.min(timeoutS, budgetS - spent));
-    onLine(`landing-receipt: running ${rel} (bound ${Math.round(bound)}s)`);
+    // THE RUNNER AND THE RULE, PRINTED BEFORE THE RUN (queue row 1577): a reader of the receipt must be able to see
+    // what will run the file and why the matcher counted it, not only whether the run later read ok.
+    const match = testFileMatch(rel);
+    const how = match && match.runner ? `via ${match.runner}` : "with no runner";
+    const why = match ? `matched by ${match.convention}${match.runner_why ? `; ${match.runner_why}` : ""}` : "named explicitly";
+    onLine(`landing-receipt: running ${rel} ${how} (bound ${Math.round(bound)}s) - ${why}`);
     tests.push(runTestFile(worktree, rel, { timeoutS: Math.round(bound) }));
   }
   return tests;
@@ -1013,6 +1204,7 @@ export function verifyLanding({
   let testsRan = 0;
   let testsReused = 0;
   let runReason = null;
+  let depsLinked = null;
 
   if (mode === "pre") {
     // ---- THE ONE TEST RUN: the throwaway rebase onto current main ----
@@ -1029,6 +1221,9 @@ export function verifyLanding({
           testedSha = rebased.sha;
           testedTree = rebased.tree;
           testedFrom = "throwaway rebase onto origin/main";
+          const linked = depsLine(rebased.deps);
+          if (linked) say(`landing-receipt: ${linked}`);
+          depsLinked = rebased.deps && rebased.deps.linked && rebased.deps.linked.length ? rebased.deps.linked : null;
           const blobs = testBlobs(root, testedSha, testFiles);
           const reuse = testFiles.length ? reusableTests({ previous, blobs, testedTree }) : null;
           if (reuse) {
@@ -1041,7 +1236,7 @@ export function verifyLanding({
             testsRan = tests.filter((t) => t.ran !== false).length;
             runReason = `the touched tests were run once, on the rebase of the branch onto ${remote}/${base} at ${SHORT(baseCommit)} (tested commit ${SHORT(testedSha)})`;
           } else {
-            runReason = "the PR touched no test file, so no worktree was made for tests and no process started";
+            runReason = `the PR touched no file the matcher counts as a test (${TEST_CONVENTIONS.join("; ")}), so no worktree was made for tests and no process started`;
           }
         }
       } finally {
@@ -1120,6 +1315,9 @@ export function verifyLanding({
           if (!worktree.ok) {
             for (const rel of testFiles) tests.push({ path: rel, ok: false, ran: false, why: `the clean checkout of main could not be made - ${worktree.error}`, pass: null, fail: null });
           } else {
+            const linked = depsLine(worktree.deps);
+            if (linked) say(`landing-receipt: ${linked}`);
+            depsLinked = worktree.deps && worktree.deps.linked && worktree.deps.linked.length ? worktree.deps.linked : null;
             tests = runTests({ worktree: worktree.dir, files: testFiles, timeoutS, budgetS, onLine: say });
             testsRan = tests.filter((t) => t.ran !== false).length;
             testedSha = testedSha || git(worktree.dir, ["rev-parse", "HEAD"]);
@@ -1131,7 +1329,7 @@ export function verifyLanding({
         }
       }
     } else {
-      runReason = "the PR touched no test file, so no worktree was made and no process started";
+      runReason = `the PR touched no file the matcher counts as a test (${TEST_CONVENTIONS.join("; ")}), so no worktree was made and no process started`;
     }
   }
 
@@ -1184,8 +1382,18 @@ export function verifyLanding({
     tested_from: testedFrom,
     test_blobs: blobs,
     test_key: testKey({ baseCommit, testedTree, blobs }),
+    // WHAT COUNTS AS A TEST, AND WHAT WILL RUN IT (queue row 1577): the conventions this matcher applied and the one
+    // runner it has, so a reader of the JSON can tell a `.test.ts` from a `test-*.mjs` without reading the tool.
+    test_matcher: {
+      conventions: TEST_CONVENTIONS,
+      runner: "node --test",
+      runner_why: "the file's own run, with this node's TypeScript types stripped; a .jsx/.tsx test is named and red because node does not transform JSX",
+    },
     test_runs: testsRan,
     test_reused: testsReused,
+    // The node_modules links made into the throwaway tree (row 1577): dependencies are not content, and a receipt that
+    // linked none (a repository with no installed packages) says `null` rather than an empty claim.
+    deps_linked: depsLinked,
     run_reason: runReason,
     no_release_line: Boolean(noReleaseLine),
     ok,
@@ -1234,7 +1442,11 @@ export function receiptLines(result, { max = 12 } = {}) {
   }
   for (const t of r.tests) {
     const counts = t.ran === false ? (t.budget ? "not run (budget)" : `not run - ${t.why || "?"}`) : `${t.pass == null ? "?" : t.pass} pass, ${t.fail == null ? "?" : t.fail} fail`;
-    rows.push(`  test  ${t.path}  ${counts}  ${t.ok ? "ok" : "RED"}${r.test_reused ? " (reused)" : ""}`);
+    // THE RUNNER AND THE MATCHED CONVENTION, in the row (queue row 1577): `ok`/`RED` alone answered whether the run
+    // passed and never what ran it or why the file was counted as a test.
+    const how = t.runner ? `via ${t.runner}` : "no runner";
+    const why = t.matched ? `, matched by ${t.matched}` : "";
+    rows.push(`  test  ${t.path}  ${counts}  ${t.ok ? "ok" : "RED"}  ${how}${why}${r.test_reused ? " (reused)" : ""}`);
   }
   if (r.reports && r.reports.judged) {
     const claims = r.reports.claims || [];
@@ -1325,8 +1537,10 @@ const USAGE = [
   "       [--base main] [--remote origin] [--pr-source auto|gh|bitbucket] [--pr-json <file>] [--no-release-line]",
   "  Prove a landing the way a second run at main does, at the price of ONE test run:",
   "    --pre (the default until the PR reads MERGED) rebases the branch onto origin/main in a THROWAWAY worktree,",
-  "      runs every touched test file there whole (bounded, counts printed), records the tested sha and tree, and",
-  "      discards the worktree. No test file touched -> no worktree and no process.",
+  "      runs every touched test file there whole (bounded, each named with its runner and the convention that",
+  "      matched it), records the tested sha and tree, and discards the worktree. No test file touched -> no worktree",
+  "      and no process. A test file is a .<test|spec>.<js|mjs|cjs|jsx|ts|tsx|mts|cts> file, a test-*.<ext> script, or",
+  "      any script under test/ or tests/.",
   "    the post-merge proof (the default once the PR reads MERGED) is cheap git reads: the PR reads MERGED with its",
   "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the TESTED commit's (the files the",
   "      landing writes itself, CHANGELOG.md and package.json's version line, are excluded by name and listed in the",
