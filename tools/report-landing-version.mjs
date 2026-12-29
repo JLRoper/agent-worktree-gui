@@ -296,8 +296,16 @@ function treeVersion(root, ref) {
 
 // The commit that ADDED each page, oldest answer wins (a page deleted and re-added is judged by its first add; the
 // first release that carried it carried it). One git call for the whole folder.
+//
+// `--no-renames` IS LOAD-BEARING (bug #7). git's own default has diff.renames on, so a page RENAMED after it landed -
+// `boot-pass-live-answer-3.56.0.html` -> `-3.58.0.html` at 23f7f804, the shape a report takes when its version is
+// written into its name - reaches this log as an R and is filtered out by `--diff-filter=A`. The page then had no add
+// commit, `releaseCarrying` answered null, and the check fell back to "the number this tree declares": green while the
+// tree sat at the page's own release, and a refusal on that page the moment any later landing bumped package.json.
+// With renames off, the rename commit lists the new path as an A, which is exactly "the commit that first carried the
+// page".
 function addsByPath(root, ref) {
-  const raw = git(root, ["log", "--diff-filter=A", "--name-only", "--format=%x01%H", ref, "--", REPORT_DIR]);
+  const raw = git(root, ["log", "--diff-filter=A", "--name-only", "--no-renames", "--format=%x01%H", ref, "--", REPORT_DIR]);
   const out = new Map();
   if (raw == null) return out;
   for (const block of raw.split("\x01")) {
