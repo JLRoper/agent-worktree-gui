@@ -51,7 +51,7 @@ test("the module publishes the parser and the matcher as its one rule", () => {
   assert.equal(typeof search.filterRows, "function");
   assert.equal(typeof search.filterLinks, "function");
   assert.equal(typeof search.emptySentence, "function");
-  assert.deepEqual(search.FIELDS, ["name", "title", "description", "url"]);
+  assert.deepEqual(search.FIELDS, ["name", "title", "description", "url", "tagWords"]);
 });
 
 test("the parser: one term, two terms, doubled spaces, quotes, an unbalanced quote, spaces only, and a star", () => {
@@ -136,9 +136,13 @@ test("the matcher reads the caller's fields, and a row matches when every term i
 
 test("the Links tab's box hands its query to this one matcher", () => {
   const src = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
-  assert.ok(src.includes("api.filterLinks(byChip, linkSearch)"), "the tab filters through filterLinks, not a second rule");
-  assert.ok(src.includes('placeholder="search name, description or url"'), "the placeholder no longer promises a wildcard");
+  assert.ok(src.includes("api.filterLinks(byTag, linkSearch)"), "the tab filters through filterLinks, not a second rule");
+  assert.ok(src.includes('placeholder="search name, description, url or tag"'), "the placeholder names the tag field too");
   assert.ok(src.includes("a space means every word has to be there, and double quotes keep a phrase together"), "the box states the rule");
+  // THE TAG FILTER AND THE BOX COMPOSE (queue row 1580): the tag pass narrows first and the search reads what survived,
+  // so pressing a tag narrows the search instead of replacing it.
+  assert.ok(src.includes("const byTag = filtering && tagApi"), "the tag pass is its own step");
+  assert.ok(src.includes("return api ? api.filterLinks(byTag, linkSearch) : byTag"), "and the box reads the tagged set");
 });
 
 test("the empty sentence names the narrowing that produced the zero", () => {

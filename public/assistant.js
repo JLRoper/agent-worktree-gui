@@ -3759,7 +3759,17 @@
   // Links tab's own matcher (public/core/link-search.js). It is a VIEW over the list, not a move: the cards keep
   // their stored order and the arrows keep reading the server's `position` against the whole active list, so a card
   // the search hides is still a place a move can land on.
-  let initQuery = "";
+  //
+  // THE URL CARRIES THE COMPOSED NARROWING (queue row 1580). The tag filter is saved in the query (`initTags`), so the
+  // search is saved beside it as `initFind`: a reader who types a word AND presses a tag has one address that lands on
+  // the same rows, and clearing one control leaves the other in both the page and the URL.
+  let initQuery = (() => {
+    try {
+      return new URLSearchParams(location.search).get("initFind") || "";
+    } catch {
+      return "";
+    }
+  })();
   // THE CTRL+I ASK (row 973). A chord pressed before this tab has ever read the store draws "reading the
   // initiatives…" and has nothing to focus, so the ask is parked here and the render that draws [data-init-find]
   // lands it - the same shape as initLandId's card landing below, with the same expiry, so a read that arrives long
@@ -5363,14 +5373,16 @@
     if (!parsed) return true;
     return api.rowMatches(initFindRow(init, tags), parsed, INIT_FIND_FIELDS);
   }
-  // THE COUNT BESIDE THE BOX is a result count, not a total: "3 of 12 initiatives" while a query is on, "12
-  // initiatives" at rest - the Links tab's own reading of the same line. A total of zero is its own answer, never
-  // "0 of 0".
-  function initFindCountText(shown, total, query) {
+  // THE COUNT BESIDE THE BOX is a result count, not a total: "3 of 12 initiatives" while anything narrows the list,
+  // "12 initiatives" at rest - the Links tab's own reading of the same line. A total of zero is its own answer, never
+  // "0 of 0". `tagNarrowed` is part of the question (queue row 1580): the tag filter and the search COMPOSE, so a
+  // board narrowed by tags alone has to say how many survived, not how many exist.
+  function initFindCountText(shown, total, query, tagNarrowed = false) {
     const n = Math.max(0, Number(shown) || 0);
     const all = Math.max(0, Number(total) || 0);
     const noun = `initiative${all === 1 ? "" : "s"}`;
-    return String(query || "").trim() ? `${n} of ${all} ${noun}` : `${all} ${noun}`;
+    const narrowed = Boolean(String(query || "").trim()) || Boolean(tagNarrowed);
+    return narrowed ? `${n} of ${all} ${noun}` : `${all} ${noun}`;
   }
   // THE FILTERED-EMPTY LIST IS NOT AN EMPTY BOARD. The cards exist and one narrowing - the search, the tag filter,
   // or both - is hiding them; the sentence names WHICH and where the word was looked for, and the way back is on the
@@ -5439,6 +5451,18 @@
 
   // SAVED TWICE, on a press only. localStorage is the durable half; the query is the shareable half and is edited in
   // place with replaceState (never pushState: every toggle would fill the back button, and the pane is one page).
+  //
+  // THE KEYSTROKE PATH IS DEBOUNCED (queue row 1580): every keystroke in the search box now writes the composed state,
+  // and a browser that rate-limits history calls must not see a hundred of them while the reader types. A press
+  // (a tag toggle, Clear, the x) still saves at once.
+  let initFilterSaveTimer = 0;
+  function initFilterSaveSoon() {
+    if (initFilterSaveTimer) clearTimeout(initFilterSaveTimer);
+    initFilterSaveTimer = setTimeout(() => {
+      initFilterSaveTimer = 0;
+      initTagFilterSave();
+    }, 250);
+  }
   function initTagFilterSave() {
     try {
       localStorage.setItem(
@@ -5454,6 +5478,10 @@
       params.delete("initTags");
       params.delete("initTagMode");
       for (const [k, v] of new URLSearchParams(q)) params.set(k, v);
+      // THE SEARCH TRAVELS WITH THE TAG FILTER: the composed narrowing is the state the URL carries, and either
+      // control cleared writes only its own half.
+      params.delete("initFind");
+      if (String(initQuery || "").trim()) params.set("initFind", initQuery);
       const search = params.toString();
       history.replaceState(history.state, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash || ""}`);
     } catch {
@@ -6162,7 +6190,7 @@
              only: switching lists never eats a query. */ ""}
         ${showingArchived ? "" : `<div class="init-searchrow" data-init-findrow>
           <input type="search" class="init-search" data-init-find value="${esc(initQuery)}" spellcheck="false" autocomplete="off" placeholder="search title, description or tags" aria-label="search the initiatives - a word from the title, the description or a tag finds it" title="a case-insensitive search over each card's title, its description, and every tag's ident and name - a space means every word has to be there, and double quotes keep a phrase together">
-          <span class="init-searchcount" data-init-findcount title="${esc(`the search reads each card's title, description and tag words - ${activeShown.length} of ${list.length} drawn`)}">${esc(initFindCountText(activeShown.length, list.length, initQuery))}</span>
+          <span class="init-searchcount" data-init-findcount title="${esc(`the search reads each card's title, description and tag words, and the tag filter narrows what it matched - ${activeShown.length} of ${list.length} drawn`)}">${esc(initFindCountText(activeShown.length, list.length, initQuery, tagFiltering))}</span>
           <button type="button" class="init-mini init-searchclear" data-init-findclear aria-label="clear the initiative search" title="clear the search - Escape in the box does the same"${findNarrowed ? "" : " disabled"}>✕</button>
         </div>`}
         ${/* THE TAG FILTER ROW, at the top of the pane and above every card: one toggle per tag (all of them pressed at
@@ -6974,6 +7002,8 @@
         e.preventDefault();
         initQuery = "";
         initPage = 1;
+        // The tag filter is left exactly as it is, in the page and in the URL: the two controls are independent.
+        initTagFilterSave();
         renderAssistantInitiatives(true);
         host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
         return;
@@ -7471,6 +7501,7 @@
       e.stopPropagation();
       initQuery = "";
       initPage = 1;
+      initTagFilterSave();
       renderAssistantInitiatives(true);
       host.querySelector("[data-init-find]")?.focus({ preventScroll: true });
     });
@@ -7519,6 +7550,9 @@
       if (find) {
         initQuery = String(find.value ?? "");
         initPage = 1;
+        // The composed narrowing (query AND tag filter) is what the URL carries; the write is debounced, the filter
+        // below is immediate.
+        initFilterSaveSoon();
         renderAssistantInitiatives(true);
         const again = host.querySelector("[data-init-find]");
         if (again) {
@@ -7923,11 +7957,40 @@
   let linkEditId = "";
   let linkArm = "";
   let linkStatus = null; // { text, bad }
-  const linkNewDraft = { name: "", url: "", description: "", kind: "", initiatives: new Set() };
-  const linkEditDrafts = new Map(); // link id -> { name, url, description, kind, initiatives: Set }
+  // THE TAB'S TAG NARROWING (queue row 1580). Independent of the search box and of the initiative filter, and composed
+  // with both: a tag press narrows the rows the search already matched, and clearing one leaves the other applied. The
+  // state is the page's own (the Links tab has no URL record), which is why it lives here beside the search text.
+  let linkTagSel = null; // null = every tag pressed
+  let linkTagMode = "any"; // "any" | "all"
+  let linkTagOpen = false; // the New tag form
+  let linkTagDraft = { ident: "", name: "", color: "" };
+  let linkTagBusy = false;
+  const linkNewDraft = { name: "", url: "", description: "", kind: "", initiatives: new Set(), tagIds: new Set() };
+  const linkEditDrafts = new Map(); // link id -> { name, url, description, kind, initiatives: Set, tagIds: Set }
   const linkSearchApi = () => globalThis.wtLinkSearch || null;
   const linkRuleApi = () => globalThis.wtLinksTab || null;
   const linkKnown = () => (Array.isArray(linkDoc?.initiatives) ? linkDoc.initiatives : []);
+  // THE BOARD'S ONE TAG REGISTRY rides the same read (`linkDoc.tags`), so the chips, the filter and the New tag form
+  // draw from the document the Initiatives tab draws from. A tag created here is that tag; nothing is copied onto a
+  // link but a registry id.
+  const linkTagDoc = () => (linkDoc?.tags && typeof linkDoc.tags === "object" ? linkDoc.tags : null);
+  const linkTagRegistry = () => (Array.isArray(linkTagDoc()?.tags) ? linkTagDoc().tags : []);
+  const linkTagById = (id) => linkTagRegistry().find((tag) => String(tag.id) === String(id)) || null;
+  const linkTagCaps = () => (linkTagDoc()?.caps && typeof linkTagDoc().caps === "object" ? linkTagDoc().caps : {});
+  const linkTagPalette = () => (Array.isArray(linkTagDoc()?.palette) ? linkTagDoc().palette : []);
+  const linkTagName = (tag) => String(tag?.name || tag?.ident || "");
+  // A row's OWN tags and the ones it INHERITS are two lists on the wire and stay two here: the inherited chip says
+  // which initiative it came from, and the own chip is the one Amend can remove.
+  const linkTagsOf = (link) => ({
+    own: Array.isArray(link?.tags) ? link.tags : [],
+    inherited: Array.isArray(link?.inheritedTags) ? link.inheritedTags : [],
+  });
+  // What the tag FILTER reads: both kinds, because "show me the SSO work" must find the link filed under an SSO card
+  // exactly as it finds one the reader tagged by hand.
+  const linkTagIds = (link) => {
+    const { own, inherited } = linkTagsOf(link);
+    return [...new Set([...own, ...inherited].map((tag) => String(tag?.id ?? "")).filter(Boolean))];
+  };
   const linkInitiative = (id) => linkKnown().find((init) => String(init.id) === String(id)) || null;
   const linkKindsNow = () => (Array.isArray(linkDoc?.linkKinds) && linkDoc.linkKinds.length ? linkDoc.linkKinds : LINK_KIND_FALLBACK);
   const linkCaps = () => linkDoc?.caps || {};
@@ -7977,17 +8040,38 @@
   function linkSource() {
     return linkAway ? (Array.isArray(linkDoc?.archived) ? linkDoc.archived : []) : (Array.isArray(linkDoc?.links) ? linkDoc.links : []);
   }
+  // WHAT THE TAG FILTER HAS PRESSED, as ids. `null` is every tag pressed; a stale id (a tag deleted in another tab,
+  // or a read from before the registry changed) is DROPPED rather than narrowing the list to nothing.
+  function linkTagSelected() {
+    const all = linkTagRegistry().map((tag) => tag.id);
+    if (linkTagSel === null) return all;
+    return all.filter((id) => linkTagSel.has(id));
+  }
+  // IS ANYTHING BEING NARROWED BY TAG? The rest state is every tag pressed matching any, which is no filter at all.
+  function linkTagFilterActive() {
+    const all = linkTagRegistry();
+    const sel = linkTagSelected();
+    if (!sel.length) return false;
+    if (linkTagMode === "all") return true;
+    return sel.length !== all.length;
+  }
+  // THE THREE NARROWINGS COMPOSE: the initiative chip, then the tag filter, then the search box. Each is applied to
+  // what the one before it left, so a reader can type a word, press a tag and press an initiative chip and get the
+  // rows that match ALL of them - never one control replacing another.
   function linkShown() {
     const source = linkSource();
     const byChip = linkFilter ? source.filter((l) => (Array.isArray(l.initiatives) ? l.initiatives : []).some((m) => String(m.id) === String(linkFilter))) : source;
+    const tagApi = globalThis.wtInitiativeFold;
+    const filtering = linkTagFilterActive();
+    const byTag = filtering && tagApi && typeof tagApi.tagFilterMatch === "function" ? byChip.filter((l) => tagApi.tagFilterMatch(linkTagIds(l), linkTagSelected(), linkTagMode)) : byChip;
     const api = linkSearchApi();
-    return api ? api.filterLinks(byChip, linkSearch) : byChip;
+    return api ? api.filterLinks(byTag, linkSearch) : byTag;
   }
   function linkCountText() {
     const api = linkRuleApi();
     const source = linkSource();
     const shown = linkShown();
-    const narrowed = Boolean(String(linkSearch || "").trim() || linkFilter);
+    const narrowed = Boolean(String(linkSearch || "").trim() || linkFilter || linkTagFilterActive());
     return api ? api.countLine({ shown: shown.length, total: source.length, narrowed }) : `${shown.length} of ${source.length}`;
   }
   function linkFilterTitle() {
@@ -8014,6 +8098,40 @@
       })
       .join("")}</div>`;
   }
+  // THE LINK'S OWN TAGS, AS TOGGLES. A checkbox each, so Space and a screen reader both work. NOTHING PRESSED IS A
+  // REAL ANSWER: the row then simply carries no tags of its own, and the inherited ones (if any) still draw.
+  function linkTagPicksHtml(chosen) {
+    const all = linkTagRegistry();
+    if (!all.length) return `<span class="as-hint">no tag exists yet - New tag above adds the first one, and a link may carry it with no initiative at all</span>`;
+    return `<div class="links-picks links-tagpicks" role="group" aria-label="this link's own tags - the ones it carries itself, beside any it inherits">${all
+      .map((tag) => {
+        const on = chosen instanceof Set ? chosen.has(String(tag.id)) : false;
+        const desc = String(tag.description || "").trim();
+        return `<label class="chip links-pick links-tagpick init-tag-${esc(String(tag.color || "slate"))}${on ? " is-on" : ""}" title="${esc(`own tag ${tag.ident} - ${linkTagName(tag)}${desc ? ` (${desc})` : ""}`)}"><input type="checkbox" data-links-tagpick="${esc(tag.id)}"${on ? " checked" : ""}><span>${esc(tag.ident)}</span></label>`;
+      })
+      .join("")}</div>`;
+  }
+  // THE ROW'S TAG CHIPS: its OWN first, then the ones it INHERITS from an initiative, drawn with a dashed edge and a
+  // title that names the card they come from. The inherited chip is READ ONLY here on purpose - it is the initiative's
+  // tag, and it moves when that card's tags move (never a copy taken when the link was filed).
+  function linkTagChipsHtml(link) {
+    const { own, inherited } = linkTagsOf(link);
+    if (!own.length && !inherited.length) return "";
+    const chips = own
+      .map((tag) => {
+        const desc = String(tag.description || "").trim();
+        return `<span class="init-tag init-tag-${esc(String(tag.color || "slate"))} links-tag" data-links-tag="${esc(tag.id)}" title="${esc(`own tag ${tag.ident} - ${linkTagName(tag)}${desc ? ` (${desc})` : ""}; Amend changes it`)}">${esc(tag.ident)}</span>`;
+      })
+      .join("");
+    const inheritedChips = inherited
+      .map((tag) => {
+        const from = (Array.isArray(tag.from) ? tag.from : []).map((one) => String(one.title || one.id || "")).filter(Boolean);
+        const where = from.join(", ") || "an initiative";
+        return `<span class="init-tag init-tag-${esc(String(tag.color || "slate"))} links-tag is-inherited" data-links-inherited-tag="${esc(tag.id)}" title="${esc(`inherited: ${tag.ident} - ${linkTagName(tag)}, from ${where}. It follows that initiative's tags; adding or removing it there moves this chip`)}">${esc(tag.ident)}</span>`;
+      })
+      .join("");
+    return `<span class="links-tags" data-links-tags="${esc(link.id)}">${chips}${inheritedChips}</span>`;
+  }
   function linkFormHtml(key, draft) {
     const caps = linkCaps();
     const capName = Number(caps.linkTitle) || 120;
@@ -8028,11 +8146,72 @@
         <input type="text" class="init-notefield links-field-desc" data-links-field="description" maxlength="${capDesc}" spellcheck="false" placeholder="description (optional) - why this matters" value="${esc(draft.description)}" aria-label="link description (optional)">
         <div class="init-link-kinds" role="radiogroup" aria-label="link kind - required">${linkKindChipsHtml(key, detected, false)}</div>
         ${linkPicksHtml(draft.initiatives)}
+        ${linkTagPicksHtml(draft.tagIds)}
         <div class="init-link-write-row">
           <button type="button" class="init-mini primary" data-links-save="${esc(key)}">${key === "new" ? "File link" : "Save link"}</button>
           <button type="button" class="init-mini" data-links-cancel="${esc(key)}">Cancel</button>
           <span class="as-hint">${capName} name / ${capDesc} description / ${capUrl} url - kind required, http(s) only, over-cap refused</span>
         </div>
+      </div>`;
+  }
+  // THE TAG BAR (queue row 1580): the board's tags as filter toggles, the any/all switch, a Clear of the TAG filter
+  // alone, and the way to mint a tag from this tab. It composes with the search box and the initiative chip rather than
+  // replacing either; the count beside the box is what survived all three. Drawn whenever a registry is wired, because
+  // an empty bar is where the reader learns a tag can be made here.
+  function linkTagBarHtml() {
+    const doc = linkTagDoc();
+    if (!doc) return "";
+    const tags = linkTagRegistry();
+    const unreadable = doc.readable === false;
+    const sel = new Set(linkTagSelected());
+    const active = linkTagFilterActive();
+    const toggles = tags
+      .map((tag) => {
+        const on = sel.has(String(tag.id));
+        const desc = String(tag.description || "").trim();
+        return `<button type="button" class="init-tag init-tag-${esc(String(tag.color || "slate"))}${on ? " is-on" : " is-off"}" data-links-tagtoggle="${esc(tag.id)}" aria-pressed="${on ? "true" : "false"}" title="${esc(
+          `${on ? "showing" : "hiding"} the links tagged ${linkTagName(tag)}${desc ? ` (${desc})` : ""} - its own tags and the ones it inherits; every tag starts pressed`,
+        )}">${esc(tag.ident)}</button>`;
+      })
+      .join("");
+    const modeHtml = `<span class="init-seg init-tagmode" role="group" aria-label="a link must carry any of the pressed tags, or all of them">
+        <button type="button" class="init-view init-tagmode-btn" data-links-tagmode="any" aria-pressed="${linkTagMode === "any" ? "true" : "false"}" title="a link is shown when it carries ANY of the pressed tags">any</button>
+        <button type="button" class="init-view init-tagmode-btn" data-links-tagmode="all" aria-pressed="${linkTagMode === "all" ? "true" : "false"}" title="a link is shown only when it carries EVERY pressed tag">all</button>
+      </span>`;
+    const storeline = unreadable
+      ? `<span class="as-hint init-tagbar-bad">the tag registry cannot be read: ${esc(doc.error || "")} - filtering is off, and nothing about tags may be written</span>`
+      : tags.length
+        ? ""
+        : `<span class="as-hint">no tags yet - New tag adds the first one, and a link may carry it with no initiative</span>`;
+    return `<div class="init-tagbar links-tagbar" data-links-tagbar>
+        <span class="init-tagbar-label" title="the board's tags - one registry for both tabs; a link carries an id, so renaming a tag follows every row">Tags</span>
+        <div class="init-tagtoggles links-tagtoggles" role="group" aria-label="filter the links by tag - every tag starts pressed; a press narrows the rows the search already matched">
+          ${toggles}
+          ${storeline}
+        </div>
+        ${tags.length ? modeHtml : ""}
+        <button type="button" class="init-mini init-tag-clear links-tag-clear" data-links-tagclear${active ? "" : " disabled"} title="${active ? "press every tag back on and match any of them - the search and the initiative chip stay as they are" : "every tag is already pressed and matching any - there is nothing to clear"}">Clear tags</button>
+        <button type="button" class="init-mini init-tag-manage links-tag-new" data-links-tagnew aria-expanded="${linkTagOpen ? "true" : "false"}"${unreadable ? " disabled" : ""} title="create a tag in the board's one registry - it appears on the Initiatives tab too">New tag</button>
+      </div>
+      ${linkTagOpen ? linkTagCreateHtml() : ""}`;
+  }
+  // ONE ROW for the create: ident, name and a palette colour, the same caps the Initiatives tab's manager prints. A
+  // missing field is refused by the registry with its own sentence, which lands on the tab's status line.
+  function linkTagCreateHtml() {
+    const caps = linkTagCaps();
+    const palette = linkTagPalette().length ? linkTagPalette() : [{ id: "slate", label: "slate" }];
+    const identMin = Number(caps.identMin) || 2;
+    const identMax = Number(caps.identMax) || 6;
+    const nameMax = Number(caps.name) || 40;
+    const color = String(linkTagDraft.color || palette[0].id);
+    const options = palette.map((one) => `<option value="${esc(one.id)}"${one.id === color ? " selected" : ""}>${esc(one.label || one.id)}</option>`).join("");
+    return `<div class="links-tagform" data-links-tagform>
+        <input type="text" class="init-notefield links-tagfield-ident" data-links-tagfield="ident" maxlength="${identMax}" spellcheck="false" placeholder="ident" value="${esc(linkTagDraft.ident)}" aria-label="tag ident - ${identMin} to ${identMax} letters or digits">
+        <input type="text" class="init-notefield links-tagfield-name" data-links-tagfield="name" maxlength="${nameMax}" spellcheck="false" placeholder="name - the full word the ident stands for" value="${esc(linkTagDraft.name)}" aria-label="tag name">
+        <select class="links-tagfield-color" data-links-tagfield="color" aria-label="tag colour">${options}</select>
+        <button type="button" class="init-mini primary" data-links-tagsave="${linkTagBusy ? "busy" : "new"}">Create tag</button>
+        <button type="button" class="init-mini" data-links-tagcancel>Cancel</button>
+        <span class="as-hint">${identMin}-${identMax} letters or digits, a name, one palette colour - the same registry the Initiatives tab reads</span>
       </div>`;
   }
   function linkChipHtml(link, member) {
@@ -8104,6 +8283,7 @@
         ${linkTaskHtml(link)}
         <div class="links-row-meta">
           <span class="links-chips">${chips}</span>
+          ${linkTagChipsHtml(link)}
           <span class="links-row-actions">${actions}</span>
         </div>
       </article>`;
@@ -8117,8 +8297,8 @@
     if (total) {
       return `<div class="as-empty links-empty" data-links-empty>
           <h5>${esc(sentence || "nothing matches")}</h5>
-          <p class="as-help">${linkFilter ? "The tab is narrowed to one initiative, and the search box may be narrowed too. Clear both to see every active row." : "Nothing is hidden: the search is a contains over the name, the description and the url, and * matches any run of characters."}</p>
-          <div class="as-actions"><button type="button" data-links-clearall>Clear the search and the filter</button></div>
+          <p class="as-help">${linkFilter || linkTagFilterActive() ? "The tab is narrowed by an initiative chip and by its tags, and the search box may be narrowed too. Clear all three to see every active row." : "Nothing is hidden: the search is a contains over the name, the description, the url and every tag's ident and name, and * matches any run of characters."}</p>
+          <div class="as-actions"><button type="button" data-links-clearall>Clear the search, the tags and the initiative filter</button></div>
         </div>`;
     }
     return `<div class="as-empty links-empty" data-links-empty>
@@ -8171,19 +8351,21 @@
         </div>
       </div>`;
     const searchRow = `<div class="links-searchrow">
-        <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description or url" aria-label="search the links - every word has to be there, and double quotes keep a phrase together" title="a case-insensitive search over each row's name, description and url: a space means every word has to be there, and double quotes keep a phrase together">
+        <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description, url or tag" aria-label="search the links - every word has to be there, and double quotes keep a phrase together" title="a case-insensitive search over each row's name, description, url and every tag's ident and name (its own tags and the ones it inherits): a space means every word has to be there, and double quotes keep a phrase together">
         <button type="button" class="links-clearx" data-links-clearfilter title="clear the initiative filter" aria-label="clear the initiative filter"${linkFilter ? "" : " disabled"}>✕</button>
         <span class="links-count" data-links-count>${esc(linkCountText())}</span>
       </div>`;
     const filterLine = linkFilter
       ? `<div class="links-filterline"><span class="chip is-on">${esc(oneLine(filterTitle || linkFilter, 60))}</span><span class="as-hint">filtered to this initiative - press the same chip on a row to open its pane</span></div>`
       : "";
+    const tagBar = linkTagBarHtml();
     const addForm = linkAddOpen ? linkFormHtml("new", linkNewDraft) : "";
     const statusLine = linkStatus ? `<div class="links-status${linkStatus.bad ? " is-bad" : ""}" role="status">${esc(linkStatus.text)}</div>` : "";
     host.innerHTML = `<div class="as-group links-shell">
         ${toolbar}
         ${storeLine}
         ${searchRow}
+        ${tagBar}
         ${filterLine}
         ${statusLine}
         ${addForm}
@@ -8195,6 +8377,7 @@
     const form = host ? host.querySelector(`[data-links-form="${CSS.escape(String(key))}"]`) : null;
     const val = (field) => String(form?.querySelector(`[data-links-field="${field}"]`)?.value ?? "");
     const picks = form ? [...form.querySelectorAll("[data-links-pick]:checked")].map((el) => String(el.dataset.linksPick || "")) : [];
+    const tagPicks = form ? [...form.querySelectorAll("[data-links-tagpick]:checked")].map((el) => String(el.dataset.linksTagpick || "")) : [];
     return {
       present: Boolean(form),
       name: val("name"),
@@ -8202,6 +8385,7 @@
       description: val("description"),
       kind: String(form?.querySelector("[data-links-kind]:checked")?.value || ""),
       initiatives: picks.filter(Boolean),
+      tagIds: tagPicks.filter(Boolean),
     };
   }
   // THE FORM ON SCREEN IS THE ANSWER, including its empties. A cleared description and "no initiative pressed" are
@@ -8218,6 +8402,7 @@
         description: String(draft?.description || ""),
         kind: String(draft?.kind || "") || linkKindOf(url),
         initiatives: [...(draft?.initiatives || [])],
+        tagIds: [...(draft?.tagIds || [])],
       };
     }
     return {
@@ -8226,6 +8411,7 @@
       description: live.description,
       kind: live.kind || String(draft?.kind || "") || linkKindOf(live.url),
       initiatives: live.initiatives,
+      tagIds: live.tagIds,
     };
   }
   async function linkSend(method, route, body) {
@@ -8249,6 +8435,7 @@
         kind: values.kind,
         initiatives: values.initiatives,
         initiative: values.initiatives[0] || "",
+        tagIds: values.tagIds,
       });
       adoptLinks(d);
       linkNewDraft.name = "";
@@ -8256,6 +8443,7 @@
       linkNewDraft.description = "";
       linkNewDraft.kind = "";
       linkNewDraft.initiatives = new Set();
+      linkNewDraft.tagIds = new Set();
       linkAddOpen = false;
       linkStatus = {
         text: d.duplicate
@@ -8283,6 +8471,7 @@
         description: values.description,
         kind: values.kind,
         initiatives: values.initiatives,
+        tagIds: values.tagIds,
       });
       adoptLinks(d);
       linkEditDrafts.delete(String(id));
@@ -8319,6 +8508,37 @@
     }
     renderLinks(true);
   }
+  // CREATE A TAG FROM THIS TAB, through the same registry the Initiatives tab reads. The answer carries the registry
+  // document alone, so the tab adopts it without a second read; `initReadAt = 0` makes the Initiatives tab's next
+  // read a fresh fold, because its memo still carries the vocabulary from before this press.
+  async function linkTagCreate() {
+    if (linkTagBusy) return;
+    linkTagBusy = true;
+    try {
+      const d = await linkSend("POST", "/api/links/tags", {
+        ident: String(linkTagDraft.ident || "").trim(),
+        name: String(linkTagDraft.name || "").trim(),
+        color: String(linkTagDraft.color || "").trim() || undefined,
+      });
+      if (d.registry && linkDoc) linkDoc.tags = d.registry;
+      initReadAt = 0;
+      linkTagDraft = { ident: "", name: "", color: "" };
+      linkTagOpen = false;
+      linkStatus = { text: `created the tag "${String(d.tag?.ident || "")}" - it is in the board's one registry, and the Initiatives tab filters by it too`, bad: false };
+    } catch (err) {
+      linkStatus = { text: String((err && err.message) || err), bad: true };
+    } finally {
+      linkTagBusy = false;
+    }
+    renderLinks(true);
+  }
+  function linkTagToggle(id) {
+    const all = linkTagRegistry().map((tag) => tag.id);
+    const cur = linkTagSel === null ? new Set(all) : new Set(all.filter((one) => linkTagSel.has(one)));
+    if (cur.has(id)) cur.delete(id);
+    else cur.add(id);
+    linkTagSel = cur;
+  }
   function linkEditStart(id) {
     const link = linkFind(id);
     if (!link) return;
@@ -8330,6 +8550,7 @@
       description: link.description || "",
       kind: link.kind,
       initiatives: new Set((Array.isArray(link.initiatives) ? link.initiatives : []).map((m) => String(m.id))),
+      tagIds: new Set((Array.isArray(link.tagIds) ? link.tagIds : []).map((tid) => String(tid))),
     });
     linkEditId = String(id);
     renderLinks(true);
@@ -8388,12 +8609,49 @@
       const el =
         e.target && e.target.closest
           ? e.target.closest(
-              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip], [data-links-owner]",
+              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip], [data-links-owner], [data-links-tagtoggle], [data-links-tagclear], [data-links-tagnew], [data-links-tagsave], [data-links-tagcancel], [data-links-tagmode]",
             )
           : null;
       if (!el) return;
       // A control answers for itself: the row's own press must not also do anything else.
       e.preventDefault();
+      // ---- the tag bar: a filter toggle, its Clear, the any/all switch and the New tag form ---------------------------------
+      if (el.dataset.linksTagtoggle !== undefined) {
+        linkTagToggle(String(el.dataset.linksTagtoggle || ""));
+        renderLinks(true);
+        return;
+      }
+      if (el.dataset.linksTagmode !== undefined) {
+        linkTagMode = String(el.dataset.linksTagmode) === "all" ? "all" : "any";
+        renderLinks(true);
+        return;
+      }
+      if (el.hasAttribute("data-links-tagclear")) {
+        // THE TAG BOUND ONLY: the search box and the initiative chip stay exactly as the reader left them, which is
+        // what makes the three controls composable instead of one filter that resets the others.
+        if (!linkTagFilterActive()) return;
+        linkTagSel = null;
+        linkTagMode = "any";
+        renderLinks(true);
+        return;
+      }
+      if (el.hasAttribute("data-links-tagnew")) {
+        linkTagOpen = !linkTagOpen;
+        linkStatus = null;
+        renderLinks(true);
+        if (linkTagOpen) as$("as-links")?.querySelector("[data-links-tagform] [data-links-tagfield=\"ident\"]")?.focus({ preventScroll: true });
+        return;
+      }
+      if (el.dataset.linksTagsave !== undefined) {
+        void linkTagCreate();
+        return;
+      }
+      if (el.hasAttribute("data-links-tagcancel")) {
+        linkTagOpen = false;
+        linkTagDraft = { ident: "", name: "", color: "" };
+        renderLinks(true);
+        return;
+      }
       if (el.hasAttribute("data-links-owner")) {
         void openLinkQuestion({
           assistantId: el.getAttribute("data-links-owner") || "",
@@ -8454,6 +8712,8 @@
       if (el.hasAttribute("data-links-clearall")) {
         linkSearch = "";
         linkFilter = "";
+        linkTagSel = null;
+        linkTagMode = "any";
         renderLinks(true);
         return;
       }
@@ -8477,6 +8737,14 @@
     // THE SEARCH BOX FILTERS AS THE READER TYPES, and it repaints ONLY the rows and the count: the box itself is the
     // node holding the caret, so a full render here would take the sentence out from under the keystroke.
     host.addEventListener("input", (e) => {
+      // THE NEW TAG FORM'S FIELDS. The draft lives in module state so a repaint between a keystroke and the press draws
+      // the same words back; nothing here filters, so no repaint is forced.
+      const tagField = e.target && e.target.closest ? e.target.closest("[data-links-tagfield]") : null;
+      if (tagField) {
+        const which = String(tagField.dataset.linksTagfield || "");
+        if (which === "ident" || which === "name" || which === "color") linkTagDraft = { ...linkTagDraft, [which]: String(tagField.value ?? "") };
+        return;
+      }
       const field = e.target && e.target.closest ? e.target.closest("[data-links-field]") : null;
       const form = e.target && e.target.closest ? e.target.closest("[data-links-form]") : null;
       if (field && form) {
@@ -8511,6 +8779,14 @@
         const id = String(e.target.dataset.linksPick || "");
         if (e.target.checked) draft.initiatives.add(id);
         else draft.initiatives.delete(id);
+        return;
+      }
+      // THE LINK'S OWN TAGS, kept in the same draft so a repaint the write forces draws the same ticks back.
+      if (e.target.matches?.("[data-links-tagpick]")) {
+        if (!(draft.tagIds instanceof Set)) draft.tagIds = new Set(draft.tagIds || []);
+        const tid = String(e.target.dataset.linksTagpick || "");
+        if (e.target.checked) draft.tagIds.add(tid);
+        else draft.tagIds.delete(tid);
         return;
       }
       if (e.target.matches?.("[data-links-kind]")) draft.kind = String(e.target.value || "");

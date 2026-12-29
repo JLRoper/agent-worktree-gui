@@ -3,10 +3,14 @@
 // its space kept.
 //
 // WHY A MODULE AND NOT A REGEX IN EACH PAINTER. Three boxes in the assistant panel ask the same question - the
-// assistant's turn search, the Initiatives tab and the Links tab - and a rewrite of any one painter must not be
-// able to change what a word means. The parser (`parseQuery`) and the matcher (`rowMatches`, `filterRows`) live
+// assistant's turn search, the Initiatives tab and the Links tab - and a rewrite of any one painter must not be able
+// to change what a word means. The parser (`parseQuery`) and the matcher (`rowMatches`, `filterRows`) live
 // here, the two tabs name their own fields, and lib/assistant/search.js calls the same two functions on the
 // server, so a hit cannot mean one thing in one box and another somewhere else.
+//
+// THE LINKS TAB'S FIELDS CARRY THE TAGS. `tagWords` is the read's own line of every tag ident and name a row carries -
+// its OWN tags and the ones it INHERITS from an initiative - so one search finds a link by a tag whichever side the
+// tag was created on, and by both kinds at once (queue row 1580).
 //
 // THE RULE, once:
 //
@@ -28,9 +32,10 @@
 (function (root) {
   "use strict";
 
-  // The four fields a link row can be found by. `name` is the registry's word; `title` is the legacy spelling of
-  // the same field, so a document read from an older shape still matches.
-  const FIELDS = ["name", "title", "description", "url"];
+  // The fields a link row can be found by. `name` is the registry's word; `title` is the legacy spelling of the
+  // same field, so a document read from an older shape still matches. `tagWords` is the read's line of the row's own
+  // AND inherited tags, so a tag finds its links either way.
+  const FIELDS = ["name", "title", "description", "url", "tagWords"];
 
   const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

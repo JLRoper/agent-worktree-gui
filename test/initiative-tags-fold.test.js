@@ -106,11 +106,15 @@ test("the card draws its tags AFTER the waves chip, on the folded and the open c
 });
 
 test("a tag chip is its own class, not the count .chip, and the ten colours are in the sheet", () => {
+  const flat = style.replace(/\r\n/g, "\n");
   assert.ok(assistant.includes('class="init-tag init-tag-'));
   assert.ok(!/class="chip init-tag/.test(assistant), "a tag never wears the count chip's class");
-  assert.ok(style.includes("#as-initiatives .init-tag {"));
+  assert.ok(flat.includes("#as-initiatives .init-tag {"));
+  // ONE PALETTE, BOTH TABS (queue row 1580): the ten names are scoped to the initiatives cards AND to the links rows, so
+  // a tag drawn in either tab is the same plate in the same colour. The selector is the assertion, not a count.
+  assert.ok(flat.includes("#as-links .init-tag {"), "the links tab styles the same chip class");
   for (const color of ["slate", "red", "amber", "olive", "green", "teal", "sky", "blue", "violet", "pink"]) {
-    assert.ok(style.includes(`#as-initiatives .init-tag-${color} {`), `${color} has a swatch`);
+    assert.ok(flat.includes(`#as-initiatives .init-tag-${color},\n#as-links .init-tag-${color} {`), `${color} has a swatch in both tabs`);
   }
 });
 

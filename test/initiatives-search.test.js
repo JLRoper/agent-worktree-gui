@@ -110,10 +110,13 @@ test("the filtered-empty list names the narrowing, counts the cards and carries 
   assert.ok(one.includes("1 active initiative exists - the search is hiding it."), one);
   assert.ok(one.includes("data-init-findclear"));
   assert.equal(one.includes("data-init-tagclear"), false, "no tag Clear when no tag is narrowing");
-  // The count beside the box is a result count while a query is on, and the plain total at rest.
+  // The count beside the box is a result count while anything narrows the list, and the plain total at rest.
   assert.equal(initFindCountText(3, 12, "okta"), "3 of 12 initiatives");
   assert.equal(initFindCountText(12, 12, ""), "12 initiatives");
   assert.equal(initFindCountText(1, 1, "sso"), "1 of 1 initiative");
+  // THE TAG FILTER IS PART OF THE QUESTION (queue row 1580): a board narrowed by tags alone reports what survived.
+  assert.equal(initFindCountText(4, 12, "", true), "4 of 12 initiatives");
+  assert.equal(initFindCountText(12, 12, "", false), "12 initiatives");
 });
 
 test("the pane draws the box above the tags, composes the two filters and keeps Escape in its own field", () => {
