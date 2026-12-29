@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.60.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.60.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1476 releases from v0.1.0 (2026-10-20) to v3.60.1 (2026-12-29), 4185 commits listed between the tags. The landing's own version bump
+1477 releases from v0.1.0 (2026-10-20) to v3.60.2 (2026-12-29), 4187 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.60.2 — 2026-12-29 · 2 commits
+
+[`ccacd8b`](https://github.com/JLRoper/agent-worktree-gui/commit/ccacd8b7d14de7f3b508bf7b37c438400ad8381b) · [compare v3.60.1...v3.60.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.60.1...v3.60.2)
+
+### Fixed
+
+- fix: the add resolver asks one path at a time, so a page landed by a rename resolves (row 1571) ([`1cf6812`](https://github.com/JLRoper/agent-worktree-gui/commit/1cf681235b7f4ee84aed7107bb193b0313f03440))
+
+### Docs & tests
+
+- docs: render the changelog - 1476 releases ([`364b3b2`](https://github.com/JLRoper/agent-worktree-gui/commit/364b3b2866b5ba051eb487f0250fa576df3132a3))
 
 ## v3.60.1 — 2026-12-29 · 3 commits
 
