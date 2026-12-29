@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A page the folder scan could not see: the add resolver asks one path at a time - 3.60.2</title>
+<meta name="landing-version" content="3.60.2">
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#1a1d26; --ink:#e6e8ee; --dim:#9aa3b2; --line:#2e3341; --good:#7ee0a2; --bad:#ff8f8f; --warn:#ffd479; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 22px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background:#0d0f14; border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; }
+  .before { color: var(--bad); } .after { color: var(--good); } .floor { color: var(--warn); }
+  .note { color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A page the folder scan could not see: the add resolver asks one path at a time</h1>
+  <p class="sub">agent-worktree-gui 3.60.2 - queue row 1571 (assistant-2) - measured on this host, December 29 2026, against origin/main 364b3b28 (3.60.1).</p>
+
+  <div class="card">
+    <strong>The page gate refused every landing at its own page gate, over a page git carries and a release that does.</strong>
+    <code>tools/report-landing-version.mjs --repair</code> reported
+    <code>docs/reports/boot-pass-live-answer-3.58.0.html</code> as "it is in the index but no commit adds it yet", while the
+    per-page query found the commit that adds it and the tag query found the release that carries it. The page's claim of
+    3.58.0 was right; the resolver was wrong. The resolver now asks that same per-page question - one implementation,
+    no folder scan beside it - and the gate reads PASS on this repository.
+  </div>
+
+  <h2>The page, asked two ways</h2>
+  <p>
+    <code>docs/reports/boot-pass-live-answer-3.58.0.html</code> shipped in commit <code>23f7f804</code>, a commit that renamed
+    it from <code>docs/reports/boot-pass-live-answer-3.56.0.html</code> while it was rewritten for the 3.58.0 release. Both
+    answers below are git's own, run on this checkout:
+  </p>
+  <pre><span class="after">$</span> git log --diff-filter=A -1 --format=%H -- docs/reports/boot-pass-live-answer-3.58.0.html
+23f7f80419647779820ad84df7cd1bcd0797fc4e
+
+<span class="after">$</span> git tag --contains 23f7f804
+v3.58.0
+v3.59.0
+
+<span class="before">$</span> git log --diff-filter=A --name-only --format=%H HEAD -- docs/reports | grep boot-pass-live-answer-3.58.0
+(no output)</pre>
+  <p>
+    The same commit is an add to the one-path question and invisible to the folder-wide one. That is the whole defect:
+    <code>addsByPath()</code> built its map from the folder-wide query and answered "no commit adds it" for a page whose
+    own query answers <code>23f7f804</code>.
+  </p>
+
+  <h2>Why the folder answer differs</h2>
+  <p>
+    Git's rename detection is on by default. Ask about <code>docs/reports</code> and both sides of the rename are inside the
+    pathspec, so the commit's pair is detected, its status is <code>R</code>, and <code>--diff-filter=A</code> drops it. Ask
+    about the one new path and the old name is outside the diff, so the same commit reads as an <code>A</code>. Neither
+    answer is a git bug; they are two different questions. The gate needs the second one - the release that first carried
+    <em>this page</em> - and it was reading the first.
+  </p>
+  <p class="note">
+    A folder scan also quietly answers for pages this host's ignore file leaves in a checkout, which is why row 1579
+    banned it from the sweep. The same reason applies here: information no page's own query produced is not evidence
+    about that page.
+  </p>
+
+  <h2>Before and after, on this repository</h2>
+  <p>Both runs are <code>node tools/report-landing-version.mjs --base origin/main</code> at origin/main <code>ac0a0ca3</code>
+    (3.59.0), the first against the tool as it stood there, the second against this change before main moved:</p>
+  <pre><span class="before">BEFORE</span> report-versions: 563 pages under docs/reports, 14 landing-time reports (1 with no release carrying it yet)
+  <span class="before">DISAGREES</span>  docs/reports/boot-pass-live-answer-3.58.0.html claims 3.58.0, landed as 3.59.0 (in flight)
+
+  mismatch   docs/reports/boot-pass-live-answer-3.58.0.html claims 3.58.0, but the version it landed as is 3.59.0
+FAIL - 1 finding across 14 landing-time reports: a page must name the release that carries it
+exit 1
+
+<span class="after">AFTER</span>  report-versions: 563 pages under docs/reports, 14 landing-time reports, judged against origin/main
+  <span class="after">agrees</span>     docs/reports/boot-pass-live-answer-3.58.0.html claims 3.58.0, landed as 3.58.0 (v3.58.0)
+  each one names the release that carries it, so a reader following a tag finds the page that measured it
+PASS
+exit 0</pre>
+  <p>And the repair, which is where the row's sentence came from:</p>
+  <pre><span class="before">BEFORE</span> unresolved docs/reports/boot-pass-live-answer-3.58.0.html (claimed 3.58.0) - it is in the index but no commit adds it yet, so the release that carries it cannot be resolved
+        report-versions: 0 repaired, 0 fields removed, 1 unresolved (nothing written)
+
+<span class="after">AFTER</span>  agrees     docs/reports/boot-pass-live-answer-3.58.0.html names 3.58.0 (v3.58.0 at 187d21e40d)
+        report-versions: 0 repaired, 0 fields removed, 0 unresolved (nothing written)</pre>
+
+  <h2>Reconciled with main's interim patch</h2>
+  <p>
+    While this tree was open, main landed <code>588e5354</code> - "the report gate finds the add commit of a RENAMED page,
+    so a later landing is not refused on it (bug #7)". It is one line, <code>--no-renames</code> added to the same
+    folder-wide <code>git log</code>, and it makes the page resolve by turning the rename back into an add for the whole
+    folder. It carries no test: <code>git show 588e5354 --stat</code> is one file, ten lines, and the folder scan it
+    patches is still a second implementation beside the one the repair prints.
+  </p>
+  <p>
+    This change reconciles that patch into the single resolver: <code>addOf</code> asks the per-page question, where
+    rename detection cannot hide the answer, and two tests hold it. The <code>--no-renames</code> line and the scan it
+    patched are gone.
+  </p>
+
+  <h2>The one implementation</h2>
+  <table>
+    <tr><th>Where</th><th>What it does now</th></tr>
+    <tr><td><code>tools/report-landing-version.mjs:482</code></td><td><code>addQuery(rel)</code> - the command a receipt prints, built once.</td></tr>
+    <tr><td><code>tools/report-landing-version.mjs:483</code></td><td><code>addOf(root, rel, ref, cache)</code> - <code>git log --diff-filter=A -1 --format=%H -- &lt;path&gt;</code>, the exact query a reader runs; <code>null</code> when no commit adds the page.</td></tr>
+    <tr><td><code>:725</code></td><td>the check: one query per page that declares a claim, never a folder walk.</td></tr>
+    <tr><td><code>:847</code>, <code>:893</code></td><td>the repair: the same call for each finding and each agreeing claim.</td></tr>
+    <tr><td><code>:982</code></td><td><code>--explain</code>: the same call for the one page asked about.</td></tr>
+  </table>
+  <p>
+    <code>addsByPath()</code> is gone; nothing reads <code>docs/reports</code> to answer "what adds this page". The cache is
+    per call, so one repository's <code>docs/reports/the-report.html</code> never answers for a fixture's, and a page no
+    commit adds still answers <code>null</code>: the repair names it unresolved rather than giving it the nearest commit's
+    release.
+  </p>
+
+  <h2>The tests that hold it</h2>
+  <ul>
+    <li><code>test/report-landing-version.test.js:475</code> builds a repository whose page landed by a rename, asserts the
+      folder-wide scan cannot see it (so the fixture really reproduces the blind spot), asserts <code>addOf</code> returns
+      exactly what git's per-page query returns, and asserts the check reads PASS and the repair answers the page
+      <code>v3.58.0</code>.</li>
+    <li><code>test/report-landing-version.test.js:498</code> stages a page no commit adds: <code>addOf</code> is
+      <code>null</code>, the check names the claim, and the repair reports "it is in the index but no commit adds it yet"
+      while leaving the file byte-identical.</li>
+    <li><code>test/verify-landing.test.js:688</code> runs <code>node tools/verify-landing.mjs --help</code> and asserts the
+      printed output carries the <code>--pr-json</code> recipe and its field set, not only the array the CLI prints from.</li>
+  </ul>
+  <p class="note">
+    Restoring the folder scan behind <code>addOf</code> and running the first test fails it with the row's own symptom:
+    <code>AssertionError: the resolver answers the same commit the per-page query does - actual: null, expected:
+    633418f4f644...</code>. The test is sensitive to the implementation, not just to the fixture.
+  </p>
+
+  <h2>What this does not change</h2>
+  <ul>
+    <li>The sweep's candidate set is still the pages the change ADDS (row 1579); a page the change merely edits keeps the
+      release that first carried it.</li>
+    <li>The number a page is judged against is still the release that carries its add, or the number this landing will
+      write (row 1582).</li>
+    <li>A page git does not carry at all is still REMOVED by the repair, never given a number, and a page that cannot be
+      resolved is still named rather than guessed at.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <pre>node tools/report-landing-version.mjs --explain docs/reports/boot-pass-live-answer-3.58.0.html
+node tools/report-landing-version.mjs --base origin/main
+node --test --test-name-pattern="row 1571" test/report-landing-version.test.js
+node tools/verify-landing.mjs --help | grep -A5 -- "--pr-json &lt;file&gt;"</pre>
+</main>
+</body>
+</html>
