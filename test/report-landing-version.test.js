@@ -18,6 +18,12 @@
 //     a docs-only change is exempt, because a page landed without a number of its own cannot know its release;
 //   - the landing's own write moves the field to the number it lands (the cause of all three defects) and inserts it
 //     into a page that did not declare one;
+//   - THE SWEEP'S CANDIDATE SET IS THE PAGES THE LANDING ADDS (row 1579): a landing that adds one report writes one
+//     page and leaves every other page in the folder byte-identical, a landing that touches no page writes none, and
+//     an older page the change EDITS keeps the release that first carried it;
+//   - THE REPAIR RESTORES THE TRUTH FROM GIT: a page whose claim is wrong is given the release whose commit first
+//     carried it (the tag query and its answer are in the returned line), a page git does not carry has the field
+//     REMOVED rather than given a number, and a page that already agrees is answered, not rewritten;
 //   - the CLI exits 1 on a disagreement, because a landing reads an exit code and not a sentence;
 //   - this repository's own tree passes, and its folder of pages is really read (a listing that found nothing would
 //     pass the last assertion for the wrong reason).
@@ -35,7 +41,10 @@ import {
   FIELD,
   checkReportVersions,
   landingField,
+  landingPages,
   parseClaims,
+  removeClaim,
+  repairLandingVersions,
   writeClaim,
   writeLandingVersions,
 } from "../tools/report-landing-version.mjs";
@@ -192,14 +201,13 @@ test("the write rewrites only the pages git carries, leaves a private copy byte-
   assert.doesNotMatch(status, /private-copy/, "the ignored page is invisible to git status, which is the whole problem");
   assert.match(status, /\?\? docs\/reports\/unadded\.html/, "the untracked one is visible as untracked, and is still not the landing's");
 
-  // No `only`: the folder is read, which is the shape the lander wrote with before the fix - and the one that
-  // rewrote twenty private copies on the 3.53.1 landing.
+  // No `only`: the candidate set is git's own diff of the pages this change ADDS (row 1579). The folder is never
+  // read, so a private copy is not a candidate at all - not written, and not even counted as skipped.
   const swept = writeLandingVersions({ root, version: "3.48.0", base: "HEAD~1" });
   assert.equal(swept.ok, true, swept.error);
   assert.deepEqual(swept.changed, ["docs/reports/the-report.html"], "the page the repository carries is the one rewritten");
-  assert.deepEqual(swept.skipped, ["docs/reports/private-copy.html", "docs/reports/unadded.html"]);
-  assert.match(swept.note, /^skipped 2 pages under docs\/reports that git does not track \(1 ignored by an ignore file and 1 untracked\)/);
-  assert.match(swept.note, /so they are left byte-identical$/);
+  assert.deepEqual(swept.skipped, [], "the folder is never read, so the private copies are never candidates");
+  assert.equal(swept.note, null);
   assert.match(await readFile(path.join(root, "docs", "reports", "the-report.html"), "utf8"), /content="3\.48\.0"/);
   assert.equal(await hash(priv), privBefore, "an ignored page is byte-identical");
   assert.equal(await hash(loose), looseBefore, "an untracked page is byte-identical");
@@ -216,6 +224,73 @@ test("the write rewrites only the pages git carries, leaves a private copy byte-
   assert.deepEqual([...named.changed, ...named.added], []);
   assert.deepEqual(named.skipped, ["docs/reports/private-copy.html"]);
   assert.equal(await hash(priv), privBefore);
+});
+
+test("a landing that adds one report writes that page and no other page in the folder", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-version-one-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.47.0" }, null, 2));
+  await writeFile(path.join(root, "docs", "reports", "old-a.html"), page("3.40.0"));
+  await writeFile(path.join(root, "docs", "reports", "old-b.html"), page("3.41.0"));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.47.0, with two pages from earlier releases");
+  const hash = async (file) => createHash("sha256").update(await readFile(file)).digest("hex");
+  const oldA = path.join(root, "docs", "reports", "old-a.html");
+  const oldB = path.join(root, "docs", "reports", "old-b.html");
+  const beforeA = await hash(oldA);
+  const beforeB = await hash(oldB);
+
+  // THE LANDING: one new report, one older page edited, and the number it carries.
+  await writeFile(path.join(root, "docs", "reports", "new-report.html"), page("3.47.0"));
+  await writeFile(oldA, page("3.40.0", "<p>a note added by a later landing</p>"));
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.48.0" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs(reports): the landing's own report, and a note on an older page");
+
+  assert.deepEqual(landingPages(root, "HEAD~1", "HEAD"), ["docs/reports/new-report.html"], "git names the page this change ADDS");
+  const written = writeLandingVersions({ root, version: "3.48.0", base: "HEAD~1" });
+  assert.equal(written.ok, true, written.error);
+  assert.deepEqual(written.changed, ["docs/reports/new-report.html"], "the report the landing adds is the only page it writes");
+  assert.deepEqual(written.added, []);
+  assert.match(await readFile(path.join(root, "docs", "reports", "new-report.html"), "utf8"), /content="3\.48\.0"/);
+  assert.notEqual(await hash(oldA), beforeA, "the older page really was edited by this change");
+  assert.match(await readFile(oldA, "utf8"), /content="3\.40\.0"/, "an edited page keeps the release that first carried it");
+  assert.equal(await hash(oldB), beforeB, "a page the landing does not carry is byte-identical");
+});
+
+test("a landing that touches no page writes none, however many pages the folder holds", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-version-none-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.47.0" }, null, 2));
+  await writeFile(path.join(root, "docs", "reports", "old-a.html"), page("3.40.0"));
+  await writeFile(path.join(root, "docs", "reports", "old-b.html"), page("3.41.0"));
+  await mkdir(path.join(root, "lib"), { recursive: true });
+  await writeFile(path.join(root, "lib", "one.js"), "export const one = 1;\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.47.0");
+  const hash = async (file) => createHash("sha256").update(await readFile(file)).digest("hex");
+  const beforeA = await hash(path.join(root, "docs", "reports", "old-a.html"));
+  const beforeB = await hash(path.join(root, "docs", "reports", "old-b.html"));
+
+  // A landing with no report page: a code change and the number it carries.
+  await writeFile(path.join(root, "lib", "one.js"), "export const one = 2;\n");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.48.0" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "fix: one is two");
+
+  assert.deepEqual(landingPages(root, "HEAD~1", "HEAD"), []);
+  const written = writeLandingVersions({ root, version: "3.48.0", base: "HEAD~1" });
+  assert.equal(written.ok, true, written.error);
+  assert.deepEqual([...written.changed, ...written.added], [], "a landing with no page writes none");
+  assert.equal(written.note, null);
+  assert.equal(await hash(path.join(root, "docs", "reports", "old-a.html")), beforeA, "every tracked page is byte-identical");
+  assert.equal(await hash(path.join(root, "docs", "reports", "old-b.html")), beforeB);
 });
 
 test("the CLI exits 1 on a disagreement and 0 on agreement", async (t) => {
@@ -237,6 +312,80 @@ test("the CLI exits 1 on a disagreement and 0 on agreement", async (t) => {
   assert.match(okOut, /PASS/);
 });
 
+test("the field can be taken back out without leaving a blank line or a stray indent", () => {
+  const out = removeClaim(page("3.46.0"));
+  assert.equal(out.removed, true);
+  assert.equal(parseClaims(out.html).length, 0);
+  assert.match(out.html, /<meta charset="utf-8">\n<title>t<\/title>\n<\/head>/, "the head the field sat in is intact");
+  assert.doesNotMatch(out.html, /\n[ \t]+<\/head>/);
+  assert.equal(removeClaim(out.html).removed, false, "a page with no field is left exactly as it is");
+  // a claim sharing its line with other markup loses only the tag
+  const inline = removeClaim(`<head><meta name="${FIELD}" content="3.46.0"><title>t</title></head>`);
+  assert.equal(inline.html, "<head><title>t</title></head>");
+});
+
+test("the repair gives a page the release whose commit FIRST carried it, asked of git", async (t) => {
+  const root = await landedFixture(t, { claim: "3.47.0" });
+  const out = repairLandingVersions({ root, base: "HEAD" });
+  assert.equal(out.ok, true, out.error);
+  assert.equal(out.repaired.length, 1);
+  const one = out.repaired[0];
+  assert.equal(one.path, "docs/reports/the-report.html");
+  assert.equal(one.claimed, "3.47.0");
+  assert.equal(one.version, "3.48.0", "the page shipped in v3.48.0, not in the 3.47.0 it claims");
+  assert.equal(one.tag, "v3.48.0");
+  assert.match(one.query, /git log --diff-filter=A -1 --format=%H -- docs\/reports\/the-report\.html -> [0-9a-f]{10}/);
+  assert.match(one.query, /git tag --contains [0-9a-f]{10} -> v3\.48\.0; first on HEAD is v3\.48\.0/);
+  const html = await readFile(path.join(root, "docs", "reports", "the-report.html"), "utf8");
+  assert.match(html, /content="3\.48\.0"/);
+  const after = checkReportVersions({ root, base: "HEAD" });
+  assert.equal(after.code, 0, after.findings.map((f) => f.message).join("\n"));
+});
+
+test("the repair removes the field from a page no release ever carried, and says why", async (t) => {
+  const root = await landedFixture(t, { claim: "3.48.0" });
+  const loose = path.join(root, "docs", "reports", "private-copy.html");
+  await writeFile(loose, page("3.46.0"));
+  assert.equal(parseClaims(await readFile(loose, "utf8")).length, 1, "the copy carries a stamped number");
+  const out = repairLandingVersions({ root, base: "HEAD" });
+  assert.equal(out.ok, true, out.error);
+  assert.equal(out.repaired.length, 0);
+  assert.deepEqual(out.removed.map((r) => r.path), ["docs/reports/private-copy.html"]);
+  assert.equal(out.removed[0].claimed, "3.46.0");
+  assert.match(out.removed[0].why, /no commit in HEAD carries it, so no release ever carried it/);
+  assert.match(out.removed[0].query, /-> no commit adds it$/);
+  assert.deepEqual(parseClaims(await readFile(loose, "utf8")), [], "the invented claim is gone, not replaced");
+  assert.deepEqual(out.agreed.map((a) => a.path), ["docs/reports/the-report.html"], "the page that already agreed is answered, not rewritten");
+  const after = checkReportVersions({ root, base: "HEAD" });
+  assert.equal(after.findings.some((f) => f.path === "docs/reports/private-copy.html"), false, "the page stays unflagged");
+  // A second run has nothing left to do, which is what makes the repair safe to repeat.
+  const again = repairLandingVersions({ root, base: "HEAD" });
+  assert.deepEqual([...again.repaired, ...again.removed], []);
+});
+
+test("the CLI repairs with git's answer, and --dry-run writes nothing", async (t) => {
+  const root = await landedFixture(t, { claim: "3.47.0" });
+  const pageFile = path.join(root, "docs", "reports", "the-report.html");
+  const dry = execFileSync(process.execPath, [TOOL, "--base", "HEAD", "--repair", "--dry-run"], { cwd: root, encoding: "utf8" });
+  assert.match(dry, /repaired\s+docs\/reports\/the-report\.html claims 3\.47\.0 -> 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\)/);
+  assert.match(dry, /git tag --contains [0-9a-f]{10} -> v3\.48\.0/);
+  assert.match(dry, /1 repaired, 0 fields removed, 0 unresolved \(nothing written\)/);
+  assert.match(await readFile(pageFile, "utf8"), /content="3\.47\.0"/, "a dry run writes nothing");
+
+  const applied = execFileSync(process.execPath, [TOOL, "--base", "HEAD", "--repair"], { cwd: root, encoding: "utf8" });
+  assert.match(applied, /1 repaired, 0 fields removed, 0 unresolved/);
+  assert.match(applied, /the check after the repair reads PASS \(1 page, 1 landing-time report\)/);
+  assert.match(await readFile(pageFile, "utf8"), /content="3\.48\.0"/);
+
+  // A page git does not carry is REMOVED, never given a number: the CLI says so and the page keeps no claim.
+  const loose = path.join(root, "docs", "reports", "private-copy.html");
+  await writeFile(loose, page("3.46.0"));
+  const swept = execFileSync(process.execPath, [TOOL, "--base", "HEAD", "--repair"], { cwd: root, encoding: "utf8" });
+  assert.match(swept, /removed\s+docs\/reports\/private-copy\.html \(claimed 3\.46\.0\) - no commit in HEAD carries it/);
+  assert.match(swept, /0 repaired, 1 field removed, 0 unresolved/);
+  assert.deepEqual(parseClaims(await readFile(loose, "utf8")), []);
+});
+
 test("this repository's own folder of pages passes the gate it now carries", { skip: !existsSync(path.join(ROOT, ".git")) }, () => {
   const read = checkReportVersions({ root: ROOT, base: "origin/main" });
   assert.ok(read.pages >= 30, `the folder really holds pages (found ${read.pages})`);
@@ -250,7 +399,7 @@ test("the landing and the pre-landing gate both call the check", async () => {
   const land = await readFile(path.join(ROOT, "tools", "land-pr.mjs"), "utf8");
   assert.match(land, /from "\.\/report-landing-version\.mjs"/);
   assert.match(land, /const claims = checkReportVersions\(\{ root, base: baseRef \}\)/);
-  assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef \}\)/, "the moved number rewrites the field");
+  assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef, only: pagePaths \}\)/, "the moved number rewrites the field, in the pages the landing carries");
   assert.match(land, /moveBranchBump\(\{[\s\S]{0,200}align:/, "the rewrite rides inside the bump commit");
 
   const gates = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
@@ -264,4 +413,16 @@ test("the landing and the pre-landing gate both call the check", async () => {
   assert.match(version, /writeLandingVersions\(\{ root, version, base: baseRef, only: pages \}\)/, "the step names its own pages, including none");
   assert.doesNotMatch(version, /only: pages\.length \? pages : null/, "an empty list is never a licence to read the folder");
   assert.match(version, /if \(wrotePages\.note\) notes\.push\(wrotePages\.note\)/, "a skipped page is said in one line, not owed as a step");
+
+  // ROW 1579: EVERY WRITE NAMES ITS PAGES, AND THE NAME COMES FROM GIT. The pre-merge align sweep used to call the
+  // write with no list, so the tool read docs/reports and the private copies an ignored folder leaves in a checkout
+  // were stamped with the number the landing carried. The takeover names the pages the PR ADDS, and the align sweep
+  // passes that list through.
+  assert.match(version, /pages: landingPages\(root, baseRef, tipRef\)/, "the takeover names the pages the PR adds");
+  assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef, only: pagePaths \}\)/, "the align sweep passes the landing's own pages");
+  assert.doesNotMatch(land, /writeLandingVersions\(\{ root, version, base: baseRef \}\)/, "no call site lets the write read the folder");
+  const tool = await readFile(path.join(ROOT, "tools", "report-landing-version.mjs"), "utf8");
+  assert.match(tool, /export function landingPages\(root, baseRef, ref = "HEAD"\)/, "the candidate set is one function, and it is git's");
+  assert.match(tool, /"--diff-filter=A"/, "the pages a landing may stamp are the ones it ADDS");
+  assert.match(tool, /export function repairLandingVersions\(/, "--repair is the repair for a page that is already stamped");
 });

@@ -1108,10 +1108,11 @@ test("the sweep rewrites the page the repository carries and leaves the private 
     assert.equal(digest(priv), privBefore, "the private copy in the primary checkout is untouched");
     assert.equal(digest(linkedPriv), linkedBefore, "and the one in the landing's own tree is untouched");
 
-    // 3. ONE SKIP, ONE LINE, with the count and the reason - never a list, never a step owed.
-    const skips = text.split(String.fromCharCode(10)).filter((l) => /skipped 1 page under docs\/reports/.test(l));
-    assert.equal(skips.length, 1, "exactly one skip line");
-    assert.match(skips[0], /that git does not track \(ignored by an ignore file\)/);
+    // 3. AND THE PRIVATE COPY IS NOT EVEN A CANDIDATE (row 1579). The write's list is git's diff of the pages this
+    // landing ADDS, so the folder is never read: there is no rewrite to skip, and nothing to report. (Row 1578 read
+    // the folder and said one line about the copies it had skipped; not reading it at all is the stronger form of
+    // the same rule, and the byte-identical digests above are what prove the copies were left alone.)
+    assert.doesNotMatch(text, /skipped \d+ page under docs\/reports/, "the sweep never looked at the folder");
     assert.doesNotMatch(text, /still to do/, "the landing owes no step");
 
     // 4. AND IT IS GREEN, on its own record.
