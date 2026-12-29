@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The boot's network reads left the loop - 3.61.0</title>
+<meta name="landing-version" content="3.61.0">
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#1a1d26; --ink:#e6e8ee; --dim:#9aa3b2; --line:#2e3341; --good:#7ee0a2; --bad:#ff8f8f; --warn:#ffd479; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 22px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background:#0d0f14; border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; }
+  .before { color: var(--bad); } .after { color: var(--good); } .floor { color: var(--warn); }
+  .note { color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The boot's network reads left the panel's loop</h1>
+  <p class="sub">agent-worktree-gui 3.61.0 - queue row 1590 (assistant-3) - measured on this host, December 29 2026,
+    against origin/main at commit c6448cca (the "before" arm) and this branch (the "after" arm).</p>
+
+  <div class="card">
+    <strong>The row said the boot's ls-remote answers and the base-ref probe still spawn on the panel's own thread.</strong>
+    That is correct, and it is the last of the three spawn seams the boot pass paid for on the loop. The tree-name sweep
+    left it in 3.58.0 (row 1588) and the process table left it in 3.60.0 (row 1589). What was left was
+    <code>git ls-remote</code> at <code>lib/project.js:213</code> (the boot's heads answer, started for every project the
+    boot reads) and <code>git remote</code> in <code>lib/base-ref.js</code> (the base-ref probe every row's context asks),
+    plus the write verifier's own ls-remote at <code>server.js:4289</code>. Each is ONE <code>CreateProcess</code>, and on
+    this host a <code>CreateProcess</code> is the block: nothing else on the loop runs while it is being made.
+  </div>
+
+  <h2>The measurement, and what paid for it</h2>
+  <p>
+    One process is one COLD boot: a fresh Scheduler over a fixed fleet of six real repositories, each with a real bare
+    <code>origin</code> carrying two branches, no memo and no cache (the probe re-sets <code>remoteCacheSeconds: 0</code>),
+    and an HTTP server listening on the SAME event loop the pass runs on. A client asked that server for a page every
+    20 ms for the whole pass. The number it reports is therefore the boot's answer time in the only sense a reader
+    feels: how long a request that arrives during the boot waits before it is answered. A 10 ms timer sampled beside it
+    (the shape <code>lib/loop-lag.js</code> uses) records the loop's own worst hold.
+  </p>
+  <p>
+    The spawns are counted by <code>tools/git-spawn-counter.cjs</code>, preloaded before any of the panel's modules are
+    imported and inherited by every worker thread, so one line is one <code>git.exe</code> with the moment, the pid and
+    now the THREAD that started it (the counter gained that column in this landing: a worker shares its process's pid,
+    so the pid could not tell the loop from a worker, which is the whole question a "move it off the loop" row asks).
+    The instrument used for the before arm is this branch's own counter, so both arms are counted the same way.
+  </p>
+  <p class="note">
+    Sample count: 3 cold boots per arm, 6 boots in total, each in its own process; the probe's client made 246, 280 and
+    245 requests before and 326, 384 and 352 after, and the loop sampler took 468, 544, 475 samples before and 642, 746,
+    684 after.
+  </p>
+
+  <h2>The boot's answer time, before and after</h2>
+  <table>
+    <thead><tr><th>cold boot</th><th>before, main at c6448cca</th><th>after, this branch</th></tr></thead>
+    <tbody>
+      <tr><td>worst answer in the window, sample 1 / 2 / 3</td><td class="before">516.8 / 222.9 / 1113.3 ms</td><td class="after">23.4 / 26.9 / 28.8 ms</td></tr>
+      <tr><td>worst answer, median of the three</td><td class="before">516.8 ms</td><td class="after">26.9 ms</td></tr>
+      <tr><td>the loop's worst hold, sample 1 / 2 / 3</td><td class="before">497.0 / 1400.6 / 1075.3 ms</td><td class="after">20.7 / 21.9 / 23.7 ms</td></tr>
+      <tr><td>the loop's worst hold, median of the three</td><td class="before">1075.3 ms</td><td class="after">21.9 ms</td></tr>
+      <tr><td>answer time at p95 (the tail past the holds)</td><td class="before">2.9 / 2.2 / 2.6 ms</td><td class="after">2.8 / 4.1 / 4.1 ms</td></tr>
+      <tr><td>network spawns during the pass</td><td class="before">18 - 12 on the loop's thread, 6 in a worker</td><td class="after">18 - 0 on the loop's thread, 18 in a worker</td></tr>
+      <tr><td>of those, <code>ls-remote</code> (heads)</td><td class="before">6 on the loop</td><td class="after">6 in a worker</td></tr>
+      <tr><td>of those, <code>git remote</code> (base-ref probe)</td><td class="before">6 on the loop, 6 in a worker</td><td class="after">0 on the loop, 12 in a worker</td></tr>
+      <tr><td>boot pass wall time</td><td class="before">7 556 / 9 280 / 9 075 ms</td><td class="after">8 476 / 10 292 / 9 434 ms</td></tr>
+    </tbody>
+  </table>
+  <p class="note">
+    The median answer is about 1 ms either way, and the p95 is the same: most requests were never behind these spawns.
+    The tail is the whole change - the reader whose request lands on a spawn waits 0.2 to 1.1 s today and 23 to 29 ms
+    after. The boot pass's own wall time did NOT improve and is not claimed to: these reads are awaited in a warm-up the
+    pass does not block on, so the work is the same work, and the only thing that moved is which thread pays for it.
+  </p>
+
+  <h2>Where the probe reports now</h2>
+  <p>
+    The counter's caller column, printed by the same instrument on both arms. The before arm names the two callers in the
+    panel's own code that started the spawn on thread 0; the after arm names the worker job, and the only line that still
+    names <code>lib/remote-reads.js</code> is the base-ref read the meta job has always made inside its own worker (it now
+    goes through the same seam, with no pool in that thread, which is the seam's documented in-process case).
+  </p>
+  <table>
+    <thead><tr><th>read</th><th>before: caller, thread, count</th><th>after: caller, thread, count</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>git -C &lt;repo&gt; ls-remote --heads origin</code></td>
+        <td class="before"><code>lib/project.js:213</code>, thread 0, 6</td>
+        <td class="after"><code>lib/scan-worker.js:110</code> (the <code>gitread</code> job), thread 1-3, 6</td>
+      </tr>
+      <tr>
+        <td><code>git -C &lt;repo&gt; remote</code> (base-ref probe)</td>
+        <td class="before"><code>lib/base-ref.js:36</code>, thread 0, 6<br><code>lib/base-ref.js:36</code>, worker, 6</td>
+        <td class="after"><code>lib/scan-worker.js:110</code>, thread 1-3, 6<br><code>lib/remote-reads.js:78</code>, worker, 6</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">
+    The before arm's split is worth saying plainly: the base-ref probe was ALREADY off the loop on the meta job's path
+    (a project's meta runs in a pool worker, which is how row 1588's neighbour left it), and the six that landed on the
+    loop were the ones <code>ctxFor</code> asks per scanned row. The row named the probe because it is on the loop on
+    that path, and it was.
+  </p>
+
+  <h2>The raw evidence, per boot</h2>
+  <pre>before (main at c6448cca), three cold boots
+{"label":"before-1","projects":6,"rowsScanned":6,"bootMs":7556,"requests":246,"answerMaxMs":516.8,"answerP95Ms":2.9,"loopMaxMs":497,"loopSamples":468,"networkSpawns":18,"networkThreads":{"loop":12,"worker":6},"headsThreads":{"loop":6,"worker":0},"namesThreads":{"loop":6,"worker":6}}
+{"label":"before-2","projects":6,"rowsScanned":6,"bootMs":9280,"requests":280,"answerMaxMs":222.9,"answerP95Ms":2.2,"loopMaxMs":1400.6,"loopSamples":544,"networkSpawns":18,"networkThreads":{"loop":12,"worker":6},"headsThreads":{"loop":6,"worker":0},"namesThreads":{"loop":6,"worker":6}}
+{"label":"before-3","projects":6,"rowsScanned":6,"bootMs":9075,"requests":245,"answerMaxMs":1113.3,"answerP95Ms":2.6,"loopMaxMs":1075.3,"loopSamples":475,"networkSpawns":18,"networkThreads":{"loop":12,"worker":6},"headsThreads":{"loop":6,"worker":0},"namesThreads":{"loop":6,"worker":6}}
+
+after (this branch), three cold boots
+{"label":"after-1","projects":6,"rowsScanned":6,"bootMs":8476,"requests":326,"answerMaxMs":23.4,"answerP95Ms":2.8,"loopMaxMs":20.7,"loopSamples":642,"networkSpawns":18,"networkThreads":{"loop":0,"worker":18},"headsThreads":{"loop":0,"worker":6},"namesThreads":{"loop":0,"worker":12}}
+{"label":"after-2","projects":6,"rowsScanned":6,"bootMs":10292,"requests":384,"answerMaxMs":26.9,"answerP95Ms":4.1,"loopMaxMs":21.9,"loopSamples":746,"networkSpawns":18,"networkThreads":{"loop":0,"worker":18},"headsThreads":{"loop":0,"worker":6},"namesThreads":{"loop":0,"worker":12}}
+{"label":"after-3","projects":6,"rowsScanned":6,"bootMs":9434,"requests":352,"answerMaxMs":28.8,"answerP95Ms":4.1,"loopMaxMs":23.7,"loopSamples":684,"networkSpawns":18,"networkThreads":{"loop":0,"worker":18},"headsThreads":{"loop":0,"worker":6},"namesThreads":{"loop":0,"worker":12}}</pre>
+  <p class="note">
+    One boot's own timing line, from the before arm, shows what a warm-up read costs here:
+    <code>read answered git ls-remote --heads origin @? timeout 45000ms in 2411ms</code>. The read took 2.4 s; the loop
+    was held for the <code>CreateProcess</code> prefix of it, which is the 0.5 to 1.4 s above, and the rest was the child
+    running while the loop was free. That is why the fix is a worker rather than a schedule.
+  </p>
+
+  <h2>The change</h2>
+  <ul>
+    <li><code>lib/remote-reads.js</code> (new): <code>gitRead(project, args, { pool, timeoutMs, kind })</code> runs one of
+      two reads - <code>ls-remote</code> or <code>remote</code>, and nothing else, refused by name - in the pool's
+      <code>gitread</code> job when there is a pool, and on the calling thread when there is not or the job is refused.
+      It answers <code>gitIn</code>'s own <code>{ ok, out, err }</code> plus the worker's <code>threadId</code>, and
+      <code>remoteReadStats()</code> records the last answer of each kind and how many reads each thread paid for.</li>
+    <li><code>lib/scan-worker.js:110</code>: the <code>gitread</code> job - <code>gitIn</code> inside the worker, under
+      the same timeout ceiling and the same child registry, so a read that outlives its job is killed with its scope.</li>
+    <li><code>lib/pool.js:262</code>: <code>gitRead(project, args, { timeoutMs })</code>, keyed by project AND arguments so
+      the boot's heads read and a write verifier's one-branch proof never coalesce, admitted like the meta job (priority
+      0, one reserved slot per project).</li>
+    <li><code>lib/project.js:217</code>: <code>remoteHeads</code> keeps the memo, the host hold, the per-host dial gate,
+      the remote-status record and the host backoff exactly where they were, and hands the spawn to the seam;</li>
+    <li><code>lib/scheduler-lifecycle.js:851</code>: the boot's warm-up passes the scheduler's pool into that call, and
+      the comment that said the network half stays on the loop now says what it does.</li>
+    <li><code>lib/base-ref.js:39</code>: <code>resolveBaseRef(project, { pool })</code> asks the seam for the checkout's
+      remote names; <code>lib/scheduler.js:345</code> (<code>ctxFor</code>, the per-row probe) hands it the pool.</li>
+    <li><code>server.js:4295</code>: the write verifier's <code>ls-remote</code>, the same dial from a route handler, takes
+      the same seam.</li>
+  </ul>
+  <p class="note">
+    Nothing about WHEN a read runs changed: no TTL, no dial gate, no backoff, no timeout, no parser. The seam decides
+    only which thread makes the <code>CreateProcess</code>, and a refused job falls back to the caller's own thread
+    rather than answering an empty heads set - a refusal may cost latency, never truth.
+  </p>
+
+  <h2>What is proved, and by what</h2>
+  <table>
+    <thead><tr><th>claim</th><th>witness</th></tr></thead>
+    <tbody>
+      <tr><td>during a real boot pass the heads read and the base-ref probe are answered on worker threads, and the three answers are the ones the checkouts actually have</td><td><code>test/boot-live-answer.test.js</code>: "the boot's ls-remote and base-ref probe are answered on worker threads" - a real Scheduler, a real Pool, real git, two projects with real origins; asserts <code>remoteReadStats()</code> names the <code>ls-remote --heads origin</code> and <code>git remote</code> reads with <code>threadId</code> above 0, that no network read ran on the loop (counts.loop is 0), and that the worker's answer carries the remote's own branch</td></tr>
+      <tr><td>the seam asks the pool and does not read in-process; a refusal falls back; no-pool callers read as before; the command list is closed</td><td><code>test/remote-reads.test.js</code>: six cases, including the stub pool that must not be reached for <code>git status</code></td></tr>
+      <tr><td>a real Pool answers the same heads and the same remote names as the in-process calls, and the base-ref substitution is the same answer either way</td><td>the same file: a real worker thread over a real bare origin, and <code>resolveBaseRef({ remote: "github" }, { pool })</code> substituting <code>origin</code> with the same note <code>chooseRemote</code> gives</td></tr>
+      <tr><td>the boot still answers its first jobs read while the pass runs, and no stall is attributed to the boot pass</td><td><code>test/boot-live-answer.test.js</code>, first case (unchanged by this landing: it gates the contract row 1588 established)</td></tr>
+    </tbody>
+  </table>
+  <p class="note">
+    Real runs, quoted: <code>node --test test/remote-reads.test.js</code> - 6 tests, 6 pass, 0 fail, 11.7 s;
+    <code>node --test test/boot-live-answer.test.js</code> - 4 tests, 4 pass, 0 fail, 83.4 s.
+    The gate for the tree is <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>.
+  </p>
+
+  <h2>Not proved, said plainly</h2>
+  <ul>
+    <li>The six repositories are local, and their <code>origin</code> is a local bare repository: the
+      <code>CreateProcess</code> cost this host charges is real and is what the table measures, but the ssh dial and the
+      network wait a real remote adds are not reproduced. They are also not what the row is about - a worker thread pays
+      the dial without holding the loop either.</li>
+    <li>Six projects, not the reader's 131. The point of the fixture is that every project in it asks both reads, so the
+      per-project cost is paid six times in a pass a reader can watch; a bigger fleet pays it more times, not
+      differently.</li>
+    <li>The three samples are three boots on one host, not a distribution: the spread (0.2 to 1.1 s before, 23 to 29 ms
+      after) is the host's own variance in <code>CreateProcess</code>, and the medians are the number to quote.</li>
+    <li>The boot pass's wall time is unchanged and slightly higher in these samples (median 9 075 ms before, 9 434 ms
+      after). That is inside this fixture's own spread and this change does not claim it. What it claims is the loop's
+      availability, which is the number the row named.</li>
+    <li>The probe is a throwaway instrument under the run's scratch folder, not a repo tool: it boots the Scheduler
+      directly instead of a panel, so it measures the pass and the loop, not the routes in front of them.</li>
+  </ul>
+</main>
+</body>
+</html>
