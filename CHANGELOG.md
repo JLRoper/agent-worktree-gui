@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.53.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.54.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1466 releases from v0.1.0 (2026-10-20) to v3.53.3 (2026-12-28), 4141 commits listed between the tags. The landing's own version bump
+1467 releases from v0.1.0 (2026-10-20) to v3.54.0 (2026-12-29), 4145 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.54.0 — 2026-12-29 · 4 commits
+
+[`24180d2`](https://github.com/JLRoper/agent-worktree-gui/commit/24180d2909d13c89e6f787e0d491f680516465e1) · [compare v3.53.3...v3.54.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.53.3...v3.54.0)
+
+### Added
+
+- feat: links carry tags - one board-wide registry, own tags stored and inherited tags derived ([`09f2277`](https://github.com/JLRoper/agent-worktree-gui/commit/09f22778c762417517b86da1e83f60359bb1155e))
+
+### Docs & tests
+
+- docs: v3.53.3 - the landing's changelog entry and the number its pages name ([`23c11d9`](https://github.com/JLRoper/agent-worktree-gui/commit/23c11d9903f1b66b7066582a375b97912c606c4a))
+- docs: render the changelog - 1466 releases ([`d08eab3`](https://github.com/JLRoper/agent-worktree-gui/commit/d08eab3aca0e80aad683192050e099cacf0b86e0))
+- docs: the links-tags report - 3.54.0, with the rendered proof and the gate counts ([`81dd7f3`](https://github.com/JLRoper/agent-worktree-gui/commit/81dd7f3714c47ec3b8765f89f741df1cfaa1b6e5))
 
 ## v3.53.3 — 2026-12-28 · 4 commits
 
