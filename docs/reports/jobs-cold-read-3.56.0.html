@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.54.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>Row 1583 - the first /api/jobs after a bounce - agent-worktree-gui 3.56.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1583 - the first <code>/api/jobs</code> after a bounce: no gateway wait, and the seeded list rides the read</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261229_0154_ASSISTANT-3_jobsColdRead</code> cut from origin/main <code>1d302cc4</code> (package.json 3.54.0), landing as <strong>3.56.0</strong>. Row 1583 of assistant-3. Every number below was taken on this host, in a fixture panel booted by the repo's own <code>tools/panel-testkit.mjs</code>.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1039 ms</b><span>a rebuild 16 s after the last probe, before</span></div>
+  <div class="card"><b class="ok">17 ms</b><span>the same read, after</span></div>
+  <div class="card"><b>0 ms</b><span>gateway time the list read now spends</span></div>
+  <div class="card"><b class="ok">hit</b><span><code>?since=0</code> answers the held bytes</span></div>
+</div>
+
+<h2>1. What the reader measured, and what it was</h2>
+<p>Immediately after a panel bounce <code>GET /api/jobs</code> took <strong>1151 ms</strong>; warm it took 32, 15, 56, 22 and 5 ms, while <code>/api/state</code> served 4.1 MB in 13 to 18 ms. A second shape: <code>GET /api/jobs?since=0</code> took 1540 ms on its first call and 108 ms on the next.</p>
+<p>Neither number is the payload, and neither is tonight's landings. Reproduced in the fixture panel (80 cards, 1.0 MB body, a gateway whose <code>/v1/capabilities</code> answers after 1000 ms), the first read cost <strong>a whole gateway round trip before the list could be sent</strong> - the handler split, timed inside the route:</p>
+<table>
+  <tr><th>step of <code>GET /api/jobs</code></th><th>before</th><th>note</th></tr>
+  <tr><td><code>await jobs.probe()</code></td><td class="bad">1000 ms</td><td>one <code>/v1/capabilities</code> fetch with a 4 s budget, awaited on the request's own turn</td></tr>
+  <tr><td><code>jobs.list()</code> (fold over every card)</td><td>7.1 ms</td><td>80 cards in the fixture, 95 on the live board</td></tr>
+  <tr><td>build the body</td><td>0.0 ms</td><td>a plain object; the 1.0 MB stringify is inside the write</td></tr>
+  <tr><td colspan="2">the panel's own log line</td><td><code>slow request: GET /api/jobs took 1017ms</code></td></tr>
+</table>
+<p>The probe is cached for 15 s (<code>lib/jobs.js:1580</code>), so a rebuild is fast while the record is fresh and pays the full round trip again as soon as it is not. A bounce lands on the wrong side of that window: the gateway is busy coming up, the record is empty or old, and the one read a manager and every assistant wake on waits for it. The second shape is the same cost with a second cause: the read cache keys an answer on the path <em>and the query</em> (<code>lib/read-cache.js:44</code>), so <code>?since=0</code> - a parameter this route never reads - was a second key whose first read rebuilt every card.</p>
+
+<h2>2. The three changes</h2>
+<h3>The list read does not wait on the gateway</h3>
+<p><code>routes/jobs.js:84</code> now asks <code>jobs.transportForRead()</code> (<code>lib/jobs.js:1698</code>) instead of awaiting <code>probe()</code>. It answers the record the store already holds and refreshes it off the request's turn, once at a time (<code>probeInFlight</code>), on the same 15 s window. The answer carries <code>probing: true</code> while that refresh runs, so a surface that shows the gateway's verdict can say it is being checked rather than presenting an old verdict as current. Nothing is lost: the panel probes at boot, <code>/api/state</code> carries the same record, and the spawn gate asks its own question with <code>probe({fresh: true})</code>.</p>
+
+<h3>A query parameter the route does not read cannot cost a rebuild</h3>
+<p><code>server.js:1506</code> declares <code>READ_CACHE_PATH_ONLY</code> and <code>server.js:7786</code> asks the cache for the route alone when the route is in it. <code>GET /api/jobs</code> reads no query parameter, so <code>?since=0</code> is answered out of the bytes already held - the panel's own <code>x-wag-read-cache: hit</code> is the proof that the handler did not run.</p>
+
+<h3>The seeded list rides the read</h3>
+<p><code>lib/tree-cache.js</code> persists the last successful scan's tree list and <code>server.js</code> seeds the store from it at boot so the first paint is placed before a scan lands. The jobs read was the one place that cache was not used. It now carries the list: <code>lib/tree-cache.js:248</code> (<code>treeRowsOf</code>, the compact row) and <code>:272</code> (<code>treeListForRead</code>), wired at <code>server.js:2315</code> as <code>treeListForJobs</code> and passed into the route at <code>server.js:4719</code>. The answer gains <code>treeList</code> with the same <code>cached</code> flag and counts <code>/api/state</code> already serves, plus <code>rows</code>: so a manager or an assistant waking on this read gets the board's rows from the ONE request it already makes, and each placeholder is <code>cached: true</code> until the scan that reads that tree replaces it - same project, same path, same store key, so one row and never two.</p>
+<p>Cost of the addition, measured: the 1.0 MB body grew by <strong>69 KB</strong> for 400 rows (172 bytes a row). The read is polled every 5 s by the queue pane, so the extra payload is 14 KB/s against a panel that serves a 4.1 MB snapshot in 13 ms.</p>
+
+<h2>3. The measurements</h2>
+<p>One fixture panel, both sides, same fixture and same stub gateway (1000 ms <code>/v1/capabilities</code>): 80 cards, 1.0 MB job body, a 400-row tree cache, one real repo with two real worktrees. Five warm reads are 1.2 s apart, so each one is a rebuild rather than a held answer. <span class="muted">Two runs a side; both runs are shown.</span></p>
+<table>
+  <tr><th>read</th><th>before (3.54.0 tree)</th><th>after (this branch)</th></tr>
+  <tr><td>one immediate post-boot read</td><td>2202 / 2680 ms</td><td>2820 / 2876 ms</td></tr>
+  <tr><td>five warm rebuilds</td><td>23.7 20.2 24.3 20.5 17.7 ms</td><td>17.2 24.2 21.3 16.1 23.3 ms</td></tr>
+  <tr><td>a rebuild 16 s after the last probe (the reader's 1151 ms)</td><td class="bad">1039 / 1028 ms</td><td class="ok">17.4 / 21.2 ms</td></tr>
+  <tr><td><code>?since=0</code> straight after a read</td><td class="bad">build (no cache header)</td><td class="ok">hit, <code>x-wag-read-cache: hit</code></td></tr>
+  <tr><td><code>treeList</code> on the answer</td><td>absent</td><td class="ok">400 rows, <code>cached: true</code>, count 400</td></tr>
+</table>
+
+<div class="note warnbox">
+<p><b>The post-boot row is the honest weak one, and it is not this row's defect.</b> Both sides take 2.2 to 2.9 s there, because the panel's own boot pass holds the event loop while the first read is in the queue: the log names it (<code>event loop stalled 1989ms ... activity: full pass (boot)</code>), and the route's handler still measures 7 ms when it finally runs. No change inside the read can answer faster than a blocked loop. The read's own share of that number is now zero gateway time and a body built from the store; the rest is the boot pass, which belongs to whoever shortens it.</p>
+</div>
+
+<div class="note badbox">
+<p><b>What I could not measure, said plainly.</b> I did not bounce the live panel: three other runs were live on this host and a bounce would have taken their board with it. So there is no live before/after, and the numbers above come from a fixture panel booted by <code>tools/panel-testkit.mjs</code> with a stub gateway that answers <code>/v1/capabilities</code> after 1000 ms. That 1000 ms is the reader's own shape (1151 ms on 3.54.0), not a guess: it is the one round trip the route used to await.</p>
+</div>
+
+<h2>4. The proof</h2>
+<table>
+  <tr><th>claim</th><th>where it is proved</th><th>answer</th></tr>
+  <tr><td>a boot-seeded store answers <code>/api/jobs</code> with the right row count and an explicit cached flag</td><td><code>test/jobs-read-tree-list.test.js</code> (3 seeded rows, count 3, <code>cached: true</code>, every row <code>cached</code>, branch <code>cached/one</code>)</td><td class="ok">4 pass</td></tr>
+  <tr><td>the row is REPLACED, not duplicated, when the scan lands</td><td>same file: <code>putRow</code> on the same project + path, count stays 3, one row at the path, <code>cached</code> false, branch and verdict the scan's; a second scan replaces it again</td><td class="ok">pass</td></tr>
+  <tr><td>the read never awaits the probe</td><td>same file: a <code>probe()</code> that throws is never called; the route answers 200</td><td class="ok">pass</td></tr>
+  <tr><td>the wire carries the seeded list, and the scan replaces the row in place</td><td><code>test/jobs-read-seeded-boot.test.js</code>: a real booted panel over a real repo, the first read lists the seeded paths <code>cached</code>, then the pass lands and <code>w-0</code> reads <code>fixture/w-0</code> with <code>cached: false</code>, one row at the path</td><td class="ok">1 pass, 31.3 s</td></tr>
+  <tr><td><code>?since=0</code> does not rebuild</td><td>same file: asked straight after a read, answered <code>hit</code> with a byte-identical body</td><td class="ok">pass</td></tr>
+</table>
+<p>Other files run on this cut: <code>test/tree-cache.test.js</code>, <code>test/tree-cache-reconcile.test.js</code> and <code>test/jobs-stop-stranded.test.js</code> (33 pass), <code>test/jobs-part-commit.test.js</code> (1 pass), <code>test/job-settle-state-agreement.test.js</code> (2 pass). <code>npm run test:changed</code> was listed and refused by its own arithmetic on this cut - 258 files, 29 to 50 minutes - so the set above is the targeted one the row allows; the full suite is the container's, at a turnover landing.</p>
+
+<h2>5. How to re-run it</h2>
+<p>Boot the real server against a fixture that has the reader's shape: a job store of about 80 cards, a tree cache of 400 rows, and a stub HTTP server whose <code>/v1/capabilities</code> answers after 1000 ms, passed in as <code>API_SERVER_URL</code> with <code>API_SERVER_KEY</code> set. <code>startPanel({ dir, config: { jobsFile, treeCacheFile }, env: { API_SERVER_KEY, API_SERVER_URL } })</code> is the whole harness. Then:</p>
+<pre>read  /api/jobs                      # the post-boot number
+read  /api/jobs  x5, 1.2 s apart     # rebuilds: past the 1000 ms read-cache window
+sleep 16 s, read /api/jobs           # the reader's 1151 ms: the probe record is older than 15 s
+read /api/jobs?since=0               # before: a build; after: x-wag-read-cache: hit</pre>
+
+<h2>6. Files touched</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>routes/jobs.js</code></td><td>the GET answers <code>transportForRead()</code> and carries <code>treeList</code> + <code>probing</code></td></tr>
+  <tr><td><code>lib/jobs.js</code></td><td><code>transportForRead()</code>: the record, a single-flight background refresh, and <code>probing</code></td></tr>
+  <tr><td><code>lib/tree-cache.js</code></td><td><code>treeRowsOf()</code> and <code>treeListForRead()</code>: the compact row and the list a read carries</td></tr>
+  <tr><td><code>server.js</code></td><td><code>READ_CACHE_PATH_ONLY</code> + the path-only cache key; <code>treeListForJobs</code> wired into the route</td></tr>
+  <tr><td><code>test/jobs-read-tree-list.test.js</code>, <code>test/jobs-read-seeded-boot.test.js</code></td><td>the unit proof and the wire proof</td></tr>
+</table>
+<p class="muted">Files this row did not touch, by lane: <code>public/board/stream-body.js</code>, <code>public/console.css</code>, <code>tools/land-*.mjs</code>, <code>lib/initiative-tags.js</code>, <code>routes/initiatives.js</code>, <code>routes/links.js</code>.</p>
+
+<footer>
+  agent-worktree-gui 3.56.0 - row 1583 of assistant-3. Measured on the Windows host that runs the panel, 2026-12-29, in a fixture panel booted by <code>tools/panel-testkit.mjs</code>. The live panel was not bounced; three other runs were on it.
+</footer>
+
+</main>
+</body>
+</html>
