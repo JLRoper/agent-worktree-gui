@@ -55,6 +55,13 @@
 // commit that declares it. What the branch judged is recorded before the rewrite, so a re-run reads it back instead
 // of guessing, and a level that cannot be read stops the landing BEFORE the merge.
 //
+// A LANDING-TIME REPORT IS JUDGED AGAINST THE NUMBER THIS LANDING WILL WRITE (row 1582). The page gate used to
+// compare a page's claim with the branch's package.json, which is the BASE's number on a branch that leaves the bump
+// to the lander: PR #1660's page honestly named the next minor, the gate called the page the fault, and its suggested
+// repair was a no-op. The comparison is now against `takeover.version` - the number this run is about to write - so a
+// feat commit with a page naming the next minor lands with no manual bump, and a page that names a number the landing
+// will not write is refused with the branch's number, the landing's number, and the command that fixes the wrong half.
+//
 // A SALVAGE COMMIT IS FOLDED, NEVER LANDED. The panel commits a reaped run's uncommitted files as
 // `wip: row <id> salvaged from run <run>` (lib/jobs.js). Landed by a rebase, that machine subject reaches the base
 // as its own commit and tools/changelog.mjs lists it under "### Other" - which is how five of them were published
@@ -531,6 +538,68 @@ export function landingBump({ branchVersion, baseVersion, tags = [], level = nul
       `the branch's bump ${branchVersion} is already carried by ${baseRef} (${baseVersion}), so the merge would ` +
       `re-create it as a no-op and its tag would name the base's commit - the number must move to ${to}`,
   };
+}
+
+// THE REFUSAL A PAGE THAT NAMES A NUMBER THIS LANDING WILL NOT WRITE EARNS (row 1582). The page gate judges a
+// landing-time report against the number this landing will write, so a finding that survives is a page claiming a
+// number the landing will not produce - and TWO halves can be the wrong one, with a different command for each:
+//
+//   the page    the claim is not a number any level writes above the base, so the page is given the number this
+//               landing writes: node tools/report-landing-version.mjs --write <landingVersion>
+//   the level   the claim IS the next number above the base at another level - the branch's bump read as a patch
+//               while the page names the minor - so the branch states the page's level instead, and the landing then
+//               writes exactly the page's number: node tools/version.mjs apply <level>
+//
+// NAMING THE WRONG HALF IS THE DEFECT THIS ROW REMOVES. The old advice was a single --write command with the
+// landing's number, which is a no-op on a page that already names it: PR #1660's worker followed it, landed red
+// again, and escaped by bumping the branch by hand. The line below says which number the branch declares, which
+// number the landing writes, and which of the two commands repairs the half that is actually wrong.
+export function landingReportRefusal({
+  findings = [],
+  branchVersion = null,
+  landingVersion = null,
+  targetVersion = null,
+  level = null,
+  baseRef = "origin/main",
+} = {}) {
+  const lines = [];
+  const others = [];
+  const seen = new Set();
+  const levels = ["patch", "minor", "major"];
+  for (const f of findings) {
+    if (!f.landing || f.kind !== "mismatch") {
+      others.push(f);
+      continue;
+    }
+    const claim = String(f.claimed || "");
+    const at = targetVersion ? levels.find((l) => nextVersion(targetVersion, l) === claim) : null;
+    if (at && level && at !== level) {
+      if (seen.has(`level:${at}`)) continue;
+      seen.add(`level:${at}`);
+      lines.push(
+        `  the branch's level is the half that is wrong: ${claim} is the next ${at} above ${baseRef}'s ${targetVersion}, and this landing is judged a ${level}`,
+        `    fix the level:  node tools/version.mjs apply ${at}`,
+        `                    the landing then writes ${claim}, the number the page names, and the branch declares it too`,
+      );
+      continue;
+    }
+    if (seen.has(`page:${f.path}`)) continue;
+    seen.add(`page:${f.path}`);
+    lines.push(
+      `  the page is the half that is wrong: this landing will write ${landingVersion || "<version>"}, not ${claim}` +
+        (at ? "" : ` - no level takes ${baseRef}'s ${targetVersion} to ${claim}`),
+      `    fix the page:   node tools/report-landing-version.mjs --write ${landingVersion || "<version>"}`,
+      '                    then git commit -am "docs: the landing version the page now names" && git push, and run this again',
+    );
+  }
+  if (others.length) {
+    lines.push(
+      `  a page must name the release that carries it, or the number this landing will write (${landingVersion || "<version>"}):`,
+      `    node tools/report-landing-version.mjs --write ${landingVersion || "<version>"}   # the pages this change adds`,
+      "    node tools/report-landing-version.mjs --repair                       # a page that already landed, or a page git does not carry",
+    );
+  }
+  return lines;
 }
 
 // The version a ref's package.json declares, or null when the ref or the file cannot be read.
@@ -1157,9 +1226,12 @@ function main(argv) {
     const entries = takeover.entries;
     pagePaths = [...(takeover.pages || [])];
     // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573), judged HERE: before the branch's files are taken from
-    // the target, so the tree still carries the number the page was written against. The alignment below then moves
-    // the field to the number this landing carries, which is why a page that disagrees is refused now - the landing
-    // is the last actor that can refuse it, and the last one that can still say WHICH file and WHICH number.
+    // the target, so the tree still carries the page the branch wrote. The number it is judged against is the one
+    // THIS LANDING WILL WRITE (row 1582), not the branch's package.json: a branch that leaves the bump to the lander
+    // still declares the base's number, and a feat commit whose page names the next minor is the change working.
+    // The alignment below then moves the field to the number this landing carries, which is why a page that
+    // disagrees is refused now - the landing is the last actor that can refuse it, and the last one that can still
+    // say WHICH file, WHICH number, and WHICH half is wrong.
     // A re-run whose branch this landing has already aligned is exempt: its pages already carry the landing's
     // number, and the tree's number is the target's, so the comparison this gate makes would be against the wrong
     // side of a write this run already made.
@@ -1170,7 +1242,7 @@ function main(argv) {
       console.log(`land-pr: this branch was already aligned to ${baseRef}'s ${takeover.targetVersion} by an earlier run of this landing, so its pages are not judged again`);
     } else {
       const carriedNumber = takeover.version;
-      const claims = checkReportVersions({ root, base: baseRef });
+      const claims = checkReportVersions({ root, base: baseRef, landingVersion: carriedNumber });
       if (claims.code === 2) {
         console.error(`land-pr: refused - the landing-time reports under docs/reports could not be judged - ${claims.error}`);
         return 1;
@@ -1178,18 +1250,25 @@ function main(argv) {
       if (!claims.ok) {
         console.error(
           `land-pr: refused - ${claims.findings.length} finding${claims.findings.length === 1 ? "" : "s"} in the ` +
-            `landing-time reports, against the number this landing carries (${carriedNumber || "unknown"})`,
+            `landing-time reports; the branch declares ${takeover.branchVersion || "nothing"} and the number this landing writes is ${carriedNumber || "unknown"}`,
         );
         for (const f of claims.findings) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
-        console.error("  a page must name the release that carries it, and that release must be the one it lands in:");
-        console.error(`    node tools/report-landing-version.mjs --write ${carriedNumber || "<version>"}`);
-        console.error("    git commit -am \"docs: the landing version the page now names\" && git push   # then run this again");
+        for (const line of landingReportRefusal({
+          findings: claims.findings,
+          branchVersion: takeover.branchVersion,
+          landingVersion: carriedNumber,
+          targetVersion: takeover.targetVersion,
+          level: level.level,
+          baseRef,
+        })) {
+          console.error(line);
+        }
         return 1;
       }
       if (claims.claimed) {
         console.log(
           `land-pr: ${claims.claimed} landing-time report${claims.claimed === 1 ? "" : "s"} name the release that carries ` +
-            `${claims.claimed === 1 ? "it" : "them"}${claims.inFlight ? ` (${claims.inFlight} in flight at ${carriedNumber})` : ""}`,
+            `${claims.claimed === 1 ? "it" : "them"}${claims.inFlight ? ` (${claims.inFlight} in flight at ${carriedNumber}, the number this landing writes)` : ""}`,
         );
       }
     }

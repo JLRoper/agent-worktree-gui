@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP } from "../tools/land-pr.mjs";
+import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -401,4 +401,46 @@ test("a stranded release tag is refused with the tag, the commit and the branch 
     strandedTagRefusal({ version: "1.1.0", name: "v1.1.0", commit: "f".repeat(40), onBase: false, onBranch: false, branch: "feature" }).why,
     /\(no branch holds it\)/,
   );
+});
+
+// ROW 1582: THE OLD REFUSAL BLAMED THE PAGE AND HANDED BACK A COMMAND THAT COULD NOT FIX IT. PR #1660's page named
+// the next minor the feat earned, the branch had left the bump to the lander, and the gate compared the page with the
+// branch's package.json (the base's number). The advice was one --write of the landing's number, which was a no-op on
+// a page that already said it. The refusal now names the branch's number, the landing's number, and which half is
+// wrong: the page (a number no level writes) or the branch's level (the page names the next number at another level).
+test("the page refusal names both numbers and the half that is actually wrong", () => {
+  const levelHalf = landingReportRefusal({
+    findings: [{ kind: "mismatch", path: "docs/reports/p.html", claimed: "3.54.0", real: "3.53.3", landing: true }],
+    branchVersion: "3.53.3",
+    landingVersion: "3.53.3",
+    targetVersion: "3.53.2",
+    level: "patch",
+    baseRef: "origin/main",
+  }).join("\n");
+  assert.match(levelHalf, /the branch's level is the half that is wrong: 3\.54\.0 is the next minor above origin\/main's 3\.53\.2, and this landing is judged a patch/);
+  assert.match(levelHalf, /fix the level:  node tools\/version\.mjs apply minor/);
+  assert.doesNotMatch(levelHalf, /fix the page/, "the page names the number the landing writes once the level moves");
+
+  const pageHalf = landingReportRefusal({
+    findings: [{ kind: "mismatch", path: "docs/reports/p.html", claimed: "3.55.0", real: "3.54.0", landing: true }],
+    branchVersion: "3.53.3",
+    landingVersion: "3.54.0",
+    targetVersion: "3.53.2",
+    level: "minor",
+    baseRef: "origin/main",
+  }).join("\n");
+  assert.match(pageHalf, /the page is the half that is wrong: this landing will write 3\.54\.0, not 3\.55\.0 - no level takes origin\/main's 3\.53\.2 to 3\.55\.0/);
+  assert.match(pageHalf, /fix the page:   node tools\/report-landing-version\.mjs --write 3\.54\.0/);
+  assert.doesNotMatch(pageHalf, /fix the level/, "no level produces the page's number");
+
+  // A finding about a page this landing is not the first to carry keeps the release's own repair, not a level.
+  const other = landingReportRefusal({
+    findings: [{ kind: "mismatch", path: "docs/reports/old.html", claimed: "3.40.0", real: "3.41.0", landing: false }],
+    branchVersion: "3.53.3",
+    landingVersion: "3.54.0",
+    targetVersion: "3.53.2",
+    level: "minor",
+  }).join("\n");
+  assert.match(other, /node tools\/report-landing-version\.mjs --repair/);
+  assert.doesNotMatch(other, /fix the page:/);
 });

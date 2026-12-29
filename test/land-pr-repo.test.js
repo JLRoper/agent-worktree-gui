@@ -436,7 +436,11 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["commit", "-q", "-m", "wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848"]);
   }
   const pkg = path.join(work, "package.json");
-  writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
+  // `noBump` IS THE BRANCH THAT LEAVES THE NUMBER TO THE LANDER (row 1582): package.json keeps the base's version,
+  // which is what PR #1660's branch looked like, and the feat commit below is the only statement of the level.
+  if (!extra.noBump) {
+    writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
+  }
   // The branch's real content, beside its bump: without it the commit above is a version line alone, and a landing
   // that takes the target's version line would leave the commit with nothing to carry - which is what the salvage
   // case needs to be about the FOLD, not about a commit that emptied itself.
@@ -445,7 +449,8 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   await gitAsync(work, ["add", "-A"]);
   await gitAsync(work, ["commit", "-q", "-m", "feat: the capability this landing carries, and its version"]);
   if (extra.reportPage) {
-    // THE LANDING'S OWN REPORT PAGE, written against the number the branch carries - the shape every report page has.
+    // THE LANDING'S OWN REPORT PAGE. `pageClaim` is the number it names: the number the landing will write, by the
+    // row-1582 rule, and not necessarily the one the branch's package.json declares.
     // It is committed in a folder the fixture's own ignore rule hides, so it takes a force-add: this repository's
     // 1,090 pages under docs/reports were tracked the same way.
     appendFileSync(
@@ -454,7 +459,7 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
       "utf8",
     );
     mkdirSync(path.join(work, "docs", "reports"), { recursive: true });
-    writeFileSync(path.join(work, "docs", "reports", "the-sweep-report.html"), reportPage("1.1.0"), "utf8");
+    writeFileSync(path.join(work, "docs", "reports", "the-sweep-report.html"), reportPage(extra.pageClaim || "1.1.0"), "utf8");
     await gitAsync(work, ["add", "-f", "docs/reports/the-sweep-report.html"]);
     await gitAsync(work, ["commit", "-q", "-m", "docs(reports): the page this landing carries"]);
   }
@@ -470,10 +475,13 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["commit", "-q", "-m", "docs: the render the branch made before it landed"]);
   }
   // The claim `version.mjs apply` makes: an annotated v<version> on the branch's bump commit, pushed so every lane
-  // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans.
-  await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
+  // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans. A branch that
+  // did not bump carries no claim, so none is pushed for it.
   await gitAsync(work, ["push", "-q", "origin", "feature"]);
-  await gitAsync(work, ["push", "-q", "origin", "refs/tags/v1.1.0"]);
+  if (!extra.noBump) {
+    await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
+    await gitAsync(work, ["push", "-q", "origin", "refs/tags/v1.1.0"]);
+  }
   if (extra.strandedTag) {
     // A release tag nothing can reach: a commit built on the base's tip that no branch was ever pointed at, tagged
     // as the version the branch carries and pushed. It is the shape a rewritten branch or a force-moved claim leaves
@@ -1082,7 +1090,11 @@ test("a branch whose bump was taken takes the target's number at the merge and l
 // landing's number, and then made a commit git refuses (the paths are ignored) - so the landing ended by telling the
 // operator they owed a step over files that are not the repository's. 20 of them on the 3.53.1 landing.
 test("the sweep rewrites the page the repository carries and leaves the private copy byte-identical", { timeout: TEST_TIMEOUT_MS }, async () => {
-  const box = await buildSandbox(undefined, { reportPage: true, branchRender: true, otherLanding: true, privateReport: true });
+  // THE PAGE NAMES THE NUMBER THE LANDING WILL WRITE (row 1582): main has moved to 1.1.0 by another lane, the branch
+  // judged a minor, so this landing writes 1.2.0 and the page says so before the merge. The pre-merge alignment then
+  // pins the field to the target's 1.1.0 on the branch, and the post-merge write puts 1.2.0 back - which is the
+  // rewrite this case proves, together with the private copies it must never touch.
+  const box = await buildSandbox(undefined, { reportPage: true, pageClaim: "1.2.0", branchRender: true, otherLanding: true, privateReport: true });
   try {
     const page = path.join(box.work, "docs", "reports", "the-sweep-report.html");
     const priv = path.join(box.work, "docs", "reports", "private-copy.html");
@@ -1130,6 +1142,68 @@ test("the sweep rewrites the page the repository carries and leaves the private 
     // 6. THE PRIVATE COPY IS STILL NOT THE REPOSITORY'S: no landing added it, and nothing is left dirty.
     assert.equal(git(box.work, ["ls-files", "--", "docs/reports"]), "docs/reports/the-sweep-report.html", "the private copy was never added");
     assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "", "the landing left no tracked change behind");
+  } finally {
+    box.done();
+  }
+});
+
+// ROW 1582: THE FIRST ORDINARY FEATURE TO LAND THROUGH THE VERSION-OWNERSHIP TOOLING WAS REFUSED BY ITS OWN PAGE
+// GATE (PR #1660). The branch left the bump to the lander, so package.json still declared the base's 3.53.3; the page
+// honestly named 3.54.0, the next minor a feat earns; the gate compared the two, called the PAGE the fault, and its
+// suggested --write 3.54.0 was a no-op on a page that already said it. The worker escaped only by running
+// `node tools/version.mjs apply minor` by hand. The gate now judges the page against the number this landing WILL
+// write, so an ordinary change lands green with no manual version command anywhere in the log.
+test("a feat branch that leaves the bump to the lander lands green with a page naming the next minor", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { noBump: true, reportPage: true, pageClaim: "1.1.0" });
+  try {
+    // The branch declares the base's number: the shape PR #1660 had, and the half the old gate misread.
+    assert.equal(JSON.parse(git(box.work, ["show", "feature:package.json"])).version, "1.0.0");
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // NOTHING ASKED THE WORKER TO BUMP BY HAND: the whole log carries no version command, and no apply ran.
+    assert.doesNotMatch(text, /version\.mjs apply/, "the lander writes the number, so no manual bump appears");
+    assert.match(text, /land-pr: the landing carries 1\.1\.0 at the minor the branch judged \(the branch's commits\)/);
+    assert.match(text, /land-pr: 1 landing-time report name the release that carries it \(1 in flight at 1\.1\.0, the number this landing writes\)/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}/);
+
+    // main carries the number, the page that named it before the merge, and the tag on the commit that declares it.
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+    assert.match(git(box.work, ["show", "origin/main:docs/reports/the-sweep-report.html"]), /<meta name="landing-version" content="1\.1\.0">/);
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
+
+    // The gate at the landed tree agrees, in its own words.
+    const gate = await runTool(box.work, [path.join(box.work, "tools", "report-landing-version.mjs"), "--ref", "HEAD", "--base", "origin/main"]);
+    assert.equal(gate.status, 0, `${gate.stdout}${gate.stderr}`);
+    assert.match(gate.stdout, /agrees\s+docs\/reports\/the-sweep-report\.html claims 1\.1\.0, landed as 1\.1\.0 \(v1\.1\.0\)/);
+  } finally {
+    box.done();
+  }
+});
+
+// THE OTHER DIRECTION, same fixture one number further out: 1.2.0 is not a number any level writes above 1.0.0, so
+// the landing refuses BEFORE the merge and says which half is wrong. The two numbers (the branch's 1.0.0, the
+// landing's 1.1.0) and the exact command are all in the refusal, and the host is asked for its view and nothing else.
+test("a page claiming a number the landing will not write is refused, naming both numbers and the fix", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { noBump: true, reportPage: true, pageClaim: "1.2.0" });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    assert.match(
+      text,
+      /land-pr: refused - 1 finding in the landing-time reports; the branch declares 1\.0\.0 and the number this landing writes is 1\.1\.0/,
+    );
+    assert.match(text, /mismatch\s+docs\/reports\/the-sweep-report\.html claims 1\.2\.0, but this landing will write 1\.1\.0/);
+    assert.match(text, /the page is the half that is wrong: this landing will write 1\.1\.0, not 1\.2\.0 - no level takes origin\/main's 1\.0\.0 to 1\.2\.0/);
+    assert.match(text, /fix the page:\s+node tools\/report-landing-version\.mjs --write 1\.1\.0/);
+    assert.doesNotMatch(text, /fix the level/, "no level produces the page's number, so the page is the half to fix");
+    // Nothing merged, nothing moved, and the host was only asked to read the pull request.
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`]);
   } finally {
     box.done();
   }
