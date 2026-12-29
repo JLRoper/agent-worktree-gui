@@ -34,7 +34,7 @@ import {
 
 function store(t, name = "state") {
   const dir = mkdtempSync(path.join(tmpdir(), `wtgui-initiative-tags-${name}-`));
-  const tagsFile = path.join(dir, "initiative-tags.json");
+  const tagsFile = path.join(dir, "tags.json");
   const initiativesFile = path.join(dir, "initiatives.json");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const make = () => {

@@ -28,7 +28,7 @@ const sandbox = mkdtempSync(path.join(tmpdir(), "wag-initiative-tags-route-"));
 after(() => rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
 
 const initiativesFile = path.join(sandbox, "logs", "initiatives.json");
-const tagsFile = path.join(sandbox, "logs", "initiative-tags.json");
+const tagsFile = path.join(sandbox, "logs", "tags.json");
 const tagsPath = "/api/initiatives/tags";
 
 const panel = await boot({ dir: sandbox, config: { initiativesFile, initiativeTagsFile: tagsFile } });
