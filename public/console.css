@@ -648,6 +648,27 @@ button.btn-think.is-on.is-auto { color: #7fe0c8; border-color: #2d6b5d; backgrou
 .md-fence-btn:focus-visible { outline: 1px solid #4a90d9; outline-offset: 1px; }
 .md-fence-body { padding: 5px 8px; max-height: 360px; overflow: auto; }
 .md-code-l { font-family: var(--term); white-space: pre-wrap; word-break: break-word; color: #cfd8e6; }
+/* A pipe table is a REAL grid: the header row, the separator's alignment on each column, one cell per column.
+   The table is as wide as its widest row and the WRAPPER scrolls sideways, so a table wider than the pane keeps
+   every column instead of squeezing them or folding a cell's words into the column beside it. No font-size and no
+   line-height are declared here on purpose: a cell inherits the console's own size and its --con-row-space line
+   box, so Settings > Console size, Console row spacing and a card's Ctrl+wheel zoom all reach a table's rows. */
+.md-table { display: block; }
+.md-table-wrap { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.md-table-grid { border-collapse: collapse; width: max-content; min-width: 100%; margin: .25em 0; }
+.md-table-grid th,
+.md-table-grid td {
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  word-break: normal;
+}
+.md-table-grid thead th { color: #f4f7fb; font-weight: 650; background: rgba(255, 255, 255, .035); }
+.md-table-grid th[data-md-align="left"], .md-table-grid td[data-md-align="left"] { text-align: left; }
+.md-table-grid th[data-md-align="center"], .md-table-grid td[data-md-align="center"] { text-align: center; }
+.md-table-grid th[data-md-align="right"], .md-table-grid td[data-md-align="right"] { text-align: right; }
 
 /* ---- the console's two views: raw and focus ---------------------------------------------------------------
    A small strip in the console's top-right, revealed on hover or focus and PINNED while a view is on (the reader

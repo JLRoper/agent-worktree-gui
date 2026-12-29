@@ -224,3 +224,21 @@ test("the pre-wrap behaviour is gone from the docked console's box, and the fold
   assert.match(box[1], /color:\s*var\(--sub-console-fg,\s*var\(--text\)\)/, "the colour is the chosen token, defaulting to text");
   assert.match(css, /\.subagents\.is-collapsed \.sub-row,\s*\.subagents\.is-collapsed \.sub-console-wrap\s*\{\s*display:\s*none/, "folding hides the frame, not just the old class");
 });
+
+// A child's table reaches the dock as the same text the card gets, so it must be the same grid: the dock draws
+// through consoleMdHtml, and a pipe table that only the card knows would be a second renderer under the reader.
+test("the dock draws a child's pipe table as a grid, not as its pipes", () => {
+  const { boxFor } = dockFor();
+  const { body } = boxFor([
+    { kind: "text", text: "| step | result |", lid: null },
+    { kind: "text", text: "| --- | :---: |", lid: null },
+    { kind: "text", text: "| build | **green** |", lid: null },
+  ]);
+  assert.match(body, /class="md-block md-table"/);
+  assert.match(body, /<table class="md-table-grid">/);
+  assert.match(body, /<th scope="col" data-md-align="center">result<\/th>/);
+  assert.match(body, /<td data-md-align="center"><strong>green<\/strong><\/td>/, "the cell keeps the inline subset");
+  const shown = visible(body);
+  assert.ok(!shown.includes("|"), `no pipe delimiter in the dock's grid: ${shown}`);
+  assert.ok(shown.includes("build") && shown.includes("green"), shown);
+});

@@ -1531,6 +1531,22 @@ function rowTakesTail(el, next) {
 function drawRowText(el, text) {
   const next = String(text ?? "");
   if (el._drawn === next) return false;
+  // A TABLE ROW grows by its CELLS. A prose line keeps growing in place, and a table's row is one of those lines -
+  // but writing this row's innerHTML would flatten the grid into one line of pipe text, which is the defect the
+  // table exists to fix. The cells are re-cut from the words the reader may see now; the column count and the
+  // alignment came with the block when it was drawn (core/console-markdown.js cmTableHtml).
+  if (el.classList && el.classList.contains("md-tr")) {
+    const block = el.closest ? el.closest(".md-table") : null;
+    const aligns = block && block.dataset.mdAligns ? block.dataset.mdAligns.split(",") : [];
+    const cols = block ? Number(block.dataset.mdCols) || 0 : 0;
+    const head = Boolean(el.closest && el.closest("thead"));
+    el.innerHTML = cmTableRowCells(next, head, aligns, cols, null);
+    // NOT data-ltext: that is the row's RECORD, and the stream reads it back to decide what may be drawn. Writing
+    // the prefix there would tell the pacer the line had moved on, and the row would stay at the words it happened
+    // to be drawn with (measured: a live grid left at its first two cells).
+    el._drawn = next;
+    return true;
+  }
   // A THINKING row keeps its own `.think-text` box: that box is what the four-line clip is on, and the live mark is
   // its sibling. The row's innerHTML would flatten the box and the row would be drawn with no clip at all - a whole
   // thought of italic over the console - and it would take the "still thinking" mark with it. So a paint writes the
@@ -1627,6 +1643,16 @@ function finishFence(md) {
   head.replaceWith(holder.firstElementChild);
   if (body) body.hidden = true;
 }
+// One table's header and separator, kept on the open block's record: the alignment the separator names and the
+// column count, so every row that grows later is re-cut against the same grid (drawRowText).
+function appendTableRow(md, line, head = false) {
+  const rows = md.el.querySelector(head ? "thead" : "tbody");
+  if (!rows) return false;
+  rows.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, head ? "table-head" : "table", { aligns: md.aligns, cols: md.cols }));
+  md.el.dataset.mdCols = String(md.cols);
+  if (!head) md.el.dataset.mdRows = String(rows.children.length);
+  return true;
+}
 function appendProseLine(out, line, streaming, shown = null, key = "") {
   const prev = out._md || null;
   const plan = consoleMdPlan(prev, line);
@@ -1643,13 +1669,43 @@ function appendProseLine(out, line, streaming, shown = null, key = "") {
     appendFenceRow(prev, line, key);
     return prev.el;
   }
+  // The SEPARATOR proves the row above it was a header: the one-row paragraph it was drawn as becomes the grid it
+  // introduces, in place, and the separator itself draws no row (a delimiter, like a fence's closing line). This is
+  // what lets a live turn show its table AS a table instead of pipes until the card is rebuilt.
+  if (plan.action === "table-start" && prev) {
+    const aligns = cmTableCells(line.text).map(cmTableAlign);
+    const cols = Math.max(1, aligns.length);
+    const table = startMdBlock({ type: "table" }, false);
+    if (prev.el.classList.contains("jl-sep")) table.classList.add("jl-sep");
+    table.dataset.mdCols = String(cols);
+    table.dataset.mdAligns = aligns.join(",");
+    const md = { type: "table", el: table, aligns, cols };
+    if (prev.line) appendTableRow(md, prev.line, true);
+    prev.el.replaceWith(table);
+    out._md = md;
+    return table;
+  }
+  if (plan.action === "table-row" && prev) {
+    appendTableRow(prev, line, false);
+    return prev.el;
+  }
   if (prev && (plan.action === "line" || plan.action === "item")) {
     prev.el.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, prev.type, { textOf: () => shown, key }));
+    // A single-line paragraph is the only shape a table's header can be: once a second line joins it, the
+    // separator below is a sentence's underline, not a grid's.
+    if (prev.type === "para") prev.rows = (Number(prev.rows) || 1) + 1;
     return prev.el;
   }
   const block = startMdBlock(plan, streaming && Boolean(out.lastElementChild));
   out.appendChild(block);
-  out._md = { type: plan.type, ordered: Boolean(plan.ordered), lang: plan.lang || "", open: Boolean(plan.open), el: block };
+  out._md = {
+    type: plan.type,
+    ordered: Boolean(plan.ordered),
+    lang: plan.lang || "",
+    open: Boolean(plan.open),
+    el: block,
+    ...(plan.type === "para" ? { line, rows: 1, text: line.text } : {}),
+  };
   // An OPENING fence is a delimiter, not a line of the well: the block is the fence, and the next lines are its
   // code. (Drawn as a row it would sit inside the body it just opened, which is the shape a repaint never makes.)
   if (plan.type === "fence") return block;

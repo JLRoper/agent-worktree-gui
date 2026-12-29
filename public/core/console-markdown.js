@@ -384,10 +384,11 @@ function consoleMdPhysicalLines(lines) {
 }
 
 // A run of prose lines, as blocks. Pure: same lines in, same blocks out, no reader state.
-//   { type: "para" | "list" | "head" | "fence", lines: [...] }
+//   { type: "para" | "list" | "head" | "fence" | "table", lines: [...] }
 //   list:  ordered (boolean)
 //   head:  level (1..6)
 //   fence: lang (string), open (the closing fence has not arrived yet), code (boolean — this block is code)
+//   table: aligns (one per column, "" | "left" | "center" | "right"); lines[0] is the header, the rest are body rows
 //   cmd:   one command line, drawn as its own card (only when the caller asked with `opts.cards`)
 function consoleMdBlocks(lines, opts = {}) {
   const list = consoleMdPhysicalLines(lines).filter(Boolean);
@@ -397,7 +398,8 @@ function consoleMdBlocks(lines, opts = {}) {
     if (cur) out.push(cur);
     cur = null;
   };
-  for (const line of list) {
+  for (let i = 0; i < list.length; i += 1) {
+    const line = list[i];
     const text = cmText(line);
     // Inside a fence every line is content, including one that looks like a heading, a list or a blank line:
     // the only thing that ends it is its own closing fence.
@@ -413,11 +415,27 @@ function consoleMdBlocks(lines, opts = {}) {
       flush();
       continue;
     }
+    // A table's rows continue while they carry a pipe; a line without one ends the table and is read as whatever
+    // else it is below, so a paragraph may follow a grid with no blank line between them.
+    if (cur && cur.type === "table" && !/\|/.test(text)) flush();
     // A command line is a block of its own, and the one block drawn as a card. Checked before every other shape:
     // nothing about it is a paragraph, a heading or a fence, and it ends whatever run was open above it.
     if (cmIsCommandLine(text, opts)) {
       flush();
       out.push({ type: "cmd", lines: [line] });
+      continue;
+    }
+    // A pipe table is proved by its SEPARATOR, one line down: the header alone is a sentence with a pipe in it.
+    // The separator is a delimiter, not a row, so the loop steps over it.
+    if (cmTableIsHeader(text) && i + 1 < list.length && cmTableIsSeparator(cmText(list[i + 1]))) {
+      flush();
+      cur = { type: "table", lines: [line], aligns: cmTableCells(cmText(list[i + 1])).map(cmTableAlign) };
+      i += 1;
+      continue;
+    }
+    // ...and every line with a pipe under the header is one more row of it.
+    if (cur && cur.type === "table" && /\|/.test(text)) {
+      cur.lines.push(line);
       continue;
     }
     const fence = CM_FENCE_RE.exec(text);
@@ -452,6 +470,129 @@ function consoleMdBlocks(lines, opts = {}) {
   flush();
   return cmFoldCommandBlocks(out, opts);
 }
+
+// ---- pipe tables ---------------------------------------------------------------------------------------
+// An agent's table arrives as text: a header line, a separator of dashes with optional colons, then body rows.
+// Printed as prose it is a wall of pipes, and a cell that folds over the pane's edge takes the column to its right
+// with it - the grid the words describe is gone. So the pipe table is the one block shape drawn as REAL markup:
+// a <table>, one cell per column, the separator's alignment on the cells it names.
+//
+// WHAT MAKES A TABLE, AND WHAT DOES NOT. The SEPARATOR is the proof, one line under the header: a single line with
+// a pipe in it stays the sentence it is, and a pipe block with no separator stays the paragraph it is today. The
+// fence is checked first, so a pipe block inside ``` keeps every character, and only prose is parsed at all
+// (`consoleMdIsProse`), so a tool's output is never a grid.
+//
+// A pipe escaped as \| is CONTENT, not a column break: the line is split on unescaped pipes only, and the escape
+// is unwrapped in the cell (below), so the cell shows the character the agent meant.
+const CM_TABLE_SEP_CELL_RE = /^:?-{1,}:?$/;
+
+// One table line, as its cells. The outer pipes are delimiters, not empty cells at each end.
+function cmTableCells(text) {
+  const s = String(text ?? "").replace(/\r+$/, "");
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === "\\" && s[i + 1] === "|") {
+      cur += "\\|";
+      i += 1;
+      continue;
+    }
+    if (c === "|") {
+      cells.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += c;
+  }
+  cells.push(cur);
+  if (cells.length > 1 && !cells[0].trim()) cells.shift();
+  if (cells.length > 1 && !cells[cells.length - 1].trim()) cells.pop();
+  return cells.map((cell) => cell.trim());
+}
+
+// :--- left, ---: right, :---: center, --- the console's own left. The marker is a property of the COLUMN.
+function cmTableAlign(cell) {
+  const s = String(cell ?? "").trim();
+  const left = s.startsWith(":");
+  const right = s.endsWith(":");
+  if (left && right) return "center";
+  if (right) return "right";
+  if (left) return "left";
+  return "";
+}
+
+// A separator: every cell is dashes with optional colons, and the line carries the pipe that makes it a row of a
+// table. A bare `---` is a rule (or a setext underline), never a table's separator.
+function cmTableIsSeparator(text) {
+  const s = String(text ?? "");
+  if (!s.includes("|")) return false;
+  const cells = cmTableCells(s);
+  return cells.length > 0 && cells.every((cell) => CM_TABLE_SEP_CELL_RE.test(cell));
+}
+
+// A header: a line with a pipe in it and at least two cells once the delimiters are off.
+function cmTableIsHeader(text) {
+  const s = String(text ?? "");
+  if (!s.includes("|")) return false;
+  return cmTableCells(s).length >= 2;
+}
+
+// One cell's inner markup: the inline subset over the cell's own text, with the escaped pipe unwrapped first.
+// Everything else is text - `<script>` in a cell is the characters it is (consoleMdInline escapes first).
+function cmTableCellInner(cell, taskLink) {
+  return consoleMdInline(String(cell ?? "").replace(/\\\|/g, "|"), taskLink);
+}
+
+// A table row IS the console row, so the row contract travels on the <tr> itself: a div inside a <tr> is a shape
+// no browser keeps. The row carries its `data-lid` like any other row, because a prose line GROWS in place: the
+// same id delivered again must find this row, and drawRowText rewrites a table row by its CELLS, never its
+// innerHTML (which would flatten the grid into one line of pipe text).
+function cmTableRowAttrs(line, cls) {
+  const kind = String((line && line.kind) || "text");
+  const lid = line && line.lid != null && line.lid !== "" ? ` data-lid="${cmEsc(line.lid)}"` : "";
+  return `class="jl ${cls}" data-ltext="${cmEsc(cmText(line))}" data-lkind="${cmEsc(kind)}"${lid}`;
+}
+
+// The cells of one row's TEXT, padded to the grid's width so a short row cannot step its neighbours out of line.
+// A row with MORE cells than the header keeps them: text the agent wrote is never dropped to make a shape tidy.
+// Takes TEXT rather than a line so the live path can hand it the prefix the reader may see (drawRowText).
+function cmTableRowCells(text, head, aligns, cols, taskLink) {
+  const tag = head ? "th" : "td";
+  const scope = head ? ' scope="col"' : "";
+  const cells = cmTableCells(text);
+  const n = Math.max(Number(cols) || 0, cells.length, 1);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const align = aligns && aligns[i] ? ` data-md-align="${aligns[i]}"` : "";
+    out.push(`<${tag}${scope}${align}>${cmTableCellInner(cells[i] ?? "", taskLink)}</${tag}>`);
+  }
+  return out.join("");
+}
+const cmTableCellsHtml = (line, head, aligns, cols, taskLink) => cmTableRowCells(cmText(line), head, aligns, cols, taskLink);
+
+// The block's markup: a scroll container around the grid, the header in <thead>, the body rows in <tbody>.
+// The wrapper is what scrolls sideways (public/console.css), so a grid wider than the pane keeps every column
+// instead of folding a cell into its neighbour. The alignment and the column count ride on the block: a row that
+// grows later is rewritten from them, by the one writer that owns a row (drawRowText).
+function cmTableHtml(block, taskLink = null) {
+  const rows = Array.isArray(block.lines) ? block.lines.filter(Boolean) : [];
+  if (!rows.length) return "";
+  const aligns = Array.isArray(block.aligns) ? block.aligns : [];
+  const cols = Math.max(1, cmTableCells(cmText(rows[0])).length);
+  const attrs = ` data-md-cols="${cols}" data-md-aligns="${cmEsc(aligns.join(","))}"`;
+  const head = `<thead><tr ${cmTableRowAttrs(rows[0], "md-tr md-th")}>${cmTableCellsHtml(rows[0], true, aligns, cols, taskLink)}</tr></thead>`;
+  const body = rows
+    .slice(1)
+    .map((line) => `<tr ${cmTableRowAttrs(line, "md-tr")}>${cmTableCellsHtml(line, false, aligns, cols, taskLink)}</tr>`)
+    .join("");
+  const n = rows.length - 1;
+  return (
+    `<div class="md-block md-table" data-md-block="table"${attrs} data-md-rows="${n}">` +
+    `<div class="md-table-wrap"><table class="md-table-grid">${head}<tbody>${body}</tbody></table></div></div>`
+  );
+}
+const cmTableOpenHtml = () => `<div class="md-block md-table" data-md-block="table" data-md-cols="0" data-md-aligns="" data-md-rows="0"><div class="md-table-wrap"><table class="md-table-grid"><thead></thead><tbody></tbody></table></div></div>`;
 
 // ---- markup ------------------------------------------------------------------------------------------
 
@@ -512,6 +653,7 @@ function consoleMdBlockHtml(block, opts = {}) {
   // a result is drawn in) and a wrapper would only add margins around margins.
   if (block.type === "cmd") return cmCommandCard(block.lines[0], opts, Number(opts.index) || 0, block.todos);
   if (block.type === "fence") return cmFenceHtml(block, rowOpts);
+  if (block.type === "table") return cmTableHtml(block, taskLink);
   if (block.type === "head") {
     // The `##` is the marker, not the sentence: data-ltext keeps the source line whole, the row shows the words.
     const m = CM_HEAD_RE.exec(cmText(block.lines[0]));
@@ -614,6 +756,14 @@ function consoleMdTypedBlockHtml(block, textOf, opts = {}, index = 0) {
       `</div>`
     );
   }
+  if (block.type === "table") {
+    // A grid is drawn once its rows are WHOLE. A half-typed row would draw fewer cells than its header and the
+    // columns would step sideways on every word, so until the last one is released the table is the paragraph its
+    // lines make - the shape the console has always drawn - and the pacer keeps the rows it knows.
+    if (block.lines.every((line) => shownOf(line) === cmText(line))) return cmTableHtml(block, taskLink);
+    const inner = consoleMdInlineLines(block.lines.map(shownOf), taskLink);
+    return `<div class="md-block md-para" data-md-block="para">${block.lines.map((line, i) => consoleMdRow(line, { inner: inner[i] })).join("")}</div>`;
+  }
   if (block.type === "list") {
     const shownTexts = block.lines.map((line) => shownOf(line).replace(/^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s+/, ""));
     const inner = consoleMdInlineLines(shownTexts, taskLink);
@@ -652,6 +802,9 @@ function consoleMdPlan(prev, line) {
     return { action: "code" };
   }
   if (CM_BLANK_RE.test(text)) return { action: "break" };
+  // A table's rows continue while they carry a pipe; a line without one ends the table and is read below as
+  // whatever else it is (a fence, a heading, a paragraph).
+  if (prev && prev.type === "table" && /\|/.test(text)) return { action: "table-row" };
   const fence = CM_FENCE_RE.exec(text);
   if (fence) return { action: "new", type: "fence", lang: fence[2] || "", open: true };
   if (CM_HEAD_RE.test(text)) return { action: "new", type: "head" };
@@ -661,6 +814,11 @@ function consoleMdPlan(prev, line) {
     const ordered = Boolean(ol);
     if (prev && prev.type === "list" && prev.ordered === ordered) return { action: "item" };
     return { action: "new", type: "list", ordered };
+  }
+  // The SEPARATOR is what turns the one-line paragraph above it into a header - the lookahead this single-line
+  // contract cannot otherwise have. A paragraph of two or more lines is a sentence, never a table's head.
+  if (prev && prev.type === "para" && Number(prev.rows) === 1 && cmTableIsSeparator(text) && cmTableIsHeader(prev.text || "")) {
+    return { action: "table-start" };
   }
   if (prev && prev.type === "para") return { action: "line" };
   return { action: "new", type: "para" };
@@ -681,6 +839,9 @@ function consoleMdOpenHtml(plan) {
     return `<div class="md-block md-list" data-md-block="list"${plan.ordered ? ' data-md-ordered="1"' : ""}></div>`;
   }
   if (plan.type === "head") return `<div class="md-block md-head" data-md-block="head"></div>`;
+  // A table starts EMPTY: the header row goes into its <thead> and each row after it into its <tbody>, so the live
+  // console builds the same element a repaint does (see cmTableHtml).
+  if (plan.type === "table") return cmTableOpenHtml();
   return `<div class="md-block md-para" data-md-block="para"></div>`;
 }
 
@@ -695,6 +856,15 @@ function consoleMdAppendRow(line, type, opts = {}) {
   const shown = typeof opts.textOf === "function" ? opts.textOf(line) : null;
   const visible = shown == null ? text : String(shown);
   if (type === "fence") return consoleMdRow(line, { cls: "md-code-l", inner: cmEsc(text), key });
+  // A table row is a <tr>: the live console puts the header in the table's <thead> and every row after it in its
+  // <tbody> (public/board/console-stream.js), so the shape matches a repaint's. `opts.aligns` is the separator's
+  // answer, which the caller is holding from the line that started the table.
+  if (type === "table" || type === "table-head") {
+    const head = type === "table-head";
+    const aligns = Array.isArray(opts.aligns) ? opts.aligns : [];
+    const cols = Number(opts.cols) || Math.max(1, cmTableCells(text).length);
+    return `<tr ${cmTableRowAttrs(line, head ? "md-tr md-th" : "md-tr")}>${cmTableCellsHtml(line, head, aligns, cols, taskLink)}</tr>`;
+  }
   if (type === "list") {
     const m = CM_OL_RE.exec(text) || CM_UL_RE.exec(text);
     const ordered = Boolean(CM_OL_RE.exec(text));
@@ -736,4 +906,10 @@ window.WMApp.core.consoleMarkdown = {
   rawText: consoleMdRawText,
   isProse: consoleMdIsProse,
   fenceFold: CONSOLE_MD_FENCE_FOLD,
+  // The table's own seams: a harness can read the cells of a line and the alignment a separator names, and the
+  // live console uses the same two answers this file parses with (never a second splitter).
+  tableCells: cmTableCells,
+  tableAlign: cmTableAlign,
+  tableIsSeparator: cmTableIsSeparator,
+  tableRowCells: cmTableRowCells,
 };
