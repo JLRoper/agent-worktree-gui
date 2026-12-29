@@ -4,18 +4,38 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.59.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.60.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1474 releases from v0.1.0 (2026-10-20) to v3.59.0 (2026-12-29), 4175 commits listed between the tags. The landing's own version bump
+1475 releases from v0.1.0 (2026-10-20) to v3.60.0 (2026-12-29), 4182 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.60.0 — 2026-12-29 · 7 commits
+
+[`f238329`](https://github.com/JLRoper/agent-worktree-gui/commit/f2383294a5aa5d1302e62947616d9ee82dcbaf54) · [compare v3.59.0...v3.60.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.59.0...v3.60.0)
+
+### Added
+
+- feat: the process table is read in a worker, so a boot never holds its loop for it (row 1589) ([`b5e6ec4`](https://github.com/JLRoper/agent-worktree-gui/commit/b5e6ec45fb3dd13cd7d801f2256598e757ad0c41))
+
+### Fixed
+
+- fix: a versionless page gate, keyed receipts, a Bitbucket read and .test.mjs tests (row 1563) ([`ac0a0ca`](https://github.com/JLRoper/agent-worktree-gui/commit/ac0a0ca3a684f369d0e26e6e0efda89874abd7f5))
+- fix: the report gate finds the add commit of a RENAMED page, so a later landing is not refused on it (bug #7) ([`588e535`](https://github.com/JLRoper/agent-worktree-gui/commit/588e5354cdb55da749392811b3d5ec92041a7f39))
+
+### Docs & tests
+
+- docs: render the changelog - 1474 releases ([`0200192`](https://github.com/JLRoper/agent-worktree-gui/commit/0200192cadecddf06463f719a42187946ee70b2e))
+- docs: the lander page names the release that carried it (3.59.0) ([`bc70ce3`](https://github.com/JLRoper/agent-worktree-gui/commit/bc70ce3f6513bb8d2cc11408b8a363d4f580e17b))
+- docs: the row-1589 report - the process table read off the boot's loop, measured at 3.60.0 ([`0a70c5f`](https://github.com/JLRoper/agent-worktree-gui/commit/0a70c5fb83493f86885e0a88826e764fcc7173be))
+- docs: the landing version the page now names ([`e677f49`](https://github.com/JLRoper/agent-worktree-gui/commit/e677f4900a1bc9f42845d92a17190080a67d3fa8))
 
 ## v3.59.0 — 2026-12-29 · 8 commits
 
