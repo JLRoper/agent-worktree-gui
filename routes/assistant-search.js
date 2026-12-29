@@ -9,8 +9,11 @@
 // the queue.
 //
 //   q            required; a blank query is a 400, because "search for nothing" is the box being empty, not a read.
-//   scope        `all` (default, every field) or `input` (the reader's own input only). Anything else is a 400
-//                rather than a silent coercion: a typo must not answer a different question than it looks like.
+//   scope        `all` (default, every field) or `input` (the turns the reader started only). `input` reads each
+//                turn's ORIGIN record, never its prompt text: a machine-started turn stores the tool's generated
+//                words as its prompt, and those are not the reader's input (lib/assistant/search.js `isReaderTurn`).
+//                Anything else is a 400 rather than a silent coercion: a typo must not answer a different question
+//                than it looks like.
 //   limit        how many hits to show; absent is DEFAULT_SEARCH_LIMIT, a ceiling of SEARCH_LIMIT_MAX. The answer
 //                always carries `matched` (everything that matched) beside `displayed` (what it holds).
 //   assistantId  optional; one assistant's own turns (its current thread and any thread a hard restart left

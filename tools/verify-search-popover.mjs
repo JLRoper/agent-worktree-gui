@@ -66,7 +66,10 @@ const assistantTurns = Array.from({ length: ASSISTANT_TURNS }, (_, i) => {
     id: `synth-as-${String(n).padStart(2, "0")}`,
     thread: "panel-assistant",
     turn: n,
-    origin: "assistant",
+    // NO ORIGIN: these are turns typed into the console, which is the shape the store keeps for the reader's own
+    // send - so the "mine" scope holds a list of them and the scope press below still measures a drawn popover
+    // (lib/assistant/search.js `isReaderTurn` reads the origin, queue row 1599).
+    origin: null,
     status: "done",
     startedAt: at(n),
     endedAt: at(n + 1),

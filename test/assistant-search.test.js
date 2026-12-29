@@ -3,7 +3,9 @@
 // WHAT THIS FILE IS FOR. The search reads three fields of a persisted turn - the prompt the assistant was given,
 // the reply it ended on, and every console line - and the two things a reader can rely on are pinned here:
 //
-//   * a hit is in ONE of those three, and `scope: "input"` narrows it to what the reader typed;
+//   * a hit is in ONE of those three, and `scope: "input"` narrows it to what the reader typed - the turn's ORIGIN
+//     record says whose turn it is, so a machine-started turn (watch, wake, spawn, message, row refresh, subagent
+//     delivery) is out while its generated prompt is still searched under `scope: "all"`;
 //   * when the result cap bites, the reader's own input is kept FIRST, and the answer still reports how many
 //     matched against how many it displayed. A cap that hid the thing he typed under a pile of tool lines would be
 //     a cap that hides the answer.
@@ -12,7 +14,7 @@
 // this file only proves the search engine refuses to throw on a bracket or a dot, which is the server-side half.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SEARCH_LIMIT, SEARCH_LIMIT_MAX, normLimit, normScope, searchTurns } from "../lib/assistant/search.js";
+import { DEFAULT_SEARCH_LIMIT, SEARCH_LIMIT_MAX, isReaderTurn, normLimit, normScope, searchTurns } from "../lib/assistant/search.js";
 import { SEARCH_PATH, createSearchRoutes } from "../routes/assistant-search.js";
 
 const T1 = "2026-11-11T08:00:00.000Z";
@@ -54,9 +56,10 @@ const TURNS = [
   },
 ];
 
-// What `Jobs.list()` and `Jobs.get()` answer, over the fixture: the summary drops the reply and the lines.
+// What `Jobs.list()` and `Jobs.get()` answer, over the fixture: the summary drops the reply and the lines, and it
+// carries the ORIGIN beside the prompt (lib/jobs.js `summary`), which is what says whose turn is whose.
 const store = (turns = TURNS) => ({
-  summaries: turns.map((t) => ({ id: t.id, thread: t.thread, turn: t.turn, startedAt: t.startedAt, prompt: t.prompt })),
+  summaries: turns.map((t) => ({ id: t.id, thread: t.thread, turn: t.turn, startedAt: t.startedAt, prompt: t.prompt, origin: t.origin ?? null })),
   records: (id) => turns.find((t) => t.id === id) || null,
 });
 
@@ -89,6 +92,76 @@ test("scope input searches only what the reader typed", () => {
   assert.equal(out.hits[0].field, "input");
   // And the reply and the lines are still there for the default scope.
   assert.equal(search("sweeps").matched, 4);
+});
+
+// THE MINE SCOPE READS THE TURN'S ORIGIN, NOT ITS PROMPT (queue row 1599, bug #14). The reader's screenshot: the turn
+// search for "workflow" with "mine" on listed turns wearing the purple watch chip - turns the watch tool started, whose
+// GENERATED prompt holds the word. Four turns hold the word here: the watch tool's own sentence, another assistant's
+// message turn, a reader's console send (no origin) and a reader's reply (the reply shape stamped by "reader").
+const ORIGIN_TURNS = [
+  {
+    id: "watch",
+    thread: "panel-assistant",
+    turn: 4,
+    startedAt: T1,
+    prompt: "watch finished: the workflow run closed, 31 commits landed",
+    origin: { kind: "assistant-wake", reason: "[watch] run 3: the workflow finished" },
+  },
+  {
+    id: "msg",
+    thread: "panel-assistant",
+    turn: 5,
+    startedAt: T2,
+    prompt: "workflow is green now",
+    origin: { kind: "assistant-message", from: "assistant-2", name: "Assistant #2", thread: "wtgui-elsewhere" },
+  },
+  { id: "typed", thread: "panel-assistant", turn: 6, startedAt: T3, prompt: "why did the workflow fail" },
+  {
+    id: "reply",
+    thread: "panel-assistant",
+    turn: 7,
+    startedAt: T3,
+    prompt: "check the workflow again",
+    origin: { kind: "assistant-reply", by: "reader" },
+  },
+];
+
+test("scope input holds the turns the reader started and no machine start, whatever the prompt says", () => {
+  const mine = searchTurns({ ...store(ORIGIN_TURNS), query: "workflow", scope: "input" });
+  assert.equal(mine.scope, "input");
+  assert.equal(mine.matched, 2, "the watch tool's sentence and the assistant's message are not the reader's input");
+  assert.deepEqual(mine.hits.map((h) => h.id).sort(), ["reply", "typed"], "the reader's console send and the reader's reply");
+  assert.ok(mine.hits.every((h) => h.field === "input"));
+
+  // The watch turn's generated prompt is still a real hit with the scope off: it is the reader's scope that is wrong
+  // for it, not the index.
+  const all = searchTurns({ ...store(ORIGIN_TURNS), query: "workflow" });
+  assert.equal(all.matched, 4, "scope all keeps every turn");
+  const watch = all.hits.find((h) => h.id === "watch");
+  assert.equal(watch.field, "input");
+  assert.match(watch.before + watch.hit + watch.after, /workflow/);
+  // A turn with no origin at all stays the reader's: every older record carries none.
+  assert.ok(all.hits.some((h) => h.id === "typed" && h.field === "input"));
+  // And the predicate behind the scope, named for the record: a machine kind is out, the reader's stamps are in.
+  assert.equal(isReaderTurn(null), true);
+  assert.equal(isReaderTurn(undefined), true);
+  assert.equal(isReaderTurn({ kind: "assistant-reply", by: "reader" }), true);
+  assert.equal(isReaderTurn({ kind: "clarify-fresh", by: "reader" }), true);
+  assert.equal(isReaderTurn({ kind: "assistant-reply", by: "clarify-answer" }), true, "a clarify choice delivered as a reply is the reader's");
+  for (const origin of [
+    { kind: "watchdog", alerts: ["a1"] },
+    { kind: "assistant-wake", reason: "[watch] run 3" },
+    { kind: "assistant-wake", reason: "[queuesweep] the 04:00 batch" },
+    { kind: "assistant-spawn", project: "agent-worktree-gui" },
+    { kind: "assistant-to", from: "assistant-2", name: "Assistant #2" },
+    { kind: "assistant-message", from: "assistant-2", name: "Assistant #2" },
+    { kind: "row-refresh", evidence: ["2 commits"] },
+    { kind: "subagent-delivery", subagents: [{ index: 1, title: "the map" }] },
+    { kind: "assistant-reply", by: "assistant" },
+    { kind: "clarify-reask", by: "reader" },
+  ]) {
+    assert.equal(isReaderTurn(origin), false, `${origin.kind} is a machine start`);
+  }
 });
 
 test("the cap keeps the reader's own input first and still reports both numbers", () => {
@@ -233,6 +306,15 @@ test("the route carries the input scope and an assistant id through", async () =
   assert.equal(out.body.scope, "input");
   assert.equal(out.body.assistantId, "assistant-1");
   assert.equal(out.body.matched, 1);
+});
+
+test("the route's mine scope refuses a watch turn the query matches and keeps the reader's turns", async () => {
+  const out = await call({ query: "?q=workflow&scope=input", turns: ORIGIN_TURNS });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.scope, "input");
+  assert.deepEqual(out.body.hits.map((h) => h.id).sort(), ["reply", "typed"]);
+  const all = await call({ query: "?q=workflow", turns: ORIGIN_TURNS });
+  assert.equal(all.body.matched, 4);
 });
 
 test("a missing query is a 400, and a bad scope or limit is refused rather than coerced", async () => {
