@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.63.1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The receipt runs a TypeScript test on the runner its repository declares (row 1585)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.path{ min-width:250px; overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The receipt runs a TypeScript test on the runner its repository declares</h1>
+<p class="sub">agent-worktree-gui 3.63.1, row 1585, 2026-12-29. The measurement is the receipt of CITDEV/sales-territory-poc PR 13, re-run at origin/main <code>9ffc03b</code> (merge commit <code>bf76542</code>) in that repository's primary checkout, beside the branch's worktree. Everything below is a count or a line of output taken from that run, the new tests, or a command quoted with its path.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">0 pass / 1 fail</b><span>the receipt before, via <code>node --test</code></span></div>
+  <div class="card"><b class="ok">1 pass / 0 fail</b><span>the receipt after, via <code>tsx --test</code></span></div>
+  <div class="card"><b>4 / 4</b><span>touched blobs identical at the merge commit</span></div>
+  <div class="card"><b>1 / 1</b><span>touched tests green, no fallback</span></div>
+  <div class="card"><b>4</b><span>new tests in test/verify-landing.test.js</span></div>
+</div>
+
+<h2>What was red, and why it was not a red about the branch</h2>
+<p>Row 1577 taught the matcher to FIND a TypeScript test. PR 13's receipt then ran the file it found with <code>node --test</code>, and read:</p>
+<pre>test  sales-territory-POC-stage-1/artifacts/api-server/src/routes/accounts-import.test.ts  0 pass, 1 fail  RED  via node --test, matched by the .test.ts suffix
+why   Error [ERR_UNSUPPORTED_DIR_IMPORT]: Directory import
+      '.../sales-territory-POC-stage-1/lib/db/src/schema'
+      is not supported resolving ES modules</pre>
+<p><code>node --test</code> does exactly one thing to TypeScript: it strips the types (<code>node --version</code> v26.3.0, <code>process.features.typescript</code> = <code>strip</code>). It does not resolve the way a repository's loader resolves, and this test imports a DIRECTORY (<code>.../lib/db/src/schema</code>), which node's ESM resolver refuses outright. The same file under the runner the repository already names for it reads:</p>
+<pre>ℹ tests 1
+ℹ pass 1
+ℹ fail 0</pre>
+<p>That was measured by hand first (<code>scripts/node_modules/.bin/tsx --test ../artifacts/api-server/src/routes/accounts-import.test.ts</code>, from <code>sales-territory-POC-stage-1/scripts</code>), then through the tool. A red a repository's own runner would call green is not an honest receipt either.</p>
+
+<h2>The rule that replaced the single runner</h2>
+<p><code>tools/verify-landing.mjs:180</code> is the new section. The decision is <code>runnerPlan</code> (<code>tools/verify-landing.mjs:552</code>) and the repository read is <code>declaredRunnerFor</code> (<code>tools/verify-landing.mjs:496</code>):</p>
+<ul>
+  <li><b>Which files.</b> <code>ts, mts, cts, tsx, jsx</code> (<code>tools/verify-landing.mjs:206</code>). A <code>.js</code>, <code>.mjs</code> or <code>.cjs</code> test keeps <code>node --test</code>, because for those node IS the repository's runner and there is nothing to guess.</li>
+  <li><b>Which script.</b> The nearest <code>package.json</code> whose script names the file, or a glob that MATCHES it; failing that, one that names its directory. The file's own ancestors are judged nearest first, then the rest of the repository shallow first, because a workspace keeps its scripts in a sibling directory (<code>sales-territory-POC-stage-1/scripts/package.json</code> names <code>../artifacts/api-server/src/routes/accounts-import.test.ts</code>).</li>
+  <li><b>Which program.</b> The script's own program and leading flags are kept and the file is appended: <code>tsx --test</code>, <code>vitest run</code>, <code>node --test --import tsx</code>, <code>jest --ci</code>, <code>mocha</code>. <code>pnpm exec</code>, <code>npx</code>, <code>cross-env</code> and <code>env VAR=x</code> are peeled away, because they are how a script REACHES its runner. A segment that only builds (<code>pnpm --filter @workspace/api-server build &amp;&amp; ...</code>) names no file and is skipped.</li>
+  <li><b>Which binary.</b> The declaring package.json's own <code>node_modules</code>, then every directory up to the tree root, by the package's <code>bin</code> entry, spawned with this process's node. No shell shim, so a path with a space cannot split the command.</li>
+  <li><b>The fallback.</b> <code>node --test</code> only when the repository declares nothing, and then the record says so: <code>runner_fallback: true</code>, a <code>runner_rule</code> sentence, and a line of its own in the printed table.</li>
+  <li><b>Fail closed.</b> A declared runner this tree does not carry (no <code>tsx</code> installed) is RED with the script named. A <code>.tsx</code> test with no declared runner is still named and RED, because node cannot transform JSX.</li>
+</ul>
+<p>The receipt prints the runner and the rule the way row 1577 prints the matcher (the plan line before the run, <code>tools/verify-landing.mjs</code> in <code>runTests</code>; the per-file row in <code>receiptLines</code>), and the top-level <code>test_matcher</code> block (<code>tools/verify-landing.mjs:1846</code>) now carries the rules and the fallback name instead of one static runner.</p>
+
+<h2>Proof 1: PR 13's receipt, re-run</h2>
+<p>Phase post (what the queue's done reads) after the change, at the PR's merge commit:</p>
+<pre>landing-receipt: PR citdev/sales-territory-poc#13 MERGED at bf76542 (row 1580) - post-merge proof:
+  4/4 files identical, 1/1 tests green
+  file  docs/reports/sales-territory-loader-preview-token-2026-12-29.html  tested d4e6558  merge d4e6558  ok
+  file  sales-territory-POC-stage-1/artifacts/api-server/src/routes/accounts-import.test.ts  tested 3ef1a92  merge 3ef1a92  ok
+  file  sales-territory-POC-stage-1/scripts/load-real-territory.mjs  tested 6bc7065  merge 6bc7065  ok
+  file  sales-territory-POC-stage-1/scripts/package.json  tested 39282e7  merge 39282e7  ok
+  test  sales-territory-POC-stage-1/artifacts/api-server/src/routes/accounts-import.test.ts
+        1 pass, 0 fail  ok  via tsx --test, matched by the .test.ts suffix,
+        runner - the repository declares it: sales-territory-POC-stage-1/scripts/package.json
+        script "test:services" names this file and runs tsx --test</pre>
+<p>Phase pre (the throwaway rebase land:pr runs before a merge) reads the same, on the rebased tree with the checkout's <code>node_modules</code> linked into it: <code>1 pass, 0 fail</code>, <code>via tsx --test</code>, the same rule sentence, and "the content main will contain is proved: 1/1 touched tests pass".</p>
+<p>The receipt that now sits at <code>~/.wag/state/landing-receipts/pr-13-citdev-sales-territory-poc.json</code> reads <code>ok: true</code>, <code>counts.tests_fallback: 0</code>, and carries per test <code>runner: "tsx --test"</code>, <code>runner_fallback: false</code> and <code>runner_declared_by: {"package":"sales-territory-POC-stage-1/scripts","script":"test:services","names":"file"}</code>. The RED receipt it replaced is under <code>backups/pr-13-citdev-sales-territory-poc.json.20261229-2037</code>.</p>
+
+<h2>Proof 2: a repository that declares nothing still runs, and says it was a fallback</h2>
+<p><code>test/verify-landing.test.js:386</code> builds a tree with no <code>package.json</code> at all, runs a real <code>.test.ts</code> through the tool, and reads <code>ok: true</code>, <code>runner: "node --test"</code>, <code>runner_fallback: true</code>, <code>pass: 1</code>. The printed table then says it twice:</p>
+<pre>PR ... - pre-flight: nothing to compare with main yet (the merge is what carries the files), 1/1 tests green (1 on the FALLBACK runner)
+  test  src/lib/math.test.ts  1 pass, 0 fail  ok  via node --test, matched by the .test.ts suffix,
+        FALLBACK runner - the repository declares no runner for this file, so node --test runs it - a FALLBACK, not the repository's runner
+landing-receipt: FALLBACK runner - 1 test file ran on node --test because no package.json script names it: src/lib/math.test.ts;
+        a green there is this tool's fallback, not the repository's own runner</pre>
+
+<h2>Proof 3: a declared runner this tree does not carry is RED</h2>
+<p><code>test/verify-landing.test.js:431</code>: a <code>scripts/package.json</code> names <code>visits.test.ts</code> with <code>tsx --test</code> and the tree has no <code>node_modules</code>. The run is <code>ok: false</code>, <code>ran: false</code>, <code>runner: "tsx --test"</code>, and the reason names both the program and the script: <code>tsx is not installed under scripts or any directory above it, so the runner the repository declares cannot be started</code>. Nothing falls back to <code>node --test</code> behind a red, and nothing claims green from a runner that could not load the file.</p>
+<p><code>test/verify-landing.test.js:347</code> proves the other direction: a script in a SIBLING <code>scripts/package.json</code> names the file, the chain starts with a build step, and a stub <code>tsx</code> records the argv it was given. The tool spawns the repository's program with <code>--test</code>, appends the file last, and records the counts it printed. <code>test/verify-landing.test.js:451</code> pins the decision without running anything: a nearer package.json whose glob does not match the extension does not stop the search, a <code>.js</code> file is not a fallback, and a <code>.tsx</code> test with a declared <code>vitest</code> runner is runnable where row 1577 could only name it red.</p>
+
+<h2>A second defect the re-run exposed, and its fix</h2>
+<p>Re-running an already-merged PR's pre-flight after main has moved exposed a false red in the comparand. When the branch is already in main, <code>git rebase</code> replays nothing and leaves HEAD at the base, so the "tested" commit IS main; the next post-merge proof then compares the landing's merge commit against a main that has moved on for OTHER landings. Measured here: <code>sales-territory-POC-stage-1/scripts/package.json</code> read <code>blob 39282e7 at the merge commit bf76542, not the blob 015ad3f the tested commit 574324b carries</code>, because PR 14 (a later landing) had edited the same file; the merge had carried PR 13's copy byte for byte.</p>
+<p><code>tools/verify-landing.mjs:1668</code> now notices a no-op rebase (<code>rebaseSha === mainCommit</code>) and records the BRANCH TIP as the comparand, with <code>tested_from</code> saying why: "the rebase onto origin/main was a no-op because the branch is already in main, so the rebased head is main itself and says nothing about this PR's content". The tests still run on the rebased tree; only the thing their content is compared with changes. That is what put PR 13's receipt back to 4/4 identical.</p>
+
+<h2>What did not change</h2>
+<ul>
+  <li>What counts as a pass: the same exit status and the same parsed counts (<code>parseTestCounts</code>), for every runner. The runner is chosen, never the verdict.</li>
+  <li>Which files are tests: the three matcher conventions of row 1577 are untouched.</li>
+  <li>A <code>.js</code> test still runs under <code>node --test</code>; a declared-runner search is only made for the extensions node can only strip.</li>
+  <li>The declared-runner search never leaves the tree: <code>node_modules</code>, <code>.git</code> and the rest of the walk's skip list are not entered, and symlinked directories (the linked <code>node_modules</code> in a throwaway tree) are not followed.</li>
+</ul>
+
+<h2>Reproduction</h2>
+<pre># the receipt, post-merge proof, in the repository whose PR it is
+cd <the sales-territory-poc checkout>
+node &lt;this tree&gt;/tools/verify-landing.mjs 13 --post --pr-source bitbucket
+
+# the decision, without a repository
+node --test --test-name-pattern="runner|fallback" &lt;this tree&gt;/test/verify-landing.test.js
+
+# the sales repository's own runner, by hand
+cd <the sales-territory-poc checkout>/sales-territory-POC-stage-1/scripts
+./node_modules/.bin/tsx --test ../artifacts/api-server/src/routes/accounts-import.test.ts</pre>
+
+<footer>
+  agent-worktree-gui 3.63.1, row 1585. Files this page describes: <code>tools/verify-landing.mjs</code> and <code>test/verify-landing.test.js</code>. Receipt evidence: <code>~/.wag/state/landing-receipts/pr-13-citdev-sales-territory-poc.json</code> (post, GREEN, 4/4 files, 1/1 tests) and its RED predecessor under <code>backups/</code>. This page is frozen at 3.63.1; a later main is a new report.
+</footer>
+
+</main>
+</body>
+</html>

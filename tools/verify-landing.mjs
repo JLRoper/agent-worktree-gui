@@ -24,13 +24,19 @@
 // whose content matches reuses the counts instead of starting a process. `npm run verify:landing -- <pr>` twice in a
 // row costs one test run and then nothing.
 //
-// WHAT COUNTS AS A TEST, AND WHAT RUNS IT (queue row 1577). A touched file is a test when it is a `.<test|spec>.<ext>`
-// file anywhere (js, mjs, cjs, and TypeScript's ts/tsx/mts/cts), a `test-*.<ext>` script anywhere, or any script under
-// test/ or tests/. Each run NAMES its file, the runner (`node --test`) and the convention that matched, so a receipt
-// answers "what ran this and why does it count" and not only the binary ok/RED. `node --test` strips TypeScript types
-// itself; it cannot transform JSX, so a .tsx test is named and RED rather than skipped. The throwaway tree carries the
-// commit's content and LINKS the checkout's installed node_modules into it, because dependencies are not content and a
-// test that imports a package cannot run in a tree that has none.
+// WHAT COUNTS AS A TEST, AND WHAT RUNS IT (queue rows 1577 and 1585). A touched file is a test when it is a
+// `.<test|spec>.<ext>` file anywhere (js, mjs, cjs, and TypeScript's ts/tsx/mts/cts), a `test-*.<ext>` script anywhere,
+// or any script under test/ or tests/. Each run NAMES its file, the runner, the convention that matched and the RULE
+// THAT CHOSE THE RUNNER, so a receipt answers "what ran this and why does it count" and not only the binary ok/RED. A
+// TypeScript file is run by the runner the repository already declares for it - the program of the nearest
+// package.json script that names the file or its directory (`tsx --test`, `vitest run`, `node --test --import tsx`, ...)
+// - because node's own runner only strips the types: it does not resolve what a repository's loader resolves, and on
+// CITDEV/sales-territory-poc PR 13 a directory import read RED here while the repository's `tsx --test` read it green.
+// `node --test` is the fallback only when the repository declares nothing, and that file's record says
+// `runner_fallback: true`; a declared runner this tree does not carry is RED with the script named, never replaced
+// quietly. Node's runner cannot transform JSX, so a .tsx test with no declared runner is named and RED, not skipped.
+// The throwaway tree carries the commit's content and LINKS the checkout's installed node_modules into it, because
+// dependencies are not content and a test that imports a package cannot run in a tree that has none.
 //
 // WHAT IT PROVES, in the two phases:
 //
@@ -171,11 +177,424 @@ export function runnerFor(rel) {
   return { runner: "node --test", runner_why: `node runs .${e} directly` };
 }
 
+// ---------- THE RUNNER THE REPOSITORY DECLARES (queue row 1585) ----------
+//
+// WHY THIS IS HERE. `node --test` can run a TypeScript file by STRIPPING ITS TYPES, and that is all it does: it does
+// not resolve the way the repository's own loader does. Measured on CITDEV/sales-territory-poc PR 13, the receipt ran
+// `sales-territory-POC-stage-1/artifacts/api-server/src/routes/accounts-import.test.ts` here and read RED with
+// `Error [ERR_UNSUPPORTED_DIR_IMPORT]` - the test imports `.../lib/db/src/schema`, a DIRECTORY, and node's ESM
+// resolver refuses a directory import - while the SAME file under the repository's own runner (`tsx --test`, the
+// program its `scripts/package.json` script `test:services` names it with) reads 1 test, 1 pass, 0 fail. Row 1577
+// taught the matcher to FIND a TypeScript test; this row is the other half: the matcher must run it the way the
+// repository already declares, or its red says nothing about the branch.
+//
+// THE RULE, AND WHY IT IS READ FROM package.json. A matched file that needs a transform (ts, mts, cts, tsx, jsx) is
+// run by the runner the repository already declares for it: the nearest package.json whose SCRIPT names the file (or
+// a glob that matches it), else one that names its directory. The script's own program and leading flags are kept -
+// `tsx --test`, `vitest run`, `node --test --import tsx`, `jest`, `mocha` - and the file is appended, so the run is
+// the repository's own shape. A workspace script often lives in a SIBLING directory (`scripts/package.json` naming
+// `../artifacts/api-server/src/routes/accounts-import.test.ts`), so after the file's own ancestors the whole
+// repository is searched, shallow first, and only a script that names this file or its directory counts.
+//
+// THE FALLBACK IS RECORDED, NEVER HIDDEN. `node --test` is used only when the repository declares nothing, and then
+// the test record carries `runner_fallback: true` plus the sentence that chose it, so a green can never read as the
+// repository's own run. A DECLARED RUNNER THAT IS NOT INSTALLED IS RED with the script named - the repository asked
+// for a runner this tree does not carry, and a file it cannot load is unproved, not green.
+
+/** Extensions node's `--test` can only run by stripping types or cannot run at all: the ones a repository's own
+ *  runner wins for, because that runner may resolve what node's resolver refuses. */
+const DECLARED_RUNNER_EXTENSIONS = new Set(["ts", "mts", "cts", "tsx", "jsx"]);
+
+const extOf = (rel) => {
+  const m = /\.([a-z0-9]+)$/i.exec(String(rel || "").replace(/\\/g, "/"));
+  return m ? m[1].toLowerCase() : "";
+};
+
+const samePath = (a, b) => {
+  const na = path.resolve(a);
+  const nb = path.resolve(b);
+  return process.platform === "win32" ? na.toLowerCase() === nb.toLowerCase() : na === nb;
+};
+
+/** Is `child` inside `parent`, or the same directory? */
+function insideOrSame(parent, child) {
+  const rel = path.relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+/** A glob as a path pattern, with `**` crossing directories (and matching NONE of them, as a globstar does) and `*`
+ *  staying inside one. */
+function globToRegExp(glob) {
+  let out = "^";
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i];
+    if (ch === "*" && glob[i + 1] === "*") {
+      if (glob[i + 2] === "/") {
+        out += "(?:[^/]+/)*";
+        i += 2;
+      } else {
+        out += ".*";
+        i += 1;
+      }
+    } else if (ch === "*") out += "[^/]*";
+    else if (ch === "?") out += "[^/]";
+    else out += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`${out}$`, "i");
+}
+
+/** One command line's tokens, quotes removed: `tsx --test "a/*.test.ts" b.ts` -> 4 tokens. */
+function commandTokens(text) {
+  const out = [];
+  let cur = "";
+  let quote = null;
+  let started = false;
+  for (const ch of String(text || "")) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      started = true;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (cur || started) out.push(cur);
+      cur = "";
+      started = false;
+      continue;
+    }
+    cur += ch;
+    started = true;
+  }
+  if (cur || started) out.push(cur);
+  return out;
+}
+
+/** A script split into its shell segments, so `pnpm build && tsx --test a.ts` is judged by the segment that names the file. */
+function commandSegments(text) {
+  const segs = [];
+  let cur = "";
+  let quote = null;
+  const flush = () => {
+    const tokens = commandTokens(cur);
+    if (tokens.length) segs.push(tokens);
+    cur = "";
+  };
+  const src = String(text || "");
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote) {
+      cur += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === "&" || ch === "|" || ch === ";") {
+      flush();
+      if ((ch === "&" && src[i + 1] === "&") || (ch === "|" && src[i + 1] === "|")) i += 1;
+      continue;
+    }
+    cur += ch;
+  }
+  flush();
+  return segs;
+}
+
+/**
+ * Does one token NAME this file, or its directory? `"file"` when the token is the file itself (literal, or a glob
+ * that matches it), `"directory"` when it is the file's own directory, null otherwise. Flags, `VAR=value` prefixes and
+ * every other token are null: a script that names the whole repository with `**\/*.test.ts` names no particular file.
+ */
+function tokenNamesFile(token, pkgDir, fileAbs) {
+  const t = String(token || "").replace(/\\/g, "/");
+  if (!t || t.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) return null;
+  const normalised = t.replace(/^\.\//, "");
+  const fromPkg = path.relative(path.resolve(pkgDir), fileAbs).replace(/\\/g, "/");
+  if (!/[*?]/.test(normalised)) {
+    const abs = path.resolve(pkgDir, normalised);
+    if (samePath(abs, fileAbs)) return "file";
+    if (samePath(abs, path.dirname(fileAbs))) return "directory";
+    return null;
+  }
+  // A glob names this file only when it MATCHES it: `src/*.test.js` does not name a `.test.ts` beside it.
+  if (fromPkg && !fromPkg.startsWith("..") && globToRegExp(normalised).test(fromPkg)) return "file";
+  return null;
+}
+
+/**
+ * The runner one shell segment runs the file WITH, or null when the segment runs no test runner. The program and its
+ * leading flags are kept and the file is appended by the caller; `node --test` and `tsx --test` also get node's own
+ * per-test clock. `pnpm/npm/yarn exec|dlx` and `npx` are peeled away - they are how a script REACHES its runner, not
+ * the runner - while `pnpm run <script>` is not peeled: that runs another script, not this file.
+ */
+function runnerFromSegment(segment) {
+  if (!Array.isArray(segment) || !segment.length) return null;
+  let toks = segment.slice();
+  for (;;) {
+    const t = String(toks[0] || "");
+    if (!t) return null;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) {
+      toks = toks.slice(1);
+      continue;
+    }
+    if (t === "cross-env" || t === "env") {
+      toks = toks.slice(1);
+      while (toks.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(toks[0]) || String(toks[0]).startsWith("-"))) toks = toks.slice(1);
+      continue;
+    }
+    if (t === "npx" || t === "bunx") {
+      toks = toks.slice(1);
+      while (toks.length && String(toks[0]).startsWith("-")) toks = toks.slice(1);
+      continue;
+    }
+    if (t === "pnpm" || t === "npm" || t === "yarn" || t === "bun") {
+      const at = toks.findIndex((x) => x === "exec" || x === "dlx");
+      if (at < 0) return null;
+      toks = toks.slice(at + 1);
+      while (toks.length && (String(toks[0]).startsWith("-") || toks[0] === "--")) toks = toks.slice(1);
+      continue;
+    }
+    break;
+  }
+  const program = path.basename(String(toks[0] || "")).replace(/\.(cmd|exe|ps1)$/i, "").toLowerCase();
+  const rest = toks.slice(1);
+  const takeFlags = (allowed) => {
+    const flags = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const a = String(rest[i]);
+      if (!a.startsWith("-")) break;
+      if (a === "--test") {
+        if (!flags.includes("--test")) flags.unshift("--test");
+        continue;
+      }
+      const takesValue = allowed.value.includes(a);
+      if (takesValue) {
+        flags.push(a, String(rest[i + 1] || ""));
+        i += 1;
+        continue;
+      }
+      if (allowed.flag.some((re) => re.test(a))) {
+        flags.push(a);
+        continue;
+      }
+      break;
+    }
+    return flags;
+  };
+  if (program === "node") {
+    const flags = takeFlags({ value: ["--import", "--loader", "--conditions", "--require"], flag: [/^--(experimental-|no-|enable-|preserve-|input-type)/] });
+    if (!flags.includes("--test")) return null;
+    const usesTsx = flags.some((a) => /tsx/i.test(a));
+    return { runner: usesTsx ? "node --test via tsx" : "node --test", program, args: flags, nodeFlavored: true };
+  }
+  if (program === "tsx") {
+    const flags = takeFlags({ value: ["--tsconfig", "--import", "--require"], flag: [/^--(no-|experimental-)/] });
+    if (!flags.includes("--test")) return null;
+    return { runner: "tsx --test", program, args: flags, nodeFlavored: true };
+  }
+  if (program === "vitest") return { runner: "vitest run", program, args: ["run"], nodeFlavored: false };
+  if (program === "jest") return { runner: "jest --ci", program, args: ["--ci"], nodeFlavored: false };
+  if (program === "mocha") return { runner: "mocha", program, args: [], nodeFlavored: false };
+  return null;
+}
+
+/**
+ * The executable for a runner program, with the argv prefix that reaches its CLI. `node` is this process's own
+ * binary; anything else is resolved through the `node_modules` of the package.json that declared it, then every
+ * directory above it up to the tree root, by the package's own `bin` entry - never a shell shim, so a path with a
+ * space in it cannot split the command. A program this tree does not carry is an ERROR, never a silent fallback.
+ */
+function resolveRunnerExec(program, fromDir, root) {
+  if (program === "node") return { exec: process.execPath, prefix: [] };
+  const stop = path.resolve(root);
+  const dirs = [];
+  let at = path.resolve(fromDir);
+  for (;;) {
+    dirs.push(at);
+    if (samePath(at, stop)) break;
+    const up = path.dirname(at);
+    if (up === at || !insideOrSame(stop, up)) break;
+    at = up;
+  }
+  if (!dirs.some((d) => samePath(d, stop))) dirs.push(stop);
+  for (const dir of dirs) {
+    const home = path.join(dir, "node_modules", program);
+    try {
+      const pkg = JSON.parse(readFileSync(path.join(home, "package.json"), "utf8"));
+      const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin && (pkg.bin[program] || Object.values(pkg.bin)[0]);
+      if (!bin) continue;
+      const entry = path.join(home, String(bin).replace(/^\.\//, ""));
+      if (existsSync(entry)) return { exec: process.execPath, prefix: [entry], from: dir };
+    } catch {
+      /* not installed here; the next directory up may carry it */
+    }
+  }
+  return { exec: null, error: `${program} is not installed under ${path.relative(stop, path.resolve(fromDir)).replace(/\\/g, "/") || "."} or any directory above it, so the runner the repository declares cannot be started` };
+}
+
+/**
+ * The package.json files that could declare this file's runner, in the order they are judged: the file's own
+ * ancestors nearest first (that is what "nearest package.json" means), then the rest of the repository shallow first,
+ * because a workspace keeps its scripts in a sibling directory. `node_modules`, `.git` and the rest of `WALK_SKIP` are
+ * never walked into, so the links row 1577 puts in a throwaway tree cannot make this scan leave the tree.
+ */
+function packageJsonCandidates(root, rel) {
+  const stop = path.resolve(root);
+  const out = [];
+  const seen = new Set();
+  const add = (dir) => {
+    const abs = path.resolve(dir);
+    const key = process.platform === "win32" ? abs.toLowerCase() : abs;
+    if (seen.has(key)) return;
+    if (!existsSync(path.join(abs, "package.json"))) return;
+    seen.add(key);
+    out.push(abs);
+  };
+  let at = path.dirname(path.join(stop, ...String(rel || "").split("/")));
+  for (;;) {
+    add(at);
+    if (samePath(at, stop)) break;
+    const up = path.dirname(at);
+    if (up === at || !insideOrSame(stop, up)) break;
+    at = up;
+  }
+  const extra = [];
+  const walk = (dir, depth) => {
+    if (depth > 6 || extra.length >= 200) return;
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    if (entries.some((e) => e.isFile() && e.name === "package.json")) extra.push({ dir, depth });
+    for (const e of entries) {
+      if (!e.isDirectory() || e.isSymbolicLink()) continue;
+      if (WALK_SKIP.has(e.name) || e.name === "node_modules") continue;
+      walk(path.join(dir, e.name), depth + 1);
+    }
+  };
+  walk(stop, 0);
+  extra.sort((a, b) => a.depth - b.depth || a.dir.length - b.dir.length || a.dir.localeCompare(b.dir));
+  for (const one of extra) add(one.dir);
+  return out;
+}
+
+/**
+ * THE RUNNER THE REPOSITORY DECLARES FOR `rel`, or `{runner: null, notes}` when it declares none. The shape is the
+ * plan `runTestFile` runs: `{runner, program, args, exec, error, package, script, names}`. A script that names the file
+ * but runs no test runner (a build step, a self-running script) is kept in `notes`, so the fallback sentence can say
+ * the repository speaks about the file without naming a runner for it.
+ */
+export function declaredRunnerFor({ worktree = null, rel = null } = {}) {
+  const notes = [];
+  if (!worktree || !rel) return { runner: null, notes };
+  const root = path.resolve(worktree);
+  const fileAbs = path.join(root, ...String(rel).split("/"));
+  for (const pkgDir of packageJsonCandidates(root, rel)) {
+    let scripts;
+    try {
+      scripts = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).scripts;
+    } catch {
+      continue;
+    }
+    if (!scripts || typeof scripts !== "object") continue;
+    const pkgRel = path.relative(root, pkgDir).replace(/\\/g, "/") || ".";
+    const hits = { file: [], directory: [] };
+    for (const [name, command] of Object.entries(scripts)) {
+      if (typeof command !== "string") continue;
+      let hit = null;
+      for (const segment of commandSegments(command)) {
+        for (const token of segment) {
+          const names = tokenNamesFile(token, pkgDir, fileAbs);
+          if (!names) continue;
+          const run = runnerFromSegment(segment);
+          if (run) {
+            hit = { ...run, names };
+            break;
+          }
+          notes.push({ package: pkgRel, script: name, names });
+        }
+        if (hit) break;
+      }
+      if (hit) hits[hit.names].push({ ...hit, script: name, package: pkgRel, pkgDir });
+    }
+    const pick = hits.file[0] || hits.directory[0];
+    if (!pick) continue;
+    const resolved = resolveRunnerExec(pick.program, pick.pkgDir, root);
+    return {
+      runner: pick.runner,
+      program: pick.program,
+      args: [...(resolved.prefix || []), ...(pick.args || [])],
+      exec: resolved.exec || null,
+      error: resolved.error || null,
+      package: pick.package,
+      script: pick.script,
+      names: pick.names,
+      notes,
+    };
+  }
+  return { runner: null, notes };
+}
+
+/**
+ * THE PLAN FOR ONE MATCHED FILE: which runner will run it, why that runner, and - when no repository runner was
+ * declared - the recorded fallback. `runner_rule` is a full sentence a receipt can print; `runner_fallback` is true
+ * only when a file that needed a declared runner was run by `node --test` because the repository declared none.
+ */
+export function runnerPlan({ worktree = null, rel = null, match = null } = {}) {
+  const m = match || testFileMatch(rel) || { path: rel, convention: null, ...runnerFor(rel) };
+  const needsDeclared = DECLARED_RUNNER_EXTENSIONS.has(extOf(rel));
+  const base = { matched: m.convention || null, runner_fallback: false, runner_declared_by: null };
+  const declared = worktree && needsDeclared ? declaredRunnerFor({ worktree, rel }) : null;
+  if (declared && declared.runner) {
+    const where = declared.package === "." ? "package.json" : `${declared.package}/package.json`;
+    return {
+      ...base,
+      runner: declared.runner,
+      runner_why: `the repository's own runner, read from ${where} script "${declared.script}"`,
+      runner_rule: `the repository declares it: ${where} script "${declared.script}" names ${declared.names === "file" ? "this file" : "its directory"} and runs ${declared.runner}`,
+      runner_declared_by: { package: declared.package, script: declared.script, names: declared.names },
+      exec: declared.exec,
+      args: declared.args,
+      nodeFlavored: Boolean(declared.nodeFlavored),
+      error: declared.error,
+    };
+  }
+  const fb = runnerFor(rel);
+  const named = (declared && declared.notes) || [];
+  const spoke = named.length ? ` (${named[0].package === "." ? "package.json" : `${named[0].package}/package.json`} script "${named[0].script}" names it, but runs no test runner)` : "";
+  let rule;
+  if (!needsDeclared) rule = `the file's own run under ${fb.runner}`;
+  else if (fb.runner) rule = `the repository declares no runner for this file${spoke}, so node --test runs it - a FALLBACK, not the repository's runner`;
+  else rule = `the repository declares no runner for this file${spoke}, and node --test cannot run it: ${fb.runner_why}`;
+  return {
+    ...base,
+    runner: fb.runner || null,
+    runner_why: fb.runner_why,
+    runner_rule: rule,
+    runner_fallback: needsDeclared && Boolean(fb.runner),
+    exec: fb.runner ? process.execPath : null,
+    args: fb.runner ? ["--test"] : null,
+    nodeFlavored: Boolean(fb.runner),
+    error: fb.runner ? null : fb.runner_why,
+  };
+}
+
 /**
  * WHY THIS FILE IS A TEST, and what will run it: `{path, base, convention, runner, runner_why}`, or null. The
- * convention is the rule that matched - `the .test.ts suffix`, `the test-* prefix (test-load-real-territory.mjs)` or
+ * convention is the rule that matched - `the .test.ts suffix`, the `test-* prefix (test-load-real-territory.mjs)` or
  * `a script under test/` - so a receipt names the file, the reason it counts, and the runner it used (queue row 1577;
- * the binary ok/RED answer alone could not tell a reader which file was chosen or what ran it).
+ * the binary ok/RED answer alone could not tell a reader which file was chosen or what ran it). The RUNNER here is
+ * only what this tool's node can do with the file; `runnerPlan` is the one that reads the repository's own runner and
+ * is what `runTestFile` uses (queue row 1585).
  */
 export function testFileMatch(p) {
   const rel = String(p || "").replace(/\\/g, "/");
@@ -275,6 +694,10 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
       files_excluded: files.filter((f) => f && f.excluded).length,
       tests: tests.length,
       tests_ok: tests.filter((t) => t && t.ok).length,
+      // A GREEN THAT RODE THE FALLBACK IS COUNTED (queue row 1585): a reader of the receipt can see, without reading a
+      // single test row, whether any of the green came from node --test standing in for a runner the repository never
+      // declared.
+      tests_fallback: tests.filter((t) => t && t.runner_fallback).length,
       reports: reports && reports.judged ? (reports.pages || []).length : 0,
     },
   };
@@ -873,22 +1296,35 @@ export function rebaseOnto({ repo, tip, baseRef, timeoutS = 120 } = {}) {
 }
 
 /**
- * Run one test file with the runner `testFileMatch` chose for it, and record WHICH RUNNER and WHICH RULE matched
- * (queue row 1577): the counts alone could not tell a reader what ran the file or why the receipt counted it as a
- * test. `node --test <file>` is the file's own run (the whole suite is tools/test-changed.mjs's job, never this
- * tool's), with a bound on the child AND on node's own per-test clock, so a wedged file is a red with a name rather
- * than a hang. A matched file this node cannot run (a .tsx test, which needs a JSX transform node does not do) is RED
- * with the reason - never a skip.
+ * Run one test file with the RUNNER THE REPOSITORY DECLARES for it, or the recorded fallback when it declares none
+ * (queue row 1585), and record WHICH RUNNER, WHICH RULE MATCHED and WHICH RULE CHOSE THE RUNNER (queue row 1577): the
+ * counts alone could not tell a reader what ran the file or why the receipt counted it as a test. A TypeScript file is
+ * run by the program a package.json script names it with (`tsx --test`, `vitest run`, ...), with this tool's own
+ * `node --test` only as the fallback - recorded as `runner_fallback` - and a file whose declared runner is not
+ * installed is RED with the script named, never quietly run by something else. A bound sits on the child AND on node's
+ * own per-test clock, so a wedged file is a red with a name rather than a hang.
  */
-export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S } = {}) {
-  const match = testFileMatch(rel) || { path: rel, convention: null, runner: "node --test", runner_why: "named explicitly" };
+export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = null } = {}) {
+  const chosen = plan || runnerPlan({ worktree, rel });
   const file = path.join(worktree, rel);
-  const who = { runner: match.runner, runner_why: match.runner_why, matched: match.convention };
+  const who = {
+    runner: chosen.runner || null,
+    runner_why: chosen.runner_why || null,
+    matched: chosen.matched || null,
+    runner_rule: chosen.runner_rule || null,
+    runner_fallback: Boolean(chosen.runner_fallback),
+    runner_declared_by: chosen.runner_declared_by || null,
+  };
   if (!existsSync(file)) {
     return { path: rel, ok: false, ran: false, why: "the file is not in the tree the change carries", pass: null, fail: null, ms: 0, ...who };
   }
-  if (!match.runner) {
-    return { path: rel, ok: false, ran: false, why: match.runner_why, pass: null, fail: null, ms: 0, ...who };
+  if (!chosen.runner) {
+    return { path: rel, ok: false, ran: false, why: chosen.runner_why || "no runner", pass: null, fail: null, ms: 0, ...who };
+  }
+  // A DECLARED RUNNER THIS TREE DOES NOT CARRY IS RED, not a fallback: the repository asked for it by name, and a file
+  // run by a different runner than the one that declares it says nothing about the branch (queue row 1585).
+  if (!chosen.exec) {
+    return { path: rel, ok: false, ran: false, why: chosen.error || `the ${chosen.runner} runner could not be found in the tree`, pass: null, fail: null, ms: 0, ...who };
   }
   // THE CHILD IS NOT INSIDE THE PARENT'S TEST RUN. When this tool is called from a test (this repo's own suite does
   // exactly that), the process it runs in carries node's test-runner context in the environment, and a `node --test`
@@ -897,8 +1333,13 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S } = {}) {
   // and the rest of the environment are the run's own.
   const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
   for (const key of Object.keys(env)) if (/^NODE_TEST/i.test(key)) delete env[key];
+  const args = [...(chosen.args || [])];
+  // node's own per-test clock is a flag of the runner node and tsx both forward; vitest, jest and mocha have their own
+  // clocks and reject it, so it is given only to a node-flavoured runner.
+  if (chosen.nodeFlavored !== false) args.push(`--test-timeout=${Math.max(1000, timeoutS * 1000)}`);
+  args.push(rel);
   const started = Date.now();
-  const res = spawnSync(process.execPath, ["--test", `--test-timeout=${Math.max(1000, timeoutS * 1000)}`, rel], {
+  const res = spawnSync(chosen.exec, args, {
     cwd: worktree,
     encoding: "utf8",
     timeout: timeoutS * 1000 + 20000,
@@ -953,13 +1394,16 @@ export function runTests({ worktree, files = [], timeoutS = TEST_BOUND_S, budget
       continue;
     }
     const bound = Math.max(10, Math.min(timeoutS, budgetS - spent));
-    // THE RUNNER AND THE RULE, PRINTED BEFORE THE RUN (queue row 1577): a reader of the receipt must be able to see
-    // what will run the file and why the matcher counted it, not only whether the run later read ok.
-    const match = testFileMatch(rel);
-    const how = match && match.runner ? `via ${match.runner}` : "with no runner";
-    const why = match ? `matched by ${match.convention}${match.runner_why ? `; ${match.runner_why}` : ""}` : "named explicitly";
-    onLine(`landing-receipt: running ${rel} ${how} (bound ${Math.round(bound)}s) - ${why}`);
-    tests.push(runTestFile(worktree, rel, { timeoutS: Math.round(bound) }));
+    // THE RUNNER AND THE RULES, PRINTED BEFORE THE RUN (queue rows 1577 and 1585): a reader of the receipt must be
+    // able to see what will run the file, why the matcher counted it as a test, and - when it is not the repository's
+    // own runner - that this run is the FALLBACK.
+    const plan = runnerPlan({ worktree, rel });
+    const how = plan.runner ? `via ${plan.runner}` : "with no runner";
+    const why = plan.matched ? `matched by ${plan.matched}` : "named explicitly";
+    const rule = plan.runner_rule ? `; ${plan.runner_rule}` : "";
+    const fallback = plan.runner_fallback ? " [FALLBACK]" : "";
+    onLine(`landing-receipt: running ${rel} ${how} (bound ${Math.round(bound)}s)${fallback} - ${why}${rule}`);
+    tests.push(runTestFile(worktree, rel, { timeoutS: Math.round(bound), plan }));
   }
   return tests;
 }
@@ -1221,6 +1665,19 @@ export function verifyLanding({
           testedSha = rebased.sha;
           testedTree = rebased.tree;
           testedFrom = "throwaway rebase onto origin/main";
+          // A REBASE THAT REPLAYED NOTHING IS NOT THE BRANCH'S CONTENT (queue row 1585). When the branch is ALREADY
+          // MERGED, its tip is an ancestor of main, `git rebase` says "up to date" and leaves HEAD at the base - so
+          // the rebased head IS main. A later post-merge proof that compared a touched blob against it would be
+          // comparing this landing's merge commit with a main that has moved on for OTHER landings: measured on
+          // CITDEV/sales-territory-poc PR 13, whose `scripts/package.json` read RED against PR 14's edit of the same
+          // file while the merge had carried it byte for byte. The comparand falls back to the branch tip, which is
+          // the content the landing actually carried, and the receipt says which and why.
+          const rebaseSha = rebased.sha;
+          if (mainCommit && rebaseSha === mainCommit) {
+            testedSha = tip;
+            testedTree = git(root, ["rev-parse", `${tip}^{tree}`]);
+            testedFrom = `the branch tip - the rebase onto ${remote}/${base} was a no-op because the branch is already in main, so the rebased head is main itself and says nothing about this PR's content`;
+          }
           const linked = depsLine(rebased.deps);
           if (linked) say(`landing-receipt: ${linked}`);
           depsLinked = rebased.deps && rebased.deps.linked && rebased.deps.linked.length ? rebased.deps.linked : null;
@@ -1229,12 +1686,12 @@ export function verifyLanding({
           if (reuse) {
             tests = reuse;
             testsReused = reuse.length;
-            runReason = `the same content was already tested at ${SHORT(previous.tested_sha || testedSha)} - the counts are reused, no process started`;
+            runReason = `the same content was already tested at ${SHORT(previous.tested_sha || rebaseSha)} - the counts are reused, no process started`;
             say(`landing-receipt: ${runReason}`);
           } else if (testFiles.length) {
             tests = runTests({ worktree: rebased.dir, files: testFiles, timeoutS, budgetS, onLine: say });
             testsRan = tests.filter((t) => t.ran !== false).length;
-            runReason = `the touched tests were run once, on the rebase of the branch onto ${remote}/${base} at ${SHORT(baseCommit)} (tested commit ${SHORT(testedSha)})`;
+            runReason = `the touched tests were run once, on the rebase of the branch onto ${remote}/${base} at ${SHORT(baseCommit)} (tested commit ${SHORT(rebaseSha)})`;
           } else {
             runReason = `the PR touched no file the matcher counts as a test (${TEST_CONVENTIONS.join("; ")}), so no worktree was made for tests and no process started`;
           }
@@ -1382,12 +1839,20 @@ export function verifyLanding({
     tested_from: testedFrom,
     test_blobs: blobs,
     test_key: testKey({ baseCommit, testedTree, blobs }),
-    // WHAT COUNTS AS A TEST, AND WHAT WILL RUN IT (queue row 1577): the conventions this matcher applied and the one
-    // runner it has, so a reader of the JSON can tell a `.test.ts` from a `test-*.mjs` without reading the tool.
+    // WHAT COUNTS AS A TEST, AND THE RUNNER RULES THE RECEIPT APPLIED (queue rows 1577 and 1585): the conventions this
+    // matcher applied, the runner a TypeScript file is given (the repository's own, read from the package.json script
+    // that names it), the fallback this tool uses when the repository declares none, and the per-file `runner_rule`,
+    // `runner_fallback` and `runner_declared_by` fields each test record carries.
     test_matcher: {
       conventions: TEST_CONVENTIONS,
-      runner: "node --test",
-      runner_why: "the file's own run, with this node's TypeScript types stripped; a .jsx/.tsx test is named and red because node does not transform JSX",
+      runner: "the repository's declared runner when a package.json script names the file, else node --test",
+      runner_why: "the runner the repository already names for the file (tsx --test, vitest run, node --test --import tsx, jest, mocha) is kept, with the file appended; node --test runs it only when the repository declares none, and that file then carries runner_fallback: true",
+      rules: [
+        `a TypeScript or JSX test (.${[...DECLARED_RUNNER_EXTENSIONS].join(", .")}) is run by the program a script in the nearest package.json names the file (or a glob matching it) with, else one that names its directory`,
+        `node --test is the fallback for a file the repository declares no runner for, and the record says runner_fallback: true and names the rule that chose it`,
+        `a declared runner this tree does not carry is RED with the script named, never quietly replaced by another runner`,
+      ],
+      fallback_runner: "node --test",
     },
     test_runs: testsRan,
     test_reused: testsReused,
@@ -1433,7 +1898,7 @@ export function receiptLines(result, { max = 12 } = {}) {
       : compared === 0 && exclusions.length
         ? `no touched file is content to compare - all ${exclusions.length} are the landing's own`
         : `${r.counts.files_ok}/${compared} files identical${exclusions.length ? `, ${exWord} excluded by name` : ""}`;
-  lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green`);
+  lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green${Number(r.counts.tests_fallback || 0) > 0 ? ` (${r.counts.tests_fallback} on the FALLBACK runner)` : ""}`);
   const rows = [];
   for (const f of r.files) {
     const verdict = f.excluded ? "EXCLUDED (the landing writes it)" : f.ok ? "ok" : "RED";
@@ -1442,11 +1907,13 @@ export function receiptLines(result, { max = 12 } = {}) {
   }
   for (const t of r.tests) {
     const counts = t.ran === false ? (t.budget ? "not run (budget)" : `not run - ${t.why || "?"}`) : `${t.pass == null ? "?" : t.pass} pass, ${t.fail == null ? "?" : t.fail} fail`;
-    // THE RUNNER AND THE MATCHED CONVENTION, in the row (queue row 1577): `ok`/`RED` alone answered whether the run
-    // passed and never what ran it or why the file was counted as a test.
+    // THE RUNNER, THE MATCHED CONVENTION AND THE RULE THAT CHOSE THE RUNNER, in the row (queue rows 1577 and 1585):
+    // `ok`/`RED` alone answered whether the run passed and never what ran it, why the file was counted as a test, or
+    // whether the runner was the repository's own or this tool's fallback guess.
     const how = t.runner ? `via ${t.runner}` : "no runner";
     const why = t.matched ? `, matched by ${t.matched}` : "";
-    rows.push(`  test  ${t.path}  ${counts}  ${t.ok ? "ok" : "RED"}  ${how}${why}${r.test_reused ? " (reused)" : ""}`);
+    const rule = t.runner_rule ? `, ${t.runner_fallback ? "FALLBACK runner - " : "runner - "}${t.runner_rule}` : "";
+    rows.push(`  test  ${t.path}  ${counts}  ${t.ok ? "ok" : "RED"}  ${how}${why}${rule}${r.test_reused ? " (reused)" : ""}`);
   }
   if (r.reports && r.reports.judged) {
     const claims = r.reports.claims || [];
@@ -1460,6 +1927,15 @@ export function receiptLines(result, { max = 12 } = {}) {
   if (rows.length > max) lines.push(`  ... and ${rows.length - max} more row${rows.length - max === 1 ? "" : "s"} in the receipt`);
   for (const one of exclusions) lines.push(`landing-receipt: excluded - ${one.path}: ${one.why}`);
   if (r.run_reason) lines.push(`landing-receipt: tests ${r.test_reused ? `${r.test_reused} reused` : r.test_runs ? `${r.test_runs} file(s) run` : "not run"} - ${r.run_reason}`);
+  // A GREEN THAT RODE THE FALLBACK IS SAID OUT LOUD (queue row 1585), not only in the per-file row: a reader scanning
+  // the table must not take "tests green" for "the repository's own runner said so".
+  const onFallback = (r.tests || []).filter((t) => t && t.runner_fallback);
+  if (onFallback.length) {
+    const names = onFallback.slice(0, 3).map((t) => t.path).join(", ");
+    lines.push(
+      `landing-receipt: FALLBACK runner - ${onFallback.length} test file${onFallback.length === 1 ? "" : "s"} ran on node --test because no package.json script names ${onFallback.length === 1 ? "it" : "them"}: ${names}${onFallback.length > 3 ? ` and ${onFallback.length - 3} more` : ""}; a green there is this tool's fallback, not the repository's own runner`,
+    );
+  }
   for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}`);
   const pageWord =
     r.reports && r.reports.judged
@@ -1537,10 +2013,12 @@ const USAGE = [
   "       [--base main] [--remote origin] [--pr-source auto|gh|bitbucket] [--pr-json <file>] [--no-release-line]",
   "  Prove a landing the way a second run at main does, at the price of ONE test run:",
   "    --pre (the default until the PR reads MERGED) rebases the branch onto origin/main in a THROWAWAY worktree,",
-  "      runs every touched test file there whole (bounded, each named with its runner and the convention that",
-  "      matched it), records the tested sha and tree, and discards the worktree. No test file touched -> no worktree",
-  "      and no process. A test file is a .<test|spec>.<js|mjs|cjs|jsx|ts|tsx|mts|cts> file, a test-*.<ext> script, or",
-  "      any script under test/ or tests/.",
+  "      runs every touched test file there whole (bounded, each named with its runner, the convention that matched",
+  "      it and the rule that chose the runner), records the tested sha and tree, and discards the worktree. A",
+  "      TypeScript test runs on the runner its own package.json script names (tsx --test, vitest run, ...); node",
+  "      --test is the recorded fallback only when the repository declares none, and a declared runner that is not",
+  "      installed is RED with the script named. No test file touched -> no worktree and no process. A test file is a",
+  "      .<test|spec>.<js|mjs|cjs|jsx|ts|tsx|mts|cts> file, a test-*.<ext> script, or any script under test/ or tests/.",
   "    the post-merge proof (the default once the PR reads MERGED) is cheap git reads: the PR reads MERGED with its",
   "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the TESTED commit's (the files the",
   "      landing writes itself, CHANGELOG.md and package.json's version line, are excluded by name and listed in the",

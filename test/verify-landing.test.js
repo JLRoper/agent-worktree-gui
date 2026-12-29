@@ -45,6 +45,7 @@ import {
   receiptLines,
   reusableTests,
   runTestFile,
+  runnerPlan,
   testFileMatch,
   testKey,
   unlinkDependencies,
@@ -316,6 +317,177 @@ test("a .tsx test is named and RED, never skipped, because node does not transfo
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------- the runner the repository declares (queue row 1585) ----------
+
+/** A fixture repository: `files` is path -> content, written under a fresh temp root. */
+function fixtureTree(files) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-runner-"));
+  for (const [rel, body] of Object.entries(files)) {
+    const at = path.join(dir, ...rel.split("/"));
+    mkdirSync(path.dirname(at), { recursive: true });
+    writeFileSync(at, body, "utf8");
+  }
+  return dir;
+}
+
+/** A stub runner package: its `bin` entry writes the argv it was given and answers a green TAP summary. */
+function stubRunner(files, { home, name, record }) {
+  files[`${home}/node_modules/${name}/package.json`] = JSON.stringify({ name, version: "0.0.1", bin: "./dist/cli.mjs" });
+  files[`${home}/node_modules/${name}/dist/cli.mjs`] = [
+    'import { writeFileSync } from "node:fs";',
+    `writeFileSync(${JSON.stringify(record)}, JSON.stringify(process.argv.slice(2)));`,
+    'console.log("# tests 3");',
+    'console.log("# pass 3");',
+    'console.log("# fail 0");',
+    "",
+  ].join("\n");
+}
+
+test("a TypeScript test runs on the runner its own package.json script names, and the rule is named", () => {
+  // THE ROW 1585 SHAPE, in miniature: the test is in an artifact, the script that names it lives in a SIBLING
+  // `scripts/` workspace (that is where CITDEV/sales-territory-poc keeps `test:services`), and the chain starts with a
+  // build step that names no file. The runner is `tsx --test`, and the argv the stub saw proves the file was appended
+  // to that program rather than run by this tool's own node.
+  const record = path.join(os.tmpdir(), `wag-runner-argv-${process.pid}-${Date.now()}.json`);
+  const files = {
+    "package.json": JSON.stringify({ name: "root", scripts: { typecheck: "tsc --noEmit" } }),
+    "scripts/package.json": JSON.stringify({
+      name: "scripts",
+      scripts: {
+        "test:services": 'pnpm --filter @workspace/api build && tsx --test "../artifacts/api/src/routes/*.test.ts" ../artifacts/api/src/routes/accounts-import.test.ts',
+      },
+    }),
+    "artifacts/api/src/routes/accounts-import.test.ts": 'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("one", () => { assert.equal(1, 1); });\n',
+  };
+  stubRunner(files, { home: "scripts", name: "tsx", record });
+  const dir = fixtureTree(files);
+  try {
+    const rel = "artifacts/api/src/routes/accounts-import.test.ts";
+    const plan = runnerPlan({ worktree: dir, rel });
+    assert.equal(plan.runner, "tsx --test", "the program the script names is the runner");
+    assert.equal(plan.runner_fallback, false, "a declared runner is not a fallback");
+    assert.deepEqual(plan.runner_declared_by, { package: "scripts", script: "test:services", names: "file" });
+    assert.match(plan.runner_rule, /scripts\/package\.json script "test:services" names this file and runs tsx --test/);
+    const ran = runTestFile(dir, rel, { plan });
+    assert.equal(ran.ok, true, ran.why || "the stub runner answers green");
+    assert.equal(ran.runner, "tsx --test");
+    assert.equal(ran.runner_fallback, false);
+    assert.equal(ran.pass, 3, "the counts the runner printed are the counts recorded");
+    const argv = JSON.parse(readFileSync(record, "utf8"));
+    assert.deepEqual(argv.slice(-1), [rel], "the file is the last argument, appended to the repository's own program");
+    assert.ok(argv.includes("--test"), "the script's own --test flag was kept");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(record, { force: true });
+  }
+});
+
+test("a repo that declares no runner still runs its TypeScript test on the fallback, and the receipt says so", () => {
+  // TODO 2 OF ROW 1585: the fallback must still RUN, and it must never read as the repository's own runner. The tmp
+  // tree has no package.json at all, so nothing is declared; node strips the types and the record says fallback.
+  const dir = fixtureTree({
+    "src/lib/math.test.ts": [
+      'import test from "node:test";',
+      'import assert from "node:assert/strict";',
+      'test("one typed value", () => { const n: number = 2; assert.equal(n, 2); });',
+      "",
+    ].join("\n"),
+  });
+  try {
+    const ran = runTestFile(dir, "src/lib/math.test.ts");
+    assert.equal(ran.ok, true, ran.why || "the fallback runs the TypeScript test");
+    assert.equal(ran.runner, "node --test");
+    assert.equal(ran.runner_fallback, true, "the receipt records that the runner was a fallback");
+    assert.equal(ran.pass, 1);
+    assert.match(ran.runner_rule, /declares no runner for this file.*FALLBACK/);
+    // AND THE PRINTED TABLE SAYS IT, in the row and in a line of its own: a green on a guess must not look like a
+    // green on the repository's runner.
+    const receipt = {
+      schema: "landing-receipt/2",
+      phase: "pre",
+      row: 1585,
+      pr: 13,
+      repo: "CITDEV/sales-territory-poc",
+      state: "OPEN",
+      excluded: [],
+      files: [],
+      counts: landingVerdict({ files: [], tests: [ran], phase: "pre" }).counts,
+      tests: [ran],
+      reports: { judged: false, pages: [], findings: [] },
+      reds: [],
+      ok: true,
+    };
+    assert.equal(receipt.counts.tests_fallback, 1, "the counts carry the fallback");
+    const printed = receiptLines({ receipt, path: "/tmp/receipt.json" }).join("\n");
+    assert.match(printed, /1 on the FALLBACK runner/, "the summary line counts it");
+    assert.match(printed, /FALLBACK runner - 1 test file ran on node --test because no package\.json script names it/);
+    assert.match(printed, /FALLBACK runner - the repository declares no runner for this file/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a declared runner this tree does not carry is RED with the script named, never silently replaced", () => {
+  // FAIL CLOSED, and the reason names the script: the repository asked for tsx, the tree has no tsx, and a green from
+  // `node --test` here would be a claim about a runner the repository did not choose.
+  const dir = fixtureTree({
+    "scripts/package.json": JSON.stringify({ scripts: { "test:routes": "tsx --test ../apps/api/src/routes/visits.test.ts" } }),
+    "apps/api/src/routes/visits.test.ts": 'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("one", () => assert.equal(1, 1));\n',
+  });
+  try {
+    const rel = "apps/api/src/routes/visits.test.ts";
+    const ran = runTestFile(dir, rel);
+    assert.equal(ran.ok, false);
+    assert.equal(ran.ran, false, "nothing was run: the declared runner is not installed");
+    assert.equal(ran.runner, "tsx --test", "the runner the repository declared is still named");
+    assert.match(ran.why, /tsx is not installed/);
+    assert.match(ran.runner_rule, /test:routes.*runs tsx --test/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the runner rule reads the nearest package.json, needs a match, and keeps the repository's program", () => {
+  // THE DECISION ITSELF, without running anything. Four shapes the row names:
+  //   - a script that names the file EXACTLY wins over a farther package.json that names only its directory;
+  //   - a glob that does not match the extension names nothing (`src/*.test.js` is not a `.test.ts`);
+  //   - a script that names the file but runs no test runner is reported, not used;
+  //   - `vitest`, `node --test --import tsx` and a `test-*` script are kept as the repository wrote them.
+  const files = {
+    "package.json": JSON.stringify({ scripts: { test: "vitest run apps/**/*.test.ts" } }),
+    "apps/api/package.json": JSON.stringify({ scripts: { "test:routes": "node --test --import tsx src/*.test.js" } }),
+    "apps/api/src/routes/accounts-import.test.ts": "export const a = 1;\n",
+    "apps/api/src/routes/other.js": "export const b = 2;\n",
+    "tools/package.json": JSON.stringify({ scripts: { "build-only": "tsc ../apps/api/src/routes/accounts-import.test.ts" } }),
+  };
+  const dir = fixtureTree(files);
+  try {
+    const plan = runnerPlan({ worktree: dir, rel: "apps/api/src/routes/accounts-import.test.ts" });
+    // The nearest package.json above the file names only `src/*.test.js` (no match), so the ROOT's vitest glob is the
+    // one that names it - a nearer package.json without a match must not stop the search.
+    assert.equal(plan.runner, "vitest run", plan.runner_rule);
+    assert.equal(plan.runner_declared_by.package, ".");
+    // A `.js` file keeps this tool's own runner: the declared-runner rule is for files node can only strip.
+    const js = runnerPlan({ worktree: dir, rel: "apps/api/src/routes/other.js" });
+    assert.equal(js.runner, "node --test");
+    assert.equal(js.runner_fallback, false, "a plain .js file is not a fallback");
+    // A .tsx with a declared runner is RUNNABLE now, where row 1577 could only name it red: node cannot transform JSX,
+    // the repository's runner can.
+    const files2 = { "package.json": JSON.stringify({ scripts: { "test:ui": "vitest run src/**/*.test.tsx" } }) };
+    const dir2 = fixtureTree({ ...files2, "src/Settings.test.tsx": "export const view = 1;\n" });
+    try {
+      const tsx = runnerPlan({ worktree: dir2, rel: "src/Settings.test.tsx" });
+      assert.equal(tsx.runner, "vitest run");
+      assert.equal(tsx.runner_fallback, false);
+    } finally {
+      rmSync(dir2, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 
 test("installed node_modules are linked into a throwaway tree, and unlinked without touching the checkout", () => {
   // DEPENDENCIES ARE NOT CONTENT (row 1577): a test that imports react cannot run in a tree cut from a commit, because
