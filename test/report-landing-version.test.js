@@ -38,11 +38,13 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  DECLARATION_FILE,
   FIELD,
   checkReportVersions,
   landingField,
   landingPages,
   parseClaims,
+  readReleaseLine,
   removeClaim,
   repairLandingVersions,
   writeClaim,
@@ -480,4 +482,104 @@ test("the landing and the pre-landing gate both call the check", async () => {
   assert.match(tool, /export function landingPages\(root, baseRef, ref = "HEAD"\)/, "the candidate set is one function, and it is git's");
   assert.match(tool, /"--diff-filter=A"/, "the pages a landing may stamp are the ones it ADDS");
   assert.match(tool, /export function repairLandingVersions\(/, "--repair is the repair for a page that is already stamped");
+});
+
+// ---------- a repository with no release line is still judged (queue row 1563) ----------
+//
+// Three receipts went red in one day on "package.json in the tree being judged has no readable version" - pr-79 in
+// IA/ai-pipeline-gui and pr-118/pr-119 in IA/ai-development-factory - while every touched blob matched the tested
+// commit, and neither repository has a package.json at all. The check now reads the release line from whatever
+// manifest the tree carries, accepts a declaration when it carries none, and still JUDGES the pages; its answer says
+// which mode judged them and why, so "no release line" can never read as "skipped".
+
+async function releaseLineFixture(t, { manifest = null, declare = null, html = null } = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-release-line-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  for (const [file, text] of Object.entries(manifest || {})) await writeFile(path.join(root, file), text);
+  if (declare) await writeFile(path.join(root, DECLARATION_FILE), JSON.stringify(declare, null, 2));
+  await writeFile(path.join(root, "docs", "reports", "the-page.html"), html || prosePage("this page measured build 3.41.0"));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs(reports): the page");
+  return root;
+}
+
+test("a repository with no version still has its page judged, and the check says why no release was compared", async (t) => {
+  const root = await releaseLineFixture(t);
+  const read = checkReportVersions({ root, base: null });
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  assert.equal(read.mode, "no-release-line");
+  assert.equal(read.releaseLine, false);
+  assert.equal(read.version, null);
+  assert.equal(read.versionSource, null);
+  assert.equal(read.declaredBy, "none");
+  assert.equal(read.pages, 1, "the page was really read");
+  assert.equal(read.claimed, 0, "a page that declares nothing makes no claim");
+  assert.equal(read.claims.length, 0);
+  assert.equal(read.findings.length, 0);
+  assert.match(read.why, /no manifest in the tree being judged declares a version/);
+  // readReleaseLine is the one answer the receipt copies, so pin it here too.
+  const line = readReleaseLine(root);
+  assert.equal(line.version, null);
+  assert.equal(line.declared, false);
+  assert.match(line.why, /\.landing-version\.json is absent/);
+});
+
+test("a claim the repository cannot back is named in that mode, not passed", async (t) => {
+  const root = await releaseLineFixture(t, { html: page("3.41.0") });
+  const read = checkReportVersions({ root, base: null });
+  assert.equal(read.code, 1);
+  assert.equal(read.findings.length, 1);
+  assert.equal(read.findings[0].kind, "unverified");
+  assert.match(read.findings[0].message, /claims 3\.41\.0/);
+  assert.match(read.findings[0].message, /no release can be compared with it/);
+  assert.match(read.findings[0].message, new RegExp(DECLARATION_FILE.replace(".", "\\.")), "the remedy names the declaration file");
+});
+
+test("the release line is read from whatever manifest the repository has, not only package.json", async (t) => {
+  const pom = await releaseLineFixture(t, {
+    manifest: {
+      "pom.xml": "<project><modelVersion>4.0.0</modelVersion><groupId>x</groupId><artifactId>y</artifactId><version>2.4.1-SNAPSHOT</version></project>\n",
+    },
+    html: page("2.4.1"),
+  });
+  const read = checkReportVersions({ root: pom, base: null });
+  assert.equal(read.mode, "release");
+  assert.equal(read.version, "2.4.1", "the -SNAPSHOT decoration is not part of the release number");
+  assert.equal(read.versionSource, "pom.xml");
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+
+  const composer = await releaseLineFixture(t, { manifest: { "composer.json": JSON.stringify({ name: "x/y", version: "5.0.2" }) } });
+  assert.equal(checkReportVersions({ root: composer, base: null }).versionSource, "composer.json");
+
+  const toml = await releaseLineFixture(t, { manifest: { "pyproject.toml": '[project]\nname = "x"\nversion = "6.1.0"\n\n[tool.dep]\nversion = "9.9.9"\n' } });
+  const py = checkReportVersions({ root: toml, base: null });
+  assert.equal(py.version, "6.1.0", "the project's version, never a dependency's");
+  assert.equal(py.versionSource, "pyproject.toml");
+});
+
+test("a repository may declare it carries no release line, or name its own version", async (t) => {
+  const noLine = await releaseLineFixture(t, { declare: { releaseLine: false, why: "docs only, this repository ships no releases" } });
+  const read = checkReportVersions({ root: noLine, base: null });
+  assert.equal(read.mode, "no-release-line");
+  assert.equal(read.declaredBy, "file");
+  assert.equal(read.versionSource, DECLARATION_FILE);
+  assert.match(read.why, /docs only, this repository ships no releases/);
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+
+  const named = await releaseLineFixture(t, { declare: { version: "7.8.9", why: "the number lives in the build" } });
+  const own = checkReportVersions({ root: named, base: null });
+  assert.equal(own.mode, "release");
+  assert.equal(own.version, "7.8.9");
+  assert.equal(own.versionSource, DECLARATION_FILE);
+});
+
+test("--no-release-line is a declaration for one run, and the check records it", async (t) => {
+  const root = await releaseLineFixture(t);
+  const read = checkReportVersions({ root, base: null, noReleaseLine: true });
+  assert.equal(read.mode, "no-release-line");
+  assert.equal(read.declaredBy, "flag");
+  assert.match(read.why, /--no-release-line/);
 });
