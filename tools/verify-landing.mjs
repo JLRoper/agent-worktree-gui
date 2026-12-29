@@ -240,6 +240,33 @@ export function blobAt(repo, ref, rel) {
   return sha && /^[0-9a-f]{40,64}$/i.test(sha) ? sha : null;
 }
 
+/**
+ * THE COMMIT THE LEFT-HAND BLOBS ARE READ AT (queue row 1573), and why it is chosen rather than taken.
+ *
+ * The left side of the compare has to be a commit that CARRIES THE PULL REQUEST'S CONTENT: the pre-flight's rebase when
+ * this run made one, else an earlier receipt's tested sha ONLY when that receipt says it tested a rebase, else the
+ * branch tip. A receipt whose `tested_sha` came from a CLEAN WORKTREE OF MAIN carries main's content, not the pull
+ * request's, so comparing the merge with it reddens every file the PR changed AND every file another landing changed
+ * in between.
+ *
+ * MEASURED. PR #1669's first post run had no pre-flight, so it tested a clean worktree of main and recorded that commit
+ * (c6448cca) as `tested_sha`. Re-running it read that sha back as the comparand and reddened
+ * tools/report-landing-version.mjs (bdfcef0 at c6448cca, deeb7d4 at the merge) - while the branch tip it had recorded
+ * all along (407b8460) carries deeb7d4, byte for byte what the merge kept. A receipt that reddens a landing on a
+ * comparison it should never have made is the same defect as the render this row was filed over, one layer down.
+ *
+ * @returns {{sha: string|null, from: string|null}}
+ */
+export function comparandFor({ testedSha = null, previous = null, tip = null } = {}) {
+  if (testedSha) return { sha: String(testedSha), from: "the pre-flight rebase this run made" };
+  const was = previous && previous.tested_sha ? String(previous.tested_sha) : null;
+  if (was && /rebase/i.test(String(previous.tested_from || ""))) {
+    return { sha: was, from: "the tested sha an earlier receipt recorded for its rebase" };
+  }
+  if (tip) return { sha: String(tip), from: "the branch tip" };
+  return { sha: null, from: null };
+}
+
 /** The blob of every touched test file at one ref, as `{path: sha|null}` - the key a reused test run is matched on. */
 export function testBlobs(repo, ref, files = []) {
   const out = {};
@@ -1040,8 +1067,11 @@ export function verifyLanding({
   const files = [];
   const excluded = [];
   let comparand = null;
+  let comparandFrom = null;
   if (mode === "post" && record.merged && record.mergeCommit) {
-    comparand = testedSha || (previous && previous.tested_sha) || tip;
+    const picked = comparandFor({ testedSha, previous, tip });
+    comparand = picked.sha;
+    comparandFrom = picked.from;
     for (const rel of record.files) {
       const merged = blobAt(root, record.mergeCommit, rel);
       const owned = landingOwnedWhy(rel);
@@ -1139,6 +1169,7 @@ export function verifyLanding({
       against: "merge_commit",
       ref: record.mergeCommit || null,
       tip: comparand || null,
+      tip_from: comparandFrom || null,
       excluded: excluded.map((one) => one.path),
       why: "read at the merge commit's own tree, so a render or a version write that lands after it cannot redden this receipt; the paths the landing writes itself are excluded by name and listed below",
     },
