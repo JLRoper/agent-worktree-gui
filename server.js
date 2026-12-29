@@ -98,6 +98,7 @@ import { TreeNames, describeNaming, tagOf, treeKey, autoNameRefusal, namingState
 // One slug rule for a tree's name, shared by the cut (lib/jobs.js `makeWorktree`) and the rename here, so a tree
 // cut for a task and a tree renamed after it are spelled the same way: whole words, cut between them.
 import { treeSlug } from "./lib/tree-slug.js";
+import { treeListForSeed } from "./lib/tree-seed-list.js";
 import { roundTreeKey } from "./lib/round-tree-names.js";
 import { WorktreeNaming } from "./lib/worktree-naming.js";
 import { DEFAULT_OWNER, Locks, describeLock, rebaseKey, writerLocks } from "./lib/locks.js";
@@ -5380,6 +5381,18 @@ function seedTreeName(project, tree) {
 // One `git worktree list` per project at boot, so the fleet that predates the ledger is written down before the
 // first job event is considered for naming. Bounded in time and width, and it never rejects: a project whose git
 // cannot answer is seeded by its own discovery pass instead, which calls the same hook on every listing.
+//
+// THE SPAWN LEAVES THE LOOP, NOT JUST THE TURN (queue row 1588). This sweep used to call `worktreeList(project.path)`
+// itself, four lanes wide, while the boot pass was running - and on this host one `CreateProcess` IS the block: `git
+// worktree list` measured 250-1894 ms of held loop per project, 46 slow main-thread spawns in the boot window, 21.8 s
+// of them in total, most of it here. Every stall the panel's own sampler wrote carried `activity: full pass (boot)`
+// because the pass was the thing running, which is what sent the row looking for a chunk inside a pass that already
+// yields every 100 ms. A yield between projects cannot split a CreateProcess; the spawn has to leave the loop.
+//
+// The listing is the same call in a worker (the pool's `worktrees` job is `worktreeList` in lib/scan-worker.js, the
+// job the reconcile already uses), and a project whose job is refused is still read here rather than left unnamed, so
+// the seed set is unchanged. The `hasLinkedWorktrees` skip stays: it is a directory read, not a spawn.
+// lib/tree-seed-list.js is the seam, with a test apiece for the pool, the refusal and the no-pool caller.
 async function seedTreeNamesAtBoot({ timeoutMs = 30_000, width = 4 } = {}) {
   const started = Date.now();
   const projects = (registry.projects || []).slice();
@@ -5398,13 +5411,14 @@ async function seedTreeNamesAtBoot({ timeoutMs = 30_000, width = 4 } = {}) {
         continue;
       }
       try {
-        const trees = await worktreeList(project.path);
+        const trees = await treeListForSeed(project, { pool, listWorktrees: worktreeList });
         for (const t of trees) if (seedTreeName(project, t)) seeded += 1;
       } catch {
         /* no answer from git here: discovery will seed this project's trees on its next listing */
       }
-      // Each `git worktree list` starts a child process that can hold this loop for seconds;
-      // let a request that arrived during it be answered before the next project's spawn.
+      // A pool job still ends on this loop (the worker's answer lands in a turn of it), and a refusal falls back to
+      // a spawn that can hold it for seconds: let a request that arrived during it be answered before the next
+      // project's read.
       await yieldToLoop();
     }
   };
