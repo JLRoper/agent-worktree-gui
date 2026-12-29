@@ -471,28 +471,23 @@ function treeVersion(root, ref) {
   }
 }
 
-// The commit that ADDED each page, oldest answer wins (a page deleted and re-added is judged by its first add; the
-// first release that carried it carried it). One git call for the whole folder.
-//
-// `--no-renames` IS LOAD-BEARING (bug #7). git's own default has diff.renames on, so a page RENAMED after it landed -
-// `boot-pass-live-answer-3.56.0.html` -> `-3.58.0.html` at 23f7f804, the shape a report takes when its version is
-// written into its name - reaches this log as an R and is filtered out by `--diff-filter=A`. The page then had no add
-// commit, `releaseCarrying` answered null, and the check fell back to "the number this tree declares": green while the
-// tree sat at the page's own release, and a refusal on that page the moment any later landing bumped package.json.
-// With renames off, the rename commit lists the new path as an A, which is exactly "the commit that first carried the
-// page".
-function addsByPath(root, ref) {
-  const raw = git(root, ["log", "--diff-filter=A", "--name-only", "--no-renames", "--format=%x01%H", ref, "--", REPORT_DIR]);
-  const out = new Map();
-  if (raw == null) return out;
-  for (const block of raw.split("\x01")) {
-    const rest = block.trim();
-    if (!rest) continue;
-    const [sha, ...paths] = rest.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (!/^[0-9a-f]{40}$/.test(sha || "")) continue;
-    for (const p of paths) out.set(p, sha); // newest first, so the LAST write is the earliest add
-  }
-  return out;
+// THE ADD COMMIT OF ONE PAGE, ASKED ONE PATH AT A TIME (row 1571). A folder-wide `git log --diff-filter=A -- docs/reports`
+// is NOT the same question as the per-page `git log --diff-filter=A -1 -- <path>`: when both sides of a rename sit
+// inside the pathspec, git pairs them, the commit's status is R, and --diff-filter=A drops it; asked about the one
+// path, the source is outside the diff and the same commit reads as an A. boot-pass-live-answer-3.58.0.html is such a
+// page - 23f7f804 renamed it from boot-pass-live-answer-3.56.0.html - and the folder scan answered "no commit adds it
+// yet" for a page git's own query resolves, and whose tags (v3.58.0, v3.59.0) carry it. The per-page query IS the
+// resolver, the whole resolver: there is no folder scan beside it to disagree with it, and a page no commit adds
+// still answers null.
+const addQuery = (rel) => `git log --diff-filter=A -1 --format=%H -- ${rel}`;
+export function addOf(root, rel, ref = "HEAD", cache = new Map()) {
+  const key = `${ref}\u0000${rel}`;
+  if (cache.has(key)) return cache.get(key);
+  const out = git(root, ["log", "--diff-filter=A", "-1", "--format=%H", ref, "--", rel]);
+  const line = out ? out.split("\n")[0].trim() : "";
+  const add = /^[0-9a-f]{40}$/.test(line) ? line : null;
+  cache.set(key, add);
+  return add;
 }
 
 // Every release tag, and the base's first-parent chain. The chain is what turns "the first release that carries
@@ -661,9 +656,11 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
   // Built on FIRST USE, not up front: a tree whose pages declare nothing (the state of this repository when the
   // gate was added) must not pay the history walk that only a declared claim needs. The gate's fixed cost is what
   // every landing pays, and 500 pages of prose are not evidence.
-  let addsCache = null;
+  // THE ADD COMMIT IS ASKED OF ONE PAGE AT A TIME (row 1571), and only for a page that declares a claim: the gate's
+  // fixed cost must stay off a folder of prose. The map is this call's own, so one repository's page path never
+  // answers for another's (a fixture and this checkout both hold docs/reports/the-report.html).
+  const adds = new Map();
   let indexCache;
-  const adds = () => (addsCache = addsCache || addsByPath(root, ref || "HEAD"));
   const index = () => {
     if (indexCache === undefined) indexCache = baseRef ? releaseIndex(root, baseRef) : null;
     return indexCache;
@@ -725,7 +722,7 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
       });
       continue;
     }
-    const add = adds().get(page.path) || null;
+    const add = addOf(root, page.path, ref || "HEAD", adds);
     const release = add ? releaseCarrying(root, index(), add) : null;
     // A PAGE THIS LANDING IS THE FIRST TO CARRY IS JUDGED AGAINST THE NUMBER IT WILL WRITE (row 1582). The branch's
     // package.json is not that number when the branch left the bump to the lander: it still declares the base's,
@@ -836,7 +833,7 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
     return { ok: false, error: read.error, applied: false, repaired: [], removed: [], unresolved: [], agreed: [], pages: 0 };
   }
   const carried = carriedPaths(root);
-  const adds = addsByPath(root, "HEAD");
+  const adds = new Map();
   const index = read.base ? releaseIndex(root, read.base) : null;
   const repaired = [];
   const removed = [];
@@ -847,10 +844,10 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
     // landing writes that one). Both are left for a person, and the check keeps naming them.
     if (finding.kind === "ambiguous" || finding.kind === "undeclared") continue;
     const rel = finding.path;
-    const add = adds.get(rel) || null;
+    const add = addOf(root, rel, "HEAD", adds);
     const query = add
-      ? `git log --diff-filter=A -1 --format=%H -- ${rel} -> ${short(add)}`
-      : `git log --diff-filter=A -1 --format=%H -- ${rel} -> no commit adds it`;
+      ? `${addQuery(rel)} -> ${short(add)}`
+      : `${addQuery(rel)} -> no commit adds it`;
     if (!carried.has(rel)) {
       const file = path.join(root, rel);
       if (!existsSync(file)) {
@@ -893,7 +890,7 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
   const seen = new Set(repaired.map((r) => r.path));
   for (const claim of read.claims) {
     if (!claim.ok || seen.has(claim.path)) continue;
-    const add = adds.get(claim.path) || null;
+    const add = addOf(root, claim.path, "HEAD", adds);
     if (!add) continue;
     const release = releaseCarrying(root, index, add);
     if (!release || release.version !== claim.claimed) continue;
@@ -982,7 +979,7 @@ function explain(root, rel) {
   if (!pages.some((p) => p.path === repoRel)) return { ok: false, code: 2, error: `${repoRel} is not a .html page under ${REPORT_DIR}` };
   const baseRef = resolveBase(root, null);
   const index = baseRef ? releaseIndex(root, baseRef) : null;
-  const add = addsByPath(root, "HEAD").get(repoRel) || null;
+  const add = addOf(root, repoRel, "HEAD");
   const release = add ? releaseCarrying(root, index, add) : null;
   const version = treeVersion(root, null);
   const landing = landingNumberFor({ root, baseRef });

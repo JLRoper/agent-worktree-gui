@@ -40,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import {
   DECLARATION_FILE,
   FIELD,
+  addOf,
   checkReportVersions,
   landingField,
   landingPages,
@@ -440,6 +441,76 @@ test("the CLI repairs with git's answer, and --dry-run writes nothing", async (t
   assert.match(swept, /removed\s+docs\/reports\/private-copy\.html \(claimed 3\.46\.0\) - no commit in HEAD carries it/);
   assert.match(swept, /0 repaired, 1 field removed, 0 unresolved/);
   assert.deepEqual(parseClaims(await readFile(loose, "utf8")), []);
+});
+
+// ROW 1571: A PAGE LANDED BY A RENAME. boot-pass-live-answer-3.58.0.html shipped in commit 23f7f804, which renamed
+// it from boot-pass-live-answer-3.56.0.html, and `git tag --contains 23f7f804` lists v3.58.0 and v3.59.0. The
+// folder-wide question - `git log --diff-filter=A -- docs/reports` - read that commit as an R (both sides of the
+// rename sit inside the pathspec) and dropped it, so --repair said "it is in the index but no commit adds it yet" and
+// land:pr refused the landing at its own page gate; the per-page question reads the same commit as an A. This fixture
+// is that shape: a page added under one name, then renamed to the name it shipped as.
+async function renamedPageFixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-rename-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const body = Array.from(
+    { length: 40 },
+    (_, i) => `<p>Paragraph ${i} of the report, long enough that git reads the second name as a rename of the first rather than a delete and an add.</p>`,
+  ).join("\n");
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.58.0" }, null, 2));
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  await writeFile(path.join(root, "docs", "reports", "old-name-report.html"), page("3.56.0", body));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs(reports): the first report");
+  git(root, "tag", "-a", "v3.56.0", "-m", "v3.56.0");
+  git(root, "mv", "docs/reports/old-name-report.html", "docs/reports/new-name-report.html");
+  await writeFile(path.join(root, "docs", "reports", "new-name-report.html"), page("3.58.0", body));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs: v3.58.0 - the report under the name it shipped with");
+  git(root, "tag", "-a", "v3.58.0", "-m", "v3.58.0");
+  return root;
+}
+
+test("the add resolver is the per-page query itself, and agrees with it on a page landed by a rename (row 1571)", async (t) => {
+  const root = await renamedPageFixture(t);
+  const head = git(root, "rev-parse", "HEAD");
+  // THE FIXTURE REPRODUCES THE BLIND SPOT, so a resolver that went back to a folder scan fails here: git pairs the two
+  // names inside docs/reports, the change reads as R, and --diff-filter=A drops the commit.
+  const folder = git(root, "log", "--diff-filter=A", "--name-only", "--format=%H", "HEAD", "--", "docs/reports");
+  assert.equal(folder.includes("new-name-report.html"), false, "the folder-wide scan cannot see a page landed by a rename");
+  // THE ONE QUESTION WITH AN ANSWER, asked the way a reader asks it and the way the resolver asks it.
+  const perPage = git(root, "log", "--diff-filter=A", "-1", "--format=%H", "HEAD", "--", "docs/reports/new-name-report.html");
+  assert.equal(perPage, head, "git's own per-page query finds the commit that renamed it");
+  assert.equal(addOf(root, "docs/reports/new-name-report.html"), perPage, "the resolver answers the same commit the per-page query does");
+
+  // AND THE GATE PASSES ON THAT PAGE: v3.58.0 is the first release that carries the commit the resolver found, so the
+  // page's claim of 3.58.0 agrees - the refusal row 1571 was filed for, gone.
+  const read = checkReportVersions({ root, base: "HEAD" });
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  const out = repairLandingVersions({ root, base: "HEAD" });
+  assert.deepEqual([...out.repaired, ...out.unresolved], [], "the page is resolved, never left unresolved");
+  assert.deepEqual(out.agreed.map((a) => a.path), ["docs/reports/new-name-report.html"], "and the repair answers it with git's query");
+  assert.match(out.agreed[0].query, /git log --diff-filter=A -1 --format=%H -- docs\/reports\/new-name-report\.html -> [0-9a-f]{10}/);
+  assert.match(out.agreed[0].query, /-> v3\.58\.0; first on HEAD is v3\.58\.0$/);
+});
+
+test("a genuinely unadded page still fails: no commit adds it, and the repair names it instead of inventing one (row 1571)", async (t) => {
+  const root = await renamedPageFixture(t);
+  const staged = path.join(root, "docs", "reports", "staged-only.html");
+  await writeFile(staged, page("3.57.0"));
+  git(root, "add", "docs/reports/staged-only.html");
+  assert.equal(git(root, "log", "--diff-filter=A", "-1", "--format=%H", "HEAD", "--", "docs/reports/staged-only.html"), "", "no commit adds it");
+  assert.equal(addOf(root, "docs/reports/staged-only.html"), null, "the resolver answers nothing, never the nearest commit");
+
+  const read = checkReportVersions({ root, base: "HEAD" });
+  assert.equal(read.code, 1, "a page whose claim no release can back is still named");
+  const out = repairLandingVersions({ root, base: "HEAD" });
+  assert.deepEqual(out.unresolved.map((u) => u.path), ["docs/reports/staged-only.html"]);
+  assert.match(out.unresolved[0].why, /it is in the index but no commit adds it yet/);
+  assert.match(out.unresolved[0].query, /-> no commit adds it$/);
+  assert.deepEqual(out.repaired, [], "nothing is rewritten from a guess");
+  assert.match(await readFile(staged, "utf8"), /content="3\.57\.0"/, "the page is left exactly as it was");
 });
 
 test("this repository's own folder of pages passes the gate it now carries", { skip: !existsSync(path.join(ROOT, ".git")) }, () => {

@@ -21,7 +21,7 @@
 // Plus the runtime promises: a PR that touches NO test file cuts no worktree and starts no process, and a repeated
 // check of the same content starts none either.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -30,6 +30,7 @@ import { Assistant } from "../lib/assistant.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import { doneReceiptRefusal, namedPr, readReceipt, readReceipts } from "../lib/landing-receipt.js";
 import {
+  PR_JSON_FIELDS,
   USAGE,
   fileVerdict,
   isTestFile,
@@ -43,7 +44,7 @@ import {
   testKey,
   verifyLanding,
 } from "../tools/verify-landing.mjs";
-import { configureRepo, git } from "../tools/panel-testkit.mjs";
+import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 const PR_NUMBER = 4242;
 
@@ -681,6 +682,12 @@ test("the --pr-json recipe in --help is the shape the tool actually reads", () =
   const help = USAGE.join("\n");
   for (const field of ["--pr-json", "\"number\"", "\"state\"", "\"mergeCommit\"", "\"baseRefName\"", "\"headRefName\"", "\"headRefOid\"", "\"files\"", "BITBUCKET_SEFL_TOKEN", "--repo-key", ".landing-version.json"]) {
     assert.ok(help.includes(field), `--help documents ${field}`);
+  }
+  // AND IT IS THE PRINTED --help, not only the array the CLI prints from (row 1571): a recipe that sits in a comment
+  // above USAGE is invisible to the reader who runs the command, which is where a reader looks for it.
+  const printed = execFileSync(process.execPath, [path.join(ROOT, "tools", "verify-landing.mjs"), "--help"], { encoding: "utf8" });
+  for (const field of ["--pr-json <file>", "\"number\"", "\"state\"", "\"mergeCommit\"", "\"headRefName\"", "\"headRefOid\"", "\"files\"", PR_JSON_FIELDS]) {
+    assert.ok(printed.includes(field), `--help prints ${field}`);
   }
   // The documented field set, in the documented alternate shapes (a bare sha, bare path strings, an explicit repo).
   const sha = "a".repeat(40);
