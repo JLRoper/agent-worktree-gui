@@ -244,3 +244,27 @@ test("the Display row is a slider over that range, with a preview and a reset", 
   assert.match(src, /\$\("con-row-space"\)\?\.addEventListener\("input", \(e\) => applyConRowSpace\(e\.target\.value\)\)/, "the input event only previews");
   assert.match(src, /initConRowSpace\(\);/, "the saved spacing is painted at boot");
 });
+
+// A pipe table is a block of ROWS, and those rows are the console's line box. It must not carry a size or a leading
+// of its own: Settings > Console size, Console row spacing and a card's Ctrl+wheel zoom reach a table's cells only if
+// the grid inherits them. A table taller than one row is fine - a console row has no height cap, the console BOX
+// scrolls - so the one thing that must not happen is a cell drawn at its own font size.
+test("a table's rows inherit the console's line box, and a wide grid scrolls instead of squeezing", () => {
+  const cells = css.match(/\.md-table-grid th,\s*\.md-table-grid td\s*\{([^}]*)\}/);
+  assert.ok(cells, "the cell rule is still one rule for th and td");
+  assert.ok(!/line-height/.test(cells[1]), "a cell declares no leading: it inherits --con-row-space");
+  assert.ok(!/font-size/.test(cells[1]), "a cell declares no size: it inherits --term-size");
+  assert.ok(!/font-family/.test(cells[1]), "a cell declares no face: it is the console's own");
+  assert.match(cells[1], /white-space:\s*nowrap/, "a cell's words are never folded into the column beside it");
+  assert.match(cells[1], /word-break:\s*normal/, "and never broken mid-word");
+  const wrap = css.match(/\.md-table-wrap\s*\{([^}]*)\}/);
+  assert.ok(wrap, ".md-table-wrap still has a rule");
+  assert.match(wrap[1], /overflow-x:\s*auto/, "a table wider than the pane scrolls sideways");
+  const grid = css.match(/\.md-table-grid\s*\{([^}]*)\}/);
+  assert.ok(grid, ".md-table-grid still has a rule");
+  assert.match(grid[1], /width:\s*max-content/, "the grid is as wide as its widest row, so no column is squeezed");
+  assert.match(grid[1], /border-collapse:\s*collapse/);
+  // The separator's alignment reaches the cells through the attribute the renderer writes.
+  assert.match(css, /\.md-table-grid td\[data-md-align="center"\]\s*\{[^}]*text-align:\s*center/, "the center marker has a rule");
+  assert.match(css, /\.md-table-grid td\[data-md-align="right"\]\s*\{[^}]*text-align:\s*right/, "and so does the right marker");
+});

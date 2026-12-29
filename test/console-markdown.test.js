@@ -163,3 +163,99 @@ test("a numbered list's marker is its own number, and an unordered one is a bull
   assert.match(rows, /<span class="md-marker" aria-hidden="true">3\.<\/span>/);
   assert.match(rows, /<span class="md-marker" aria-hidden="true">4\.<\/span>/);
 });
+
+// ---- pipe tables -------------------------------------------------------------------------------------
+// An agent's table arrives as text: a header row, a separator of dashes with optional colons, then body rows. Drawn
+// as prose it is a wall of pipes, and a cell that folds over the pane's edge takes the column beside it with it.
+// These cases pin the grid, the separator's alignment, the inline subset INSIDE a cell, and the three shapes that
+// must NOT become one: a fenced pipe block, a pipe block with no separator, and a sentence with a pipe in it.
+
+const table = (texts) => rendered(texts);
+
+test("a three-column pipe table is a real grid: a header row and one cell per column", () => {
+  const h = table(["| Tool | Result | Note |", "| --- | --- | --- |", "| read_file | ok | 12 ms |", "| patch | applied | 4 ms |"]);
+  assert.match(h, /class="md-block md-table" data-md-block="table"[^>]*data-md-cols="3"[^>]*data-md-rows="2"/);
+  assert.match(h, /<table class="md-table-grid">/);
+  assert.match(h, /<thead><tr[^>]*><th scope="col">Tool<\/th><th scope="col">Result<\/th><th scope="col">Note<\/th><\/tr><\/thead>/);
+  assert.equal((h.match(/<tr /g) || []).length, 3, "one header row and two body rows");
+  assert.equal((h.match(/<td/g) || []).length, 6, "two body rows of three cells each");
+  assert.equal((h.match(/<th /g) || []).length, 3, "three header cells");
+  const shown = visible(h);
+  assert.ok(!shown.includes("|"), `no pipe delimiter survives in the grid: ${shown}`);
+  assert.ok(shown.includes("read_file") && shown.includes("12 ms"), shown);
+  // The separator is a delimiter, not a row: its dashes are nowhere in the grid.
+  assert.ok(!/-{3}/.test(shown), `the separator was drawn as a row: ${shown}`);
+});
+
+test("the separator's colons reach the cells they name, and an uncoloned column stays left", () => {
+  const h = table(["| left | middle | right | plain |", "| :--- | :---: | ---: | --- |", "| a | b | c | d |"]);
+  assert.match(h, /<th scope="col" data-md-align="left">left<\/th>/);
+  assert.match(h, /<th scope="col" data-md-align="center">middle<\/th>/);
+  assert.match(h, /<th scope="col" data-md-align="right">right<\/th>/);
+  assert.match(h, /<th scope="col">plain<\/th>/, "no marker, no attribute: the console's own left");
+  assert.match(h, /<td data-md-align="center">b<\/td>/, "the alignment is the COLUMN's, so the body carries it too");
+  assert.match(h, /<td data-md-align="right">c<\/td>/);
+});
+
+test("bold and inline code inside a cell are shapes, not punctuation", () => {
+  const h = table(["| what | how |", "| --- | --- |", "| **MERGED** | `origin/main` |"]);
+  assert.match(h, /<td><strong>MERGED<\/strong><\/td>/);
+  assert.match(h, /<td><code class="md-code">origin\/main<\/code><\/td>/);
+  const shown = visible(h);
+  assert.ok(!shown.includes("**"), `no literal ** in a cell: ${shown}`);
+  assert.ok(!shown.includes("`"), `no literal backtick in a cell: ${shown}`);
+});
+
+test("a pipe block inside a fence keeps every character", () => {
+  const h = table(["```", "| a | b |", "| --- | --- |", "| c | d |", "```"]);
+  assert.match(h, /md-block md-fence/);
+  assert.ok(!/md-table|md-table-grid/.test(h), "a fenced block is never a grid");
+  assert.ok(h.includes("| a | b |"), "the pipes are the text");
+  assert.ok(h.includes("| --- | --- |"), "and so is the separator");
+});
+
+test("a malformed pipe block is the paragraph it is today, and a sentence with a pipe stays prose", () => {
+  const lines = ["| a | b |", "| c | d |"];
+  // No separator line: not a table, and not guessed into one.
+  assert.equal(M.blocks(prose(lines)).map((b) => b.type).join(","), "para");
+  const h = table(lines);
+  assert.ok(!/md-table|<table|<th /.test(h), "no grid is invented");
+  assert.ok(visible(h).includes("| a | b |"), "the text is exactly what the agent wrote");
+  // One line with a pipe in it, mid-sentence.
+  const one = table(["the pipe is | a shell operator, not a column"]);
+  assert.ok(!/md-table/.test(one));
+  assert.equal(visible(one), "the pipe is | a shell operator, not a column");
+  // ...and a bare `---` under a line that has a pipe is not a separator: a table's separator carries a pipe.
+  const underline = table(["a | b", "---"]);
+  assert.ok(!/md-table/.test(underline), "a setext underline is not a table's separator");
+});
+
+test("a cell is text: <script> is escaped, and a pipe escaped as \\| is one character", () => {
+  const h = table(["| a | b |", "| --- | --- |", "| <script>bad()</script> | x \\| y |"]);
+  assert.ok(!/<script/i.test(h), "no tag from a cell survives");
+  assert.ok(h.includes("&lt;script&gt;bad()&lt;/script&gt;"), "the characters are shown, escaped");
+  assert.match(h, /<td>x \| y<\/td>/, "the escaped pipe is content, not a column break");
+  assert.equal((h.match(/<td/g) || []).length, 2, "and it did not add a third cell");
+});
+
+test("the live append's plan knows a table: the separator turns the row above it into a header", () => {
+  // A one-row paragraph and a separator is a table starting. A paragraph of two lines is a sentence, and the
+  // separator under it is not a table's.
+  assert.equal(M.plan({ type: "para", rows: 1, text: "| a | b |" }, { kind: "text", text: "| --- | --- |" }).action, "table-start");
+  assert.equal(M.plan({ type: "para", rows: 2, text: "" }, { kind: "text", text: "| --- | --- |" }).action, "line");
+  assert.equal(M.plan({ type: "table" }, { kind: "text", text: "| c | d |" }).action, "table-row");
+  // A line with no pipe ends the table and is read as the shape it is.
+  assert.equal(M.plan({ type: "table" }, { kind: "text", text: "## next" }).action, "new");
+  assert.equal(M.plan({ type: "table" }, { kind: "text", text: "" }).action, "break");
+});
+
+test("the typed renderer draws the grid only when its rows are whole, and the paragraph before that", () => {
+  const lines = prose(["| Tool | Result |", "| --- | --- |", "| read_file | ok |"]);
+  const full = M.html(lines, { textOf: (l) => l.text });
+  assert.match(full, /md-block md-table/, "every row released: the grid");
+  // A row still half typed: the paragraph the console has always drawn, so the columns cannot step on every word.
+  const half = M.html(lines, { textOf: (l) => (l.lid === 102 ? "| read_f" : l.text) });
+  assert.ok(!/md-table/.test(half), "a half-typed row is not a grid");
+  assert.match(half, /md-block md-para/);
+  assert.ok(visible(half).includes("| read_f"), "and it shows exactly the words released so far");
+});
