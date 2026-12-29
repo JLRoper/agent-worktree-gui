@@ -266,9 +266,103 @@ export function bumpSubject(version) {
   return `chore: ${version} - the version this landing carries`;
 }
 
+// A number a RELEASE already holds on the base: a v-tag naming it whose commit the base carries. A tag another
+// branch claimed but has not landed is a draft, not a release - skipping a draft would make the landing expect a
+// number no landing in the lane will write.
+export function releasedAt(root, baseRef, version) {
+  const commit = gitOk(root, ["rev-parse", "--verify", "--quiet", `v${version}^{commit}`]);
+  return Boolean(commit) && isAncestor(root, commit, baseRef);
+}
+
+// THE NUMBER THE LANDING WRITES, RESOLVED FROM THE BASE AS IT IS NOW (queue row 1593).
+//
+// The number is announced before the merge and written after it, and between those two moments the base can move -
+// three landings merged between one landing's rebase and its merge, and the number it had announced was no longer
+// the number that fitting the base would produce. So the decision is made HERE, once, from the base's CURRENT
+// number, and both halves of the landing call it: `readTakeover` for what it announces and `takeoverStep` for what
+// it writes. A second copy of the arithmetic is how the two came to disagree.
+//
+// The state a re-run must not double-bump is the record's own: a record whose number the base already carries and
+// whose step completed says this landing already wrote it, so it is kept. A number that is still ABOVE the base's
+// and not released is kept too - the base moving by a patch does not spend a minor. Anything else is recomputed at
+// the recorded level (else the level the caller read), which is the only way a landing whose number was taken can
+// still write a number.
+export function landingNumber({
+  root = null,
+  baseRef = "origin/main",
+  level = null,
+  recordedLevel = null,
+  tags = [],
+  blocked = null,
+  recorded = null,
+  recordedWritten = false,
+  baseVersion = null,
+} = {}) {
+  const target = baseVersion === null ? (root ? readVersionAt(root, baseRef) : null) : baseVersion;
+  if (target === null) {
+    return { ok: false, why: `${baseRef} carries no readable ${PACKAGE_FILE} version, so no number can be written` };
+  }
+  const held = (v) => (blocked ? Boolean(blocked(v)) : root ? releasedAt(root, baseRef, v) : (tags || []).map(String).includes(String(v)));
+  const order = recorded === null ? null : compareVersions(recorded, target);
+  if (recordedWritten && order !== null && order <= 0) {
+    return {
+      ok: true,
+      version: recorded,
+      targetVersion: target,
+      kept: true,
+      why: `this landing already wrote ${recorded} and ${baseRef} carries it, so a re-run writes nothing`,
+    };
+  }
+  if (recorded && order !== null && order > 0 && !held(recorded)) {
+    return {
+      ok: true,
+      version: recorded,
+      targetVersion: target,
+      kept: true,
+      why: `the record's ${recorded} is still above ${baseRef}'s ${target}, so this landing keeps the number it announced`,
+    };
+  }
+  const at = recordedLevel || level;
+  if (!at) {
+    return {
+      ok: false,
+      targetVersion: target,
+      why: recorded
+        ? `${recorded} is not above ${baseRef}'s ${target} and no level survives to renumber at, so no number can be written`
+        : `no level survives for this landing, so no number can be written above ${baseRef}'s ${target}`,
+    };
+  }
+  const next = versionFor({
+    targetVersion: target,
+    level: at,
+    tags,
+    blocked: blocked || (root ? (v) => releasedAt(root, baseRef, v) : null),
+    baseRef,
+  });
+  if (!next.ok) return { ok: false, targetVersion: target, why: next.why };
+  return {
+    ok: true,
+    version: next.version,
+    targetVersion: target,
+    kept: false,
+    renumbered: Boolean(recorded && recorded !== next.version),
+    why: recorded && recorded !== next.version
+      ? `${baseRef} moved to ${target} under this landing, so the number it announced (${recorded}) is no longer writable; at the same ${at} this landing writes ${next.version}`
+      : `${baseRef} declares ${target}; at the ${at} this landing judges, it writes ${next.version}`,
+  };
+}
+
 // WHAT THE LANDING OWES, AS A DECISION OVER FACTS. `noop` is the state a finished landing leaves, and re-running
 // one must read it as nothing to do: the target already declares the number and the file already carries its
 // section. `write` names the number and the entries. `refuse` names the file and the reason, never a guess.
+//
+// A NO-OP IS A PROOF, NOT A SECTION (queue row 1593). The file carrying a section is not the same fact as the tree
+// declaring the number: a landing whose version step never ran leaves the page and the file claiming a release the
+// tree does not carry (PR #1664: the page said 3.59.0, package.json said 3.58.0), and a plan that read only the
+// section answered "nothing is owed" over it - a green step and an unwritten number. So every no-op here also needs
+// the TREE to declare the number, and a section without that declaration is a `write` of the version line, which is
+// idempotent because writeVersionField emits the same text for the same number. A tree that declares a number ABOVE
+// the one this landing resolved is a refusal: a landing never writes downward.
 //
 // THE ENTRIES COME FROM THE RECORD AND NOWHERE ELSE. The record is what the branch contributed, captured before
 // the branch's copy of the file was aligned away; reading them back out of the merged file instead would make two
@@ -280,14 +374,18 @@ export function takeoverPlan({
   level = null,
   mergedVersion = null,
   targetAtMergeVersion = null,
+  baseVersion = null,
+  tags = [],
+  blocked = null,
   baseRef = "origin/main",
 } = {}) {
   const doc = splitDoc(tipText);
   const carried = new Set(doc.sections.map((s) => s.version).filter(Boolean));
   const recorded = record && record.version ? String(record.version) : null;
+  const recordedWritten = Boolean(record && record.status === "written");
   const order = compareVersions(tipVersion, recorded);
 
-  if (recorded && order !== null && order >= 0 && carried.has(recorded)) {
+  if (recorded && order === 0 && carried.has(recorded)) {
     return {
       action: "noop",
       version: recorded,
@@ -322,14 +420,46 @@ export function takeoverPlan({
           "settle it with `node tools/version.mjs apply patch|minor|major` and run the landing again",
       };
     }
-    const next = versionFor({ targetVersion: tipVersion, level, tags: [], baseRef });
-    if (!next.ok) return { action: "refuse", version: null, entries: [], why: next.why };
-    version = next.version;
-    why = `${baseRef} reads ${tipVersion} and the branch judged a ${level}, so the landing carries ${version}`;
   }
-
+  // THE NUMBER IS RESOLVED AGAINST THE BASE AS IT IS NOW, through the one function the announcement also uses. A
+  // base that moved under this landing changes the answer here rather than leaving a spent number to be written.
+  const target = baseVersion === null ? (mergedVersion === null ? tipVersion : mergedVersion) : baseVersion;
+  const number = landingNumber({
+    baseVersion: target,
+    baseRef,
+    level,
+    recordedLevel: record && record.level ? String(record.level) : null,
+    recorded,
+    recordedWritten,
+    tags,
+    blocked,
+  });
+  if (!number.ok) return { action: "refuse", version: null, entries: [], why: number.why };
+  version = number.version;
+  why = number.why;
+  const declares = compareVersions(tipVersion, version);
+  if (declares !== null && declares > 0) {
+    return {
+      action: "refuse",
+      version: null,
+      entries: [],
+      why:
+        `${PACKAGE_FILE} at this tip declares ${tipVersion}, above the ${version} this landing resolved, so the landing ` +
+        `would have to write a number below its own tree's - nothing was written; run the landing again from a tip at or below ${version}`,
+    };
+  }
+  if (carried.has(version) && !(declares === 0)) {
+    return {
+      action: "write",
+      version,
+      entries: (record && Array.isArray(record.entries) ? record.entries : []).map((e) => ({ ...e })),
+      why:
+        `${CHANGELOG_FILE} already carries a section for ${version} but ${PACKAGE_FILE} declares ${tipVersion || "nothing"}, ` +
+        `so the number the file claims was never written into the tree - this run writes it`,
+    };
+  }
   if (carried.has(version)) {
-    return { action: "noop", version, entries: [], why: `${CHANGELOG_FILE} already carries a section for ${version}, so nothing is owed` };
+    return { action: "noop", version, entries: [], why: `${CHANGELOG_FILE} already carries a section for ${version}, and ${PACKAGE_FILE} declares it, so nothing is owed` };
   }
   const entries = (record && Array.isArray(record.entries) ? record.entries : []).map((e) => ({ ...e }));
   return { action: "write", version, entries, why };
@@ -634,7 +764,10 @@ export function readTakeover({ root, baseRef, tipRef, level, tags = [], blocked 
   if (branchText === null) return { ok: false, why: `the branch carries no readable ${CHANGELOG_FILE}` };
   const entries = entriesOf({ branchText, targetText });
   if (!entries.ok) return { ok: false, why: entries.why };
-  const next = versionFor({ targetVersion, level, tags, blocked, baseRef });
+  // THE ANNOUNCEMENT AND THE WRITE ARE ONE FUNCTION (queue row 1593). `landingNumber` reads the base's number and
+  // the level once; the post-merge write resolves the number again through it, so a base that moves in between
+  // cannot leave the landing announcing one number and writing another.
+  const next = landingNumber({ baseVersion: targetVersion, level, tags, blocked, baseRef });
   if (!next.ok) return { ok: false, why: next.why };
   const cmp = compareVersions(branchVersion, targetVersion);
   return {
@@ -658,7 +791,7 @@ export function readTakeover({ root, baseRef, tipRef, level, tags = [], blocked 
 // The post-merge write, in one function so the whole step is decided before it is half done: the version commit,
 // its tag, the entry placed at the top of the target's file, and the pages that name the number. Returns the facts
 // the landing's step line reports, or an error naming the file and the reason - never a partial landing.
-export function applyTakeover({ root, baseRef, remote, version, entries = [], pages = [], carriedVersion = false, date = null, previous = null, timeout = 120000 }) {
+export function applyTakeover({ root, baseRef, remote, version, entries = [], pages = [], carriedVersion = false, ownWrite = false, date = null, previous = null, timeout = 120000 }) {
   const notes = [];
   const carriers = new Set();
   if (!carriedVersion) {
@@ -683,6 +816,13 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
     }
   }
   const head = git(root, ["rev-parse", "HEAD"]);
+  // THE NUMBER IS CHECKED AGAINST THE BASE AT THE MOMENT IT IS WRITTEN (queue row 1593). `landingNumber` decides
+  // what to write from the base as it is now, so this guard is the last line: a number that is not ABOVE the base's
+  // is a number the landing will not write. Writing it would either be a silent no-change over another release's
+  // number (the entry then lands under a heading main already spent) or a step backwards in the file. The one
+  // exemption is a re-run that finds its own write already on the base, which the anchor check below recognises.
+  const baseVersion = readVersionAt(root, baseRef);
+  const aboveBase = baseVersion === null ? null : compareVersions(version, baseVersion);
   // The number's tag is CLAIMED here. A tag another actor already put on this number is moved only when its commit
   // is not part of the target - a branch's own pre-merge claim, or a claim whose branch never landed. A tag the
   // target carries is a release that spent the number, and moving that one would rewrite a published anchor.
@@ -693,6 +833,25 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
   // release that spent this one, and that is still a refusal.
   const anchored = Boolean(existing) && existing !== head && isAncestor(root, existing, baseRef);
   const anchoredHere = anchored && readVersionAt(root, existing) === version;
+  if (aboveBase !== null && aboveBase < 0) {
+    return {
+      ok: false,
+      error:
+        `${PACKAGE_FILE}: this landing would write ${version}, which is below ${baseRef}'s ${baseVersion} - a landing ` +
+        `never writes a number its base has already passed, so nothing was written`,
+      notes,
+    };
+  }
+  if (aboveBase === 0 && !anchoredHere && !ownWrite) {
+    return {
+      ok: false,
+      error:
+        `${PACKAGE_FILE}: ${baseRef} already declares ${version} and this landing has no record of writing it, so the ` +
+        `number is spent - nothing was written; run the landing again and it will renumber above ${baseVersion}`,
+      notes,
+    };
+  }
+  if (aboveBase === 0 && anchoredHere) notes.push(`${baseRef} already declares ${version}, which this landing wrote - a re-run repairs the rest of the step, not the number`);
   const force = Boolean(existing) && existing !== head && !anchoredHere;
   if (force && isAncestor(root, existing, baseRef)) {
     return { ok: false, error: `v${version}: the number is already released at ${short(existing)} on ${baseRef}, so this landing may not claim it`, notes };
@@ -796,7 +955,7 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
 
 // The whole step as the landing's own record wants it: the state of the tree and the record decides whether
 // anything is owed, and the answer names what was written or what could not be.
-export function takeoverStep({ root, baseRef, remote, record = null, level = null, date = null, stateDir = null, repo = null, pages = [] } = {}) {
+export function takeoverStep({ root, baseRef, remote, record = null, level = null, date = null, stateDir = null, repo = null, pages = [], tags = [], blocked = null } = {}) {
   const merged = gitOk(root, ["rev-parse", "HEAD"]);
   if (!merged) return { done: false, said: "the merged tip cannot be read in this checkout", left: "run npm run land:pr again from the checkout" };
   const tipVersion = readVersionAt(root, "HEAD");
@@ -810,7 +969,23 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   const tipText = readAt(root, "HEAD", CHANGELOG_FILE) || "";
   const firstParent = gitOk(root, ["rev-parse", `${merged}^1`]);
   const atMerge = firstParent ? readVersionAt(root, firstParent) : null;
-  const plan = takeoverPlan({ tipVersion, tipText, record, level, mergedVersion: tipVersion, targetAtMergeVersion: atMerge, baseRef });
+  // THE BASE IS READ AGAIN HERE, AT THE MOMENT OF THE WRITE (queue row 1593). The number was announced before the
+  // merge; a landing is merged into a base that may have moved since it was rebased, so the decision is made from
+  // the base's CURRENT number by the same function that made the announcement. Only the tree's own facts are read
+  // from this checkout - the merged tip and its first parent.
+  const baseVersion = baseRef ? readVersionAt(root, baseRef) : null;
+  const plan = takeoverPlan({
+    tipVersion,
+    tipText,
+    record,
+    level,
+    mergedVersion: tipVersion,
+    targetAtMergeVersion: atMerge,
+    baseVersion: baseVersion === null ? null : baseVersion,
+    tags,
+    blocked,
+    baseRef,
+  });
   // `tip` is where the render starts: the tip this step leaves, so the render step reads "nothing was owed" instead
   // of claiming the version step's own commit as a render.
   if (plan.action === "noop") return { done: true, version: plan.version, why: plan.why, carried: [], tip: merged };
@@ -830,7 +1005,7 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter(
     (rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null,
   );
-  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, date, previous: tipVersion });
+  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, ownWrite: Boolean(record && record.status === "written"), date, previous: tipVersion });
   if (!wrote.ok) {
     const file = String(wrote.error).split(":")[0];
     return { done: false, said: wrote.error, left: `fix ${file} and run npm run land:pr again; the merge is not undone`, notes: wrote.notes };
