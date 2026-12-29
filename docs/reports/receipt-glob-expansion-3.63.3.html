@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="landing-version" content="3.63.2">
+<meta name="landing-version" content="3.63.3">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>The receipt expands a script's glob and runs each file on the runner that script uses (row 1588)</title>
 <style>
@@ -36,7 +36,7 @@
 <main>
 
 <h1>The receipt expands a script's glob, and runs each file on the runner that script uses</h1>
-<p class="sub">agent-worktree-gui 3.63.2, queue row 1588, 2026-12-29. The measurement is CITDEV/sales-territory-poc PR 14, re-run twice in the same environment from this tree: once by the receipt as 3.63.1 produced it, once by the receipt this version produces. Both runs read the same MERGED PR (<code>574324b</code>), the same merge tree <code>f84b3ea</code> and the same two test files. Everything below is a count, a receipt field or a line of output from those two runs, from the commands quoted beside it, or a <code>file:line</code> in this repository.</p>
+<p class="sub">agent-worktree-gui 3.63.3, queue row 1588, 2026-12-29. The measurement is CITDEV/sales-territory-poc PR 14, re-run twice in the same environment from this tree: once by the receipt as 3.63.1 produced it, once by the receipt this version produces. Both runs read the same MERGED PR (<code>574324b</code>), the same merge tree <code>f84b3ea</code> and the same two test files. Everything below is a count, a receipt field or a line of output from those two runs, from the commands quoted beside it, or a <code>file:line</code> in this repository.</p>
 
 <div class="cards">
   <div class="card"><b class="bad">0 pass / 1 fail</b><span>before: google-keys.test.ts via <code>node --test</code> (fallback)</span></div>
@@ -113,7 +113,7 @@ so the script runs tsx --test</pre>
   <li>A file run by the repository's OWN runner that hits <code>ERR_MODULE_NOT_FOUND</code> is still a failing test: the classification applies only to the fallback runner, where the mismatch is this tool's.</li>
 </ul>
 
-<footer>agent-worktree-gui 3.63.2 - row 1588. Receipt: <code>&lt;stateDir&gt;/landing-receipts/pr-14-citdev-sales-territory-poc.json</code>. Frozen at the version it measured: a later main is a new report, never an edit to this page.</footer>
+<footer>agent-worktree-gui 3.63.3 - row 1588. Receipt: <code>&lt;stateDir&gt;/landing-receipts/pr-14-citdev-sales-territory-poc.json</code>. Frozen at the version it measured: a later main is a new report, never an edit to this page.</footer>
 </main>
 </body>
 </html>
