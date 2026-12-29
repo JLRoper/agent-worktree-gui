@@ -57,7 +57,7 @@ export const JOBS_PATH = "/api/jobs";
 /** The hand-off path: the reader pressing `Ask owner` on a parked clarify card, or taking it back. */
 export const JOBS_ASK_OWNER_PATH = "/api/jobs/ask-owner";
 
-export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobsChanged = broadcast, gonePointers, sendJson, readBody, authorised, resolveAttach = null } = {}) {
+export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobsChanged = broadcast, gonePointers, sendJson, readBody, authorised, resolveAttach = null, treeList = null } = {}) {
   if (!jobs) throw new Error("createJobsRoutes needs the Jobs store");
   if (typeof sendJson !== "function" || typeof readBody !== "function" || typeof authorised !== "function") {
     throw new Error("createJobsRoutes needs sendJson, readBody and authorised from the server's transport");
@@ -68,11 +68,27 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
 
   return async function jobsRoutes(req, res, route) {
     if (route === "/api/jobs" && req.method === "GET") {
-      await jobs.probe();
+      // A READ THAT DOES NOT WAIT ON THE GATEWAY, AND A LIST THAT IS ALREADY PLACED (queue row 1583).
+      //
+      // `await jobs.probe()` used to sit here, so the read a manager and every assistant wake on carried the gateway's
+      // own round trip: measured on this host against a gateway answering in 1000 ms, the first read after a boot took
+      // 1050 ms while the list itself was 12 ms. A bounce is exactly when the gateway is busy and exactly when this
+      // route is asked, which is the worst second to spend. `transportForRead` answers with the record the store holds
+      // and refreshes it off this request's turn, so `probing` can say a check is running.
+      //
+      // `treeList` rides beside the feed because the board's rows are what place a card: the store is seeded at boot
+      // from the last successful scan (lib/tree-cache.js), so a waker gets the rows it needs from the ONE read it
+      // already makes, each marked `cached` while it is still a placeholder, and the scan that lands replaces that row
+      // in place (same project + path, so the same key - one row, never two). `treeList.cached` is the same flag
+      // /api/state carries, so the page says the list is the cached one from either read.
+      const { transport, probing } = jobs.transportForRead();
+      const list = jobs.list();
       // `bootedAt` rides beside the feed: the long-run watchdog needs the panel's own boot to tell a run it has
       // watched from a card it inherited, and a watchdog outside this process (tools/panel-watch.mjs) has no other
       // way to know it (queue row 1207).
-      sendJson(res, 200, { jobs: jobs.list(), transport: jobs.transportInfo(), defaultCwd: config.defaultCwd, bootedAt: jobs.bootedAt || null });
+      const body = { jobs: list, transport, probing, defaultCwd: config.defaultCwd, bootedAt: jobs.bootedAt || null };
+      if (typeof treeList === "function") body.treeList = treeList();
+      sendJson(res, 200, body);
       return true;
     }
 

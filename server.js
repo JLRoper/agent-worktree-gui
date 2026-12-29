@@ -57,7 +57,7 @@ import { createEpsRing } from "./lib/eps-ring.js";
 // The OTHER number the header prints (lib/turn-latency.js, queue row 1286): the provider's own pace, pooled over the
 // live runs' completed turn gaps. One rule, here and on every card, and the page only prints what this serves.
 import { poolTurnLatency } from "./lib/turn-latency.js";
-import { TreeCache } from "./lib/tree-cache.js";
+import { TreeCache, treeListForRead } from "./lib/tree-cache.js";
 import { Scheduler, yieldToLoop } from "./lib/scheduler.js";
 // The interactive-traffic signal: every /api request except the stream is counted while it is on the loop, and the
 // scheduler's heavy-scan gate reads it so background scans stand aside for the page (lib/interactive-traffic.js).
@@ -1497,6 +1497,14 @@ const READ_CACHE_ROUTES = {
 };
 const readCache = createReadCache({ routes: READ_CACHE_ROUTES, log: (line) => log(line) });
 
+// A ROUTE THAT READS NO QUERY PARAMETER IS KEYED ON ITS PATH ALONE (queue row 1583). The cache above keys an answer on
+// the path AND the query string, so `/api/jobs?since=0` was a second key: its first read rebuilt the whole card list -
+// the gateway probe, the fold over every job and the 1 MB body - on the request thread, measured at 1540 ms against
+// 108 ms for the next call. GET /api/jobs reads no query parameter at all (routes/jobs.js), so nothing a caller appends
+// can make it a different list, and a parameter nobody reads must not be able to cost a rebuild. The route is asked for
+// its held bytes instead; a route that DOES read its query keeps its own key and is never listed here.
+const READ_CACHE_PATH_ONLY = new Set(["/api/jobs"]);
+
 // THE EVENTS-PER-SECOND SERIES (lib/eps-ring.js, queue row 1227). `/api/state` stats used to be `rowEvents` and
 // this process's `startedAt`, so the header's rate was an average since boot: a panel bounce erased the curve and two
 // readings could not be compared. The ring takes one counter read a minute (an integer, never a scan), keeps a bounded
@@ -2294,6 +2302,22 @@ function treeListInfo() {
 // cached count and the moment ride a small event, and the rows they describe arrive as their own `row` events.
 function broadcastTreeList(info = {}) {
   broadcast({ type: "treelist", treeList: treeListInfo(), completed: info });
+}
+
+// THE LIST `/api/jobs` CARRIES (queue row 1583). The store is seeded at boot from the last successful scan
+// (lib/tree-cache.js), so a manager or an assistant waking on the jobs read gets the board's rows from that one read
+// instead of a second request for the whole snapshot - each row marked `cached` while it is still the placeholder, and
+// replaced in place by the scan that reads it (same project + path, so the same store key: one row, never two). The
+// rows are the compact shape (lib/tree-cache.js `treeRowsOf`), never the store's wide ones: a reader placing a card
+// needs the identity, the name, the branch, the head, the verdict and the flag, and nothing here reads a diffstat.
+// The clocks are this file's (`treeCache.at` is when that list was last written, `lastScanCompleteAt` the pass that
+// enumerated every project), so the two reads agree about them.
+function treeListForJobs() {
+  return treeListForRead(store, {
+    at: treeCache.at,
+    completedAt: (scheduler && scheduler.lastScanCompleteAt) || null,
+    maxAgeSeconds: Math.round(treeCache.maxAgeMs / 1000),
+  });
 }
 
 // THE PROVIDER'S OWN PACE, FOR THE HEADER (queue row 1286). The page holds the jobs; the pool is computed HERE, once,
@@ -4692,7 +4716,7 @@ const PREFIX_MOUNTS = [
   // ten writes that settle, steer, answer and file a card. The store, the token and the assistant are this file's,
   // and the tree and PR a reattach has to name come from the board's own rows, so all of them travel in beside the
   // transport helpers.
-  { prefix: JOBS_PATH, handles: createJobsRoutes({ jobs, config, assistant, broadcast, jobsChanged: broadcastJobs, gonePointers, sendJson, readBody, authorised, resolveAttach: resolveAttachTarget }) },
+  { prefix: JOBS_PATH, handles: createJobsRoutes({ jobs, config, assistant, broadcast, jobsChanged: broadcastJobs, gonePointers, sendJson, readBody, authorised, resolveAttach: resolveAttachTarget, treeList: treeListForJobs }) },
   // The pipelines prefix (routes/pipelines.js), the third row lifted out of this file's own chain: the PDL catalogue
   // a task is put on, read through the ONE module the queue picker reads. Read-only; nothing here writes.
   { prefix: PIPELINES_PATH, handles: createPipelinesRoutes({ config, sendJson }) },
@@ -7757,8 +7781,11 @@ const server = createServer(async (req, res) => {
     // The gate answers some requests before the try below, so it has its own net: a cache that cannot answer must never
     // be the reason a read fails. Anything it throws is a log line and the request carries on to its route.
     let plan = null;
+    // THE KEY THIS READ IS ANSWERED UNDER. A route in `READ_CACHE_PATH_ONLY` reads no query parameter, so its key is
+    // the path and an appended `?since=0` answers the bytes already held instead of rebuilding the list.
+    const cacheUrl = READ_CACHE_PATH_ONLY.has(route) ? new URL(route, "http://localhost") : url;
     try {
-      plan = readCache.begin(route, url);
+      plan = readCache.begin(route, cacheUrl);
     } catch (err) {
       log(`read cache: ${route} could not be looked up (${String((err && err.message) || err)}); answering from the route`);
       plan = null;
@@ -7775,7 +7802,7 @@ const server = createServer(async (req, res) => {
       }
       // The read this request waited on never answered (it failed, or a write landed while it ran): this request
       // builds for itself, and its answer is the one that gets stored.
-      const again = readCache.begin(route, url);
+      const again = readCache.begin(route, cacheUrl);
       if (again && again.kind === "build") res.__wagReadCapture = again.capture;
     } else if (plan && plan.kind === "build") {
       res.__wagReadCapture = plan.capture;
