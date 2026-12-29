@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.56.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>Row 1584 - the board's tag registry is tags.json - agent-worktree-gui 3.57.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1584 - the board's tag registry is <code>tags.json</code>, and no tag moved</h1>
+<p class="sub">agent-worktree-gui 3.57.0 · tree <code>20261229_0154_ASSISTANT-3_tagRegistryRename</code> · measured 2026-12-29 on this host</p>
+
+<div class="cards">
+  <div class="card"><b>4</b><span>tags carried from the old file, ids and stamps intact</span></div>
+  <div class="card"><b>0</b><span>tags lost, renamed or re-minted by the migration</span></div>
+  <div class="card"><b>1</b><span>file a write has ever landed in, <code>tags.json</code></span></div>
+  <div class="card"><b>2</b><span>routes, one store, one byte-identical body</span></div>
+</div>
+
+<h2 id="measurement">1. The measurement, before the change</h2>
+<p>Both tag routes answered the identical body, and both named the same file. The identity is correct: 3.54.0 made the registry board-wide, with one store behind both tabs. The name is what was false.</p>
+<table>
+  <tr><th>Route</th><th><code>file</code></th><th><code>found</code></th><th><code>at</code></th><th>Idents</th></tr>
+  <tr><td><code>GET /api/initiatives/tags</code></td><td><code>~/.wag/state/initiative-tags.json</code></td><td>true</td><td>2026-11-28T05:30:56.844Z</td><td>CitDev, SSO, Kafka, WAMGui</td></tr>
+  <tr><td><code>GET /api/links/tags</code></td><td><code>~/.wag/state/initiative-tags.json</code></td><td>true</td><td>2026-11-28T05:30:56.844Z</td><td>CitDev, SSO, Kafka, WAMGui</td></tr>
+</table>
+<p>The old file on this host is <code>1094</code> bytes, <code>sha256 e71b75b2ffd69edf2708c27c2edd6de359a6b4bd7573561360e889e05bf3a82c</code>, mtime <code>2026-11-28 00:30:56.846 -0500</code>, at <code>~/.wag/state/initiative-tags.json</code>. The next reader looking for where the <em>links</em> tags live would have opened a file called <code>initiative-tags.json</code> and found them there, which is the bug the row names.</p>
+
+<h2 id="changed">2. What changed</h2>
+<table>
+  <tr><th>Where</th><th>Change</th></tr>
+  <tr><td><code>lib/paths.js:381</code></td><td>The default store path is <code>file("tags.json")</code>. The comment says the registry is board-wide and that the old name is read once and kept as the backup.</td></tr>
+  <tr><td><code>lib/initiative-tags.js:52</code></td><td><code>TAGS_FILENAME = "tags.json"</code> and <code>:53</code> <code>LEGACY_TAGS_FILENAME = "initiative-tags.json"</code>: the store's two names, one of them historical.</td></tr>
+  <tr><td><code>lib/initiative-tags.js:170</code></td><td>The constructor derives the legacy sibling from the configured path (<code>:177</code>-<code>:181</code>), so the composition root is unchanged: <code>server.js:4309</code> still hands over one path. An explicit <code>legacyFile</code> is accepted for a caller that configures both halves.</td></tr>
+  <tr><td><code>lib/initiative-tags.js:219</code></td><td><code>readFileOf</code>: which file a read opens, and whether a migration is pending.</td></tr>
+  <tr><td><code>lib/initiative-tags.js:149</code></td><td><code>tagsView</code> answers <code>file</code> (where the registry lives), <code>source</code> (the file this read came from) and <code>pendingMigration</code> (the new file is not created yet). Both routes answer this one function, so the body stays identical.</td></tr>
+  <tr><td><code>lib/initiative-tags.js:331</code></td><td><code>save</code> writes <code>this.file</code> and nothing else, and logs the migration on the write that performs it.</td></tr>
+</table>
+<p class="muted">The two route files needed no code change: <code>routes/links.js:216</code> and <code>routes/initiatives-write.js:75</code> both answer <code>{ ok: true, ...tagsView(tags) }</code>, so the new fields travel through both prefixes by construction. <code>routes/initiatives.js:96</code> still owns the one <code>TAGS_PATH</code> constant.</p>
+
+<h2 id="rule">3. The migration rule</h2>
+<pre>read:   tags.json exists            -> read tags.json            (pendingMigration false)
+        else initiative-tags.json   -> read initiative-tags.json (pendingMigration true, source = old path)
+        else                        -> empty vocabulary, found false
+
+write:  always tags.json. doc.tags already holds what the old file answered, so the FIRST write
+        is the migration: it carries every old tag plus whatever the write changed.
+
+old file: never written, never renamed, never deleted. It is the backup, byte-for-byte.</pre>
+<ul>
+  <li><b>A read is not a migration.</b> Nothing is written until a write: a GET on a read-only panel cannot create a state file, and there is no window where the state dir holds a half-migrated pair.</li>
+  <li><b>An unreadable old file is refused, not skipped</b> (<code>lib/initiative-tags.js:309</code>). The store's existing rule - an unreadable registry is not an empty one - is extended to the old name: no <code>tags.json</code> is started over a file the reader can still fix, and the refusal names the file that is broken rather than the one that does not exist yet.</li>
+  <li><b>A config pinned to the old name is honoured.</b> If <code>initiativeTagsFile</code> names <code>initiative-tags.json</code> itself, there is no sibling fallback (it would be the same path twice) and no half-migration. This host has no <code>~/.wag/config.json</code>, so the default applies and the migration happens on the first write.</li>
+</ul>
+
+<h2 id="module">4. The module kept its name, and why</h2>
+<p><code>lib/initiative-tags.js</code> still misdescribes its contents, one level down from the file. It stays for this row, deliberately:</p>
+<ul>
+  <li>It is imported by the composition root (<code>server.js:176</code>) and by two route prefixes (<code>routes/links.js:33</code>, <code>routes/initiatives-write.js:15</code>, <code>routes/initiatives-read.js:32</code>), and its class name <code>InitiativeTags</code> is constructed at <code>server.js:4309</code>. A rename is a repo-wide mechanical sweep - five modules, four test files, a verify tool and <code>package.json</code> - whose blast radius is a row of its own, not a side effect of renaming a store.</li>
+  <li><code>server.js</code> belongs to a different live run today. Touching it to rename a class would be a collision for a cosmetic gain.</li>
+  <li>What a reader sees first is the header, and it now says what the file is, that the name is historical, and why: <code>lib/initiative-tags.js:1</code>-<code>:20</code>. That is the honest half of the fix; the mechanical half is left named as work, not pretended away.</li>
+</ul>
+
+<h2 id="proof">5. The proof</h2>
+<h3>5.1 The migration test</h3>
+<p><code>test/tag-registry-migration.test.js</code>, 6 tests, 6 pass, 0 fail. The four tags in the fixture are this host's live registry copied in, ids and stamps included.</p>
+<table>
+  <tr><th>Test</th><th>What it pins</th></tr>
+  <tr><td><code>:92</code> a state dir with only the old file</td><td>Found, readable, <code>file</code> = <code>tags.json</code>, <code>source</code> = the old file, <code>pendingMigration</code> true, <code>at</code> = the old file's stamp, all four idents oldest first, and <b>no new file created by a read</b>.</td></tr>
+  <tr><td><code>:108</code> the first write</td><td><code>tags.json</code> holds CitDev, SSO, Kafka, WAMGui, LNK in that order; the old ids are not re-minted (<code>tag_mwzkdbqd_qcs78n</code> survives); the old file is <b>byte-identical</b>; the migration is written to the log; a second store instance reads the new file only.</td></tr>
+  <tr><td><code>:137</code> an unreadable old file</td><td><code>readable false</code>, the refusal names <code>initiative-tags.json</code>, <b>no <code>tags.json</code> is created</b>, the corrupt bytes are untouched.</td></tr>
+  <tr><td><code>:156</code> a config pinned to the old name</td><td>Honoured as the primary, <code>legacyFile null</code>, <code>pendingMigration false</code>, all four tags read.</td></tr>
+  <tr><td><code>:167</code> both routes, pending</td><td>Over a real panel booted with the <b>default</b> path from <code>lib/paths.js</code>: the two bodies are <code>deepEqual</code>, <code>file</code> is <code>.../logs/tags.json</code>, <code>source</code> is the old file, four tags, and two reads wrote nothing.</td></tr>
+  <tr><td><code>:182</code> both routes, after the write</td><td>A tag created through <code>POST /api/links/tags</code> creates <code>tags.json</code> with all five idents, the old file stays byte-identical, and both routes still answer the identical body now naming <code>tags.json</code> with <code>pendingMigration false</code>.</td></tr>
+</table>
+<p class="muted">One method note, because it cost a red: a <code>test()</code> declared above a module-scope <code>await boot()</code> runs while the module is still suspended, and the file's <code>after</code> hooks then tear down a sandbox the boot is still using. Every test in this file is declared below the boot; the store tests use their own temp dirs and are unaffected by the boot's sandbox.</p>
+
+<h3>5.2 The live registry on this host, through the new code</h3>
+<p>A store constructed at the live path, then a real panel booted over a byte copy of the live file. <b>No write touched <code>~/.wag/state</code></b>: <code>tags.json</code> is still absent there and the old file's sha256 is unchanged.</p>
+<pre>STORE READ {"file":"&lt;home&gt;\\.wag\\state\\tags.json","found":true,"readable":true,
+            "at":"2026-11-28T05:30:56.844Z",
+            "source":"&lt;home&gt;\\.wag\\state\\initiative-tags.json",
+            "pendingMigration":true,"tags":["CitDev","SSO","Kafka","WAMGui"]}
+
+PANEL CARD {"file":"&lt;sandbox&gt;\\logs\\tags.json",
+            "source":"&lt;sandbox&gt;\\logs\\initiative-tags.json",
+            "pendingMigration":true,"found":true,"readable":true,
+            "at":"2026-11-28T05:30:56.844Z","tags":["CitDev","SSO","Kafka","WAMGui"]}
+BODIES IDENTICAL true
+LIVE UNCHANGED {"old sha256 e71b75b2...","tags.json still absent","1094 bytes"}</pre>
+<p class="muted">The paths above are the store's own answer with the machine's home and sandbox folders elided; the names, the status fields and the stamps are verbatim.</p>
+<p>The panel on this host is still running the 3.54.0 code, and restarting it would end the other live runs on the board, so the read is of the live <em>bytes</em> through the new code rather than of a restarted live panel. Its own <code>file</code> will read <code>~/.wag/state/tags.json</code> at its next start, and the first tag write after that creates the file.</p>
+
+<h3>5.3 The gates</h3>
+<table>
+  <tr><th>Gate</th><th>Command</th><th>Answer</th></tr>
+  <tr><td>The new proof</td><td><code>node --test test/tag-registry-migration.test.js</code></td><td><span class="ok">6/6 pass, 0 fail</span>, 1.6 s</td></tr>
+  <tr><td>The tag and links sets, after the fixtures moved to <code>tags.json</code></td><td><code>node --test test/initiative-tags-store.test.js test/initiative-tags-route.test.js test/initiative-tags-fold.test.js test/links-tags-store.test.js test/links-tags-route.test.js</code></td><td><span class="ok">44/44 pass, 0 fail</span>, 1.8 s</td></tr>
+  <tr><td>The project's fast gate</td><td><code>npm run test:changed</code></td><td>64 files, 965.6 s: <span class="ok">644 pass, 0 fail</span>, 1 cancelled. The cancelled one is <code>test/land-version-collision.test.js:268</code> (another live run's landing tests, no file of this change), which hit its own 420 s timeout under the batch's 8-way load; re-run alone it passes 1/1 in 188.7 s. A timing under load, not a failing assertion.</td></tr>
+  <tr><td>The project's verify gate</td><td><code>npm run verify:row-chips</code></td><td><span class="ok">178 checks, 0 failed, exit 0</span> - a throwaway panel and headless Chromium at 1440x900. It drives the row chips and collision cards, not this change's surface; it is the project's recorded verify command and it is green.</td></tr>
+</table>
+<p class="muted">The full suite is left to the landing, per this project's gate: <code>npm run test:full</code> is run for a turnover landing, not to answer "did I break what I touched".</p>
+
+<h2 id="boundary">6. The boundary this rule has</h2>
+<p>Once <code>tags.json</code> exists the old file is inert, by design. A panel built before this change that is still running against the same state dir would keep writing <code>initiative-tags.json</code>, and its writes would land in the backup and be ignored - the failure mode is a tag created by an old process that the new code does not show. This host runs one panel, and the boot at its next start picks up 3.57.0 and creates <code>tags.json</code> on the first tag write, so the window is "between the first new write and the old process's restart", not a permanent split. It follows from the rule the row asked for (old file kept, never deleted) rather than from a defect in it; a host that runs two panels across an upgrade should migrate, then restart the other.</p>
+
+<h2 id="files">7. Files touched</h2>
+<table>
+  <tr><th>File</th><th>Why</th></tr>
+  <tr><td><code>lib/paths.js</code></td><td>The default store path, and the comment a reader consults.</td></tr>
+  <tr><td><code>lib/initiative-tags.js</code></td><td>The two names, the legacy derivation, <code>readFileOf</code>, the status fields, the refusal sentence, the write comment, the header.</td></tr>
+  <tr><td><code>test/tag-registry-migration.test.js</code></td><td>New: the six proofs above.</td></tr>
+  <tr><td><code>test/initiative-tags-store.test.js</code>, <code>test/initiative-tags-route.test.js</code>, <code>test/links-tags-store.test.js</code>, <code>test/links-tags-route.test.js</code></td><td>Their fixture path names <code>tags.json</code>: the suite no longer calls the store by its old name.</td></tr>
+  <tr><td><code>package.json</code>, <code>CHANGELOG.md</code></td><td>The landing's version, written by <code>node tools/version.mjs apply minor</code> and <code>npm run changelog</code>.</td></tr>
+</table>
+<p>Version level: <code>node tools/version.mjs suggest</code> answered <b>minor</b> - "feat: is a new capability that breaks nothing" - so this page names the number the landing carries. The first bump wrote 3.55.0; another landing reached main at 3.56.0 while this branch was in pre-flight, so the branch was rebased onto main and re-bumped above it (3.57.0, tag <code>v3.57.0</code>) rather than landing under a number the base already had. The 3.55.0 claim was withdrawn; no release was ever cut at that number.</p>
+
+<footer>
+Measured at agent-worktree-gui 3.57.0 · commits <code>56dfb6c5</code> (the store), <code>8084290a</code> (the fixture's provenance), <code>3600c5a2</code> (the version), <code>9456a3be</code> (the changelog) · queue row 1584 of assistant-3.<br>
+Commands in this page were run in this worktree (the tree named in the title) on 2026-12-29; the live read used the host's own <code>~/.wag/state/initiative-tags.json</code>.
+</footer>
+</main>
+</body>
+</html>
