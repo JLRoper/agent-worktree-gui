@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.53.3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>Row 1580 - links carry tags - agent-worktree-gui 3.54.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  figure{ margin:16px 0; }
+  figure img{ display:block; max-width:100%; border:1px solid var(--rule); border-radius:8px; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1580 - links carry tags: one board-wide registry, own tags stored, inherited tags derived</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261229_0104_ASSISTANT-3_linkTags</code> cut from origin/main <code>d08eab3a</code> (package.json 3.53.3), PR #1660, landing as <strong>3.54.0</strong>. Row 1580 of assistant-3, wave w1 of "Links tab: a board-wide registry of links".</p>
+
+<div class="cards">
+  <div class="card"><b>7</b><span>store tests for own and inherited tags</span></div>
+  <div class="card"><b>10</b><span>route tests over a real panel</span></div>
+  <div class="card"><b>224</b><span>focused tests pass, 0 fail (23 files)</span></div>
+  <div class="card"><b>34</b><span>rendered checks pass, 0 fail</span></div>
+  <div class="card"><b>178</b><span>verify:row-chips checks, 0 failed</span></div>
+</div>
+
+<h2>The ask</h2>
+<p>In the reader's words: "expanding the initiatives tags concept to work the same for the Links tab and all the links. They should cross reference as well. So if a link was attached to an initiative then it also acquires that tag. Tags can be created and searched in both the Links and Initiatives tabs." Two additions landed while the design was being read, and both are binding: the tag filter and the text search must COMPOSE in both tabs, and a tag may live on a link with no initiative anywhere.</p>
+
+<h2>The design, as built</h2>
+<ol>
+  <li><b>ONE registry, board-wide.</b> <code>lib/initiative-tags.js</code> stays the only store; the Links tab reads it through <code>GET /api/links</code> (<code>tags</code>, routes/links.js:149) and mints entries through <code>GET/POST /api/links/tags</code> (routes/links.js:40, 210), which delegate to the same store the Initiatives tab's <code>/api/initiatives/tags</code> uses. A tag created in either tab is the same id in the same file.</li>
+  <li><b>A link's OWN tags are stored on it</b> (<code>tagIds</code>, lib/links.js), and no initiative is required. A board-wide reference may be the only thing carrying a tag: the store writes the id, the read resolves its words, and the delete refusal counts that use exactly as it counts a card's.</li>
+  <li><b>A link's INHERITED tags are derived at read time</b> from the initiatives it is filed under: <code>inheritedTagSources</code> (lib/links.js:178) walks the memberships, reads each card's <code>tagIds</code>, and keeps the sources so a chip can say which card it came from. Nothing is copied onto the link, so a tag added to or removed from a card moves the link's set with no migration and no drift, and a detach takes the inherited chips away while the link's own list is untouched.</li>
+  <li><b>The delete counts both kinds and says which.</b> <code>InitiativeTags.remove</code> (lib/initiative-tags.js:337) takes <code>carried</code> (initiatives) and <code>carriedLinks</code> (links) and refuses with a sentence naming each: <code>the tag "LNK" is on 1 link ("the runbook") - deleting it takes it off every one of them; confirm to delete it</code>. The route composes the carrier clear: <code>Initiatives.dropTag</code> then <code>Links.dropTag</code> (lib/links.js:608), then the entry (routes/initiatives-write.js:157). A refusal writes nothing; the registry bytes are compared in the tests.</li>
+  <li><b>Search covers both kinds.</b> Each link view carries <code>tagWords</code>, the idents and names of its own and inherited tags (routes/links.js:104), and the Links tab's one matcher reads it (<code>FIELDS</code>, public/core/link-search.js:38). The tab also has a tag filter row (public/assistant.js:8161) that narrows the rows the search already matched.</li>
+  <li><b>The two tabs draw the same chip.</b> <code>.init-tag</code> is the Initiatives tab's chip; the ten palette names are scoped to both tabs (public/initiatives.css:606 onwards) and the Links tab adds only its own layout (public/panes.css:217). The inherited chip is the same plate with a dashed left edge, so it is visibly the card's tag and not the reader's own.</li>
+</ol>
+
+<h2>The two additions, and what they changed</h2>
+<h3>(1) The tag filter and the text search compose</h3>
+<p><b>Links tab.</b> The tag filter is applied first and the search reads what survived (public/assistant.js:8061), so pressing a tag narrows the search instead of replacing it. The count beside the box is the survivors of all three narrowings (search, tags, initiative chip), and each control clears alone: <code>Clear tags</code> resets the tag bound only, the search box's x resets the initiative chip only, and only the empty block's button clears everything.</p>
+<p><b>Initiatives tab.</b> The composition already existed (<code>list.filter(tagMatch).filter(findMatch)</code>). Two things did not: the count line reported the TOTAL while only tags narrowed (it now takes the tag bound as part of the question, public/assistant.js:5380), and the URL carried <code>initTags</code> but not the search. The search now travels with it as <code>initFind</code>, written on a debounced keystroke and on every press, so the composed narrowing is one address (public/assistant.js:5483). Clearing either control writes only its own half.</p>
+<h3>(2) A tag may live on a link with no initiative anywhere</h3>
+<p>Built so from the start: the link's own list is independent of memberships, the registry create needs no card, and the 409 counts a link-only tag. The one judgement call: a link's INHERITED use is not counted again in <code>carriedLinks</code>, because that use belongs to the card the link is filed under and counting it twice would report two uses for one. So a tag on a card with three links under it refuses as <code>1 initiative, 0 links</code>, and the same tag once the card lets go and the links keep it as their own refuses as <code>0 initiatives, 3 links</code>. Both shapes are pinned in test/links-tags-route.test.js.</p>
+
+<h2>Proofs</h2>
+<h3>Store behaviour, test/links-tags-store.test.js (7 tests)</h3>
+<ul>
+  <li>A link's own tag is stored and read back; a link with no initiative may carry one.</li>
+  <li>A link filed under a card with t1 and t2 reads both as inherited, with the card's title as the source, and editing the card's tags moves the link's set with no write to the link.</li>
+  <li>Detaching removes the inherited pair and leaves the link's own t3.</li>
+  <li>An add unions the own tags, an amend replaces them, a non-list is refused.</li>
+  <li><code>carriersOfTag</code> counts own tags only, active and put away.</li>
+  <li>The registry refuses a delete carried only by a link, names the row, leaves the bytes identical, then the carrier clear and the confirm take it off.</li>
+  <li>A tag on a card and on a link refuses as "1 initiative ... and 1 link".</li>
+</ul>
+<h3>The wire, test/links-tags-route.test.js (10 tests, real panel)</h3>
+<ul>
+  <li>A tag created through <code>POST /api/links/tags</code> is in <code>GET /api/initiatives/tags</code>; a tag created through the initiatives prefix is in the links read's <code>tags</code>; both reads name the same id.</li>
+  <li>An assistant is refused 403 on either prefix.</li>
+  <li>A link with tag LNK and no initiative reads <code>tags: [LNK]</code>, <code>inheritedTags: []</code>, and a <code>tagWords</code> line.</li>
+  <li>An unknown tag id is a 404 naming it, and nothing is written.</li>
+  <li>Filed under a card carrying CARD, the row reads own LNK and inherited CARD with the card's title, and <code>tagIds</code> still holds only LNK (nothing copied).</li>
+  <li>Deleting CARD refuses <code>carried: 1, carriedLinks: 0</code> and leaves the bytes alone.</li>
+  <li>Detaching clears the inherited chip and keeps the own one.</li>
+  <li>Deleting LNK refuses <code>carried: 0, carriedLinks: 1</code> naming the row; the confirm answers <code>removedFromLinks: 1</code> and the row carries nothing.</li>
+</ul>
+<h3>Rendered, on a real panel (34 checks)</h3>
+<p>The repository's own harness, not a new one: <code>tools/initiatives-fixture.mjs</code> builds three throwaway repositories and the three stores, boots <code>server.js</code> against them under a scratch home, and <code>tools/browser.mjs</code> drives Chromium at 1440x900. The run (kept in the scratch tree, not committed) seeds one tag on the SSO card and one on a link alone, then reads the page:</p>
+<ul>
+  <li>The DMR row draws the inherited <code>SSO</code> chip with class <code>is-inherited</code> and a title naming "Menu SSO migration"; the PR row draws its own <code>OPS</code> chip; the tag bar lists both, all pressed, and the count reads "3 links".</li>
+  <li>Typing <code>ssO</code> returns the three rows that inherit it ("3 of 3 links").</li>
+  <li>With <code>OPS</code> the only pressed tag and <code>ssO</code> in the box: one row, "1 of 3 links", the search text still there.</li>
+  <li><code>Clear tags</code> leaves the search ("3 of 3 links"); unpressing SSO and then emptying the box leaves the tag filter ("1 of 3 links").</li>
+  <li>The New tag form minted <code>LNK</code> on the page; it is in the links read and in the initiatives registry, the same id, and on the links tab's own filter row at once.</li>
+  <li>Initiatives tab: "okta" narrows to "2 of 4 initiatives" and the URL carries <code>initFind=okta</code>; unpressing SSO leaves "0 of 4 initiatives" with the empty block naming both, and the URL carries <code>initTags</code> and <code>initFind</code>; Clear the tag filter brings the 2 back with the search still applied.</li>
+  <li>Zero page errors, zero console errors.</li>
+</ul>
+
+<figure>
+  <img src="assets/links-tags-3.54.0/01-the-tag-chips.png" alt="The Links tab at 1440x900: the tag bar with SSO and OPS pressed, three rows, the SSO tag inherited on the DMR row and on the documentation row, OPS plus SSO on the pull request row">
+  <figcaption>The Links tab at rest. The tag bar sits under the search box; each row's chips are its initiative, then its own tags (OPS, solid) and its inherited ones (SSO, dashed).</figcaption>
+</figure>
+<figure>
+  <img src="assets/links-tags-3.54.0/02-the-inherited-chip-on-the-dmr-row.png" alt="Close crop of the DMR-39015 row: the initiative chip Menu SSO migration followed by the dashed inherited SSO chip">
+  <figcaption>The inherited chip on the DMR row, its initiative chip beside it. The link stores no tag of its own here: the chip is read from the card on every request.</figcaption>
+</figure>
+<figure>
+  <img src="assets/links-tags-3.54.0/03-search-and-tag-composed.png" alt="The same tab with ssO typed in the search box, the SSO toggle dimmed off, OPS pressed, one row shown and the count reading 1 of 3 links">
+  <figcaption>The search and the tag filter composed: <code>ssO</code> in the box, SSO unpressed, one row, "1 of 3 links". Neither control replaced the other.</figcaption>
+</figure>
+<figure>
+  <img src="assets/links-tags-3.54.0/05-the-initiatives-tab-composed.png" alt="The Initiatives tab with okta in its search box and the SSO toggle unpressed, no cards drawn, the empty block naming the search and the tag filter, and the count reading 0 of 4 initiatives">
+  <figcaption>The Initiatives tab with the same composition: the count reports what survived, and the empty block names the search and the tag filter rather than calling the board empty.</figcaption>
+</figure>
+<figure>
+  <img src="assets/links-tags-3.54.0/04-a-tag-created-in-the-links-tab.png" alt="The Links tab after the New tag form created LNK, with the new chip on the tag bar beside SSO and OPS">
+  <figcaption>A tag minted in the Links tab: the same entry the Initiatives tab's filter row and manager read.</figcaption>
+</figure>
+
+<h2>The gates</h2>
+<table>
+  <tr><th>gate</th><th>answer</th></tr>
+  <tr><td><code>npm run test:changed -- --list</code></td><td>The set is 300 files, the tool's own estimate 34 to 58 minutes, past the 20 minute ceiling a cancelled run answers nothing at. The focused module sets were run instead: <code>test:module</code> over lib/links.js, lib/initiative-tags.js, routes/links.js, routes/initiatives-write.js and public/core/link-search.js selects 17 files; with the tag, link and fold route files named explicitly, <strong>23 files ran, 224 tests, 224 pass, 0 fail</strong>.</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td><strong>178 checks, 0 failed</strong>, screenshots written under the tree's own .shots directory.</td></tr>
+  <tr><td><code>node tools/verify-css-split.mjs</code></td><td>Re-pinned with <code>--pin</code> in the same commit as the sheets (the palette block gained a second selector), then PASS: 21 sheets, 3855 rules, every rule's selector and context the parser's.</td></tr>
+  <tr><td>absolute-paths</td><td>Clean: no new drive-letter path in any tracked file.</td></tr>
+  <tr><td>docs shape</td><td>Run over this page before the landing commit; the scan reports no new address-shaped, naked-number or credential-shaped hit.</td></tr>
+  <tr><td><code>npm run verify:landing -- 1660</code></td><td><b>GREEN</b>: PR #1660 OPEN, so the pre-flight ran on a throwaway rebase of the branch onto origin/main <code>d08eab3</code> (tested commit <code>a646a6d</code>): 5 touched test files, <b>40 tests, 40 pass, 0 fail</b>, receipt written to the panel's state directory. Its page check reads "none judged - the release is read after the merge", which is right for a page this landing is the first to carry.</td></tr>
+</table>
+
+<h2>The landing tooling, for a change that touches no tools/ file</h2>
+<div class="note warnbox">
+  <p><b>This change is not quite tools-free, and the reason is a gate rather than the lander.</b> Changing a style sheet re-measures the css-split pin, and the tool that owns it says so by name: <code>fix: node tools/verify-css-split.mjs --pin</code>. So <code>tools/css-split-pin.txt</code> travels in this PR. Nothing else under <code>tools/</code> is touched: no lander, no queue door, no watchdog.</p>
+</div>
+<p><b>The push.</b> <code>git push -u origin 20261229_0104_ASSISTANT-3_linkTags</code> was accepted, and the pre-push hook printed an advisory in the same breath: <code>node tools/version.mjs apply minor</code>. The branch carried no version bump at that point, which is what this brief asked for (the lander writes the number), and the hook treated it as advice rather than a refusal. That advice turned out to be the half that mattered, and the next paragraph is where the tooling said so.</p>
+<p><b>The level.</b> <code>node tools/version.mjs suggest</code> reads the branch and answers <code>minor</code>: "feat: is a new capability that breaks nothing". A new capability is a minor, so the landing carries 3.54.0.</p>
+<p><b>The first <code>land:pr</code> run REFUSED, and it was the lander's page gate that refused it.</b> The branch had no version bump: the brief asked for the lander to write it, and the push hook had only advised one. <code>land:pr</code> answered:</p>
+<pre>land-pr: refused - 1 finding in the landing-time reports, against the number this landing carries (3.54.0)
+  mismatch   docs/reports/links-tags-3.54.0.html claims 3.54.0, but the version it landed as is 3.53.3
+             (the number this tree declares, with no release carrying the page yet)
+  a page must name the release that carries it, and that release must be the one it lands in:
+    node tools/report-landing-version.mjs --write 3.54.0
+    git commit -am "docs: the landing version the page now names" &amp;&amp; git push   # then run this again</pre>
+<div class="note warnbox">
+  <p><b>Two things about that refusal are worth the reader's time.</b> Its sentence is aimed at the page ("claims 3.54.0, but the version it landed as is 3.53.3"), while the half that was actually wrong is the TREE: the gate reads <code>package.json</code> in the branch being judged, and a branch that leaves the bump to the lander declares the base's number. Its suggested repair, <code>report-landing-version.mjs --write 3.54.0</code>, is a no-op on this page and would have left the same refusal standing. The rule the code implements is: a landing-time report must name the number THE BRANCH declares, and the lander then rewrites the field to the number it actually carries inside its own bump commit. So for any change that adds a page under docs/reports, the bump cannot be left to the lander; <code>node tools/version.mjs apply minor</code> on the branch is what makes the gate passable, which is also what docs/versioning.md says and what the pre-push hook advised.</p>
+  <p><b>For a change that adds no report, the brief's route works.</b> With no landing-time page there is nothing to judge, and <code>land:pr</code> takes the number itself (<code>landingBump</code> reads the level from the branch's commits, writes the next number above the target and renders the changelog). The only thing that makes the bump move to the branch is a page this landing is the first to carry.</p>
+</div>
+<p><b>What was done, in order.</b> <code>node tools/version.mjs apply minor</code> on the branch: package.json 3.53.3 to 3.54.0, commit <code>7741f8da</code> "chore: 3.54.0 - the version this landing carries", annotated tag <code>v3.54.0</code> pushed as the claim. The page's claim and the tree's number then agree, which is the state the gate wants. <code>land:pr</code> still owns the render: its changelog entry, its tag move onto the merged commit and its final <code>changelog --check</code>. A rebase merge re-creates the bump commit, so the claim tag is moved onto the merge commit afterwards, which the tool's own last line does and its output names.</p>
+
+<h2>What is not covered</h2>
+<ul>
+  <li>The 300 file changed set was not run in one pass (see the gates table). The touched test files are run whole by <code>verify:landing</code> on a throwaway rebase of this branch onto current origin/main, which is the content main will contain.</li>
+  <li>The Links tab's narrowing state is the page's own: the tab has no URL record, so a composed Links view cannot be pasted to another reader. The Initiatives tab does, and it now carries both halves. Adding a URL record to the Links tab was out of the row's lane.</li>
+  <li>A tag that a link INHERITS cannot be deleted out from under it: the card must let go first, which is the 409 this change words. Nothing prunes a card's tags because its links changed.</li>
+  <li>The tab's tag filter follows the Initiatives tab's any/all rule. In "any" mode, unpressing one tag of two still shows the rows carrying the other, which is the rule the reader already knows from the other tab; the proof above isolates a tag by unpressing the rest.</li>
+</ul>
+
+<footer>
+  Row 1580, assistant-3, wave w1. Branch <code>20261229_0104_ASSISTANT-3_linkTags</code> from origin/main <code>d08eab3a</code>; PR #1660; landing 3.54.0. Every count on this page is from a run in this tree: the test counts from <code>node --test</code> over the focused set, the rendered counts from the panel harness, the gate counts from the gates themselves.
+</footer>
+
+</main>
+</body>
+</html>
