@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.62.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.62.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1482 releases from v0.1.0 (2026-10-20) to v3.62.2 (2026-12-29), 4202 commits listed between the tags. The landing's own version bump
+1483 releases from v0.1.0 (2026-10-20) to v3.62.3 (2026-12-29), 4205 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.62.3 — 2026-12-29 · 3 commits
+
+[`7b33cb5`](https://github.com/JLRoper/agent-worktree-gui/commit/7b33cb5c5f9ac3c9f37622ef5cd0710c1535f879) · [compare v3.62.2...v3.62.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.62.2...v3.62.3)
+
+### Fixed
+
+- fix: bugs 9 and 10 - the tree proof resolves a moved base, and a lander-owned conflict is aligned before it is refused (row 1596) ([`8b51c48`](https://github.com/JLRoper/agent-worktree-gui/commit/8b51c485dae0fea70c57be97520c8d1dd069e617))
+
+### Docs & tests
+
+- docs: render the changelog - 1482 releases ([`e08810a`](https://github.com/JLRoper/agent-worktree-gui/commit/e08810a2c3b7628a1c5f69223b386d74d76dcd79))
+- test: bugs 9 and 10 proved on real repositories and through the stand-in host (row 1596) ([`c56f09a`](https://github.com/JLRoper/agent-worktree-gui/commit/c56f09acbf663c20e5262bc95e15341e098b75a9))
 
 ## v3.62.2 — 2026-12-29 · 2 commits
 
