@@ -29,7 +29,7 @@ function sandbox(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
   const linksFile = path.join(dir, "links.json");
   const initiativesFile = path.join(dir, "initiatives.json");
-  const tagsFile = path.join(dir, "initiative-tags.json");
+  const tagsFile = path.join(dir, "tags.json");
   const tags = new InitiativeTags({ file: tagsFile, log: () => {} });
   const links = new Links({ file: linksFile, log: () => {} });
   const initiatives = new Initiatives({ file: initiativesFile, log: () => {}, links, tags });
