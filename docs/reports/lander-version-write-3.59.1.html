@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.59.1">
+<title>The lander's version step: the number it writes, from the base as it is now (v3.59.1)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 2.2rem 2.6rem 4rem; background: #14171c; color: #d8dee9; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1120px; }
+  h1 { font-size: 1.55rem; line-height: 1.3; margin: 0 0 .3rem; color: #f3f6fb; }
+  h2 { font-size: 1.15rem; margin: 2.4rem 0 .6rem; color: #f3f6fb; border-bottom: 1px solid #2b313b; padding-bottom: .35rem; }
+  .sub { color: #94a0b2; margin: 0 0 1.6rem; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: #1d222a; padding: .08em .35em; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #10131a; border: 1px solid #2b313b; border-radius: 6px; padding: .9rem 1rem; overflow-x: auto; color: #c9d4e3; }
+  table { border-collapse: collapse; width: 100%; margin: .7rem 0 1.2rem; }
+  th, td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid #2b313b; }
+  th { color: #94a0b2; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  .ok { color: #7ddc9a; } .bad { color: #ff8f8f; } .warn { color: #ffd479; }
+  ul { margin: .4rem 0 .9rem; padding-left: 1.3rem; } li { margin: .25rem 0; }
+  .note { border-left: 3px solid #3d6ea8; background: #171c24; padding: .7rem .9rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>The lander's version step: the number it writes, read from the base as it is now</h1>
+<p class="sub">Queue row 1593, assistant-3. Lands as <b>v3.59.1</b>. Every number below was measured on this tree; the test names and line references are the code that carries the claim.</p>
+
+<h2>What was wrong, in two measured instances</h2>
+<table>
+  <tr><th>Instance</th><th>The measurement</th><th>The code that caused it</th></tr>
+  <tr>
+    <td><b>(a)</b> the page one release low</td>
+    <td><code>land:pr</code>'s alignment rewrote a landing report page to the <em>base's</em> number, so a landing whose base moved mid-run landed a page claiming one release too few. It forced the hand repair that became PR #1666 (v3.57.2).</td>
+    <td><code>tools/land-pr.mjs</code>: the align callback was invoked as <code>align(targetVersion)</code> and passed that value straight into <code>writeLandingVersions({version})</code>.</td>
+  </tr>
+  <tr>
+    <td><b>(b)</b> the announced number never written</td>
+    <td>PR #1664: the record (<code>state/landing-versions/pr-1664-*.json</code>) reads <code>version 3.59.0, status "pending", mergeCommit null</code>; three landings merged between its rebase and its merge; main stayed at 3.58.0 and no <code>v3.59.0</code> tag existed. This is the #1664 window only; PR #1668 has since landed 3.59.0, so the residue on today's main is a different state.</td>
+    <td>The tree proof (<code>tools/land-pr.mjs</code>, <code>verifyMergedTree</code>) accepted a delta over <code>CHANGELOG.md</code> alone. The two files a moved base leaves - <code>package.json</code> and <code>CHANGELOG.md</code> - are exactly the two the version step and the render rewrite, so stopping on them stranded the write.</td>
+  </tr>
+</table>
+
+<h2>What changed</h2>
+<ul>
+  <li><b>One function resolves the number, for both halves.</b> <code>landingNumber()</code> (<code>tools/land-version.mjs</code>, next to <code>versionFor</code>) reads the base's number at the moment it is asked and answers the number the landing writes. <code>readTakeover</code> (the pre-merge announcement) and <code>takeoverStep</code> (the post-merge write, through <code>takeoverPlan</code>) both call it. A number still above the base's and not released is kept; one the base has reached is renumbered at the recorded level, said in the step's line.</li>
+  <li><b>The write re-reads the base.</b> <code>takeoverStep</code> reads <code>baseRef</code>'s version at the write and hands it to the plan; <code>applyTakeover</code> refuses a number at or below the base's, so a spent number cannot be written over another release's heading, and the tag cannot anchor it.</li>
+  <li><b>The page names the landing's number.</b> The align callback is now <code>stampPages(takeover.version)</code>; a re-alignment to a moved target resolves the number again and stamps the pages again.</li>
+  <li><b>A no-op is a proof, not a section.</b> <code>takeoverPlan</code> only answers <code>noop</code> when the tree declares the number <em>and</em> the file carries the section; a section the tree never wrote is a <code>write</code> of the version line (idempotent), and a tree declaring above the resolved number is a refusal.</li>
+  <li><b>The moved-base delta is named.</b> <code>landingOwnedDelta()</code> accepts <code>package.json</code> and <code>CHANGELOG.md</code> - the two files the landing rewrites - and every other path still stops the landing loudly.</li>
+</ul>
+
+<h2>The proof, run on real repositories</h2>
+<p><code>node --test test/land-version-base-moved.test.js</code> - 6 tests, 6 pass. Each one builds a bare origin and a clone, aligns a branch with a report page, and then moves main under it.</p>
+<table>
+  <tr><th>Test</th><th>What it measures</th></tr>
+  <tr><td>the page names the landing's number</td><td>The aligned page reads <code>1.1.0</code> (the landing's number) while the branch's <code>package.json</code> reads <code>1.0.0</code> (the base's). Before the fix the callback stamped <code>1.0.0</code> into the page.</td></tr>
+  <tr><td>main advances between the alignment and the write</td><td>A sibling landing moves main 1.0.0 to 1.0.1, the branch is replayed onto it, the version step runs: <code>package.json</code> on <code>origin/main</code> reads <b>1.1.0</b>; <code>v1.1.0</code> is an annotated tag at the commit that <em>first</em> declared 1.1.0 and that commit is on <code>origin/main</code>; the page on <code>origin/main</code> reads 1.1.0; the record's entry is placed under <code>## v1.1.0</code>. A second run of the same step writes nothing (<code>carried: []</code>) - no double bump.</td></tr>
+  <tr><td>a number the base already carries is refused</td><td>The sibling takes 1.1.0 itself. <code>applyTakeover</code> for 1.1.0 returns <code>ok: false</code> with "already declares 1.1.0"; <code>package.json</code> and <code>CHANGELOG.md</code> on main are byte-identical to before, and no tag exists. A number below the base's (1.0.9) is refused the same way.</td></tr>
+  <tr><td>the plan refuses rather than guess</td><td>A record whose number is spent and whose level did not survive refuses, naming both numbers; the same record with its level renumbers to 1.3.0.</td></tr>
+  <tr><td>a section without the tree is a write</td><td>A file carrying <code>## v1.3.0</code> while the tree declares 1.2.0 plans a <code>write</code> of the version line, not a no-op - the PR #1664 shape at plan level.</td></tr>
+  <tr><td>the moved-base delta</td><td><code>package.json</code> and <code>CHANGELOG.md</code> together are repairable; <code>lib/assistant.js</code>, a deletion, or an empty list are not.</td></tr>
+</table>
+
+<div class="note">
+<b>Not proven here.</b> The end-to-end <code>land:pr</code> path through a stand-in host - merge, fast-forward, version step, render - was attempted with a fixture whose fake host pushes a sibling landing before it rebases. That fixture's own render leg did not settle inside the run's bound, so what is proven is the repair itself: the resolver, the write boundary, the plan, and the delta predicate, each on real git repositories, plus the integration in <code>land-pr.mjs</code> that the existing <code>test/land-pr-repo.test.js</code> covers. The claim this page does <em>not</em> make is that the whole lander now survives a real GitHub merge that moves the base; that needs a live landing of that shape.
+</div>
+
+<h2>Where it lives</h2>
+<table>
+  <tr><th>File</th><th>What it now carries</th></tr>
+  <tr><td><code>tools/land-version.mjs</code></td><td><code>landingNumber</code>, <code>releasedAt</code>, the tree-proofed <code>takeoverPlan</code>, the re-reading <code>takeoverStep</code>, and the write boundary in <code>applyTakeover</code>.</td></tr>
+  <tr><td><code>tools/land-pr.mjs</code></td><td><code>stampPages</code> (the page follows the landing's number), the re-resolved number on a re-alignment, and <code>landingOwnedDelta</code> at the tree proof.</td></tr>
+  <tr><td><code>test/land-version-base-moved.test.js</code></td><td>The six arms above, each on its own bare origin and clone.</td></tr>
+</table>
+</body>
+</html>

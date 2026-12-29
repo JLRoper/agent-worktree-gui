@@ -103,6 +103,7 @@ import {
   CHANGELOG_FILE,
   PACKAGE_FILE,
   RECORD_SCHEMA,
+  releasedAt,
 } from "./land-version.mjs";
 import { resolveStateDir } from "../lib/landing-receipt.js";
 
@@ -343,6 +344,33 @@ export function changelogOnlyDelta(statusLines = []) {
     }
   }
   return paths.length > 0 && paths.every((at) => at === CHANGELOG_PATH);
+}
+
+// THE TWO FILES A MOVED BASE LEAVES BEHIND, AND WHY THE LANDING SURVIVES THEM (queue row 1593).
+//
+// The version and the changelog entry are written at the merged tip by the version step, from the merged history -
+// not carried by the branch. So when the base moves between the branch's alignment and the merge, the landed tree
+// carries the NEW base's package.json and CHANGELOG.md, while the branch tip still carries the base's number as it
+// was when the branch was aligned. The delta is exactly those two files, and both are files this landing rewrites
+// afterwards. A proof that stopped on them stranded the version step - the lander announced 3.59.0, never ran its
+// write, and main stayed at 3.58.0 with a page claiming 3.59.0 (PR #1664).
+//
+// So the tree proof accepts a delta over these two paths, says which files and who repairs them, and keeps stopping
+// on every other path: content the merge dropped is content nobody would rewrite.
+export const LANDING_OWNED_DELTA = [CHANGELOG_PATH, "package.json"];
+
+export function landingOwnedDelta(statusLines = []) {
+  const paths = [];
+  for (const raw of Array.isArray(statusLines) ? statusLines : []) {
+    const line = String(raw ?? "").trim();
+    if (!line) continue;
+    const parts = line.includes("\t") ? line.split("\t") : line.split(/\s+/);
+    for (const part of parts.slice(1)) {
+      const at = part.trim();
+      if (at) paths.push(at);
+    }
+  }
+  return paths.length > 0 && paths.every((at) => LANDING_OWNED_DELTA.includes(at));
 }
 
 // ---------- the salvage fold ----------
@@ -1280,29 +1308,35 @@ function main(argv) {
         );
         return 1;
       }
+      // THE PAGE NAMES THE NUMBER THIS LANDING WILL WRITE, NOT THE BASE'S (queue row 1593). The align callback used
+      // to be handed the TARGET's number, so a landing whose base moved mid-run stamped the base's release into the
+      // page it carried - one release low, and it forced the hand repair that became PR #1666. The number is the
+      // one `readTakeover` resolved for this landing, and each re-alignment stamps the number that alignment's base
+      // resolves to, so a page can never name a release the write will not carry.
+      const stampPages = (version) => {
+        // THE LANDING'S OWN PAGES, NAMED - including none (row 1579). Without this list the write read
+        // docs/reports and every page the folder holds became a candidate, which is how 20 private copies of pages
+        // from November were stamped with 3.53.1. `pagePaths` is the set the pull request ADDS, read from git.
+        const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
+        if (!written.ok) {
+          console.log(`land-pr: the landing-version field was not written - ${written.error}`);
+          return [];
+        }
+        const touched = [...written.changed, ...written.added];
+        pagePaths = touched;
+        // A PAGE GIT DOES NOT CARRY IS SKIPPED BY THE REWRITE AND SAID IN ONE LINE (row 1578). The branch rewrite
+        // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
+        // reason are printed once, and nothing is owed for it.
+        if (written.note) console.log(`land-pr: ${written.note}`);
+        if (touched.length) {
+          console.log(
+            `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
+          );
+        }
+        return touched;
+      };
       const moved = moveBranchBump({
-        align: (version) => {
-          // THE LANDING'S OWN PAGES, NAMED - including none (row 1579). Without this list the write read
-          // docs/reports and every page the folder holds became a candidate, which is how 20 private copies of pages
-          // from November were stamped with 3.53.1. `pagePaths` is the set the pull request ADDS, read from git.
-          const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
-          if (!written.ok) {
-            console.log(`land-pr: the landing-version field was not written - ${written.error}`);
-            return [];
-          }
-          const touched = [...written.changed, ...written.added];
-          pagePaths = touched;
-          // A PAGE GIT DOES NOT CARRY IS SKIPPED BY THE REWRITE AND SAID IN ONE LINE (row 1578). The branch rewrite
-          // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
-          // reason are printed once, and nothing is owed for it.
-          if (written.note) console.log(`land-pr: ${written.note}`);
-          if (touched.length) {
-            console.log(
-              `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
-            );
-          }
-          return touched;
-        },
+        align: () => stampPages(takeover.version),
         root,
         baseRef,
         tipCommit,
@@ -1343,8 +1377,13 @@ function main(argv) {
         const now = readVersionAt(root, baseRef);
         const nowText = readAt(root, baseRef, CHANGELOG_FILE);
         if (now === takeover.targetVersion && nowText === takeover.targetText) break;
+        // THE NUMBER IS RESOLVED AGAIN FOR THE MOVED BASE, and the pages follow it (queue row 1593): a re-alignment
+        // to a new target resolves a new number, and leaving the page on the first one would make the page name a
+        // release this landing no longer writes.
+        const againNumber = versionFor({ targetVersion: now, level: level.level, tags: tagRead.versions, blocked, baseRef });
+        if (againNumber.ok) takeover = { ...takeover, version: againNumber.version };
         const redo = moveBranchBump({
-          align: () => pagePaths,
+          align: () => stampPages(takeover.version),
           root,
           baseRef,
           tipCommit,
@@ -1357,7 +1396,7 @@ function main(argv) {
           console.error(`land-pr: refused - ${baseRef} moved to ${now} while the branch was being aligned, and the second alignment failed - ${redo.error}; nothing was merged`);
           return 1;
         }
-        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.sha)})`);
+        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.sha)}) and the number this landing writes is ${takeover.version}`);
         tipCommit = redo.sha;
         tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
         takeover = { ...takeover, targetVersion: now, targetText: nowText };
@@ -1608,7 +1647,7 @@ function main(argv) {
     const differs = proof.ok
       ? []
       : (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean);
-    if (!proof.ok && !changelogOnlyDelta(differs)) {
+    if (!proof.ok && !landingOwnedDelta(differs)) {
       for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
       return stopAt({
         name: "the tree proof",
@@ -1618,9 +1657,14 @@ function main(argv) {
       });
     }
     if (!proof.ok) {
+      // THE DELTA A MOVED BASE LEAVES IS THE ONE THIS LANDING REWRITES (queue row 1593). Both paths named here are
+      // written from the merged history by the version step and the render below, so stopping on them is what left
+      // PR #1664's announced number unwritten. The run continues, and says which files the base moved under it and
+      // which steps correct them - so a reader can tell this from a green proof that nothing was checked.
       console.log(
-        `land-pr: the merged tree ${short(mergedTree)} differs from the branch tip ${short(tipCommit)} only in CHANGELOG.md ` +
-          `(${differs.map(plainDash).join("; ")}), which the render that follows rewrites from the merged history - the delta is repaired by this run, so the tag and the render still run`,
+        `land-pr: the merged tree ${short(mergedTree)} differs from the branch tip ${short(tipCommit)} only in the files this landing writes ` +
+          `(${differs.map(plainDash).join("; ")}), because ${baseRef} moved after the branch was aligned; the version step and the render ` +
+          `rewrite them from the merged history, so the number and the tag still run`,
       );
     } else {
       console.log(`land-pr: ${proof.why}`);
@@ -1663,6 +1707,8 @@ function main(argv) {
   const VERSION_LEFT = `settle the number in ${PACKAGE_FILE} (node tools/version.mjs apply patch|minor|major), push it, then run npm run land:pr again`;
   const versionStep = (() => {
     try {
+      // ONE read of the local tags for this step, not one per number it tries: the question "did this number's tag
+      // reach the base" is asked up to 64 times by versionFor's guard, and a release is a tag the base carries.
       const read = takeoverStep({
         root: primary,
         baseRef,
@@ -1672,6 +1718,11 @@ function main(argv) {
         stateDir,
         repo: repoId,
         pages: pagePaths,
+        tags: tagRead.versions,
+        // THE NUMBER IS RESOLVED AGAINST WHAT THE BASE CARRIES NOW, not against the tags this run read before the
+        // merge (queue row 1593): another landing merged between this branch's alignment and its merge, and a number
+        // whose tag reached the base since is a release this landing may not claim.
+        blocked: (version) => releasedAt(primary, baseRef, version),
       });
       for (const note of read.notes || []) console.log(`land-pr: ${note}`);
       return {
