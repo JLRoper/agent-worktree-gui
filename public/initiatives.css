@@ -602,16 +602,26 @@
 #as-initiatives .init-tags-rest .init-tag:first-child { margin-left: 0; }
 
 /* THE TEN NAMES. One block per colour, and nothing else in the panel repaints when one changes. */
-#as-initiatives .init-tag-slate { --tag-ink: #aeb8c6; --tag-line: rgba(174, 184, 198, 0.34); --tag-bg: rgba(174, 184, 198, 0.08); }
-#as-initiatives .init-tag-red { --tag-ink: #ff9c94; --tag-line: rgba(255, 156, 148, 0.38); --tag-bg: rgba(229, 83, 75, 0.12); }
-#as-initiatives .init-tag-amber { --tag-ink: #f0c674; --tag-line: rgba(240, 198, 116, 0.38); --tag-bg: rgba(210, 153, 34, 0.12); }
-#as-initiatives .init-tag-olive { --tag-ink: #cbd47c; --tag-line: rgba(203, 212, 124, 0.36); --tag-bg: rgba(160, 175, 70, 0.12); }
-#as-initiatives .init-tag-green { --tag-ink: #7ee787; --tag-line: rgba(126, 231, 135, 0.36); --tag-bg: rgba(46, 160, 67, 0.14); }
-#as-initiatives .init-tag-teal { --tag-ink: #6fd7c4; --tag-line: rgba(111, 215, 196, 0.36); --tag-bg: rgba(40, 150, 140, 0.14); }
-#as-initiatives .init-tag-sky { --tag-ink: #7fd3f7; --tag-line: rgba(127, 211, 247, 0.36); --tag-bg: rgba(56, 139, 253, 0.12); }
-#as-initiatives .init-tag-blue { --tag-ink: #9ecbff; --tag-line: rgba(158, 203, 255, 0.38); --tag-bg: rgba(56, 139, 253, 0.14); }
-#as-initiatives .init-tag-violet { --tag-ink: #c8a6ff; --tag-line: rgba(200, 166, 255, 0.38); --tag-bg: rgba(163, 113, 247, 0.16); }
-#as-initiatives .init-tag-pink { --tag-ink: #f2a0c8; --tag-line: rgba(242, 160, 200, 0.38); --tag-bg: rgba(219, 97, 162, 0.14); }
+#as-initiatives .init-tag-slate,
+#as-links .init-tag-slate { --tag-ink: #aeb8c6; --tag-line: rgba(174, 184, 198, 0.34); --tag-bg: rgba(174, 184, 198, 0.08); }
+#as-initiatives .init-tag-red,
+#as-links .init-tag-red { --tag-ink: #ff9c94; --tag-line: rgba(255, 156, 148, 0.38); --tag-bg: rgba(229, 83, 75, 0.12); }
+#as-initiatives .init-tag-amber,
+#as-links .init-tag-amber { --tag-ink: #f0c674; --tag-line: rgba(240, 198, 116, 0.38); --tag-bg: rgba(210, 153, 34, 0.12); }
+#as-initiatives .init-tag-olive,
+#as-links .init-tag-olive { --tag-ink: #cbd47c; --tag-line: rgba(203, 212, 124, 0.36); --tag-bg: rgba(160, 175, 70, 0.12); }
+#as-initiatives .init-tag-green,
+#as-links .init-tag-green { --tag-ink: #7ee787; --tag-line: rgba(126, 231, 135, 0.36); --tag-bg: rgba(46, 160, 67, 0.14); }
+#as-initiatives .init-tag-teal,
+#as-links .init-tag-teal { --tag-ink: #6fd7c4; --tag-line: rgba(111, 215, 196, 0.36); --tag-bg: rgba(40, 150, 140, 0.14); }
+#as-initiatives .init-tag-sky,
+#as-links .init-tag-sky { --tag-ink: #7fd3f7; --tag-line: rgba(127, 211, 247, 0.36); --tag-bg: rgba(56, 139, 253, 0.12); }
+#as-initiatives .init-tag-blue,
+#as-links .init-tag-blue { --tag-ink: #9ecbff; --tag-line: rgba(158, 203, 255, 0.38); --tag-bg: rgba(56, 139, 253, 0.14); }
+#as-initiatives .init-tag-violet,
+#as-links .init-tag-violet { --tag-ink: #c8a6ff; --tag-line: rgba(200, 166, 255, 0.38); --tag-bg: rgba(163, 113, 247, 0.16); }
+#as-initiatives .init-tag-pink,
+#as-links .init-tag-pink { --tag-ink: #f2a0c8; --tag-line: rgba(242, 160, 200, 0.38); --tag-bg: rgba(219, 97, 162, 0.14); }
 
 /* ---- THE TAG FILTER ROW: one row at the top of the pane, composed with the view switch ------------- */
 #as-initiatives .init-tagbar {

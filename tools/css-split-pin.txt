@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3838, split sheets 19, split rules 3747
+# sheets 21, rules 3855, split sheets 19, split rules 3764
 # re-pin: 3.43.127, row 1495 - the pin is re-measured; no sheet changed back. FIVE rules ADDED in board-table.css and none edited or removed, and they are row 1478's (2e09b086), which landed at 3.43.109 without a re-pin: the released container's own controls, `.btn-del-container-branch` and its `:hover` and `:disabled` faces, and `.chip.chip-no-tree` with its `is-never-started` face, drawn by public/board/project-row.js and placed beside the `.chip` base rule at board-table.css:571 and the container row's other buttons. Every one arrived after the split, so the ORIGIN half reads them as added since and needs no receipt; the pin moves 3833 to 3838 rules and the 19 split sheets hold 3742 to 3747, which is exactly the delta the pin test and `npm run verify:css-split` both printed before this re-measure (0 lost, 5 added; header 3742 against the page's 3747). The rules themselves are correct and untouched by this row: only the pin was stale
 # re-pin: 3.43.107, row 1475 - the reasoning block's WIDTH is a setting. TWO rules EDITED in console.css and none added or removed: `.jl-think .think-text` takes `max-width: var(--con-thought-measure, 68ch)` where it typed 68ch, and `.jl-think.think-row:has(> .think-text)` takes the same variable inside its `clamp(0px, calc(<measure> + 184px - 100% + 2 * var(--con-thought-inset)), 92px)` - the 92px live-mark reservation and the ceiling math now read the reader's measure, so a wider column reserves its own room. Both edits are recorded in ACCEPTED_EDITS or arrive after the split, so the ORIGIN half needs no new receipt; the pin's counts stand still at 3833 rules and the 19 split sheets hold 3742, because nothing was added or removed. The row's own inset rule (row 1461's clamp) and the centring (row 1466's auto side margins) are untouched: the width is added on top of them
 # re-pin: 3.43.98, row 1466 - the reasoning block is CENTRED in the room the row has. TWO things in console.css and one rule added: `.jl-think .think-text` is EDITED (its 68ch measure and four-row lid unchanged, plus `margin-left: auto; margin-right: auto`, which is what centres the capped block), and ONE rule is added, `.jl-think.think-row:has(> .think-text)`, whose `padding-right: clamp(0px, calc(68ch + 184px - 100% + 2 * var(--con-thought-inset)), 92px)` fades the row's 92px live-mark reservation to nothing once the ROW has room for the measure plus that clearance at both sides. The edited rule's receipt is in ACCEPTED_EDITS; the added one arrived after the split, so the ORIGIN half reads it as added since and needs no receipt for it. The row's own inset rule (row 1461's clamp) is untouched, so the floor, the ceiling and the 10..60 range are exactly what landed at 3.43.96. The pin moves 3830 to 3833 rules and the 19 split sheets hold 3739 to 3742: ONE of those rules is this row's, and TWO are board-table.css rules that landed at 3.43.97 without a re-pin (row 1465), which this measurement absorbs
@@ -3060,20 +3060,20 @@
 |#as-initiatives .init-status.is-running|color:var(--tab-run);border-color:var(--tab-run-line);background:var(--tab-run-bg);
 |#as-initiatives .init-status::before|content:"";width:5px;height:5px;border-radius:50%;background:currentColor;
 |#as-initiatives .init-status|flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:var(--tab-chip-h);padding:0 var(--tab-s2);border:1px solid var(--tab-line);border-radius:var(--tab-r-pill);background:transparent;color:var(--tab-ink-3);font-family:var(--tab-font-ui);font-size:var(--tab-fs-chip);font-weight:600;white-space:nowrap;
-|#as-initiatives .init-tag-amber|--tag-ink:#f0c674;--tag-line:rgba(240,198,116,0.38);--tag-bg:rgba(210,153,34,0.12);
-|#as-initiatives .init-tag-blue|--tag-ink:#9ecbff;--tag-line:rgba(158,203,255,0.38);--tag-bg:rgba(56,139,253,0.14);
+|#as-initiatives .init-tag-amber,#as-links .init-tag-amber|--tag-ink:#f0c674;--tag-line:rgba(240,198,116,0.38);--tag-bg:rgba(210,153,34,0.12);
+|#as-initiatives .init-tag-blue,#as-links .init-tag-blue|--tag-ink:#9ecbff;--tag-line:rgba(158,203,255,0.38);--tag-bg:rgba(56,139,253,0.14);
 |#as-initiatives .init-tag-clear,#as-initiatives .init-tag-manage|flex:0 0 auto;
 |#as-initiatives .init-tag-force|margin-left:var(--tab-s2);
-|#as-initiatives .init-tag-green|--tag-ink:#7ee787;--tag-line:rgba(126,231,135,0.36);--tag-bg:rgba(46,160,67,0.14);
+|#as-initiatives .init-tag-green,#as-links .init-tag-green|--tag-ink:#7ee787;--tag-line:rgba(126,231,135,0.36);--tag-bg:rgba(46,160,67,0.14);
 |#as-initiatives .init-tag-more:hover|color:var(--tab-ink);border-color:var(--tag-line,var(--tab-line-strong));filter:brightness(1.2);
 |#as-initiatives .init-tag-more|margin:0 0 0 var(--tab-s1);padding:0 6px;border:1px dashed var(--tab-line-strong);border-radius:4px;background:transparent;color:var(--tab-ink-2);font:600 var(--tab-fs-chip)/1.7 var(--tab-font-mono);cursor:pointer;
-|#as-initiatives .init-tag-olive|--tag-ink:#cbd47c;--tag-line:rgba(203,212,124,0.36);--tag-bg:rgba(160,175,70,0.12);
-|#as-initiatives .init-tag-pink|--tag-ink:#f2a0c8;--tag-line:rgba(242,160,200,0.38);--tag-bg:rgba(219,97,162,0.14);
-|#as-initiatives .init-tag-red|--tag-ink:#ff9c94;--tag-line:rgba(255,156,148,0.38);--tag-bg:rgba(229,83,75,0.12);
-|#as-initiatives .init-tag-sky|--tag-ink:#7fd3f7;--tag-line:rgba(127,211,247,0.36);--tag-bg:rgba(56,139,253,0.12);
-|#as-initiatives .init-tag-slate|--tag-ink:#aeb8c6;--tag-line:rgba(174,184,198,0.34);--tag-bg:rgba(174,184,198,0.08);
-|#as-initiatives .init-tag-teal|--tag-ink:#6fd7c4;--tag-line:rgba(111,215,196,0.36);--tag-bg:rgba(40,150,140,0.14);
-|#as-initiatives .init-tag-violet|--tag-ink:#c8a6ff;--tag-line:rgba(200,166,255,0.38);--tag-bg:rgba(163,113,247,0.16);
+|#as-initiatives .init-tag-olive,#as-links .init-tag-olive|--tag-ink:#cbd47c;--tag-line:rgba(203,212,124,0.36);--tag-bg:rgba(160,175,70,0.12);
+|#as-initiatives .init-tag-pink,#as-links .init-tag-pink|--tag-ink:#f2a0c8;--tag-line:rgba(242,160,200,0.38);--tag-bg:rgba(219,97,162,0.14);
+|#as-initiatives .init-tag-red,#as-links .init-tag-red|--tag-ink:#ff9c94;--tag-line:rgba(255,156,148,0.38);--tag-bg:rgba(229,83,75,0.12);
+|#as-initiatives .init-tag-sky,#as-links .init-tag-sky|--tag-ink:#7fd3f7;--tag-line:rgba(127,211,247,0.36);--tag-bg:rgba(56,139,253,0.12);
+|#as-initiatives .init-tag-slate,#as-links .init-tag-slate|--tag-ink:#aeb8c6;--tag-line:rgba(174,184,198,0.34);--tag-bg:rgba(174,184,198,0.08);
+|#as-initiatives .init-tag-teal,#as-links .init-tag-teal|--tag-ink:#6fd7c4;--tag-line:rgba(111,215,196,0.36);--tag-bg:rgba(40,150,140,0.14);
+|#as-initiatives .init-tag-violet,#as-links .init-tag-violet|--tag-ink:#c8a6ff;--tag-line:rgba(200,166,255,0.38);--tag-bg:rgba(163,113,247,0.16);
 |#as-initiatives .init-tagask|flex:1 1 100%;margin:0;
 |#as-initiatives .init-tagbar-bad|color:var(--tab-bad);
 |#as-initiatives .init-tagbar-label|flex:0 0 auto;color:var(--tab-ink-3);font-family:var(--tab-font-ui);font-size:var(--tab-fs-meta);letter-spacing:0.06em;text-transform:uppercase;
@@ -3295,6 +3295,8 @@
 |#as-links .init-link-kind|position:relative;display:inline-flex;
 |#as-links .init-link-write-row button|height:24px;padding:0 9px;font-size:11px;
 |#as-links .init-link-write-row|display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+|#as-links .init-tag.is-inherited|border-left-style:dashed;border-left-width:1px;background:transparent;
+|#as-links .init-tag|display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:0 6px;border:1px solid var(--tag-line,var(--line));border-left:2px solid var(--tag-ink,var(--dim));border-radius:4px;background:var(--tag-bg,transparent);color:var(--tag-ink,var(--text));font:600 9.5px/1.7 var(--mono);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 |#as-links .links-actions|display:flex;gap:6px;flex-wrap:wrap;
 |#as-links .links-chips|display:flex;align-items:center;gap:4px;flex-wrap:wrap;
 |#as-links .links-clearx[disabled]|opacity:.35;
@@ -3338,6 +3340,18 @@
 |#as-links .links-shell|padding:10px 12px 16px;display:flex;flex-direction:column;gap:8px;
 |#as-links .links-status.is-bad|color:#ffb4ac;
 |#as-links .links-status|font-size:11.5px;color:var(--text);overflow-wrap:anywhere;
+|#as-links .links-tag-clear,#as-links .links-tag-new|flex:0 0 auto;height:22px;padding:0 7px;font-size:10.5px;
+|#as-links .links-tagbar|display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+|#as-links .links-tagfield-ident|width:82px;
+|#as-links .links-tagfield-name|flex:1 1 180px !important;
+|#as-links .links-tagform button|height:24px;padding:0 9px;font-size:11px;
+|#as-links .links-tagform input[type="text"]:focus|outline:none;border-color:var(--tab-accent);
+|#as-links .links-tagform input[type="text"]|flex:0 0 auto;min-width:0;height:24px;padding:0 7px;font:11px/1.4 var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:5px;
+|#as-links .links-tagform select|height:24px;padding:0 4px;font:11px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:5px;
+|#as-links .links-tagform|display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel-2);
+|#as-links .links-tagpicks .links-tagpick|font-family:var(--mono);font-size:10px;
+|#as-links .links-tags|display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;
+|#as-links .links-tagtoggles|display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;
 |#as-links .links-taskderived|color:var(--dimmer);font-size:10.5px;
 |#as-links .links-taskline|display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--dim);
 |#as-links .links-taskowner.is-gone|color:var(--dimmer);font-style:italic;
@@ -3350,6 +3364,9 @@
 |#as-links .links-url:hover|color:var(--dim);text-decoration:underline;
 |#as-links .links-url|flex:1 1 180px;min-width:0;max-width:100%;padding:0;border:0;background:none;font-size:10.5px;color:var(--dimmer);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:copy;
 |#as-links .links-when|flex:0 0 auto;font-size:10.5px;color:var(--dimmer);white-space:nowrap;
+|#as-links button.init-tag.is-off|opacity:.45;filter:saturate(.5);
+|#as-links button.init-tag:hover|filter:brightness(1.25);
+|#as-links button.init-tag|cursor:pointer;font:600 9.5px/1.7 var(--mono);
 |.as-agent-mark.is-done|color:#6fcf97;
 |.as-agent-mark.is-parked|color:#e0b341;
 |.as-agent-mark.is-queued|color:var(--dim);

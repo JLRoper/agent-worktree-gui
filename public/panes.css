@@ -209,6 +209,27 @@
 #as-links .links-taskderived { color: var(--dimmer); font-size: 10.5px; }
 #as-links .links-owner { flex: 0 0 auto; }
 #as-links .links-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* THE BOARD'S TAG CHIP ON A LINK ROW (queue row 1580). `.init-tag` is the Initiatives tab's chip - the same class, the
+   same ten palette names (public/initiatives.css owns them, and its palette block is scoped to both tabs), so one tag
+   cannot be two species across the two tabs. The INHERITED chip is dashed and drawn a step quieter: it is the
+   initiative's tag, on this row because the link is filed under that card, and it is not the reader's to remove here. */
+#as-links .init-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 6px; border: 1px solid var(--tag-line, var(--line)); border-left: 2px solid var(--tag-ink, var(--dim)); border-radius: 4px; background: var(--tag-bg, transparent); color: var(--tag-ink, var(--text)); font: 600 9.5px/1.7 var(--mono); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#as-links .init-tag.is-inherited { border-left-style: dashed; border-left-width: 1px; background: transparent; }
+#as-links .links-tags { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#as-links .links-tagbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#as-links .links-tagtoggles { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+#as-links button.init-tag { cursor: pointer; font: 600 9.5px/1.7 var(--mono); }
+#as-links button.init-tag.is-off { opacity: .45; filter: saturate(.5); }
+#as-links button.init-tag:hover { filter: brightness(1.25); }
+#as-links .links-tag-clear, #as-links .links-tag-new { flex: 0 0 auto; height: 22px; padding: 0 7px; font-size: 10.5px; }
+#as-links .links-tagform { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--panel-2); }
+#as-links .links-tagform input[type="text"] { flex: 0 0 auto; min-width: 0; height: 24px; padding: 0 7px; font: 11px/1.4 var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+#as-links .links-tagform input[type="text"]:focus { outline: none; border-color: var(--tab-accent); }
+#as-links .links-tagfield-ident { width: 82px; }
+#as-links .links-tagfield-name { flex: 1 1 180px !important; }
+#as-links .links-tagform select { height: 24px; padding: 0 4px; font: 11px var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+#as-links .links-tagform button { height: 24px; padding: 0 9px; font-size: 11px; }
+#as-links .links-tagpicks .links-tagpick { font-family: var(--mono); font-size: 10px; }
 #as-links .links-initchip { cursor: pointer; }
 #as-links .links-initchip.is-on { border-color: var(--tab-accent); color: var(--tab-accent); background: var(--tab-raised); }
 #as-links .links-initchip.is-away { opacity: .7; }

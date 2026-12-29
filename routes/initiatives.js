@@ -105,6 +105,9 @@ export function createInitiativesRoutes({
   // GET/POST/PATCH/DELETE /api/initiatives/tags answer 503, and the read's `tags` is null. With it, the read hands the
   // registry over whole and the three writes go through its store.
   tags = null,
+  // THE LINKS REGISTRY, for the tag delete's other half: a link may carry a tag as its own with no initiative anywhere,
+  // so a delete counts and clears both kinds (routes/initiatives-write.js). Optional, like `tags`.
+  links = null,
   remoteWrites,
   getConfig,
   registry,
@@ -442,6 +445,7 @@ export function createInitiativesRoutes({
     TAGS_PATH,
     initiatives,
     tags,
+    links,
     remoteWrites,
     projectForPath,
     sendJson,

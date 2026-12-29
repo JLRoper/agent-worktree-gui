@@ -26,6 +26,10 @@ export function createInitiativeWrites({
   TAGS_PATH,
   initiatives,
   tags = null,
+  // THE LINKS REGISTRY, for the one half of a tag delete the initiatives cannot see: a link may carry a tag as its
+  // OWN with no initiative anywhere (the registry is board-wide), so the refusal counts both kinds and a confirmed
+  // delete clears both. Optional, so a fixture without links still drives every other route.
+  links = null,
   remoteWrites,
   projectForPath,
   sendJson,
@@ -132,10 +136,11 @@ export function createInitiativeWrites({
         return true;
       }
 
-      // DELETE. Refused while any initiative carries the tag unless the reader confirmed, and the refusal's sentence
-      // names the COUNT (lib/initiative-tags.js). A confirmed delete takes the id off every initiative FIRST, in one
-      // save, and only then drops the entry: if the second write failed, the tag would still exist and be unused, which
-      // a second press fixes - the other order would leave cards naming a tag the registry had already lost.
+      // DELETE. Refused while any initiative OR ANY LINK carries the tag unless the reader confirmed, and the
+      // refusal's sentence names the count of each (lib/initiative-tags.js). A confirmed delete takes the id off
+      // every carrier FIRST - initiatives in one save, then links in one save - and only then drops the entry: if a
+      // carrier write failed, the tag would still exist and be unused, which a second press fixes. The other order
+      // would leave cards and rows naming a tag the registry had already lost.
       if (req.method !== "DELETE") {
         sendJson(res, 405, { error: `${req.method} is not allowed on ${route} - the registry answers GET, POST, PATCH and DELETE` });
         return true;
@@ -147,7 +152,11 @@ export function createInitiativeWrites({
       }
       const confirm = payload.confirm === true || payload.confirm === "true" || payload.confirm === 1;
       const carried = typeof initiatives.carriersOfTag === "function" ? initiatives.carriersOfTag(id) : [];
+      // THE LINK SIDE. Own tags only: a tag a link inherits belongs to an initiative, and that initiative is already
+      // in `carried` - counting it twice would say "2 uses" for one.
+      const carriedLinks = links && typeof links.carriersOfTag === "function" ? links.carriersOfTag(id) : [];
       let removedFrom = 0;
+      let removedFromLinks = 0;
       if (carried.length && confirm) {
         const dropped = initiatives.dropTag({ id, by });
         if (!dropped.ok) {
@@ -156,14 +165,36 @@ export function createInitiativeWrites({
         }
         removedFrom = Number(dropped.removed) || 0;
       }
-      const out = tags.remove({ id, confirm, carried, by });
+      if (carriedLinks.length && confirm) {
+        const dropped = links.dropTag({ id, by });
+        if (!dropped.ok) {
+          sendJson(res, dropped.refused === "unreadable" ? 409 : 500, dropped);
+          return true;
+        }
+        removedFromLinks = Number(dropped.removed) || 0;
+      }
+      const out = tags.remove({ id, confirm, carried, carriedLinks, by });
       if (!out.ok) {
         sendJson(res, out.notFound ? 404 : out.refused === "carried" || out.refused === "unreadable" ? 409 : 400, out);
         return true;
       }
-      if (removedFrom) onChange("tag deleted");
-      log(`initiative-tags: deleted "${out.deleted.ident}" (${id}) by ${by}${out.carried ? ` - taken off ${out.carried} initiative${out.carried === 1 ? "" : "s"}` : ""}`);
-      sendJson(res, 200, { ok: true, asked: false, changed: true, deleted: out.deleted, carried: Number(out.carried) || 0, removedFrom, registry: tagsView(tags) });
+      if (removedFrom || removedFromLinks) onChange("tag deleted");
+      const takenFrom = [
+        removedFrom ? `${removedFrom} initiative${removedFrom === 1 ? "" : "s"}` : "",
+        removedFromLinks ? `${removedFromLinks} link${removedFromLinks === 1 ? "" : "s"}` : "",
+      ].filter(Boolean);
+      log(`initiative-tags: deleted "${out.deleted.ident}" (${id}) by ${by}${takenFrom.length ? ` - taken off ${takenFrom.join(" and ")}` : ""}`);
+      sendJson(res, 200, {
+        ok: true,
+        asked: false,
+        changed: true,
+        deleted: out.deleted,
+        carried: Number(out.carried) || 0,
+        carriedLinks: Number(out.carriedLinks) || 0,
+        removedFrom,
+        removedFromLinks,
+        registry: tagsView(tags),
+      });
       return true;
     }
 

@@ -4721,6 +4721,9 @@ const PREFIX_MOUNTS = [
       // from it. A delete is composed with the initiative store beside it (carriersOfTag -> dropTag -> the registry
       // entry), which is why both stores are handed to the one module.
       tags: initiativeTags,
+      // The links registry, for the other half of a tag delete: a link may carry a tag as its own with no initiative
+      // anywhere, and that use refuses a delete exactly as a card's does (queue row 1580).
+      links,
       remoteWrites,
       getConfig: () => config,
       registry,
@@ -4748,6 +4751,10 @@ const PREFIX_MOUNTS = [
     handles: createLinksRoutes({
       links,
       initiatives,
+      // The board's ONE tag registry. The Links tab draws its chips, filters by them and mints a tag through
+      // /api/links/tags, and every entry it writes is the one the Initiatives tab lists - the same store, handed to
+      // both prefixes so a second vocabulary cannot exist.
+      tags: initiativeTags,
       // A LINK THAT NAMES A TASK reads its owner HERE, from that assistant's queue, on every GET: the name, the role
       // label and the row's state are never stored on the link. The adapter is written against the module-level
       // `assistant` rather than capturing it, because the routes are mounted before the manager finishes booting and a
