@@ -105,7 +105,7 @@ import {
   RECORD_SCHEMA,
   releasedAt,
 } from "./land-version.mjs";
-import { resolveStateDir } from "../lib/landing-receipt.js";
+import { landingOwnedPaths, resolveStateDir } from "../lib/landing-receipt.js";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
@@ -357,7 +357,11 @@ export function changelogOnlyDelta(statusLines = []) {
 //
 // So the tree proof accepts a delta over these two paths, says which files and who repairs them, and keeps stopping
 // on every other path: content the merge dropped is content nobody would rewrite.
-export const LANDING_OWNED_DELTA = [CHANGELOG_PATH, "package.json"];
+//
+// THE LIST ITSELF LIVES IN lib/landing-receipt.js (queue row 1573), because the post-merge receipt has to exclude the
+// same two paths from its own blob compare and two spellings of the rule would let one gate tolerate what the other
+// reddens. This name stays for the callers and tests that already read it.
+export const LANDING_OWNED_DELTA = landingOwnedPaths();
 
 export function landingOwnedDelta(statusLines = []) {
   const paths = [];

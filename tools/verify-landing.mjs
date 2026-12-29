@@ -34,8 +34,12 @@
 //
 //   AFTER THE MERGE (default when the PR reads MERGED)
 //     (a) the pull request reads MERGED and names its merge commit;
-//     (b) every touched file's blob on origin/main is identical to the blob at the TESTED commit (the throwaway
-//         rebase), compared as blob shas - `git rev-parse <ref>:<path>` - never as a diff summary;
+//     (b) every touched file's blob at the MERGE COMMIT is identical to the blob at the TESTED commit (the throwaway
+//         rebase), compared as blob shas - `git rev-parse <ref>:<path>` - never as a diff summary. The right-hand side
+//         is the merge commit's own tree, never the moving origin/main tip, so a render that lands afterwards cannot
+//         redden an older landing; and the paths the landing writes itself (CHANGELOG.md, package.json's version line)
+//         are EXCLUDED BY NAME and written into the receipt's `excluded` array with their reason and both blobs
+//         (queue row 1573 - a branch's copy of those two can never be the copy the merge keeps);
 //     (d) every touched page under docs/reports is judged by tools/report-landing-version.mjs itself, scoped to the
 //         pages this PR touched;
 //     (c) the tests are the pre-flight's, reused when the merge carries the tested tree; a re-run at main happens
@@ -63,7 +67,7 @@
 //   npm run verify:landing -- <pr> --repo <path>   the repo to verify (default: the one this runs in)
 //   npm run verify:landing -- <pr> --repo-key <o/r> the repository the receipt is keyed by (default: the PR's url, then origin)
 //   npm run verify:landing -- <pr> --no-fetch      do not fetch the base first
-//   npm run verify:landing -- <pr> --timeout 300   per-test-file bound, in seconds (default 300)
+//   npm run verify:landing -- <pr> --timeout 600   per-test-file bound, in seconds (default 600)
 //   npm run verify:landing -- <pr> --budget 900    the whole test phase's bound, in seconds (default 900)
 //   npm run verify:landing -- <pr> --receipts <d>  write and read receipts here (default: the panel's state dir)
 //   npm run verify:landing -- <pr> --pr-json <f>   read the PR record from a file instead of a host (the recipe is in --help)
@@ -82,11 +86,22 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECEIPT_SCHEMA, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
+import { LANDING_OWNED_PATHS, RECEIPT_SCHEMA, landingOwnedWhy, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
 
 const SHORT = (sha) => String(sha || "").slice(0, 7);
 const lines = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+
+// THE PER-FILE TEST BOUND, AND WHY IT IS 600 AND NOT 300 (queue row 1573).
+//
+// Measured on this host: a bare `git --version` costs 265 to 1615 ms and `node -e 0` 212 to 470 ms, so a test file that
+// builds a few throwaway repositories and drives a tool through the CLI costs 200 to 300 s. test/report-landing-version
+// .test.js measured 209.7 s for 24 tests and test/verify-landing.test.js 297 s for 21 - a 300 s bound sat exactly on
+// that edge, and it read two landings RED for "did not finish inside 300s" while every test in them passed (PR #1669,
+// PR #1672). The repository's own suite already runs each file with `--test-timeout=600000` (npm run test:full), so 600
+// is this repo's own number for one test file rather than a looser one invented here; `budgetS` (900) is still the
+// ceiling for the whole phase, so a wedged file cannot spend more than the phase was always allowed.
+export const TEST_BOUND_S = 600;
 
 // ---------- what counts as a touched test, and as a touched page ----------
 
@@ -103,11 +118,18 @@ export const REPORT_PAGE = new RegExp(`^${REPORT_DIR}/.*\\.html$`, "i");
 export const isTestFile = (p) => TEST_FILE.test(String(p || "").replace(/\\/g, "/"));
 export const isReportPage = (p) => REPORT_PAGE.test(String(p || "").replace(/\\/g, "/"));
 
-/** One touched file's verdict: the tested commit's blob and main's blob, compared as shas (absence is a value too). */
-export function fileVerdict({ path: rel, tip = null, main = null } = {}) {
+/**
+ * One touched file's verdict: the TESTED commit's blob and the MERGE COMMIT's blob, compared as shas (absence is a
+ * value too). The right-hand field is `merge`, not `main` (queue row 1573): it is read at the merge commit's own tree,
+ * never at the moving origin/main tip, so a render that lands after the merge cannot redden an older landing. A path
+ * the landing writes itself is answered with `ok: null` and the reason in `excluded` - neither proved nor red, and
+ * named by the caller in the receipt.
+ */
+export function fileVerdict({ path: rel, tip = null, main = null, excluded = null } = {}) {
   const want = tip == null ? null : String(tip);
   const got = main == null ? null : String(main);
-  return { path: rel, tip: want, main: got, ok: want === got };
+  if (excluded) return { path: rel, tip: want, merge: got, ok: null, excluded: String(excluded) };
+  return { path: rel, tip: want, merge: got, ok: want === got };
 }
 
 /**
@@ -137,9 +159,14 @@ export function parseTestCounts(text) {
  * THE VERDICT, as a decision over facts, so the whole rule is pinnable without a repository or a network. `pr` is
  * the normalized pull request (see `normalisePr`), `files` are `fileVerdict` results, `tests` are the per-file runs,
  * `reports` is the scoped report-version read (null when the PR touched no page), and `phase` says which half is
- * being judged: a PRE-FLIGHT has no merge to read yet, so it is red only for what it can see.
+ * being judged: a PRE-FLIGHT has no merge to read yet, so it is red only for what it can see. `comparand` is the
+ * commit the left-hand blobs were read at, used only to name it in the sentence.
+ *
+ * A FILE THE LANDING WRITES ITSELF IS NOT RED (queue row 1573): `fileVerdict` marks it `excluded` with the reason,
+ * this loop leaves it alone, and the receipt carries it in its own `excluded` array. It is not counted as proved
+ * either - `counts.files_excluded` says how many were left out, so a green can never read as "everything matched".
  */
-export function landingVerdict({ pr = null, files = [], tests = [], reports = null, phase = "post" } = {}) {
+export function landingVerdict({ pr = null, files = [], tests = [], reports = null, phase = "post", comparand = null } = {}) {
   const reds = [];
   const said = (kind, rel, message) => reds.push({ kind, path: rel || null, message });
   if (phase !== "pre") {
@@ -147,11 +174,13 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
     else if (!pr.merged) said("pr", null, `PR #${pr.number} reads ${pr.state || "unknown"}, not MERGED - there is no landing to verify`);
     else if (!pr.mergeCommit) said("pr", null, `PR #${pr.number} reads MERGED but names no merge commit, so nothing on main can be attributed to it`);
   }
+  const at = pr && pr.mergeCommit ? ` at the merge commit ${SHORT(pr.mergeCommit)}` : " at the merge commit";
+  const from = comparand ? ` the tested commit ${SHORT(comparand)} carries` : " the tested commit carries";
   for (const f of files) {
-    if (f && f.ok) continue;
+    if (f && (f.ok || f.excluded)) continue;
     const want = f && f.tip ? `blob ${SHORT(f.tip)}` : "no blob (the change deleted it)";
-    const got = f && f.main ? `blob ${SHORT(f.main)}` : "no blob (absent on main)";
-    said("blob", f && f.path, `${f && f.path} is ${got} on origin/main, not the ${want} the tested commit carries`);
+    const got = f && f.merge ? `blob ${SHORT(f.merge)}` : "no blob (absent at the merge)";
+    said("blob", f && f.path, `${f && f.path} is ${got}${at}, not the ${want}${from}`);
   }
   for (const t of tests) {
     if (t && t.ok) continue;
@@ -170,6 +199,7 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
     counts: {
       files: files.length,
       files_ok: files.filter((f) => f && f.ok).length,
+      files_excluded: files.filter((f) => f && f.excluded).length,
       tests: tests.length,
       tests_ok: tests.filter((t) => t && t.ok).length,
       reports: reports && reports.judged ? (reports.pages || []).length : 0,
@@ -643,7 +673,7 @@ export function rebaseOnto({ repo, tip, baseRef, timeoutS = 120 } = {}) {
  * never this tool's), with a bound on the child AND on node's own per-test clock, so a wedged file is a red with a
  * name rather than a hang.
  */
-export function runTestFile(worktree, rel, { timeoutS = 300 } = {}) {
+export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S } = {}) {
   const file = path.join(worktree, rel);
   if (!existsSync(file)) {
     return { path: rel, ok: false, ran: false, why: "the file is not in the tree the change carries", pass: null, fail: null, ms: 0 };
@@ -700,7 +730,7 @@ export function runTestFile(worktree, rel, { timeoutS = 300 } = {}) {
  * Run a set of test files inside one worktree, bounded per file and for the phase. A file the budget cannot reach is
  * RED and named - fail closed - because "not run" is not green.
  */
-export function runTests({ worktree, files = [], timeoutS = 300, budgetS = 900, onLine = () => {} } = {}) {
+export function runTests({ worktree, files = [], timeoutS = TEST_BOUND_S, budgetS = 900, onLine = () => {} } = {}) {
   const tests = [];
   const started = Date.now();
   for (const rel of files) {
@@ -803,7 +833,7 @@ export function verifyLanding({
   remote = "origin",
   base = "main",
   fetch = true,
-  timeoutS = 300,
+  timeoutS = TEST_BOUND_S,
   budgetS = 900,
   stateDir = null,
   row = null,
@@ -993,14 +1023,39 @@ export function verifyLanding({
     }
   }
 
-  // ---- the touched files against main ----
+  // ---- the touched files against the MERGE COMMIT'S OWN TREE ----
+  //
+  // THE RIGHT-HAND SIDE IS THE MERGE COMMIT, NEVER THE MOVING origin/main TIP (queue row 1573). A landing renders
+  // CHANGELOG.md in a docs commit of its own after every merge, so a compare against "main as it reads now" reddens
+  // every older landing the moment the next render lands - a claim that could only hold for the seconds between one
+  // merge and the next landing. The merge commit is fixed for the life of the receipt, so the comparison answers the
+  // question the receipt exists for: did the merge carry what was tested?
+  //
+  // AND THE FILES THE LANDING WRITES ITSELF ARE EXCLUDED BY NAME (lib/landing-receipt.js `LANDING_OWNED_PATHS`). The
+  // branch's copy of CHANGELOG.md, and of package.json's version line, is never the copy the merge keeps, so comparing
+  // them reddens a landing that lost nothing (PR #1669: CHANGELOG.md alone red while the other eight touched files
+  // matched byte for byte). They are not dropped silently: each one goes into the receipt's
+  // `excluded` array with its reason and both blobs, and `counts.files_excluded` keeps it out of a "n/n identical"
+  // claim - a receipt that left a path out has to say so in a field a reader can grep.
   const files = [];
+  const excluded = [];
+  let comparand = null;
   if (mode === "post" && record.merged && record.mergeCommit) {
-    const comparand = testedSha || (previous && previous.tested_sha) || tip;
-    if (comparand) {
-      for (const rel of record.files) files.push(fileVerdict({ path: rel, tip: blobAt(root, comparand, rel), main: blobAt(root, record.mergeCommit, rel) }));
-    } else {
-      for (const rel of record.files) files.push({ path: rel, tip: null, main: blobAt(root, record.mergeCommit, rel), ok: false, why: "no tested commit and no branch tip to compare with" });
+    comparand = testedSha || (previous && previous.tested_sha) || tip;
+    for (const rel of record.files) {
+      const merged = blobAt(root, record.mergeCommit, rel);
+      const owned = landingOwnedWhy(rel);
+      if (owned) {
+        const tested = comparand ? blobAt(root, comparand, rel) : null;
+        files.push(fileVerdict({ path: rel, tip: tested, main: merged, excluded: owned }));
+        excluded.push({ path: rel, why: owned, tip: tested, merge: merged });
+        continue;
+      }
+      if (!comparand) {
+        files.push({ path: rel, tip: null, merge: merged, ok: false, why: "no tested commit and no branch tip to compare with" });
+        continue;
+      }
+      files.push(fileVerdict({ path: rel, tip: blobAt(root, comparand, rel), main: merged }));
     }
   }
 
@@ -1057,7 +1112,7 @@ export function verifyLanding({
   const tipRef = git(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]) || record.mergeCommit;
   const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef, ref: tipRef, noReleaseLine }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
 
-  const verdict = landingVerdict({ pr: record, files, tests, reports, phase: mode });
+  const verdict = landingVerdict({ pr: record, files, tests, reports, phase: mode, comparand });
   for (const why of redsEarly) verdict.reds.unshift({ kind: mode === "pre" ? "rebase" : "git", path: null, message: why });
   const ok = verdict.ok && redsEarly.length === 0;
 
@@ -1075,6 +1130,19 @@ export function verifyLanding({
     state: record.state,
     merge_commit: record.mergeCommit,
     merge_commit_from: record.mergeCommitFrom || null,
+    // WHAT THE BLOB COMPARE READ (queue row 1573), named so a reader never has to guess: `against` is always the
+    // merge commit's own tree and never the moving origin/main tip, `ref` is that commit, `tip` is the commit the
+    // left-hand blobs were read at, and `excluded` lists the paths the landing writes itself with the reason and the
+    // two blobs that were therefore not compared. A green receipt with `excluded` entries is "every compared blob
+    // matched", not "every touched blob matched".
+    compare: {
+      against: "merge_commit",
+      ref: record.mergeCommit || null,
+      tip: comparand || null,
+      excluded: excluded.map((one) => one.path),
+      why: "read at the merge commit's own tree, so a render or a version write that lands after it cannot redden this receipt; the paths the landing writes itself are excluded by name and listed below",
+    },
+    excluded,
     base: `${remote}/${base}`,
     base_commit: baseCommit,
     main_commit: mainCommit,
@@ -1112,12 +1180,26 @@ export function receiptLines(result, { max = 12 } = {}) {
   if (!r) return [`landing-receipt: not judged - ${(result && result.error) || "no receipt"}`];
   const where = r.phase === "pre" ? "pre-flight" : "post-merge proof";
   const head = `landing-receipt: PR ${r.repo ? `${r.repo}#${r.pr}` : `#${r.pr}`} ${r.state || "unknown"}${r.merge_commit ? ` at ${SHORT(r.merge_commit)}` : ""}`;
-  const filesPart = r.phase === "pre" ? "nothing to compare with main yet (the merge is what carries the files)" : `${r.counts.files_ok}/${r.counts.files} files identical`;
+  // THE PATHS THE LANDING WRITES ITSELF (queue row 1573) are named in the table and in one line each below it, and the
+  // "n/n identical" claim is taken over the files that WERE compared: a receipt must never read as if an excluded path
+  // matched, nor as if it were red. Old receipts carry no `excluded` array, so their counts print exactly as before.
+  const exclusions = Array.isArray(r.excluded)
+    ? r.excluded
+    : (r.files || []).filter((f) => f && f.excluded).map((f) => ({ path: f.path, why: f.excluded, tip: f.tip, merge: f.merge || f.main }));
+  const compared = Math.max(0, Number(r.counts.files || 0) - exclusions.length);
+  const exWord = `${exclusions.length} path${exclusions.length === 1 ? "" : "s"} the landing writes itself`;
+  const filesPart =
+    r.phase === "pre"
+      ? "nothing to compare with main yet (the merge is what carries the files)"
+      : compared === 0 && exclusions.length
+        ? `no touched file is content to compare - all ${exclusions.length} are the landing's own`
+        : `${r.counts.files_ok}/${compared} files identical${exclusions.length ? `, ${exWord} excluded by name` : ""}`;
   lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green`);
   const rows = [];
   for (const f of r.files) {
-    const verdict = f.ok ? "ok" : "RED";
-    rows.push(`  file  ${f.path}  tested ${f.tip ? SHORT(f.tip) : "-"}  main ${f.main ? SHORT(f.main) : "-"}  ${verdict}`);
+    const verdict = f.excluded ? "EXCLUDED (the landing writes it)" : f.ok ? "ok" : "RED";
+    const merged = f.merge || f.main || null;
+    rows.push(`  file  ${f.path}  tested ${f.tip ? SHORT(f.tip) : "-"}  merge ${merged ? SHORT(merged) : "-"}  ${verdict}`);
   }
   for (const t of r.tests) {
     const counts = t.ran === false ? (t.budget ? "not run (budget)" : `not run - ${t.why || "?"}`) : `${t.pass == null ? "?" : t.pass} pass, ${t.fail == null ? "?" : t.fail} fail`;
@@ -1133,6 +1215,7 @@ export function receiptLines(result, { max = 12 } = {}) {
   }
   for (const row of rows.slice(0, max)) lines.push(row);
   if (rows.length > max) lines.push(`  ... and ${rows.length - max} more row${rows.length - max === 1 ? "" : "s"} in the receipt`);
+  for (const one of exclusions) lines.push(`landing-receipt: excluded - ${one.path}: ${one.why}`);
   if (r.run_reason) lines.push(`landing-receipt: tests ${r.test_reused ? `${r.test_reused} reused` : r.test_runs ? `${r.test_runs} file(s) run` : "not run"} - ${r.run_reason}`);
   for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}`);
   const pageWord =
@@ -1146,7 +1229,9 @@ export function receiptLines(result, { max = 12 } = {}) {
       ? `landing-receipt: GREEN - ${
           r.phase === "pre"
             ? `the content main will contain is proved: ${r.counts.tests}/${r.counts.tests} touched tests pass on the rebase of the branch onto ${SHORT(r.base_commit)}`
-            : `the merge is on main, every touched blob matches the tested commit${pageWord}`
+            : `the merge is on main, every compared touched blob matches the tested commit${
+                exclusions.length ? `, and ${exclusions.length} path${exclusions.length === 1 ? "" : "s"} the landing writes itself ${exclusions.length === 1 ? "was" : "were"} excluded by name (${exclusions.map((one) => one.path).join(", ")})` : ""
+              }${pageWord}`
         }`
       : `landing-receipt: RED - this landing is not proved; the queue will refuse the row's done until a green post-merge receipt exists`,
   );
@@ -1168,7 +1253,7 @@ export function landingReceiptStep({
   row = null,
   stateDir = null,
   phase = "post",
-  timeoutS = 300,
+  timeoutS = TEST_BOUND_S,
   budgetS = 900,
   fetch = false,
   repoKey = null,
@@ -1212,7 +1297,9 @@ const USAGE = [
   "      runs every touched test file there whole (bounded, counts printed), records the tested sha and tree, and",
   "      discards the worktree. No test file touched -> no worktree and no process.",
   "    the post-merge proof (the default once the PR reads MERGED) is cheap git reads: the PR reads MERGED with its",
-  "      merge commit, every touched file's blob on origin/main is identical to the TESTED commit's, and every",
+  "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the TESTED commit's (the files the",
+  "      landing writes itself, CHANGELOG.md and package.json's version line, are excluded by name and listed in the",
+  "      receipt's `excluded` array), and every",
   "      touched page under docs/reports declares the release that carries it",
   "      (tools/report-landing-version.mjs owns that rule; it is called, never re-implemented). The pre-flight's",
   "      test counts are reused; the tests run again only when the merge does not carry the tested tree, and the",
@@ -1257,7 +1344,7 @@ const USAGE = [
 export { USAGE };
 
 function parseArgs(argv) {
-  const opt = { pr: null, json: false, row: null, repo: null, repoKey: null, base: "main", remote: "origin", fetch: true, timeoutS: 300, budgetS: 900, receipts: null, prJson: null, gh: null, prSource: "auto", noReleaseLine: false, phase: "auto", sweep: false, help: false };
+  const opt = { pr: null, json: false, row: null, repo: null, repoKey: null, base: "main", remote: "origin", fetch: true, timeoutS: TEST_BOUND_S, budgetS: 900, receipts: null, prJson: null, gh: null, prSource: "auto", noReleaseLine: false, phase: "auto", sweep: false, help: false };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = String(argv[i]);
@@ -1313,7 +1400,7 @@ function main(argv) {
     remote: opt.remote,
     base: opt.base,
     fetch: opt.fetch,
-    timeoutS: Number.isFinite(opt.timeoutS) && opt.timeoutS > 0 ? opt.timeoutS : 300,
+    timeoutS: Number.isFinite(opt.timeoutS) && opt.timeoutS > 0 ? opt.timeoutS : TEST_BOUND_S,
     budgetS: Number.isFinite(opt.budgetS) && opt.budgetS > 0 ? opt.budgetS : 900,
     stateDir: opt.receipts,
     row: opt.row,

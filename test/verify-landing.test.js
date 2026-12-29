@@ -28,7 +28,8 @@ import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
-import { doneReceiptRefusal, namedPr, readReceipt, readReceipts } from "../lib/landing-receipt.js";
+import { LANDING_OWNED_PATHS, doneReceiptRefusal, landingOwnedWhy, namedPr, readReceipt, readReceipts } from "../lib/landing-receipt.js";
+import { LANDING_OWNED_DELTA } from "../tools/land-pr.mjs";
 import {
   PR_JSON_FIELDS,
   USAGE,
@@ -55,6 +56,43 @@ test("a blob verdict is sha equality, and absence is a value on both sides", () 
   assert.equal(fileVerdict({ path: "a.js", tip: "1111111", main: "2222222" }).ok, false);
   assert.equal(fileVerdict({ path: "gone.js", tip: null, main: null }).ok, true, "a file the change deleted is proved by both sides lacking it");
   assert.equal(fileVerdict({ path: "gone.js", tip: null, main: "2222222" }).ok, false, "main still carrying a file the change deleted is red");
+  // THE RIGHT-HAND FIELD IS THE MERGE COMMIT'S BLOB, and its name says so (queue row 1573). It used to be called `main`,
+  // which is how a receipt comparing the merge commit was read as comparing the moving origin/main tip.
+  const verdict = fileVerdict({ path: "lib/a.js", tip: "1".repeat(40), main: "2".repeat(40) });
+  assert.equal(verdict.merge, "2".repeat(40));
+  assert.equal("main" in verdict, false);
+});
+
+test("a path the landing writes itself is EXCLUDED by name, never red and never counted identical", () => {
+  const owned = fileVerdict({ path: "CHANGELOG.md", tip: "2e3913d", main: "f796ee2", excluded: "the lander renders it" });
+  assert.equal(owned.ok, null, "neither proved nor red");
+  assert.equal(owned.excluded, "the lander renders it", "the reason rides the verdict, so the receipt can print it");
+  assert.equal(owned.tip, "2e3913d", "the blob the tested commit carried is still recorded");
+  assert.equal(owned.merge, "f796ee2", "and so is the blob the merge commit carries - a reader can go and look");
+
+  const merged = { number: 9, state: "MERGED", merged: true, mergeCommit: "a".repeat(40) };
+  const green = landingVerdict({ pr: merged, files: [owned], tests: [] });
+  assert.equal(green.ok, true, "a differing CHANGELOG.md is what the lander rewrites, not content it dropped");
+  assert.deepEqual(green.reds, []);
+  assert.equal(green.counts.files_ok, 0, "an excluded path is NOT proved");
+  assert.equal(green.counts.files_excluded, 1, "and the count says how many were left out of the claim");
+
+  // THE HALF THAT MUST STAY RED: a file that is content, not a render, still reddens - and the sentence names the merge
+  // commit, the blob the tested commit carried and that commit, so no reader can mistake it for a moving main.
+  const dropped = fileVerdict({ path: "lib/a.js", tip: "1".repeat(40), main: "2".repeat(40) });
+  const red = landingVerdict({ pr: merged, files: [owned, dropped], tests: [], comparand: "c".repeat(40) });
+  assert.equal(red.ok, false);
+  assert.equal(red.reds.length, 1, "exactly the one file that genuinely differs");
+  assert.equal(red.reds[0].path, "lib/a.js");
+  assert.match(red.reds[0].message, /lib\/a\.js is blob 2222222 at the merge commit aaaaaaa, not the blob 1111111 the tested commit ccccccc carries/);
+  assert.equal(red.counts.files_ok, 0);
+  assert.equal(red.counts.files_excluded, 1);
+
+  // THE LIST IS ONE SPELLING, READ BY BOTH GATES: the lander's own tree proof and the receipt cannot disagree about
+  // which paths are the landing's own (queue row 1573).
+  assert.deepEqual(LANDING_OWNED_PATHS.map((one) => one.path), LANDING_OWNED_DELTA);
+  assert.match(landingOwnedWhy("CHANGELOG.md"), /renders the changelog/);
+  assert.equal(landingOwnedWhy("lib/a.js"), null, "a path that is not the landing's own is content the receipt compares");
 });
 
 test("the counts are read from TAP and from the spec reporter, and a number the output lacks is null", () => {
@@ -77,7 +115,7 @@ test("the post-merge verdict is red for every part of a landing, and names the f
   const blobby = landingVerdict({ pr: merged, files: [fileVerdict({ path: "lib/a.js", tip: "1".repeat(40), main: "2".repeat(40) })], tests: [] });
   assert.equal(blobby.ok, false);
   assert.equal(blobby.reds[0].kind, "blob");
-  assert.match(blobby.reds[0].message, /lib\/a\.js is blob 2222222 on origin\/main/);
+  assert.match(blobby.reds[0].message, /lib\/a\.js is blob 2222222 at the merge commit aaaaaaa, not the blob 1111111 the tested commit carries/);
 
   const redTest = landingVerdict({ pr: merged, files: [], tests: [{ path: "test/x.test.js", ok: false, ran: true, pass: 5, fail: 1 }] });
   assert.equal(redTest.ok, false);
@@ -323,7 +361,17 @@ test("ONE test run per landing: the pre-flight runs the touched test on the reba
     assert.equal(post.receipt.merge_commit, merge);
     assert.equal(post.receipt.test_runs, 0, "NO test process after the merge");
     assert.equal(post.receipt.test_reused, 1, "the pre-flight's counts are reused");
-    assert.equal(post.receipt.counts.files_ok, TOUCHED.length, "every touched blob matches the tested commit");
+    assert.equal(post.receipt.counts.files_ok, TOUCHED.length - 1, "every touched blob that is content matches the tested commit");
+    assert.equal(post.receipt.counts.files_excluded, 1, "package.json is the landing's own file, excluded by name (row 1573)");
+    assert.deepEqual(post.receipt.excluded.map((one) => one.path), ["package.json"]);
+    assert.match(String(post.receipt.excluded[0].why), /version line/);
+    // WHAT WAS COMPARED AGAINST, NAMED (row 1573): the merge commit's own tree, read at the tested commit. A later render
+    // on main can move neither of those, which is the whole point of the receipt.
+    assert.equal(post.receipt.compare.against, "merge_commit");
+    assert.equal(post.receipt.compare.ref, merge);
+    assert.equal(post.receipt.compare.tip, pre.receipt.tested_sha, "the left-hand blobs were read at the tested commit");
+    assert.deepEqual(post.receipt.compare.excluded, ["package.json"]);
+    assert.match(post.receipt.compare.why, /merge commit's own tree/);
     assert.equal(post.receipt.reports.judged, true);
     assert.equal(post.receipt.reports.ok, true);
     assert.match(String(post.receipt.run_reason), /carries the tested tree/);
@@ -393,6 +441,50 @@ test("a receipt whose merge commit does not carry a touched blob is RED even tho
     assert.equal(post.receipt.tests[0].ok, true, "the test passes at main - the receipt is red on the blob alone");
     assert.equal(post.receipt.reds.filter((r) => r.kind === "test").length, 0);
     assert.match(String(post.receipt.run_reason), /main moved underneath/, "the re-run happens only because the merge is not the tested content");
+  } finally {
+    box.done();
+  }
+});
+
+test("a landing that rewrites its own CHANGELOG is GREEN and names it, and a dropped file in the same landing is still RED (row 1573)", { timeout: 240000 }, () => {
+  const box = fixture({ name: "owned", extraFiles: { "CHANGELOG.md": "# Changelog\n\n## 1.1.0\n\n- the branch's own render\n" } });
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const touched = [...TOUCHED, "CHANGELOG.md"];
+    const pre = run(box, box.prJson(touched, null), stateDir, "pre");
+    assert.equal(pre.code, 0, `the pre-flight must be green: ${JSON.stringify(pre.receipt && pre.receipt.reds)}`);
+    box.land();
+    // THE SHAPE PR #1669 LANDED IN: the changelog and the version line main keeps are the LANDER's bytes, written after
+    // the merge from the merged history, not the branch's copy. Before this row that was one red blob and a held row.
+    box.write("CHANGELOG.md", "# Changelog\n\n## 1.0.0\n\n- the base's history, re-rendered by the lander\n");
+    box.write("package.json", `${JSON.stringify({ name: "fixture", version: "1.1.1", type: "module" }, null, 2)}\n`);
+    const render = box.commit("docs: render the changelog");
+    const post = run(box, box.prJson(touched, render), stateDir, "post");
+    assert.equal(post.code, 0, `a render is not content the landing dropped: ${JSON.stringify(post.receipt && post.receipt.reds)}`);
+    assert.deepEqual(post.receipt.reds, []);
+    assert.deepEqual(post.receipt.excluded.map((one) => one.path), ["package.json", "CHANGELOG.md"], "both are named in the receipt, in the order the PR lists them");
+    const changelog = post.receipt.excluded.find((one) => one.path === "CHANGELOG.md");
+    assert.notEqual(changelog.tip, changelog.merge, "the two blobs really do differ - the receipt says it did not compare them, and records both");
+    assert.match(String(changelog.why), /renders the changelog/);
+    assert.equal(post.receipt.counts.files_excluded, 2);
+    assert.equal(post.receipt.counts.files_ok, touched.length - 2, "only the paths that are content were compared");
+    // A GREEN RECEIPT WITH EXCLUSIONS MUST NOT READ AS "EVERYTHING MATCHED": the printed table names what was left out,
+    // in the counts line and again as its own line per path.
+    assert.match(reqLines(post), /3\/3 files identical, 2 paths the landing writes itself excluded by name/);
+    assert.match(reqLines(post), /excluded by name \(package\.json, CHANGELOG\.md\)/);
+    assert.match(reqLines(post), /landing-receipt: excluded - CHANGELOG\.md: the lander renders the changelog/);
+    assert.match(reqLines(post), /EXCLUDED \(the landing writes it\)/);
+
+    // THE HALF THAT MUST STAY RED: the same landing, with lib/thing.js dropped on top of the render.
+    box.write("lib/thing.js", "export const thing = 'v1';\n");
+    const dropped = box.commit("a landing that did not carry lib/thing.js");
+    const red = run(box, box.prJson(touched, dropped), stateDir, "post");
+    assert.equal(red.code, 1, "content the merge dropped is still a red landing");
+    const blobReds = red.receipt.reds.filter((r) => r.kind === "blob");
+    assert.equal(blobReds.length, 1, "exactly the file that genuinely differs");
+    assert.equal(blobReds[0].path, "lib/thing.js");
+    assert.match(blobReds[0].message, /lib\/thing\.js is blob [0-9a-f]{7} at the merge commit [0-9a-f]{7}/);
+    assert.equal(red.receipt.excluded.length, 2, "the lander-owned paths stay named, and stay out of the reds");
   } finally {
     box.done();
   }
@@ -666,7 +758,8 @@ server.listen(0, "127.0.0.1", () => console.log("PORT " + server.address().port)
     assert.equal(read.receipt.state, "MERGED");
     assert.equal(read.receipt.merge_commit, merge, "the merge commit is the one the subject names");
     assert.equal(read.receipt.merge_commit_from, "merge subject on the base");
-    assert.equal(read.receipt.counts.files_ok, files.length, "every touched path came from /changes");
+    assert.equal(read.receipt.counts.files_ok, files.length - 1, "every touched path that is content came from /changes");
+    assert.equal(read.receipt.counts.files_excluded, 1, "package.json is the landing's own file (row 1573)");
     assert.match(String(read.path).replace(/\\/g, "/"), /landing-receipts\/pr-79-ia-ai-pipeline-gui\.json$/);
     // THE CREDENTIAL WAS A BEARER HEADER on every REST read, and the stand-in refused anything else.
     const hits = readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
