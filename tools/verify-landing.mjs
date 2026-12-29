@@ -18,7 +18,10 @@
 // recorded. After the merge the proofs are CHEAP - the PR reads MERGED, every touched file's blob on origin/main is
 // identical to the tested commit's, and a touched page declares the release that carries it - which is seconds of
 // git reads, no test process at all. The touched tests are run again ONLY when the merge does not carry the tested
-// tree (main moved underneath between the pre-flight and the merge), and the receipt says so.
+// tree (main moved underneath between the pre-flight and the merge), and the receipt says so. The lander now closes
+// that window BEFORE the merge (queue row 1598, bug #13): it re-reads origin/main immediately before merging, and a
+// base that moved means a re-align and a SECOND pre-flight on the new base rather than a merge on the first proof.
+// That is why a pre-flight names the base IT rebased onto (`base_commit`) and never an earlier run's.
 //
 // A REPEATED CHECK IS FREE: a receipt carries the tested tree and the blob of every touched test file, so a later run
 // whose content matches reuses the counts instead of starting a process. `npm run verify:landing -- <pr>` twice in a
@@ -1835,7 +1838,14 @@ export function verifyLanding({
   // The base the receipt names is the one the tests were run against: reading it AFTER a merge would name the merge
   // commit itself, and a reader comparing "base tested" with "merge parent" would then be comparing a commit with
   // itself. `main_commit` is what main reads now; `base_commit` is what the pre-flight rebased onto.
-  const baseCommit = previous && previous.base_commit ? previous.base_commit : mainCommit;
+  //
+  // A PRE-FLIGHT NAMES THE BASE IT REBASED ONTO, NEVER AN EARLIER RUN'S (queue row 1598, bug #13). This used to take
+  // `previous.base_commit` whenever a receipt already existed, which was right for the post-merge proof and wrong for
+  // the second pre-flight a moved base forces: the record would say the old base while the tests had run on the new
+  // one, and the lander comparing the two would see a quiet base that was not quiet. The pre branch below re-reads
+  // the ref immediately before it rebases; the post proof keeps the pre-flight's base, which is the one that was
+  // tested.
+  let baseCommit = previous && previous.base_commit ? previous.base_commit : mainCommit;
   const testFiles = record.files.filter(isTestFile);
 
   // The branch tip: what the pre-flight rebases, and the fallback the post run compares with when no tested sha exists.
@@ -1868,6 +1878,10 @@ export function verifyLanding({
     if (!tip) {
       redsEarly.push("the branch tip is not in this clone, so the content main would contain cannot be built");
     } else {
+      // THE BASE THIS RUN REBASES ONTO, read here and not earlier: it is what the receipt NAMES, and a second
+      // pre-flight after a moved base must name the new base (queue row 1598, bug #13) - `previous.base_commit`
+      // belongs to the run before this one. `git` answers null on failure, so this never invents a base.
+      baseCommit = git(root, ["rev-parse", baseRef]) || mainCommit;
       const rebased = rebaseOnto({ repo: root, tip, baseRef, timeoutS: Math.max(60, Math.min(timeoutS, budgetS)) });
       try {
         if (!rebased.ok) {
@@ -2221,6 +2235,11 @@ export function landingReceiptStep({
   fetch = false,
   repoKey = null,
   noReleaseLine = false,
+  // THE HOST THE RECORD IS READ FROM, when the caller already has a runner (queue row 1598). land-pr.mjs runs a
+  // stand-in gh under --gh-script, and handing that runner in is what lets a fixture's landing take a REAL pre-flight
+  // against the fixture's own origin instead of declining to prove anything: only the pull request record comes from
+  // the stand-in, and every file and base this proves is read from git.
+  gh = null,
   now = () => new Date().toISOString(),
 } = {}) {
   const lines = [];
@@ -2238,6 +2257,7 @@ export function landingReceiptStep({
       phase,
       repoKey,
       noReleaseLine,
+      gh,
       now,
       onLine: (line) => lines.push(line),
     });

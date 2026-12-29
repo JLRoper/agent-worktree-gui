@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -509,4 +509,46 @@ test("the plan's conflict refusals carry a code, so the alignment can run before
   assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, base: "trunk" } }).code, "base");
   // The decision that merges carries no code at all: it is not a refusal.
   assert.equal(landPrPlan(ok).code, undefined);
+});
+
+// THE BASE BETWEEN THE RECEIPT AND THE MERGE (queue row 1598, bug #13). The verdict is the whole rule, so it is pinned
+// here without a repository: a quiet base merges on the single pass, a base that moved asks for a re-align and another
+// receipt, and a base that will not hold still refuses rather than merging on a proof taken somewhere else. The
+// fixture that drives it end to end - a base that really advances while the pre-flight runs - lives in the repository
+// half (test/land-pr-repo.test.js).
+test("a base that moved between the receipt and the merge is re-aligned and re-proved, never merged on the old proof", () => {
+  const A = "a".repeat(40);
+  const B = "b".repeat(40);
+
+  // THE QUIET BASE: one pass, exactly as before, and no line to print.
+  const quiet = baseRereadVerdict({ provedBase: A, currentBase: A });
+  assert.equal(quiet.action, "merge");
+  assert.equal(quiet.why, null, "a quiet base prints nothing: the single pass stays the single pass");
+
+  // THE MOVED BASE: the branch is re-aligned onto the new base and the receipt taken again.
+  const moved = baseRereadVerdict({ provedBase: A, currentBase: B });
+  assert.equal(moved.action, "realign");
+  assert.match(moved.why, /moved from aaaaaaa to bbbbbbb/);
+  assert.match(moved.why, /re-aligned onto it and the receipt is proved again/);
+  assert.match(moved.why, /round 1 of 3/);
+
+  // A BASE THAT WILL NOT HOLD STILL: the last allowed round refuses, and names both bases.
+  const spent = baseRereadVerdict({ provedBase: A, currentBase: B, round: BASE_REREAD_ROUNDS });
+  assert.equal(spent.action, "refuse");
+  assert.match(spent.why, /moved again while the receipt was being proved/);
+  assert.match(spent.why, /nothing was merged/);
+  assert.match(spent.why, /needs a quiet base/);
+  // The round BEFORE the last one still re-aligns: the bound is three re-alignments, not three proofs.
+  assert.equal(baseRereadVerdict({ provedBase: A, currentBase: B, round: BASE_REREAD_ROUNDS - 1 }).action, "realign");
+
+  // THE UNREADABLE BASE: not a merge and not a guess.
+  const unread = baseRereadVerdict({ provedBase: A, currentBase: null });
+  assert.equal(unread.action, "refuse");
+  assert.match(unread.why, /could not be read immediately before the merge/);
+
+  // A RECEIPT THAT NAMED NO BASE cannot be compared, and the run says so instead of inventing a proof.
+  const unproved = baseRereadVerdict({ provedBase: null, currentBase: B });
+  assert.equal(unproved.action, "merge");
+  assert.match(unproved.why, /no receipt named the base it proved/);
+  assert.match(unproved.why, /not compared against a proof it never took/);
 });

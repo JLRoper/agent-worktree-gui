@@ -14,7 +14,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { describe } from "node:test";
@@ -62,6 +62,53 @@ function prosePage(body = "a private copy") {
 // A file hashed, never eyeballed: "byte-identical" is a claim about bytes, so the case compares digests.
 function digest(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+// THE SIBLING LANDING THE PRE-FLIGHT'S OWN TEST RUN MAKES (queue row 1598, bug #13). The receipt runs the touched test
+// files inside a THROWAWAY rebase of the branch onto origin/main, so a test file is the one place a fixture can move
+// the base INSIDE the pre-flight window - the window main moved in on PR #1678 attempt 1. The commit is pushed to the
+// fixture's bare origin from the throwaway worktree itself, and it touches no file the branch touches, so the merge
+// that follows is clean and the only thing that changed is the base. `everyTime` is the case about a base that will
+// not hold still: it pushes on every run, so the lander's bound is what ends the landing.
+function advanceTest(everyTime) {
+  return `// THE SIBLING LANDING THAT REACHES main WHILE THE RECEIPT'S PRE-FLIGHT IS RUNNING (queue row 1598, bug #13).
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const EVERY_TIME = ${everyTime ? "true" : "false"};
+
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const gitEnv = (args, env, input) =>
+  execFileSync("git", args, { encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env }).trim();
+
+test("the sibling landing reaches origin/main while the pre-flight is running", () => {
+  const origin = git("remote", "get-url", "origin");
+  const dir = path.dirname(origin);
+  const marker = path.join(dir, "preflight-advanced.once");
+  // ONE ADVANCE PER FIXTURE, unless the case is about a base that will not hold still.
+  if (!EVERY_TIME && existsSync(marker)) return;
+  // EVERY ADVANCE CARRIES A NEW LINE, so no two bases have the same tree: a receipt reuses the counts of content it
+  // has already tested, and an advance that re-created the same tree would be a quiet base wearing a new commit.
+  const seen = existsSync(marker) ? Number(readFileSync(marker, "utf8").trim() || 0) || 0 : 0;
+  const round = seen + 1;
+  writeFileSync(marker, String(round) + "\\n", "utf8");
+  const base = git("rev-parse", "origin/main");
+  const index = path.join(dir, "advance-" + process.pid + "-" + Date.now() + ".index");
+  const env = { ...process.env, GIT_INDEX_FILE: index };
+  try { rmSync(index, { force: true }); } catch {}
+  gitEnv(["read-tree", base + "^{tree}"], env);
+  const blob = gitEnv(["hash-object", "-w", "--stdin"], env, "the sibling landing that reached main while the pre-flight was running - advance " + round + "\\n");
+  gitEnv(["update-index", "--add", "--cacheinfo", "100644," + blob + ",sibling-lane.txt"], env);
+  const tree = gitEnv(["write-tree"], env);
+  try { rmSync(index, { force: true }); } catch {}
+  const sibling = gitEnv(["commit-tree", tree, "-p", base, "-m", "docs: the sibling landing that reached main during the receipt pre-flight"], env);
+  execFileSync("git", ["push", "-q", "origin", sibling + ":refs/heads/main"], { stdio: "ignore" });
+  // The base this advance made, for the case that reads it back.
+  writeFileSync(path.join(dir, "preflight-base.txt"), sibling + "\\n", "utf8");
+});
+`;
 }
 
 // The bounds this file runs under. One `git` spawn in a throwaway repository is 100-300 ms and one landing against
@@ -548,6 +595,16 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["add", "-A"]);
     await gitAsync(work, ["commit", "-q", "-m", "docs: the render the branch made before it landed"]);
   }
+  if (extra.preflightAdvance) {
+    // A SIBLING LANDING THAT REACHES main WHILE THE RECEIPT'S PRE-FLIGHT IS RUNNING (queue row 1598, bug #13). The
+    // pre-flight runs the touched test files in the throwaway rebase, so a test file is the one place a fixture can
+    // move the base INSIDE the window - exactly where main moved on PR #1678 attempt 1. The commit it pushes touches
+    // no file the branch touches, so the merge that follows is clean and the only thing that changed is the base.
+    mkdirSync(path.join(work, "test"), { recursive: true });
+    writeFileSync(path.join(work, "test", "base-advance.test.mjs"), advanceTest(Boolean(extra.preflightAdvanceEveryTime)), "utf8");
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "test: the sibling landing that reaches main while the pre-flight runs"]);
+  }
   // The claim `version.mjs apply` makes: an annotated v<version> on the branch's bump commit, pushed so every lane
   // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans. A branch that
   // did not bump carries no claim, so none is pushed for it.
@@ -622,6 +679,13 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
           headRefOid: await gitAsync(work, ["rev-parse", "feature"]),
           mergeable: "MERGEABLE",
           mergeStateStatus: "CLEAN",
+          // THE PR'S TOUCHED FILES, read from this clone. The receipt takes them from the record it is handed, and a
+          // stand-in host that names none would let a landing prove its base and no file at all (queue row 1598,
+          // bug #13). Only the cases that need the receipt to run a test file ask for them, so every other fixture's
+          // record is exactly what it was.
+          ...(extra.preflightAdvance
+            ? { files: (await gitAsync(work, ["diff", "--name-only", "main...feature"])).split("\n").filter(Boolean).map((p) => ({ path: p })) }
+            : {}),
           ...view,
         },
         merge: { dir, work, bare, linked, branch: "feature" },
@@ -1640,6 +1704,89 @@ test("a PR conflicting only over the files the lander rewrites is aligned first 
     const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
     assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
     assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, "one merge, and only after the alignment");
+  } finally {
+    box.done();
+  }
+});
+
+// BUG #13 (queue row 1598): THE LANDER RE-READS THE BASE BETWEEN ITS RECEIPT PRE-FLIGHT AND THE MERGE. Measured on PR
+// #1678 attempt 1: the alignment and the receipt pre-flight were green, and the merge then answered "Pull Request has
+// merge conflicts" because main moved during the ~13 min window; attempt 2 landed only because main stayed quiet.
+// The fixture's own test file is the sibling landing: the receipt runs it inside the throwaway rebase, and it pushes a
+// commit to the fixture's origin main - a REAL advance inside the pre-flight window, not a state flag. The lander must
+// see it, re-align onto the new base, prove the receipt again on it, and merge only there.
+test("a base that advances while the receipt is being proved is re-aligned and proved again before the merge", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { preflightAdvance: true });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE BASE REALLY MOVED, inside the window, and the fixture names the commit it moved to.
+    const moved = readFileSync(path.join(box.dir, "preflight-base.txt"), "utf8").trim();
+    assert.notEqual(moved, before, "the pre-flight's own test run did not advance main, so this case would prove nothing");
+
+    // TWO RECEIPTS, ON TWO BASES: the run-once line names the base each pre-flight rebased onto.
+    const runOnce = [...text.matchAll(/the touched tests were run once, on the rebase of the branch onto origin\/main at ([0-9a-f]{7})/g)].map((m) => m[1]);
+    assert.equal(runOnce.length, 2, `the receipt must be taken twice, once on each base:\n${text}`);
+    assert.equal(runOnce[0], before.slice(0, 7), "the first receipt proved the base that was there when it started");
+    assert.equal(runOnce[1], moved.slice(0, 7), "the second receipt proved the base the branch was re-aligned onto");
+
+    // THE RE-ALIGN, NAMED, AND BEFORE THE MERGE.
+    const realigned = text.indexOf(`origin/main moved from ${before.slice(0, 7)} to ${moved.slice(0, 7)}`);
+    const mergedAt = text.indexOf("land-pr: merged - PR #7");
+    assert.ok(realigned >= 0, text);
+    assert.ok(mergedAt > realigned, `the re-align must come before the merge, not after it:\n${text}`);
+
+    // THE MERGE IS ON THE BASE THE RECEIPT PROVED, never the one it replaced.
+    assert.match(
+      text,
+      new RegExp(`the merge is on origin/main at ${moved.slice(0, 7)}, the base the receipt proved \\(${moved.slice(0, 7)}\\)`),
+      `the merge must be on the proved base:\n${text}`,
+    );
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, "one merge, and only after the second receipt");
+
+    // THE RECEIPT ON DISK IS THE SECOND ONE: it names the moved base, and the test it ran there is the passing one.
+    const receiptsDir = path.join(box.dir, "state", "landing-receipts");
+    const docs = readdirSync(receiptsDir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => JSON.parse(readFileSync(path.join(receiptsDir, f), "utf8")));
+    assert.equal(docs.length, 1, "one receipt file, holding the last proof this landing took");
+    assert.equal(docs[0].base_commit, moved, "the receipt names the base the tests ran on, not the one it replaced");
+    assert.equal(docs[0].phase, "pre");
+    assert.equal(docs[0].tests.length, 1);
+    assert.equal(docs[0].tests[0].ok, true, "the test ran on the second base and passed");
+
+    // AND MAIN CARRIES BOTH SIDES: the sibling commit is an ancestor, its file landed, and the branch's file did too.
+    assert.ok(Number(git(box.work, ["rev-list", "--count", `${moved}..origin/main`])) > 0, "the merge sits on the moved base");
+    assert.match(git(box.work, ["show", "origin/main:sibling-lane.txt"]), /sibling landing/);
+    assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+  } finally {
+    box.done();
+  }
+});
+
+// THE OTHER HALF OF BUG #13: a base that will not hold still is a refusal, never a merge on a proof taken elsewhere.
+// Every test run pushes another sibling commit, so each receipt is stale the moment it is taken; the lander re-aligns
+// three times and then says so, with nothing merged and the pull request still OPEN.
+test("a base that will not hold still refuses before the merge, and nothing is landed", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { preflightAdvance: true, preflightAdvanceEveryTime: true });
+  try {
+    const before = git(box.work, ["rev-parse", "main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    // FOUR PRE-FLIGHTS: the first proof, three re-alignments, and the refusal on the fourth mismatch. A receipt whose
+    // content is unchanged reuses its counts (that is the receipt's own rule), so the PROOF is counted by its head
+    // line, not by a test process.
+    const proofs = [...text.matchAll(/reads OPEN - the pre-flight runs/g)].length;
+    assert.equal(proofs, 4, `three re-alignments and the refusal, so four pre-flights:\n${text}`);
+    assert.match(text, /moved again while the receipt was being proved, after 3 re-alignments/);
+    assert.match(text, /nothing was merged, and this landing needs a quiet base/);
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "not one merge was attempted");
+    assert.equal(git(box.work, ["rev-parse", "main"]), before, "the primary checkout never moved");
+    assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "OPEN", "the pull request was never merged");
   } finally {
     box.done();
   }
