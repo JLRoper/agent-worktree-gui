@@ -7,6 +7,7 @@ import {
   declaredPorts,
   MEMO_CACHE_MAX,
   narrowTouched,
+  panelThreadCpuUsage,
   placeSessions,
   TOUCHED_MAX_SESSIONS,
 } from "../lib/activity.js";
@@ -99,4 +100,21 @@ test("activityStats reports the documented touched-map caps", () => {
   assert.equal(typeof stats.touched.callCap, "number");
   assert.equal(typeof stats.sessions, "number");
   assert.equal(typeof stats.openSessions, "number");
+});
+
+// ---- the panel's OWN thread: the CPU the loop-lag classifier measures (queue row 1591) ----
+
+test("activityStats names the panel's own thread and the scope its CPU reading has", () => {
+  assert.deepEqual(activityStats().panelThread, { id: 0, main: true, cpuScope: "thread" });
+});
+
+test("panelThreadCpuUsage is this thread's own time, and it moves when this thread works", () => {
+  const total = (u) => (Number(u?.user) || 0) + (Number(u?.system) || 0);
+  const before = total(panelThreadCpuUsage());
+  const end = Date.now() + 120;
+  let n = 0;
+  while (Date.now() < end) n += Math.sqrt(n + 1); // synchronous work on THIS thread
+  const spentMs = (total(panelThreadCpuUsage()) - before) / 1000;
+  assert.ok(n > 0);
+  assert.ok(spentMs >= 50, `a 120ms busy loop is this thread's own CPU (read ${Math.round(spentMs)} ms)`);
 });
