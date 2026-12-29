@@ -50,6 +50,7 @@ function makeLag({ warnMs = 1000, onStall = () => {}, getActivity = null, withGc
   const stalls = [];
   const pauses = [];
   let cpuUs = 0;
+  let processUs = 0;
   let gcTotal = 0;
   const lag = createLoopLag({
     warnMs,
@@ -63,6 +64,7 @@ function makeLag({ warnMs = 1000, onStall = () => {}, getActivity = null, withGc
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
     cpuUsage: () => ({ user: cpuUs, system: 0 }),
+    processCpuUsage: () => ({ user: processUs, system: 0 }),
     gcMs: withGc ? () => gcTotal : null,
     ...(getActivity ? { getActivity } : {}),
   });
@@ -71,9 +73,15 @@ function makeLag({ warnMs = 1000, onStall = () => {}, getActivity = null, withGc
     lag,
     stalls,
     pauses,
-    // The loop did `ms` of CPU work between the previous tick and the next one.
+    // The loop did `ms` of CPU work between the previous tick and the next one: THIS thread, so the whole
+    // process sees it too.
     burn(ms) {
       cpuUs += ms * 1000;
+      processUs += ms * 1000;
+    },
+    // A worker thread did `ms` of CPU work: the process sees it, the panel's own thread did not run for it.
+    burnOther(ms) {
+      processUs += ms * 1000;
     },
     gc(ms) {
       gcTotal += ms;
@@ -252,6 +260,58 @@ test("GC time covering the gap is a gc-pause, even when the JS CPU is small", ()
   assert.equal(stalls[0].kind, "gc-pause");
   assert.ok(stalls[0].gcMs >= 2000);
   assert.equal(lag.stats().gcPauses, 1);
+});
+
+test("stats() names the CPU scope its samples were judged with", () => {
+  const { lag } = makeLag();
+  lag.start();
+  assert.equal(lag.stats().cpuScope, "thread");
+  lag.stop();
+});
+
+// ---- WHICH CPU DECIDES THE LABEL (queue row 1591) ------------------------------------------------
+
+test("a busy worker thread's CPU does not make a held tick a loop-pause", () => {
+  // The defect this row fixes: process-wide CPU counted the worker, so a tick the panel's loop never worked
+  // for read `loop-pause`, and the activity breadcrumb took the blame for it.
+  const { clock, lag, stalls, burnOther } = makeLag({ getActivity: () => "full pass (boot)" });
+  lag.start();
+  burnOther(2400); // a worker thread burned, in this same window
+  clock.advance(2500);
+  clock.runDue();
+  assert.equal(stalls.length, 1);
+  assert.equal(stalls[0].kind, "descheduled");
+  assert.equal(stalls[0].cpuScope, "thread");
+  assert.equal(stalls[0].cpuMs, 0, "the panel's thread spent nothing");
+  assert.equal(stalls[0].cpuPct, 0);
+  assert.equal(stalls[0].processCpuMs, 2400, "and the process's own burn is still carried as evidence");
+  assert.equal(lag.stats().descheduled, 1);
+});
+
+test("the panel thread's own CPU is what makes a held tick a loop-pause", () => {
+  const { clock, lag, stalls, burn, burnOther } = makeLag();
+  lag.start();
+  burnOther(900); // a worker burned too: the label follows THIS thread, not the process
+  burn(1200);
+  clock.advance(1500);
+  clock.runDue();
+  assert.equal(stalls[0].kind, "loop-pause");
+  assert.ok(stalls[0].cpuMs >= 1000, "cpuMs is the panel thread's own time");
+  assert.ok(stalls[0].cpuPct >= 90);
+});
+
+test("a long zero-CPU gap on a starved loop is a stall, not a system sleep", () => {
+  // A worker thread kept the process busy while this thread got nothing: the loop was late, so it is a stall
+  // and not the suspend rule's to swallow - a sleep is not counted as a stall and raises no stall report.
+  const { clock, lag, stalls, pauses, burnOther } = makeLag({ getActivity: () => "idle" });
+  lag.start();
+  burnOther(20_000);
+  clock.advance(LOOP_SUSPEND_MIN_MS + 5_000);
+  clock.runDue();
+  assert.equal(lag.stats().systemSleeps, 0);
+  assert.equal(pauses.length, 0);
+  assert.equal(stalls.length, 1);
+  assert.equal(stalls[0].kind, "descheduled");
 });
 
 test("a wall-clock jump is neither a stall nor a sleep, even when CPU is idle", () => {
