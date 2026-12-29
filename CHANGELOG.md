@@ -4,18 +4,97 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.54.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.58.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1467 releases from v0.1.0 (2026-10-20) to v3.54.0 (2026-12-29), 4145 commits listed between the tags. The landing's own version bump
+1473 releases from v0.1.0 (2026-10-20) to v3.58.0 (2026-12-29), 4167 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.58.0 — 2026-12-29 · 3 commits
+
+[`187d21e`](https://github.com/JLRoper/agent-worktree-gui/commit/187d21e40d1b7457a2663e217cd00dee2e4b1b79) · [compare v3.57.2...v3.58.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.57.2...v3.58.0)
+
+### Added
+
+- feat: the boot's tree-name sweep lists in a worker, so the first jobs read answers during the pass ([`d51e2eb`](https://github.com/JLRoper/agent-worktree-gui/commit/d51e2eb5975bd6ce1320f4a850502028fef7122a))
+
+### Docs & tests
+
+- docs: render the changelog - 1472 releases ([`59341ce`](https://github.com/JLRoper/agent-worktree-gui/commit/59341ce6ac3a1ec7a4fea854f82c997e87de83c8))
+- docs: v3.58.0 - the boot-pass report and the changelog the release renders ([`23f7f80`](https://github.com/JLRoper/agent-worktree-gui/commit/23f7f80419647779820ad84df7cd1bcd0797fc4e))
+
+## v3.57.2 — 2026-12-29 · 2 commits
+
+[`fc89cff`](https://github.com/JLRoper/agent-worktree-gui/commit/fc89cff2c9bbe928b8f1171663c33caa70926ab7) · [compare v3.57.1...v3.57.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.57.1...v3.57.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1471 releases ([`d1fe33b`](https://github.com/JLRoper/agent-worktree-gui/commit/d1fe33ba2ae14c040c89d10b35e17b181b6421b2))
+- docs: the rule-window page names the release that carried it (3.57.1) ([`43d26aa`](https://github.com/JLRoper/agent-worktree-gui/commit/43d26aa5e251499e0fafb4872351ecab53516fb8))
+
+## v3.57.1 — 2026-12-29 · 4 commits
+
+[`5958e46`](https://github.com/JLRoper/agent-worktree-gui/commit/5958e468855318295612df27c218667c129d9844) · [compare v3.57.0...v3.57.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.57.0...v3.57.1)
+
+### Fixed
+
+- fix(rules): an assistant's own rule keeps a quarter of the briefing window (row 1585) ([`5fb9e9c`](https://github.com/JLRoper/agent-worktree-gui/commit/5fb9e9c0a7e6c45505ca723bb26fd9105cab36ee))
+- fix(reports): the tag-registry page names the release that carried it ([`442765b`](https://github.com/JLRoper/agent-worktree-gui/commit/442765b53c1a73d3d865f7303e83aebbe816bcc5))
+
+### Docs & tests
+
+- docs: render the changelog - 1470 releases ([`7871273`](https://github.com/JLRoper/agent-worktree-gui/commit/78712739a00e9d9a41c276459e15fde2b0ca94eb))
+- docs: v3.57.1 - the report's page and the changelog entry ([`f3f3f3d`](https://github.com/JLRoper/agent-worktree-gui/commit/f3f3f3dadc0a1d5d39dd5fa16d3898fee91d2d07))
+
+## v3.57.0 — 2026-12-29 · 6 commits
+
+[`a57c63f`](https://github.com/JLRoper/agent-worktree-gui/commit/a57c63f69937c1ba0d8d6263f12c07c8061d3770) · [compare v3.56.0...v3.57.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.56.0...v3.57.0)
+
+### Added
+
+- feat: the board's tag registry is tags.json - a read migration, the old file kept ([`e80e105`](https://github.com/JLRoper/agent-worktree-gui/commit/e80e1052184e5d2ae78333c207130f010faeedf7))
+
+### Docs & tests
+
+- docs: v3.56.0 - the landing's changelog entry and the number its pages name ([`d9075a5`](https://github.com/JLRoper/agent-worktree-gui/commit/d9075a514ba744ac814cbd7554125fc602993f2a))
+- docs: render the changelog - 1469 releases ([`194500d`](https://github.com/JLRoper/agent-worktree-gui/commit/194500d21d5915a173e3d5a3b391d64c9ef55586))
+- test: the migration fixture's provenance is prose, not a path on this machine ([`a2a3ef6`](https://github.com/JLRoper/agent-worktree-gui/commit/a2a3ef6111dbc17eb4a95b2148bd95c65b6060f3))
+- docs: the row 1584 report - the registry is tags.json, measured at 3.57.0 ([`4db0584`](https://github.com/JLRoper/agent-worktree-gui/commit/4db0584d851aac6ffda5f1394678bd80b8c98ded))
+- docs: the jobs-cold-read page names the release that carried it, 3.56.0 ([`00e0d0d`](https://github.com/JLRoper/agent-worktree-gui/commit/00e0d0d055b62afdc34afa3da4e429b2db38b56e))
+
+## v3.56.0 — 2026-12-29 · 4 commits
+
+[`87b0539`](https://github.com/JLRoper/agent-worktree-gui/commit/87b0539303c24ca729da81e0aefada8dd61573e7) · [compare v3.55.0...v3.56.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.55.0...v3.56.0)
+
+### Added
+
+- feat: console tables - a pipe table is drawn as a real grid ([`630047c`](https://github.com/JLRoper/agent-worktree-gui/commit/630047cdbe6d6640b9d6454fe32436514feb88ff))
+
+### Docs & tests
+
+- docs: v3.55.0 - the landing's changelog entry and the number its pages name ([`0fe1cdb`](https://github.com/JLRoper/agent-worktree-gui/commit/0fe1cdb69ea7b428efc341066e0f324204455b30))
+- docs: render the changelog - 1468 releases ([`b8e0708`](https://github.com/JLRoper/agent-worktree-gui/commit/b8e0708b57a389ede89f9bc89a326f3cdbfd8b5c))
+- docs: the console-table report - the grid, the pair of captures, and both host conditions ([`0f9b511`](https://github.com/JLRoper/agent-worktree-gui/commit/0f9b511baff3ca4c0ec5a3d443a6d5f651ee1c94))
+
+## v3.55.0 — 2026-12-29 · 3 commits
+
+[`7971cca`](https://github.com/JLRoper/agent-worktree-gui/commit/7971cca2b97067c7a9e2d47990669e0a1f41afeb) · [compare v3.54.0...v3.55.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.54.0...v3.55.0)
+
+### Added
+
+- feat: the jobs read answers without the gateway wait, and carries the seeded list ([`750e986`](https://github.com/JLRoper/agent-worktree-gui/commit/750e9866ac3457e32a11e0f9bd88fe081e098da8))
+
+### Docs & tests
+
+- docs: v3.54.0 - the landing's changelog entry and the number its pages name ([`0bbd6cc`](https://github.com/JLRoper/agent-worktree-gui/commit/0bbd6cc43513603fe591c11c1fe6bc9de162b6f1))
+- docs: render the changelog - 1467 releases ([`1d302cc`](https://github.com/JLRoper/agent-worktree-gui/commit/1d302cc44df7feed5f4723d543fa5ceac11c4474))
 
 ## v3.54.0 — 2026-12-29 · 4 commits
 

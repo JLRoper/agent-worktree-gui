@@ -42,9 +42,14 @@
 //                                      as the first tagged commit at or above the page's adding commit on the base's
 //                                      first-parent chain. That tag is the release that shipped the page, and its
 //                                      number is the only one a reader can follow from the tag.
-//   no release carries it yet          package.json in the tree being judged: the number this landing will carry.
-//                                      (On a branch that is the PR's number; after the merge the release tag above
-//                                      takes over, so the page is judged the same way before and after it lands.)
+//   no release carries it yet          THE NUMBER THIS LANDING WILL WRITE (row 1582): the next number above the
+//                                      base's at the level the branch judged - the shape of its own bump, else what
+//                                      `node tools/version.mjs suggest` reads out of its commits. It used to be
+//                                      package.json in the tree being judged, which on a branch that leaves the bump
+//                                      to the lander is the BASE's number: PR #1660's page claimed the next minor,
+//                                      was judged against the branch's 3.53.3, and the gate blamed the page for a
+//                                      branch that was the stale half. After the merge the release tag above takes
+//                                      over, so the page is judged the same way before and after it lands.
 //
 // A page's own package.json is deliberately NOT the answer: click-arm-quiet-3.45.0 landed in a commit whose
 // package.json read 3.45.0 and whose first release is v3.45.1, because the tag named the lane that claimed 3.45.0
@@ -105,6 +110,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// THE LANDER'S OWN ARITHMETIC, NOT A SECOND COPY OF IT (row 1582). What this landing will write is
+// tools/land-version.mjs's question - the level the branch judged, then the next free number above the base's - and
+// the page gate asks it rather than re-deriving the answer beside it. land-version.mjs imports landingPages and
+// writeLandingVersions from this file, so the two modules see each other; neither calls the other at module scope,
+// so the cycle is one of bindings, and test/report-landing-version.test.js pins that the two answer the same number.
+import { levelChoice, suggestLevel, versionFor } from "./land-version.mjs";
 
 export const FIELD = "landing-version";
 export const REPORT_DIR = "docs/reports";
@@ -375,6 +386,51 @@ function changedPages(root, base, ref) {
   return { added, touched, writesVersion, readable: true, baseVersion, here };
 }
 
+// ---------- the number this landing will write ----------
+
+// THE VERSION A LANDING WRITES IS A DECISION, NOT A FIELD READ (row 1582). A branch cut from main and left alone
+// still declares main's number, so "package.json in the tree being judged" answers the BASE's version to a change
+// that has not bumped - and a page that honestly predicts the next minor is refused against a number nobody is
+// about to write. The lander already knows the answer before the merge (readTakeover, tools/land-version.mjs): the
+// level is the branch's own judgement and the number is the next free one above the base's. This asks the same two
+// questions of the same functions, so the gate and the landing cannot name different numbers.
+//
+// IT ANSWERS NOTHING OUTSIDE A LANDING: another ref's tree (its release already happened, so its tag is the
+// authority), no base, or a tree that IS the base (a released tree, whose package.json is the last release's).
+// `given` is the lander's own answer, passed when it has already read it, and it always wins.
+export function landingNumberFor({ root = process.cwd(), baseRef = null, ref = null, given = null } = {}) {
+  if (given != null && SEMVER.test(String(given))) return { version: String(given), why: "the number the lander read for this merge" };
+  if (ref) return { version: null, why: `the tree judged is ${ref}, whose landing already happened, so its tags are the authority` };
+  if (!baseRef) return { version: null, why: "no base ref, so no landing could be compared" };
+  const head = git(root, ["rev-parse", "HEAD"]);
+  const baseCommit = git(root, ["rev-parse", baseRef]);
+  if (!head || !baseCommit) return { version: null, why: `HEAD or ${baseRef} cannot be read, so no landing could be compared` };
+  if (head === baseCommit) return { version: null, why: `this tree is ${baseRef} itself, so no landing is in flight and its own number is the release's` };
+  const branchVersion = treeVersion(root, null);
+  const baseVersion = versionAt(root, baseRef);
+  if (!branchVersion || !baseVersion) return { version: null, why: `package.json cannot be read on both HEAD and ${baseRef}, so no landing could be compared` };
+  const cutBase = git(root, ["merge-base", "HEAD", baseRef]);
+  const cutVersion = cutBase ? versionAt(root, cutBase) : null;
+  const suggestion = suggestLevel({ root });
+  const choice = levelChoice({ branchVersion, cutVersion, suggested: suggestion.level, baseRef });
+  if (!choice.level) return { version: null, why: choice.why };
+  const next = versionFor({ targetVersion: baseVersion, level: choice.level, tags: [], blocked: (v) => releasedAt(root, baseRef, v), baseRef });
+  if (!next.ok) return { version: null, why: next.why };
+  return { version: next.version, level: choice.level, source: choice.source, why: `${choice.why}; the landing writes ${next.version}` };
+}
+
+// A number a RELEASE already holds on the base is skipped by the lander (tools/land-pr.mjs's `blocked`), and a tag
+// another branch claimed but has not landed is a draft, not a release: skipping a draft would make this gate expect a
+// number no landing in the lane will write.
+function releasedAt(root, baseRef, version) {
+  const commit = git(root, ["rev-parse", "--verify", "--quiet", `v${version}^{commit}`]);
+  return Boolean(commit) && isAncestor(root, commit, baseRef);
+}
+
+function isAncestor(root, commit, ref) {
+  return git(root, ["merge-base", "--is-ancestor", commit, ref]) !== null;
+}
+
 // ---------- the pages the change itself carries ----------
 
 // THE SWEEP'S CANDIDATE SET, AND THE ONLY ONE (row 1579). The pages this change ADDS - git's own diff,
@@ -393,7 +449,7 @@ export function landingPages(root, baseRef, ref = "HEAD") {
 
 // ---------- the check ----------
 
-export function checkReportVersions({ root = process.cwd(), ref = null, base = null, limit = 20 } = {}) {
+export function checkReportVersions({ root = process.cwd(), ref = null, base = null, limit = 20, landingVersion = null } = {}) {
   const baseRef = resolveBase(root, base);
   if (base && !baseRef) {
     return { ok: false, code: 2, error: `the base ${base} cannot be read, so no change could be compared`, claims: [], findings: [], printed: [] };
@@ -403,6 +459,11 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
     return { ok: false, code: 2, error: "package.json in the tree being judged has no readable \"version\"", claims: [], findings: [], printed: [] };
   }
   const pages = listPages(root, ref);
+  // THE NUMBER THIS LANDING WILL WRITE, not the number the branch happens to declare (row 1582). The lander passes
+  // its own answer; a check run before the lander derives it from the branch's judgement, and outside a landing
+  // (another ref, no base, the base's own tree) it answers nothing and the tree's number stays the comparandum.
+  const landing = landingNumberFor({ root, baseRef, ref, given: landingVersion });
+  const carriedPages = landing.version ? new Set(landingPages(root, baseRef, ref || "HEAD")) : null;
   // Built on FIRST USE, not up front: a tree whose pages declare nothing (the state of this repository when the
   // gate was added) must not pay the history walk that only a declared claim needs. The gate's fixed cost is what
   // every landing pays, and 500 pages of prose are not evidence.
@@ -435,10 +496,10 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
         findings.push({
           kind: "undeclared",
           path: page.path,
-          suggested: version,
+          suggested: landing.version || version,
           message:
-            `${page.path} is added by this change, which writes the version line (${changed.baseVersion} -> ${version}), ` +
-            `and carries no ${FIELD} field - add ${landingField(version)} to its head; the landing rewrites it if the number moves`,
+            `${page.path} is added by this change, which writes the version line (${changed.baseVersion} -> ${landing.version || version}), ` +
+            `and carries no ${FIELD} field - add ${landingField(landing.version || version)} to its head; the landing rewrites it if the number moves`,
         });
       }
       continue;
@@ -457,11 +518,17 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
     }
     const add = adds().get(page.path) || null;
     const release = add ? releaseCarrying(root, index(), add) : null;
-    const real = release ? release.version : version;
+    // A PAGE THIS LANDING IS THE FIRST TO CARRY IS JUDGED AGAINST THE NUMBER IT WILL WRITE (row 1582). The branch's
+    // package.json is not that number when the branch left the bump to the lander: it still declares the base's,
+    // and a feat commit whose page names the next minor is the change working, not the page lying.
+    const carriedHere = Boolean(!release && carriedPages && carriedPages.has(page.path));
+    const real = release ? release.version : carriedHere ? landing.version : version;
     const source = release
       ? `the release that carries it, ${release.name} at ${short(release.commit)}`
-      : "the number this tree declares, with no release carrying the page yet";
-    claims.push({ path: page.path, claimed: claim.version, real, tag: release ? release.name : null, ok: claim.version === real });
+      : carriedHere
+        ? "the number this landing will write"
+        : "the number this tree declares, with no release carrying the page yet";
+    claims.push({ path: page.path, claimed: claim.version, real, tag: release ? release.name : null, landing: carriedHere, ok: claim.version === real });
     if (claim.version !== real) {
       findings.push({
         kind: "mismatch",
@@ -470,7 +537,10 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
         real,
         tag: release ? release.name : null,
         commit: release ? release.commit : null,
-        message: `${page.path} claims ${claim.version}, but the version it landed as is ${real} (${source})`,
+        landing: carriedHere,
+        message: carriedHere
+          ? `${page.path} claims ${claim.version}, but this landing will write ${real}`
+          : `${page.path} claims ${claim.version}, but the version it landed as is ${real} (${source})`,
       });
     }
   }
@@ -482,6 +552,9 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
     ref: ref || "the working tree",
     base: baseRef,
     version,
+    landingVersion: landing.version || null,
+    landingWhy: landing.why || null,
+    carried: carriedPages ? carriedPages.size : null,
     pages: pages.length,
     claimed: claims.length,
     inFlight: claims.filter((c) => !c.tag).length,
@@ -698,6 +771,8 @@ function explain(root, rel) {
   const add = addsByPath(root, "HEAD").get(repoRel) || null;
   const release = add ? releaseCarrying(root, index, add) : null;
   const version = treeVersion(root, null);
+  const landing = landingNumberFor({ root, baseRef });
+  const carried = Boolean(landing.version) && landingPages(root, baseRef, "HEAD").includes(repoRel);
   const claims = parseClaims(html);
   return {
     ok: true,
@@ -708,8 +783,12 @@ function explain(root, rel) {
     addedAt: add,
     tag: release ? release.name : null,
     commit: release ? release.commit : null,
-    real: release ? release.version : version,
-    source: release ? `the first release that carries it, ${release.name} at ${short(release.commit)}` : `no release carries it yet, so it would land as ${version}`,
+    real: release ? release.version : carried ? landing.version : version,
+    source: release
+      ? `the first release that carries it, ${release.name} at ${short(release.commit)}`
+      : carried
+        ? `no release carries it yet, and this landing will write ${landing.version}`
+        : `no release carries it yet, so it would land as ${version}`,
   };
 }
 
@@ -722,6 +801,7 @@ function main(argv) {
   let explainPath = null;
   let repair = false;
   let dryRun = false;
+  let landingVersion = null;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--ref") ref = String(argv[(i += 1)] || "") || null;
@@ -732,11 +812,13 @@ function main(argv) {
     else if (a === "--explain") explainPath = String(argv[(i += 1)] || "");
     else if (a === "--repair") repair = true;
     else if (a === "--dry-run") dryRun = true;
+    else if (a === "--landing-version") landingVersion = String(argv[(i += 1)] || "") || null;
     else if (a === "--help" || a === "-h") {
-      console.log("node tools/report-landing-version.mjs [--ref <ref>] [--base <ref>] [--json] [--limit <n>] [--explain <page>] [--write <version>] [--repair [--dry-run]]");
+      console.log("node tools/report-landing-version.mjs [--ref <ref>] [--base <ref>] [--landing-version <v>] [--json] [--limit <n>] [--explain <page>] [--write <version>] [--repair [--dry-run]]");
       console.log(`  a landing-time report is a page under ${REPORT_DIR} carrying <meta name="${FIELD}" content="X">;`);
       console.log("  X must be the release that carries the page - the first v<version> tag whose commit carries it, or");
-      console.log("  package.json's number in this tree while no release carries it yet.");
+      console.log("  the number this landing will write while no release carries it yet (--landing-version names it;");
+      console.log("  without it the check derives the number from the branch's own level, as the lander does).");
       return 0;
     } else {
       console.error(`report-versions: unknown argument: ${a}`);
@@ -831,7 +913,7 @@ function main(argv) {
     return 0;
   }
 
-  const result = checkReportVersions({ root, ref, base, limit });
+  const result = checkReportVersions({ root, ref, base, limit, landingVersion });
   if (json) {
     console.log(JSON.stringify(result, null, 2));
     return result.code;
@@ -845,10 +927,11 @@ function main(argv) {
     `report-versions: ${result.pages} page${result.pages === 1 ? "" : "s"} under ${REPORT_DIR}, ` +
       `${result.claimed} landing-time report${result.claimed === 1 ? "" : "s"}` +
       `${result.inFlight ? ` (${result.inFlight} with no release carrying ${result.inFlight === 1 ? "it" : "them"} yet)` : ""}` +
-      `, judged against ${result.base || "no base"}: the release that carries each, or this tree's ${result.version}`,
+      `, judged against ${result.base || "no base"}: the release that carries each, or ` +
+      `${result.landingVersion ? `the number this landing will write (${result.landingVersion})` : `this tree's ${result.version}`}`,
   );
   for (const c of result.claims) {
-    console.log(`  ${c.ok ? "agrees    " : "DISAGREES "} ${c.path} claims ${c.claimed}, landed as ${c.real}${c.tag ? ` (${c.tag})` : " (in flight)"}`);
+    console.log(`  ${c.ok ? "agrees    " : "DISAGREES "} ${c.path} claims ${c.claimed}, landed as ${c.real}${c.tag ? ` (${c.tag})` : c.landing ? " (this landing)" : " (in flight)"}`);
   }
   if (result.findings.length) {
     console.log("");
@@ -858,13 +941,15 @@ function main(argv) {
     const n = result.findings.length;
     console.log(
       `FAIL - ${n} finding${n === 1 ? "" : "s"} across ${result.claimed} landing-time report${result.claimed === 1 ? "" : "s"}:` +
-        " a page must name the release that carries it, and the release must be the one the page landed in",
+        ` a page must name the release that carries it${result.landingVersion ? `, or the number this landing will write (${result.landingVersion})` : ""}`,
     );
     return 1;
   }
   console.log(
     result.claimed
-      ? `  each one names the release that carries it, so a reader following a tag finds the page that measured it`
+      ? result.landingVersion && result.claims.some((c) => c.landing)
+        ? `  each one names the release that carries it, or the number this landing will write (${result.landingVersion}) - the tag follows the merge`
+        : `  each one names the release that carries it, so a reader following a tag finds the page that measured it`
       : `  no page claims a landing version, so nothing was compared - a page that ships with a number should carry ${FIELD}`,
   );
   console.log("PASS");

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.58.0">
+<title>The page gate judges the page against the number the landing will write (row 1582)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  .box { margin: 18px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .box.good { border-left-color: var(--good); }
+  .box.bad { border-left-color: var(--bad); }
+  .box.warn { border-left-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.ok { color: var(--good); }
+  td.no { color: var(--bad); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .new { color: var(--good); }
+  .old { color: var(--bad); }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<h1>The page gate judges the page against the number the landing will write</h1>
+<p class="lede">Queue row 1582. The lander owns the version at merge time, and the page gate did not: it compared a
+landing-time report's claim with the branch's <code>package.json</code>, which on a branch that leaves the bump to the
+lander is the BASE's number. PR #1660's page honestly named the next minor a feat earns, the gate called the PAGE the
+fault, and the repair it printed was a no-op on a page that already said that number. The gate now judges the page
+against the number this landing will write, and a refusal names the branch's number, the landing's number, and the
+exact command for whichever half is wrong.</p>
+
+<div class="meta">
+  <div><b>Tree</b> <code>.worktrees/20261229_0152_ASSISTANT-3_landerPageGate</code>, branch <code>20261229_0152_ASSISTANT-3_landerPageGate</code>, cut from <code>origin/main</code> <code>1d302cc</code> (package.json 3.54.0).</div>
+  <div><b>Landing base</b> <code>origin/main</code> <code>194500d2</code> (package.json 3.56.0). Main moved while this branch was worked, and this page names the number the landing will write above that base.</div>
+  <div><b>Frozen at</b> the release this page declares, <code>3.56.1</code>. A later main is a new report, never an edit to this one.</div>
+  <div><b>Touched</b> <code>tools/land-pr.mjs</code>, <code>tools/report-landing-version.mjs</code>, <code>test/land-pr.test.js</code>, <code>test/land-pr-repo.test.js</code>, <code>test/report-landing-version.test.js</code>, this page. <code>tools/land-version.mjs</code> was read, not changed.</div>
+  <div><b>Left alone</b> <code>public/board/stream-body.js</code>, the console CSS, the queue door in <code>server.js</code>, the watchdog, the reaper, the stall rules, the docs shape gate.</div>
+</div>
+
+<h2>1. The defect, as it was measured</h2>
+<p>The first ordinary feature to land through the version-ownership tooling hit it. On PR #1660 the branch was cut
+from <code>d08eab3a</code> (package.json 3.53.3), carried <code>feat: links carry tags</code>, and left the bump to the
+lander, as row 1577's rule asks. Its report page named <code>3.54.0</code>, the next minor.
+<code>node tools/version.mjs suggest</code> read the same level. <code>land:pr</code> refused:</p>
+<pre><code>land-pr: refused - 1 finding in the landing-time reports, against the number this landing carries (3.54.0)
+mismatch   docs/reports/links-tags-3.54.0.html claims 3.54.0, but the version it landed as is 3.53.3
+           (the number this tree declares, with no release carrying the page yet)
+a page must name the release that carries it, and that release must be the one it lands in:
+  node tools/report-landing-version.mjs --write 3.54.0
+  git commit -am "docs: the landing version the page now names" &amp;&amp; git push   # then run this again</code></pre>
+<p>Three things are wrong in that block, and only the third is prose. The header says the landing carries 3.54.0 while
+the finding says 3.54.0 is the wrong number: the two halves of one message disagree. The comparison behind the finding
+is <code>package.json</code> in the branch being judged, which is the base's number on a branch that did not bump. And
+the repair, <code>--write 3.54.0</code>, rewrites a field that already reads 3.54.0 - an agent that follows it lands red
+again. The worker escaped only by running <code>node tools/version.mjs apply minor</code> on its branch by hand, which
+is the step the lander exists to own.</p>
+<p>The same defect was reproduced locally before the fix, on the fixture the next section proves green. The branch
+declared 1.0.0 with a feat commit and a page naming 1.1.0, and the old tool answered in the same words:</p>
+<pre><code>land-pr: refused - 1 finding in the landing-time reports, against the number this landing carries (1.1.0)
+  mismatch   docs/reports/the-sweep-report.html claims 1.1.0, but the version it landed as is 1.0.0
+             (the number this tree declares, with no release carrying the page yet)
+    a page must name the release that carries it, and that release must be the one it lands in:
+      node tools/report-landing-version.mjs --write 1.1.0</code></pre>
+
+<h2>2. The rule</h2>
+<p>An in-flight page is judged against THE NUMBER THIS LANDING WILL WRITE, not against the tree it happens to sit in.
+That number is a decision, and the lander already makes it before the merge: the level is the branch's own judgement
+(the shape of its bump, else what <code>node tools/version.mjs suggest</code> reads out of its commits), and the number
+is the next free one above the base's at that level. A feat commit with a page naming the next minor is the change
+working, and it passes with no manual bump.</p>
+<p>A page that names a number the landing will NOT write is still refused, and the refusal names three facts: the
+version the branch declares, the version the landing will write, and the exact command for whichever half is wrong.
+Two halves can be wrong, and they have different repairs:</p>
+<ul>
+  <li><b>the page</b> - the claim is not a number any level writes above the base. The page is given the landing's
+  number: <code>node tools/report-landing-version.mjs --write &lt;landing version&gt;</code>.</li>
+  <li><b>the branch's level</b> - the claim IS the next number above the base at another level (the page names the
+  minor while the branch's bump reads as a patch, which is exactly PR #1660's shape once the branch bumps). The branch
+  states the level the page implies: <code>node tools/version.mjs apply &lt;level&gt;</code>, and the landing then
+  writes the page's number.</li>
+</ul>
+
+<h2>3. The mechanism</h2>
+<h3>3.1 One answer, asked of the lander's own arithmetic</h3>
+<p><code>landingNumberFor</code> (<code>tools/report-landing-version.mjs:401</code>) answers the number this landing
+will write. It does not re-implement the lander's decision: it calls <code>levelChoice</code>, <code>suggestLevel</code>
+and <code>versionFor</code> from <code>tools/land-version.mjs</code>, the functions <code>readTakeover</code> calls
+before the merge, so the gate and the landing cannot name different numbers. A number a release already holds on the
+base is skipped exactly as the lander skips it (<code>releasedAt</code>, <code>tools/report-landing-version.mjs:425</code>);
+a tag another branch claimed and has not landed is a draft, not a release, and is not skipped.</p>
+<p>It answers nothing outside a landing: another ref's tree (<code>--ref</code>), no base, or a tree that IS the base.
+There the tree's own number stays the comparandum, which is right for a released tree and for the post-merge receipt.</p>
+<h3>3.2 The check and the lander</h3>
+<p><code>checkReportVersions</code> takes <code>landingVersion</code> (<code>tools/report-landing-version.mjs:452</code>),
+reads it at <code>:465</code>, and judges a page the landing is the first to carry against it
+(<code>carriedHere</code>, <code>:524</code>; the finding at <code>:542</code> says "this landing will write Y"). The
+lander passes its own answer, <code>takeover.version</code> (<code>tools/land-pr.mjs:1245</code>), so the gate judges
+the page with the number the same run will write a few steps later. The CLI and the pre-landing gate (which
+<code>npm run test:changed</code> runs before it selects a test file) get the derived number for free and print it:
+"judged against ... the number this landing will write (3.56.1)".</p>
+<h3>3.3 The refusal</h3>
+<p><code>landingReportRefusal</code> (<code>tools/land-pr.mjs:557</code>) composes the block under the finding. It
+computes, for each page the landing carries, whether the claim is the next number above the base at a level other than
+the one the landing judged. If it is, the branch's level is the half that is wrong and the command is
+<code>version.mjs apply &lt;level&gt;</code> (<code>:581</code>); otherwise the page is the half and the command is
+<code>report-landing-version.mjs --write &lt;landing version&gt;</code> (<code>:591</code>). A finding about a page the
+landing is not the first to carry keeps the release's own repair (<code>--repair</code>), not a level.</p>
+
+<h2>4. Why (1), and not a new (3)</h2>
+<p>The brief offered two routes: judge the page against the number the landing will write (1), or have the lander
+perform the bump itself at the point it already writes the version on the target (3). <b>We chose (1), because (3) is
+already built.</b> <code>applyTakeover</code> (<code>tools/land-version.mjs:661</code>) writes the landing's number into
+<code>package.json</code>, tags the commit that declares it, writes the field into the landing's own pages
+(<code>:715</code>) and places the changelog entry, at the merged tip, in one run. Nothing about PR #1660 failed in that
+half: it never got there, because the pre-merge gate refused. The missing piece was that the gate read a different
+number from the one the writer was about to write. Adding a second bump path beside the one that already exists would
+be a second implementation of the lander's own job, and the repository has a rule against that (row 1577's header). So
+(1) closes the defect with one comparandum, and (3) is the state the landing leaves: no hand-run
+<code>version.mjs apply</code> anywhere.</p>
+
+<h2>5. Proofs, real runs</h2>
+<h3>5.1 A feat branch that leaves the bump to the lander lands green</h3>
+<p>Fixture: a real bare origin, a linked worktree, a stand-in gh, and a branch that declares the base's
+<code>1.0.0</code>, carries <code>feat: the capability this landing carries, and its version</code>, and adds
+<code>docs/reports/the-sweep-report.html</code> claiming <code>1.1.0</code>. The landing, run from the worktree the way
+a worker runs it:</p>
+<pre><code>land-pr: 1 landing-time report name the release that carries it (1 in flight at 1.1.0, the number this landing writes)
+land-pr: the landing carries 1.1.0 at the minor the branch judged (the branch's commits), ...
+land-pr: merged - PR #7 is MERGED at 7ebeea0
+land-pr: wrote 1.1.0 into package.json (ccd151d)
+land-pr: step the changelog render: done - it committed b3f984e (docs: render the changelog - 2 releases)
+land-pr: step the changelog check: done - CHANGELOG.md is current - 2 releases
+land-pr: done - PR #7 landed at 7ebeea0, changelog --check reads current - 2 releases, tag v1.1.0 at ccd151d</code></pre>
+<p class="dim">The test asserts the whole log carries no <code>version.mjs apply</code> string, that
+<code>origin/main</code> carries package.json 1.1.0 and the page's field 1.1.0, that <code>v1.1.0</code> names the
+commit that declares it, and that the gate at the landed tree prints
+<code>agrees docs/reports/the-sweep-report.html claims 1.1.0, landed as 1.1.0 (v1.1.0)</code>. It ran in 66.5 s
+(<code>test/land-pr-repo.test.js</code>, "a feat branch that leaves the bump to the lander lands green").</p>
+<h3>5.2 A page claiming a number the landing will not write is refused</h3>
+<p>The same fixture, one number further out: the page claims <code>1.2.0</code>, which no level writes above 1.0.0.</p>
+<pre><code>land-pr: refused - 1 finding in the landing-time reports; the branch declares 1.0.0 and the number this landing writes is 1.1.0
+  mismatch   docs/reports/the-sweep-report.html claims 1.2.0, but this landing will write 1.1.0
+  the page is the half that is wrong: this landing will write 1.1.0, not 1.2.0 - no level takes origin/main's 1.0.0 to 1.2.0
+    fix the page:   node tools/report-landing-version.mjs --write 1.1.0
+                    then git commit -am "docs: the landing version the page now names" &amp;&amp; git push, and run this again</code></pre>
+<p class="dim">The test asserts the exit is 1, the three facts are in the text, the host was asked for its view and
+nothing else (<code>pr view 7 --json ...</code>), and <code>origin/main</code> did not move. It ran in 33.0 s.</p>
+<p class="dim">The level half is pinned pure, in <code>test/land-pr.test.js</code>: a page claiming 3.54.0 against a
+landing judged a patch above 3.53.2 answers "the branch's level is the half that is wrong" and
+<code>node tools/version.mjs apply minor</code>, and no <code>--write</code> line; a page claiming 3.55.0 answers the
+page half and the <code>--write 3.54.0</code> line, and no <code>apply</code> line.</p>
+
+<h3>5.3 The gates, with their counts</h3>
+<table>
+  <tr><th>gate</th><th>answer</th></tr>
+  <tr><td><code>node --test test/report-landing-version.test.js</code></td><td class="ok">19 tests, 19 pass, 0 fail (192 s)</td></tr>
+  <tr><td><code>node --test test/land-pr.test.js</code></td><td class="ok">18 tests, 18 pass, 0 fail (0.4 s)</td></tr>
+  <tr><td>the two new repository cases, run by name</td><td class="ok">2 tests, 2 pass, 0 fail (66.7 s)</td></tr>
+  <tr><td>the sweep case and the no-page case, run by name</td><td class="ok">2 tests, 2 pass, 0 fail (114.1 s)</td></tr>
+  <tr><td><code>node --test test/land-pr-repo.test.js</code>, the whole file in one pass</td><td class="ok">27 tests, 27 pass, 0 fail (427 s), run after the commit</td></tr>
+  <tr><td><code>node tools/report-landing-version.mjs</code> on this repository's own folder</td><td class="ok">PASS: 557 pages, 8 landing-time reports, this page naming the number the landing will write (3.56.1)</td></tr>
+  <tr><td>the old tool on the same green fixture, for the before half</td><td class="no">refused: "claims 1.1.0, but the version it landed as is 1.0.0" and a no-op <code>--write 1.1.0</code></td></tr>
+</table>
+
+<h2>6. What this run did not prove</h2>
+<ul>
+  <li><b><code>test/land-one.test.js</code>.</b> Named by the brief, not run in this window.</li>
+  <li><b><code>npm run test:changed</code> and <code>npm run verify:row-chips</code>.</b> Both were displaced by the
+  budget steer; the pre-landing half of <code>test:changed</code> (the landing gates) is exercised by the gate above
+  and by the two new cases, but the command itself has not printed its counts.</li>
+  <li><b>A live landing of this branch.</b> The page is committed before the merge and claims 3.56.1, the patch a
+  <code>fix:</code> change earns above main's 3.56.0; the landing that carries it is the proof this page cannot contain.</li>
+</ul>
+
+<p class="dim">Row 1582, assistant-3. Branch <code>20261229_0152_ASSISTANT-3_landerPageGate</code> from
+<code>origin/main</code> <code>1d302cc</code>, landing against <code>origin/main</code> <code>194500d2</code>. Every count on this page is from a run in this tree: the test counts from
+<code>node --test</code> over the named files, the landing logs from the repository's own stand-in host, the gate count
+from the gate itself. The CLI and the pre-landing gate derive the same number this page names, so the folder is green
+with no extra flag.</p>
+</main>
+</body>
+</html>

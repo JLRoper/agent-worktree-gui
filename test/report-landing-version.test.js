@@ -30,7 +30,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -48,6 +48,7 @@ import {
   writeClaim,
   writeLandingVersions,
 } from "../tools/report-landing-version.mjs";
+import { readTakeover } from "../tools/land-version.mjs";
 import { ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const TOOL = path.join(ROOT, "tools", "report-landing-version.mjs");
@@ -122,16 +123,69 @@ test("a page whose claim is the number another lane took fails, naming the file,
   assert.match(finding.message, /claims 3\.47\.0, but the version it landed as is 3\.48\.0 \(the release that carries it, v3\.48\.0 at [0-9a-f]{10}\)/);
 });
 
-test("before the merge the real number is package.json's in the tree being judged", async (t) => {
+test("before the merge, with no level the check can read, the real number is package.json's in the tree being judged", async (t) => {
   const root = await landedFixture(t, { claim: "3.48.0" });
   // The bump is on top of the page and the release tag is written after the merge. Drop both, and what is left is a
   // PR head: the page is on the branch, package.json still declares the base's number, and no tag carries the page.
+  // Nothing here says what level the change is - the fixture carries no tools/version.mjs and no bump to read - so
+  // the check falls back to the tree's number, which is the honest answer when no landing can be predicted.
   git(root, "tag", "-d", "v3.48.0");
   git(root, "reset", "-q", "--hard", "HEAD~1");
   const read = checkReportVersions({ root, base: "HEAD~1" });
   assert.equal(read.claims[0].real, "3.47.0", "the tree now declares 3.47.0 and no tag carries the page");
   assert.equal(read.code, 1);
   assert.match(read.findings[0].message, /claims 3\.48\.0, but the version it landed as is 3\.47\.0/);
+});
+
+test("the page gate is judged against the number the landing will write, not the branch's package.json", async (t) => {
+  const root = await landedFixture(t, { claim: "3.48.0" });
+  git(root, "tag", "-d", "v3.48.0");
+  git(root, "reset", "-q", "--hard", "HEAD~1");
+  // The branch declares 3.47.0 (the base's) and the page names 3.48.0. The lander has already read the number it
+  // will write - this is the value it passes in, and the page agrees with it, so there is no finding.
+  const read = checkReportVersions({ root, base: "HEAD~1", landingVersion: "3.48.0" });
+  assert.equal(read.landingVersion, "3.48.0");
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  assert.equal(read.claims[0].landing, true, "the page is one this landing is the first to carry");
+  assert.equal(read.claims[0].real, "3.48.0");
+  // A number the landing will NOT write is still refused, and the finding names the landing's number.
+  const wrong = checkReportVersions({ root, base: "HEAD~1", landingVersion: "3.49.0" });
+  assert.equal(wrong.code, 1);
+  assert.equal(wrong.findings[0].landing, true);
+  assert.match(wrong.findings[0].message, /claims 3\.48\.0, but this landing will write 3\.49\.0/);
+});
+
+test("with no bump the check reads the level from the branch's commits, and asks the lander's own arithmetic", async (t) => {
+  const root = await landedFixture(t, { claim: "3.48.0" });
+  // A branch cut from main at 3.47.0 that leaves the bump to the lander, exactly as PR #1660 was: the page names the
+  // next minor, package.json still declares the base's number, and the feat commit is the branch's judgement.
+  const pageCommit = git(root, ["rev-parse", "HEAD~1"]);
+  git(root, "checkout", "-q", "-B", "work", "HEAD~2");
+  // Both trees carry a changelog, so the lander's own reading (readTakeover) can be asked the same question below.
+  await writeFile(path.join(root, "CHANGELOG.md"), "# Changelog\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs: the changelog the render starts from");
+  git(root, "branch", "-f", "main", "work");
+  git(root, "checkout", pageCommit, "--", "docs/reports/the-report.html");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "docs(reports): the report");
+  await writeFile(path.join(root, "lib.js"), "export const capability = 1;\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "feat: the capability this landing carries");
+  git(root, "tag", "-d", "v3.48.0");
+  // `node tools/version.mjs suggest` is the level reader the lander uses; the fixture carries it and its two imports.
+  mkdirSync(path.join(root, "tools"), { recursive: true });
+  for (const f of ["version.mjs", "version-number.mjs", "release-history.mjs"]) {
+    copyFileSync(path.join(ROOT, "tools", f), path.join(root, "tools", f));
+  }
+  const read = checkReportVersions({ root, base: "main" });
+  assert.equal(read.version, "3.47.0", "the branch still declares the base's number");
+  assert.equal(read.landingVersion, "3.48.0", "a feat is a minor, so the landing writes 3.48.0");
+  assert.match(read.landingWhy, /the branch did not bump, and its commits read as a minor/);
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  // THE TWO HALVES CANNOT DRIFT: the lander's own reading of the same branch names the same number.
+  const takeover = readTakeover({ root, baseRef: "main", tipRef: "HEAD", level: "minor", tags: [] });
+  assert.equal(takeover.version, read.landingVersion);
 });
 
 test("a page added by a change that spends a number must declare one; a docs-only change is exempt", async (t) => {
@@ -398,7 +452,8 @@ test("this repository's own folder of pages passes the gate it now carries", { s
 test("the landing and the pre-landing gate both call the check", async () => {
   const land = await readFile(path.join(ROOT, "tools", "land-pr.mjs"), "utf8");
   assert.match(land, /from "\.\/report-landing-version\.mjs"/);
-  assert.match(land, /const claims = checkReportVersions\(\{ root, base: baseRef \}\)/);
+  assert.match(land, /const claims = checkReportVersions\(\{ root, base: baseRef, landingVersion: carriedNumber \}\)/, "the page gate is judged against the number this landing writes (row 1582)");
+  assert.match(land, /landingReportRefusal\(\{/, "a refusal names the half that is wrong and the command that fixes it");
   assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef, only: pagePaths \}\)/, "the moved number rewrites the field, in the pages the landing carries");
   assert.match(land, /moveBranchBump\(\{[\s\S]{0,200}align:/, "the rewrite rides inside the bump commit");
 
