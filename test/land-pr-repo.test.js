@@ -1327,8 +1327,10 @@ test("a merge that differs only in CHANGELOG.md finishes whole: the delta is nam
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
 
-    // The proof failed on that one file, the run named the delta, and it did not stop.
-    assert.match(text, /the merged tree [0-9a-f]{7} differs from the branch tip [0-9a-f]{7} only in CHANGELOG\.md/);
+    // The proof failed on that one file, the run named the delta, and it did not stop. The sentence names the files
+    // this landing writes (the wording queue row 1593 gave it in 7611eecb), so this expects the list and the one path
+    // in it rather than the bare "only in CHANGELOG.md" it read before that landing.
+    assert.match(text, /the merged tree [0-9a-f]{7} differs from the branch tip [0-9a-f]{7} only in the files this landing writes \(M\s+CHANGELOG\.md\)/);
     assert.match(text, /M\s+CHANGELOG\.md/);
     assert.doesNotMatch(text, /did not carry the branch whole/);
 
