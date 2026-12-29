@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.62.2">
+<title>Two reds on main - bugs #11 and #12 - 3.62.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Two reds on main: a console window on two child starts, and a stamp window that cannot hold its own writes</h1>
+<p class="sub">Queue row 1597, bugs #11 and #12 - measured on <code>3.62.0</code>, main at <code>8f9875a5</code>, in the tree
+<code>20261229_0913_ASSISTANT-3_mainTwoReds</code>. Both reds were reproduced on that commit before any edit, so this is a
+main repair rather than a branch regression.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>reds repaired</span></div>
+  <div class="card"><b>3</b><span>files changed</span></div>
+  <div class="card"><b>5/5</b><span>windows-hide audit</span></div>
+  <div class="card"><b>6 to 7</b><span>stamp samples per run, was 5 to 7 against a floor of 6</span></div>
+</div>
+
+<h2>Bug #11 - two child starts without <code>windowsHide</code></h2>
+
+<p><code>test/windows-hide.test.js</code> walks <code>server.js</code> and <code>lib/**</code> and refuses every
+<code>child_process</code> call whose options do not carry <code>windowsHide: true</code>
+(<code>test/windows-hide.test.js:12-21</code>). On main it reported two sites:</p>
+
+<pre>lib/landing-receipt.js:152 execFileSync execFileSync("git", ["-C", at, "config", "--get", "remote.origin.url"], { encoding: "utf8", stdio: ["ignor
+lib/watchdog-result.js:247 exec exec(args, { timeoutMs })</pre>
+
+<h3>What each site actually did</h3>
+<ul>
+  <li><code>lib/landing-receipt.js:152</code> was the real flash: <code>repoKeyOfTree</code> started
+  <code>git config --get remote.origin.url</code> with <code>{ encoding, stdio, timeout, env }</code> and no
+  <code>windowsHide</code>, so every receipt that resolved a tree's repository opened a console window over the reader's
+  screen. The option is now passed at the call (<code>lib/landing-receipt.js:156</code>).</li>
+  <li><code>lib/watchdog-result.js:247</code> is the audit following an alias: the call goes to a local <code>exec</code>
+  that is either the caller's injected runner or a closure over <code>execFile("schtasks", ...)</code>, and the closure
+  already carried <code>windowsHide: true</code> (<code>lib/watchdog-result.js:245</code>). The call site now states it
+  too (<code>lib/watchdog-result.js:250</code>), so the alias the audit follows carries the option it looks for and an
+  injected runner reads the same intent. A comment at <code>lib/watchdog-result.js:241-243</code> says where the child
+  really starts.</li>
+</ul>
+
+<p>The other spawn sites in both files were checked, as the row asked: <code>landing-receipt.js</code> imports
+<code>execFileSync</code> and nothing else from <code>node:child_process</code>, and has that one call;
+<code>watchdog-result.js</code> imports <code>execFile</code>, whose single call already carried the option. No
+<code>spawn</code>, <code>execSync</code> or <code>spawnSync</code> call exists in either file.</p>
+
+<div class="note"><p><b>Verified:</b> <code>node --test test/windows-hide.test.js</code> - 5 tests, 5 pass, 0 fail, including
+the inventory floors (at least 20 files, at least 25 calls) and both detached spawns.</p></div>
+
+<h2>Bug #12 - the stamp test's window cannot hold the writes it needs</h2>
+
+<p><code>test/turnover-stamp-board-text.test.js</code> polls <code>/api/state</code> every 150 ms and dates each turnover
+stamp write from the panel's own event stream, then asserts every sample was carried within
+<code>LAG_BOUND_MS = 2000</code> ms, with at most one stale answer
+(<code>test/turnover-stamp-board-text.test.js:63-78</code>). On main it failed alone, and the failure was not stable:
+the same bytes, the same command, a different number of samples.</p>
+
+<table>
+  <tr><th>run (main's own bytes, before the edit)</th><th>samples in the fixed 32 s span</th><th>threshold</th><th>outcome</th></tr>
+  <tr><td>run 1</td><td>5</td><td>6</td><td class="bad">red - "the window has to hold several stamp writes to measure anything"</td></tr>
+  <tr><td>run 2 (instrumented)</td><td>7</td><td>6</td><td class="ok">green</td></tr>
+</table>
+
+<h3>Why the counter could not hold them</h3>
+<p>The file's own comment assumed the check's cadence: "the fixture's check runs on a 10 s guard, so a window this long
+holds several". The guard is a floor, not the cadence - <code>lib/scheduler-passes.js:734-738</code> skips a project only
+when it was asked less than <code>turnoverCheckSeconds</code> ago, and a pass over the eight fixture projects also pays a
+worktree read, a rows read and two git spawns per project. Measured on this host, the writes arrive about once per
+project per pass, so a fixed 32 s span held a partial pass and the count, not the panel, decided the run.</p>
+
+<h3>A second bracket in the same file: the completion clock</h3>
+<p>The samples dated a write by the instant its <code>project</code> frame ARRIVED and the answer by the instant the read
+COMPLETED. A read can take seconds on this host while the pass holds the loop inside a git spawn, so a request already in
+flight when the write landed was counted as a late answer. Measured: one run reported
+<code>stampread-4 lag 3529ms, 1 stale answer</code> and another <code>stampread-8 lag 2013ms</code>, both over the 2000 ms
+bound, on a board whose text had in fact been dropped - the lag was the read loop's own latency.</p>
+
+<h3>What changed in the test, and what did not</h3>
+<ul>
+  <li><b>The window runs until it has its samples.</b> At least <code>WINDOW_MS = 32 s</code> (the span the "no corner
+  lost" claims are measured over) and on to <code>WINDOW_MAX_MS = 90 s</code> until the counter's own bracket holds
+  <code>SAMPLES_MIN = 6</code> writes (<code>test/turnover-stamp-board-text.test.js:73-75, 150-175, 183-187, 229-241</code>).</li>
+  <li><b>The window closes on a settled counter.</b> The stop condition also requires the last witnessed write to be at
+  least <code>LAG_BOUND_MS</code> old, so the newest write is never sampled with no read left to answer it.</li>
+  <li><b>Samples are dated by the write and by the request.</b> A sample is a write whose own <code>checkedAt</code> is at
+  or after the baseline, and its lag is the first read ASKED after that instant which carries the stamp; answers to
+  requests already in flight are not late answers (<code>test/turnover-stamp-board-text.test.js:252-273</code>).</li>
+  <li><b>The field checks use a project the panel has checked</b> - one the stream holds a write for - rather than the
+  first project in the list, because a pass may not have reached it on a loaded host
+  (<code>test/turnover-stamp-board-text.test.js:346</code>).</li>
+  <li><b>Untouched:</b> <code>LAG_BOUND_MS</code>, <code>SAMPLES_MIN</code>, every assertion, the textDrops bracket and
+  <code>dropBoardText()</code> in <code>writeTurnoverStamp</code> (<code>server.js:3800-3804</code>).</li>
+</ul>
+
+<div class="note warnbox"><p><b>The test still pins the defect.</b> With <code>dropBoardText()</code> removed from
+<code>writeTurnoverStamp</code> and nothing else changed, it reds with the defect's own seconds:</p>
+<pre>stampread-1 lag 1617ms, 6 stale answers
+stampread-5 lag 2317ms, 10 stale answers
+stampread-8 lag 2520ms, 10 stale answers
+stampread-7 lag 9946ms, 36 stale answers</pre>
+<p>The call was restored immediately; <code>server.js</code> is unchanged in the commit.</p></div>
+
+<h3>After the repair</h3>
+<table>
+  <tr><th>run</th><th>samples</th><th>in the counter's bracket</th><th>worst lag (bound 2000 ms)</th><th>reads</th><th>outcome</th></tr>
+  <tr><td>1</td><td>6</td><td>6</td><td>184 ms</td><td>137</td><td class="ok">green</td></tr>
+  <tr><td>2</td><td>7</td><td>6</td><td>203 ms</td><td>128</td><td class="ok">green</td></tr>
+  <tr><td>3</td><td>7</td><td>7</td><td>186 ms</td><td>117</td><td class="ok">green</td></tr>
+  <tr><td>4</td><td>6</td><td>6</td><td>229 ms</td><td>115</td><td class="ok">green</td></tr>
+  <tr><td>5</td><td>6</td><td>6</td><td>186 ms</td><td>108</td><td class="ok">green</td></tr>
+  <tr><td>6 (after the warm-up bound)</td><td>6</td><td>6</td><td>113 ms</td><td>118</td><td class="ok">green</td></tr>
+</table>
+
+<h2>The gate, and what it left unproven</h2>
+<p><code>npm run test:changed</code> selected 15 files and ran them in one batch: <b>991.9 s, exit 1, 13 of 15 green</b>.
+The two reds are named here rather than buried:</p>
+<table>
+  <tr><th>file</th><th>what it said</th><th>what it was</th></tr>
+  <tr><td><code>test/turnover-stamp-board-text.test.js</code></td>
+      <td>the warm-up timed out waiting for "a turnover stamp reached the board", after 45 s, at
+      <code>test/turnover-stamp-board-text.test.js:212</code></td>
+      <td>the batch runs eight files at once: the fixture panel's own log recorded event loop stalls of 4085, 2551, 1159,
+      3769 and 6167 ms and <code>GET /api/state took 4760ms</code>, so the first pass outlasted the 45 s the warm-up
+      allowed. The bound is now 90 s with a 60 s stall (<code>timeout: 90_000</code>). This is the same class as bug #12 -
+      a wall clock that assumes a quiet host.</td></tr>
+  <tr><td><code>test/watchdog-result-wake.test.js</code></td>
+      <td><code>assert.equal(assistant.watchdogResult.nextAt, Date.now() + WATCHDOG_RESULT_RETRY_MS)</code> failed by 1 ms:
+      <code>1798560110487</code> against <code>1798560110488</code></td>
+      <td>the test calls <code>Date.now()</code> a second time to build its own expectation, so a millisecond ticking
+      between the write and the assertion reds it. Run alone it is 15 tests, 15 pass. Nothing in
+      <code>lib/watchdog-result.js</code> is involved: the diff adds an option to one call's options object.</td></tr>
+</table>
+<div class="note warnbox"><p><b>Unproven in the batch:</b> <code>npm run test:changed</code> was not run again after the
+warm-up bound moved to 90 s. Every file in the batch other than those two passed, the turnover test passes alone before
+and after that change (six runs, table above), and <code>watchdog-result-wake.test.js</code> passes alone 15/15 - but the
+batch itself has not been seen green since the bound moved.</p></div>
+
+<h2>Files changed</h2>
+<table>
+  <tr><th>file</th><th>why</th></tr>
+  <tr><td><code>lib/landing-receipt.js</code></td><td>bug #11 - <code>windowsHide: true</code> on the git child at line 156</td></tr>
+  <tr><td><code>lib/watchdog-result.js</code></td><td>bug #11 - the schtasks call site states <code>windowsHide</code> where the audit follows its alias</td></tr>
+  <tr><td><code>test/turnover-stamp-board-text.test.js</code></td><td>bug #12 - the window, the settle, the write and request clocks, and the checked project</td></tr>
+</table>
+
+<p class="muted">Measured at 3.62.0 / <code>8f9875a5</code>; the release that carries this page is 3.62.2. A later main is a new
+measurement, not an edit to this page.</p>
+</main>
+</body>
+</html>
