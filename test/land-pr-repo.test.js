@@ -20,7 +20,7 @@ import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { primaryCheckout } from "../tools/land-pr.mjs";
+import { conflictedPaths, primaryCheckout } from "../tools/land-pr.mjs";
 import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
@@ -147,12 +147,26 @@ import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 const argv = process.argv.slice(2);
+// A STAND-IN HOST THAT THROWS MUST SAY WHY: node prints the stack and ends with its own version line, and the lander
+// repeats only the last line it was given, so an uncaught error arrives as "Node.js v26.3.0". This names the failure.
+process.on("uncaughtException", (e) => {
+  console.error("fatal: fake gh " + String((e && (e.stderr || e.message)) || e).trim().split("\\n").filter(Boolean).slice(-1)[0]);
+  process.exit(97);
+});
 const state = JSON.parse(readFileSync(process.env.LAND_PR_FAKE, "utf8"));
 appendFileSync(state.log, argv.join(" ") + "\\n");
 const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const gitEnv = (args, env, input) => execFileSync("git", args, { encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
-  console.log(JSON.stringify(state.view));
+  let view = state.view;
+  // GITHUB RECOMPUTES MERGEABILITY AFTER A PUSH (queue row 1596, bug #10): a branch the lander aligned no longer
+  // conflicts, and the next read of the pull request says so. Without this the stand-in would report the conflict
+  // forever and the alignment could never be seen to land.
+  if (state.recomputeOnPush) {
+    const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
+    if (head !== view.headRefOid) view = { ...view, ...state.recomputeOnPush, headRefOid: head };
+  }
+  console.log(JSON.stringify(view));
   process.exit(0);
 }
 if (argv[0] === "pr" && argv[1] === "merge") {
@@ -171,11 +185,59 @@ if (argv[0] === "pr" && argv[1] === "merge") {
     tip = gitOut("-C", linked, "commit-tree", tree, "-p", base, "-m", "squash: " + branch);
     execFileSync("git", ["-C", linked, "push", "-q", bare, tip + ":refs/heads/main"], { stdio: "ignore" });
   } else {
-    execFileSync("git", ["-C", linked, "commit", "-q", "--amend", "--no-edit"], {
-      stdio: "ignore",
-      env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T00:00:00 +0000" },
-    });
+    const baseTip = gitOut("-C", linked, "rev-parse", "origin/main");
+    const fork = gitOut("-C", linked, "merge-base", "HEAD", "origin/main");
+    if (state.advanceBase) {
+      // THE BASE MOVES BETWEEN THE ALIGNMENT AND THE MERGE (queue row 1596, bug #9). A sibling landing reaches the
+      // base and touches files the branch does not, so the merged tree is legitimately not the branch tip's - and the
+      // rebase that follows is what GitHub's own rebase merge does, commit by commit, which makes the merge commit's
+      // first parent a replayed commit rather than the base.
+      const baseSha = baseTip;
+      const index = path.join(state.merge.dir, "sibling.index");
+      const env = { ...process.env, GIT_INDEX_FILE: index };
+      try { rmSync(index, { force: true }); } catch {}
+      gitEnv(["-C", linked, "read-tree", baseSha + "^{tree}"], env);
+      for (const [file, line] of Object.entries(state.advanceBase)) {
+        const before = gitEnv(["-C", linked, "cat-file", "-p", baseSha + ":" + file], env);
+        const blob = gitEnv(["-C", linked, "hash-object", "-w", "--stdin"], env, before + line);
+        gitEnv(["-C", linked, "update-index", "--add", "--cacheinfo", "100644," + blob + "," + file], env);
+      }
+      const tree = gitEnv(["-C", linked, "write-tree"], env);
+      try { rmSync(index, { force: true }); } catch {}
+      const sibling = gitOut("-C", linked, "commit-tree", tree, "-p", baseSha, "-m", "docs: the sibling landing that reached main between the alignment and the merge");
+      execFileSync("git", ["-C", linked, "push", "-q", bare, sibling + ":refs/heads/main"], { stdio: "ignore" });
+      execFileSync("git", ["-C", linked, "fetch", "-q", bare, "+refs/heads/main:refs/remotes/origin/main"], { stdio: "ignore" });
+      const at = gitOut("-C", linked, "merge-base", "HEAD", "refs/remotes/origin/main");
+      execFileSync("git", ["-C", linked, "rebase", "-q", "--onto", "refs/remotes/origin/main", at], {
+        stdio: "ignore",
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      });
+    } else if (fork !== baseTip) {
+      // A BASE ALREADY AHEAD OF THE BRANCH'S FORK (queue row 1596, bug #10): after the lander's alignment the branch
+      // no longer conflicts, and GitHub's rebase replay is what turns it into a merge on the moved base.
+      execFileSync("git", ["-C", linked, "rebase", "-q", "--onto", "origin/main", fork], {
+        stdio: "ignore",
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      });
+    } else {
+      execFileSync("git", ["-C", linked, "commit", "-q", "--amend", "--no-edit"], {
+        stdio: "ignore",
+        env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T00:00:00 +0000" },
+      });
+    }
     tip = gitOut("-C", linked, "rev-parse", "HEAD");
+    if (state.dropPath) {
+      // THE MERGE DROPPED A FILE THE BRANCH CARRIES: the third proof of row 1596. The tree is re-written without it,
+      // and the landing must refuse by that path instead of reporting a finished landing.
+      const index = path.join(state.merge.dir, "drop.index");
+      const env = { ...process.env, GIT_INDEX_FILE: index };
+      try { rmSync(index, { force: true }); } catch {}
+      gitEnv(["-C", linked, "read-tree", tip + "^{tree}"], env);
+      gitEnv(["-C", linked, "update-index", "--force-remove", "--", state.dropPath], env);
+      const tree = gitEnv(["-C", linked, "write-tree"], env);
+      try { rmSync(index, { force: true }); } catch {}
+      tip = gitOut("-C", linked, "commit-tree", tree, "-p", gitOut("-C", linked, "rev-parse", tip + "^"), "-m", "feat: the merge, with one file missing");
+    }
     if (state.dropChangelog) {
       // The merge kept an OLDER copy of CHANGELOG.md than the branch tip carries: the row-1197 shape, where the
       // file the merge kept is a render made before the release it is landing. (Under the version-ownership rule the
@@ -193,6 +255,9 @@ if (argv[0] === "pr" && argv[1] === "merge") {
       try { rmSync(index, { force: true }); } catch {}
       tip = gitOut("-C", linked, "commit-tree", dropped, "-p", base, "-m", "feat: the capability this landing carries, and its version");
       execFileSync("git", ["-C", linked, "push", "-q", bare, tip + ":refs/heads/main"], { stdio: "ignore" });
+    } else if (state.dropPath) {
+      // The commit the merge reports is not the branch's: it is that tree minus one path, so it takes a force.
+      execFileSync("git", ["-C", linked, "push", "-q", "--force", bare, tip + ":refs/heads/main"], { stdio: "ignore" });
     } else {
       execFileSync("git", ["-C", linked, "push", "-q", bare, branch + ":refs/heads/main"], { stdio: "ignore" });
     }
@@ -448,6 +513,15 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   writeFileSync(path.join(work, "lib", "capability.js"), "export const capability = \"the one this landing carries\";\n", "utf8");
   await gitAsync(work, ["add", "-A"]);
   await gitAsync(work, ["commit", "-q", "-m", "feat: the capability this landing carries, and its version"]);
+  if (extra.twoCommits) {
+    // TWO COMMITS ABOVE THE BASE, BOTH TOUCHING ONE FILE (queue row 1596, bug #9): a rebase merge re-creates both, so
+    // the merged commit's first parent is the FIRST REPLAYED COMMIT, and `merge-tree` of it and the branch tip counts
+    // that first commit twice - a conflict where the commit-by-commit replay was clean.
+    const cap = path.join(work, "lib", "capability.js");
+    writeFileSync(cap, readFileSync(cap, "utf8") + 'export const second = "the second commit above the base";\n', "utf8");
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "feat: the second commit above the base"]);
+  }
   if (extra.reportPage) {
     // THE LANDING'S OWN REPORT PAGE. `pageClaim` is the number it names: the number the landing will write, by the
     // row-1582 rule, and not necessarily the one the branch's package.json declares.
@@ -495,6 +569,20 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   // The primary goes back to the base before the linked tree takes the branch: the landing runs FROM a worktree
   // and renders IN the primary checkout, which is the whole shape of the command.
   await gitAsync(work, ["checkout", "-q", "main"]);
+  if (extra.baseBumped) {
+    // THE BASE MOVES OVER THE BRANCH'S OWN BUMP (queue row 1596, bug #10): a sibling landing reaches main and takes
+    // the same line the branch changed, so GitHub reads the pull request as CONFLICTING over exactly the root version
+    // file - one of the two the lander's alignment rewrites. Before the fix, that refusal came first and the branch
+    // could never reach the rewrite; the only way through was a hand rebase and a force-push.
+    writeFileSync(
+      path.join(work, "package.json"),
+      readFileSync(path.join(work, "package.json"), "utf8").replace(/"version":\s*"[^"]*"/, `"version": "${extra.baseBumped}"`),
+      "utf8",
+    );
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", `chore: ${extra.baseBumped} - the version this landing carries`]);
+    await gitAsync(work, ["push", "-q", "origin", "main"]);
+  }
   if (extra.otherLanding) {
     // A concurrent landing that took the same number: main declares 1.1.0 from a commit the branch does not carry,
     // and its claim is the one the remote's v1.1.0 names. This is the row-870 race, built from the remote's side.
@@ -1419,6 +1507,139 @@ test("a stranded claim on the squash route is moved too, and the squash asks for
     const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
     assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
     assert.equal(peeled(box), tagged);
+  } finally {
+    box.done();
+  }
+});
+
+// BUG #9 (queue row 1596): A MERGE ON A MOVED BASE IS PROVED, NOT REFUSED. The base advances between the lander's
+// alignment and its merge, and the branch carries two commits, so the merged commit's first parent is a REPLAYED
+// commit: the old proof compared the tip and `merge-tree` of that parent, neither could match, and the version,
+// render and tag steps never ran. Here the landing finishes all three and says which base it resolved.
+test("a base that moves between the alignment and the merge still lands, and the version, render and tag steps run", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null },
+    {
+      twoCommits: true,
+      advanceBase: {
+        "tools/report-landing-version.mjs": "// the sibling landing's own edit to the lander's tool\n",
+        "tools/changelog.mjs": "// and to the renderer the landing runs after the merge\n",
+      },
+    },
+  );
+  try {
+    const branchTip = git(box.linked, ["rev-parse", "HEAD"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE FIXTURE IS THE DEFECT: the merge is on the moved base, its tree is not the branch tip's, and the comparison
+    // the proof used to make cannot produce a tree at all.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.notEqual(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", `${branchTip}^{tree}`]), "the base moved under the merge");
+    const firstParent = git(box.work, ["rev-parse", `${merged}^1`]);
+    let oldComparison = null;
+    try {
+      oldComparison = git(box.work, ["merge-tree", "--write-tree", "--no-messages", firstParent, branchTip]);
+    } catch {
+      oldComparison = null;
+    }
+    assert.equal(oldComparison, null, "merge-tree of the first parent and the tip cannot produce a tree here");
+
+    // THE FIX: the proof resolves the base that produced the merge, and the landing is not stopped.
+    assert.match(text, /land-pr: the merged tree [0-9a-f]{7} is the merge of [0-9a-f]{7} and the branch tip [0-9a-f]{7}/, text);
+    assert.doesNotMatch(text, /did not carry the branch whole/);
+
+    // THE THREE STEPS THAT USED TO BE STRANDED, judged by the state they leave.
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0", "the release tag names the commit that declares the number");
+    assert.match(text, /tag v1\.1\.0 at /, text);
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]), "the render is pushed");
+    assert.match(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), /## v1\.1\.0 /);
+  } finally {
+    box.done();
+  }
+});
+
+// THE PROOF IS NOT LOOSENED (queue row 1596, bug #9). The same moved base, but the merge GitHub reports does not carry
+// a file the branch added: the resolved proof must stop the landing and name that path - the tag move and the render
+// are owed, and the primary checkout is not fast-forwarded over a merge nothing can vouch for.
+test("a merge that dropped a path the branch carries still refuses, and names the path", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null },
+    {
+      twoCommits: true,
+      dropPath: "lib/capability.js",
+      advanceBase: { "tools/changelog.mjs": "// the sibling landing's own edit to the renderer\n" },
+    },
+  );
+  try {
+    const before = git(box.work, ["rev-parse", "HEAD"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.notEqual(r.status, 0, text);
+
+    // THE MERGE HAPPENED - it cannot be undone - and the proof refused it by the path it lost.
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, text);
+    assert.match(text, /the tree proof/, text);
+    assert.match(text, /dropped or changed lib\/capability\.js/, text);
+    assert.match(text, /nothing was fast-forwarded or rendered/, text);
+
+    // AND THE STEPS THAT FINISH A LANDING DID NOT RUN: the checkout is where it was, and no release was rendered.
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), before, "the primary checkout was not fast-forwarded");
+    assert.doesNotMatch(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), /## v1\.1\.0 /);
+    // The release tag is still the branch's own claim, which no merged commit carries: the landing did not move it.
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    let onBase = true;
+    try {
+      git(box.work, ["merge-base", "--is-ancestor", tagged, "origin/main"]);
+    } catch {
+      onBase = false;
+    }
+    assert.equal(onBase, false, "the tag was not moved onto a release nothing proved");
+  } finally {
+    box.done();
+  }
+});
+
+// BUG #10 (queue row 1596): THE ALIGNMENT RUNS BEFORE THE ONE CONFLICT IT SETTLES. main moved over the branch's own
+// version bump and changelog, GitHub reads the pull request CONFLICTING over exactly those files, and the old order
+// refused it before the alignment could take them from the base - the only way through was a hand rebase and a
+// force-push. Here the lander aligns, GitHub recomputes the pull request as MERGEABLE after that push, and the landing
+// finishes with no hand step.
+test("a PR conflicting only over the files the lander rewrites is aligned first and lands, with no hand step", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", recomputeOnPush: { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" } },
+  );
+  try {
+    // THE FIXTURE IS THE DEFECT: this clone's own merge of the base and the branch conflicts over the root version
+    // file alone, and that is a file the landing rewrites.
+    const conflict = conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" });
+    assert.equal(conflict.ok, true, conflict.why);
+    assert.deepEqual(conflict.paths, ["package.json"], "the conflict is over the lander's own file and nothing else");
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE ORDER: the conflict is named as the alignment's to settle, and the merge comes AFTER the alignment.
+    const aligned = text.indexOf("reads CONFLICTING against main only over the files this landing writes (package.json)");
+    const mergedAt = text.indexOf("land-pr: merged - PR #7");
+    assert.ok(aligned >= 0, text);
+    assert.ok(mergedAt > aligned, `the merge must come after the alignment, not before it:\n${text}`);
+    assert.match(text, /the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main/);
+    assert.doesNotMatch(text, /refused - PR #7 is CONFLICTING/);
+
+    // AND THE LANDING IS WHOLE: the next minor is written, tagged and rendered.
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, "one merge, and only after the alignment");
   } finally {
     box.done();
   }
