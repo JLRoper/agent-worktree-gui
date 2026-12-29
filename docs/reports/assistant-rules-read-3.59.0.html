@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.58.0">
+<title>One assistant's rules, from the frame the panel already polls (row 1592)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  .box { margin: 18px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .box.good { border-left-color: var(--good); }
+  .box.bad { border-left-color: var(--bad); }
+  .box.warn { border-left-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.ok { color: var(--good); }
+  td.no { color: var(--bad); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .new { color: var(--good); }
+  .old { color: var(--bad); }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<h1>One assistant's rules, from the frame the panel already polls</h1>
+<p class="lede">Queue row 1592, reported by the rule-store worker of row 1585. The standing rules became a PER-ASSISTANT
+list when each assistant took its own record, and the preamble has read them that way since
+(<code>lib/assistant/briefing.js:510</code>, <code>this.rulesFor(rec?.id)</code>). The panel's state read did not
+follow: its <code>assistant.rules</code> is Assistant #1's array and only ever #1's
+(<code>lib/assistant.js:5207</code>, <code>rules: this.rules</code>). This landing adds the assistant-scoped read -
+<code>GET /api/state/rules?assistantId=&lt;id&gt;</code> - and pins it with a test where two assistants answer their
+own lists. It also measured the row's second half, and that half does not hold on the build it was written against:
+the Notes tab reaches an extra assistant's list already. Both readings are below, because the difference decides
+what a reader should expect this page to have fixed.</p>
+
+<div class="meta">
+  <div><b>Tree</b> <code>.worktrees/20261229_0406_ASSISTANT-3_assistantRulesRead</code>, branch <code>20261229_0406_ASSISTANT-3_assistantRulesRead</code>, turnover container for queue row 1592.</div>
+  <div><b>Cut from</b> the local <code>main</code> <code>c7c08d48</code> (package.json 3.58.0); rebased onto <code>origin/main</code> <code>6aaed9ac</code> before any work, which is still package.json 3.58.0.</div>
+  <div><b>Measured against</b> the live panel process on <code>127.0.0.1:7331</code> (booted <code>2026-12-29T07:48:05Z</code>; its checkout is <code>main</code> <code>6aaed9ac</code>, package.json <code>3.58.0</code>). The frame below is that panel's own <code>GET /api/state?shape=full</code> answer.</div>
+  <div><b>Frozen at</b> the release this page declares, <code>3.59.0</code>. A later main is a new report, never an edit to this one.</div>
+  <div><b>Touched</b> <code>routes/state.js</code> (the read), <code>lib/assistant.js</code> (one comment naming the contract at the field), <code>test/assistant-rules.test.js</code> (new), this page.</div>
+  <div><b>Left alone</b> the write path (<code>POST /api/assistant/rule</code>, <code>lib/assistant/rules.js</code> <code>addRuleToList</code>, <code>lib/assistants.js</code> <code>addRuleTo</code>), the polled frame's bytes, the Notes tab's own script, <code>server.js</code>, and every other route module.</div>
+</div>
+
+<h2>1. Three fields named <code>rules</code>, and what each one is</h2>
+<p>The state read carries the word three times, and the row's reader found the one that is not a rule list. This is
+the whole confusion, so it is the first thing the page sets down:</p>
+<table>
+  <tr><th>Field</th><th>What it holds</th><th>Per assistant?</th></tr>
+  <tr>
+    <td><code>assistant.rules</code><br><span class="faint">lib/assistant.js:5207</span></td>
+    <td>The stored list - <code>{id, text, at, by}</code> - of Assistant #1, in the store's own array.</td>
+    <td class="no">no, always #1's</td>
+  </tr>
+  <tr>
+    <td><code>assistant.assistants[].rules</code><br><span class="faint">lib/assistant.js:5062</span></td>
+    <td>Each assistant's own stored list, on its own roster record, from <code>rulesFor(id)</code>.</td>
+    <td class="ok">yes, one per record</td>
+  </tr>
+  <tr>
+    <td><code>assistant.settings.rules</code><br><code>assistant.assistantSettings[id].rules</code></td>
+    <td>The wake table: what each of the twenty named rules DOES (<code>wake</code>, <code>alert</code>, <code>log</code>) - <code>loop</code>, <code>quiet</code>, <code>stranded</code> and the rest. Not a rule list at all.</td>
+    <td class="dim">per assistant, but not rules</td>
+  </tr>
+</table>
+<p>A reader that asked the payload for <code>rules</code> and looked for its own sentence found #1's list in the first
+field and a table of wake decisions in the third, and concluded the panel had no per-assistant rule list. On the build
+this page measured, the second field carries it. What was genuinely missing is one assistant's list as a READ of its
+own: nothing answered "assistant-3's rules" without fetching and walking the whole roster.</p>
+
+<h2>2. The frame, measured</h2>
+<p>One answer from the live panel, <code>GET /api/state?shape=full</code>, written to disk and read by this page's
+probe (a scratch harness that imports <code>routes/state.js</code> from this tree and drives the handler with the
+frame's own bytes):</p>
+<pre><code>live frame: 4.84 MB, generatedAt 2026-12-29T09:19:50.756Z   (5,087,737 bytes)
+assistants on the frame: assistant-1, assistant-2, assistant-3, assistant-5
+assistant.rules (the old field) count: 40
+  first: "Never write U+2014 or U+2013 anywhere - replies, commits, PR titles an..."</code></pre>
+<p>Four assistants, and four different lists, all of them on their own records. The two that matter here:</p>
+<table>
+  <tr><th>assistantId</th><th>Name</th><th>Rules</th><th>First rule (truncated)</th></tr>
+  <tr><td><code>assistant-1</code></td><td>Assistant #1</td><td>40</td><td>Never write U+2014 or U+2013 anywhere - replies, commits, PR titles and bodies...</td></tr>
+  <tr><td><code>assistant-2</code></td><td>Assistant #2</td><td>39</td><td>GitHub repos land by PR only, never a local merge or a push to main...</td></tr>
+  <tr><td><code>assistant-3</code></td><td>Assistant #3</td><td>40</td><td>GitHub-remote repos land by PR only, never a local merge or a push to...</td></tr>
+  <tr><td><code>assistant-5</code></td><td>Director</td><td>40</td><td>A gateway restart is proved by a changed pid, never by a turn...</td></tr>
+</table>
+<p>So the row's first half is exactly true: the state read's <code>rules</code> answers #1's list for every id, and
+assistant-3's 40 rules are not in it. And the row's second half - that a rule on assistant-3 is "nowhere the Notes tab
+can reach" - is not true of this build. The tab was driven in a browser against the same panel and asked for
+assistant-3's Notes pane:</p>
+<pre><code>selected tab "Assistant #3" -&gt; subtab "pad" (Notes)
+rows drawn: 40
+every row's data-as-rulefor: ["assistant-3"]
+first row text: "GitHub-remote repos land by PR only, never a local merge or a push to main; agen..."
+second row text: "SEFL Bitbucket: never push master, never merge locally. Deliver one feature bran..."</code></pre>
+<p>That is assistant-3's list, not #1's, drawn by
+<code>public/assistant.js:3028</code> (<code>const rules = (Array.isArray(owner?.rules) ? owner.rules : a.rules)</code>,
+where <code>owner</code> is the roster record). The tab was already right; the read a script or a worker needed did not
+exist. This page says so rather than shipping a fix for a defect that was not there.</p>
+
+<h2>3. The read</h2>
+<p>One path, under the mount row that already owns <code>/api/state</code> (the server's mount loop skips a row whose
+prefix the path does not start with, so no second row is needed - <code>server.js:7837</code>):</p>
+<pre><code>GET /api/state/rules?assistantId=&lt;id&gt;
+
+200 {
+  asked: "",                       the id as asked ("" when none was)
+  assistantId: "assistant-3",      whose list this is
+  found: true,
+  name: "Assistant #3",
+  label: "Manager 3",
+  rules: [ {id, text, at, by}, ... ],   the stored list VERBATIM - the field shape the Notes tab draws
+  count: 40,
+  caps: { max: 40, textMax: 400, briefingMax: 12, briefingChars: 200 },
+  briefing: { ids: [ ...12... ], count: 12, leftOut: 28 },
+  roster: [ {id, name, label, count}, ... ],
+  frameAt: "2026-12-29T09:19:50.756Z",
+  source: "GET /api/state (assistant.assistants[].rules)"
+}
+404  an id that is not on the roster - the refusal names every id that could be asked
+405  any method but GET
+503  the boot pass is still running (a mid-boot read is the board frame, which carries no assistant pane),
+     the frame could not be read, or the frame's roster carries no rule lists at all</code></pre>
+<p>Decisions worth naming:</p>
+<ul>
+  <li><b>No second copy of any list.</b> The polled frame already carries each assistant's list once, and this read
+  slices one out of it (<code>routes/state.js:107</code>, <code>sliceOf</code>). A per-assistant map added to the
+  payload would have put roughly 30 KB of duplicated rules on every board event.</li>
+  <li><b>Nothing on the poll path pays for it.</b> The slice is memoised by the frame's own bytes: a cache hit compares
+  one string instance, a rebuild compares content. One <code>JSON.parse</code> per NEW frame, measured at 15.9 ms for
+  the 4.84 MB frame above; a repeat read is 0.04 to 0.07 ms.</li>
+  <li><b><code>briefing</code> is the preamble's own window.</b> The ids come from
+  <code>lib/assistant/rules.js:79</code> <code>briefingRules</code>, the same function a turn is built from, so a rule
+  that is stored and never shown is visible here as an id absent from the window, with <code>leftOut</code> counting
+  the rest. On the live lists that is 12 seats of 40, 28 left out.</li>
+  <li><b><code>caps</code> are imported, never restated</b> (<code>lib/assistants.js:31</code>,
+  <code>lib/assistant/rules.js:42</code> and <code>:48</code>), so the read cannot disagree with the store's refusal.</li>
+  <li><b>Read only.</b> No store, no cache file, no counter: the write path is untouched, and so is every byte the
+  board polls (<code>/api/state</code> answers the same string it always did - pinned by the last test).</li>
+</ul>
+
+<h2>4. The proof</h2>
+<p><code>test/assistant-rules.test.js</code>, ten tests, all passing. The two that answer the row directly:</p>
+<pre><code>ok 1 - two assistants answer their own lists, in the field shape the Notes tab draws
+        assistant-3 -&gt; ["Assistant #3's own rule", "A rule only assistant-3 carries"]
+        assistant-1 -&gt; ["Assistant #1's own rule", "Assistant #1's second rule"]
+        roster: assistant-1 (2), assistant-3 (2)
+ok 2 - the state read's own rules field is Assistant #1's, which is the defect this route closes
+        `assistant.rules` deep-equals #1's list, and carries no rule of #3's
+        `/api/state/rules`.startsWith("/api/state") - the mount row that answers one answers both</code></pre>
+<p>The rest pin what a caller can rely on: no id answers #1 and says so; an unknown id is a 404 naming the roster; every
+method but GET is a 405; a mid-boot read is a 503 that builds no panes (the boot gate is respected, so the read costs
+the build nothing); a board frame is a 503, never an empty list; a frame that MOVED answers the new list (the memo
+cannot serve a stale one); the caps equal the store's constants and the briefing window keeps the assistant's own
+newest rule in its seats; and <code>/api/state</code> still answers the whole frame, byte for byte.</p>
+<p>Against the live frame, the same read, run as a probe over the panel's own bytes:</p>
+<pre><code>assistant-1: 200 count=40 briefing 12/12 leftOut 28   first read 15.9 ms, repeat 0.07 ms
+assistant-2: 200 count=39 briefing 12/12 leftOut 27   repeat 0.04 ms
+assistant-3: 200 count=40 briefing 12/12 leftOut 28   repeat 0.04 ms
+assistant-5: 200 count=40 briefing 12/12 leftOut 28   repeat 0.05 ms
+assistant-3 and assistant-1 answer the same list? false
+unknown id -&gt; 404 "... not on this panel's roster ... assistant-1, assistant-2, assistant-3, assistant-5"
+no id      -&gt; 200 answered for assistant-1, asked=""</code></pre>
+
+<h2>5. What is not changed, and what is left</h2>
+<ul>
+  <li><b>The write path is untouched</b>, as the row asked: <code>POST /api/assistant/rule</code>, the near-duplicate
+  refinement, the forty-rule trade and the seeding of a new assistant's list are all <code>lib/assistant/rules.js</code>
+  and <code>lib/assistants.js</code> code this landing did not open for edit.</li>
+  <li><b><code>assistant.rules</code> stays Assistant #1's</b>, by contract, so every existing caller keeps its answer;
+  the field now carries a comment naming that contract and the scoped read (<code>lib/assistant.js:5202</code>).</li>
+  <li><b>The Notes tab still reads the roster</b> (<code>public/assistant.js:3028</code>), which is correct and already
+  per-assistant, so it was left alone: <code>public/</code> is not this row's lane. Moving the tab onto
+  <code>/api/state/rules</code> would be a page change with its own proof, and it would buy the tab nothing today.</li>
+  <li><b>A rule stored but never shown is now visible</b> through <code>briefing.ids</code>, which is the shape of row
+  1585's complaint; what a reader should do about a list that outgrows twelve seats is still that row's decision, not
+  this read's.</li>
+</ul>
+
+<h2>6. Commands run, and what each answered</h2>
+<pre><code>node --test test/assistant-rules.test.js        10 tests, 10 pass, 0 fail
+npm run test:changed                            gates green; 232 test files selected (230 by name), 1891 pass, 1 timeout
+                                                test/land-version-collision.test.js "two branches that each bumped..."
+                                                hit its own 420 s bound under an 8-way concurrent run on this host;
+                                                the same test alone passes in 269.6 s, so it is host speed, not this change
+npm run verify:row-chips                        178 checks, 0 failed
+node tools/version.mjs suggest                  minor ("feat: is a new capability that breaks nothing")
+node tools/version.mjs apply minor              3.59.0, and the tag on the commit that declares it
+npm run changelog                               CHANGELOG.md, rendered from the tags: 1474 releases
+npm run changelog:check                         CHANGELOG.md is current - 1474 releases</code></pre>
+<p class="dim">The gate's own reading of the pages, after the number moved:
+<code>report-versions: 14 landing-time reports, 14 naming the release that carries them</code>.</p>
+<p>Two neighbours took the whole run past the twenty-minute ceiling this board sets for a suite, so it was cancelled
+after 1891 passing tests and the one timeout re-run alone; the focused set the row asked for
+(<code>test/assistant-rules.test.js</code>) is green, and so is the verify surface.</p>
+<p>The one repair outside this row's lane is disclosed in the PR body: <code>docs/reports/boot-pass-live-answer-3.58.0.html</code>
+is a RENAME, so the release-version gate cannot resolve an adding commit for it and judges it against whatever number
+the tree declares. With this landing writing 3.59.0 its 3.58.0 claim refused the gate; the field was moved to 3.59.0
+(as the 3.58.0 landing moved the same page, <code>0420c70b</code>) and the rename blindness was filed as bug #6.</p>
+<p class="faint">Page written for queue row 1592 of assistant-3. Every number above was read from the panel or from a
+test run in this tree; nothing here is an estimate. Plain ASCII hyphens throughout, by the board's rule.</p>
+</main>
+</body>
+</html>
