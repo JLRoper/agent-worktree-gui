@@ -17,8 +17,9 @@
 //   4. BOTH ROUTES ANSWER THE IDENTICAL BODY, before and after the migration write, and the body names `tags.json` -
 //      the identity 3.54.0 established, now with a name that says what the registry is.
 //
-// The four tags are the live host's own registry copied in as the fixture (C:\Users\roper\.wag\state\ at
-// 2026-11-28T05:30:56.844Z), because the migration's job is those four tags and not an invented pair.
+// The four tags are the live host's own registry copied in as the fixture - the same ids, names, colours and stamps this
+// machine's state directory held at 2026-11-28T05:30:56.844Z - because the migration's job is those four tags and not
+// an invented pair.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
