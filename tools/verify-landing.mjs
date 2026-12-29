@@ -41,11 +41,15 @@
 //     (c) the tests are the pre-flight's, reused when the merge carries the tested tree; a re-run at main happens
 //         only when it does not, and the receipt names the reason.
 //
-// WHAT IT WRITES. One JSON receipt per PR under the panel's state directory, `<stateDir>/landing-receipts/pr-<n>.json`
-// (lib/landing-receipt.js owns the path and the reading), carrying the row id, the PR, the merge commit, the tested
-// sha and tree, the per-file blob verdict, the per-test counts (and whether they were reused), the report-version
-// verdict and the timestamps. The receipt is the artifact: a red receipt is a red landing even though the merge
-// succeeded, and it names the file or the test that is red.
+// WHAT IT WRITES. One JSON receipt per PR AND REPOSITORY under the panel's state directory,
+// `<stateDir>/landing-receipts/pr-<n>-<owner>-<repo>.json` (lib/landing-receipt.js owns the path and the reading),
+// carrying the row id, the repository and PR, the merge commit, the tested sha and tree, the per-file blob verdict,
+// the per-test counts (and whether they were reused), the report-version verdict - including the mode it was judged
+// in and the sentence saying why - and the timestamps. The repository is part of the key because two repositories'
+// PR 79 shared one file and a green in one could be read back as covering the other (row 1563); a run whose
+// repository cannot be read still writes `pr-<n>.json`, and a legacy receipt is read when its url names the same
+// repository. The receipt is the artifact: a red receipt is a red landing even though the merge succeeded, and it
+// names the file or the test that is red.
 //
 // WHO ACTS ON IT. This tool REPORTS and never fails a landing - the merge cannot be undone. The QUEUE refuses:
 // `state: "done"` on a row that names a PR needs a GREEN POST-MERGE receipt, and the refusal prints this command.
@@ -57,12 +61,17 @@
 //   npm run verify:landing -- <pr> --json          the receipt itself on stdout, nothing else
 //   npm run verify:landing -- <pr> --row 1576      stamp the queue row the receipt belongs to
 //   npm run verify:landing -- <pr> --repo <path>   the repo to verify (default: the one this runs in)
+//   npm run verify:landing -- <pr> --repo-key <o/r> the repository the receipt is keyed by (default: the PR's url, then origin)
 //   npm run verify:landing -- <pr> --no-fetch      do not fetch the base first
 //   npm run verify:landing -- <pr> --timeout 300   per-test-file bound, in seconds (default 300)
 //   npm run verify:landing -- <pr> --budget 900    the whole test phase's bound, in seconds (default 900)
 //   npm run verify:landing -- <pr> --receipts <d>  write and read receipts here (default: the panel's state dir)
-//   npm run verify:landing -- <pr> --pr-json <f>   read the PR record from a file instead of gh (a proof fixture)
+//   npm run verify:landing -- <pr> --pr-json <f>   read the PR record from a file instead of a host (the recipe is in --help)
+//   npm run verify:landing -- <pr> --pr-source bitbucket
+//                                                  read a Sefl Bitbucket PR natively (BITBUCKET_SEFL_TOKEN, Bearer)
 //   npm run verify:landing -- <pr> --gh-script <f> run that script instead of `gh` (a stand-in host)
+//   npm run verify:landing -- <pr> --no-release-line
+//                                                  judge the pages in a repository whose docs carry no release line
 //
 // Exit codes: 0 every part of the phase proved and the receipt is green; 1 the receipt is RED (the reason printed,
 // naming the file or the test); 2 nothing could be judged at all (no repo, an unreadable PR record).
@@ -73,17 +82,22 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECEIPT_SCHEMA, readReceipt, readReceipts, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
+import { RECEIPT_SCHEMA, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
 
 const SHORT = (sha) => String(sha || "").slice(0, 7);
+const lines = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 // ---------- what counts as a touched test, and as a touched page ----------
 
 // The suite is one node process per test file (tools/test-changed.mjs says so in its own header), so "the tests it
-// touched" is a set of FILES, and a file is run whole. `test/*.test.js` is the shape this repo ships; `.mjs` and the
-// e2e `.spec.mjs` are here because a landing can touch one of those and the rule is about the test, not the suffix.
-export const TEST_FILE = /^test\/.*\.(test|spec)\.(?:js|mjs|cjs)$/i;
+// touched" is a set of FILES, and a file is run whole. TWO SHAPES, BECAUSE THIS REPO FAMILY USES BOTH (queue row
+// 1563, fourth defect): a `.<test|spec>.<js|mjs|cjs>` file anywhere (`tools/s504-exit-fixture.test.mjs` is how
+// IA/ai-development-factory names its tests, and it was counted as a plain file - the receipt said "the PR touched no
+// test file" and a green could hide an unproven test), and ANY script under a `test/` or `tests/` directory, because
+// a test there need not carry the suffix. The old rule demanded both `^test/` and the suffix, so a test in `tools/`
+// was never run.
+export const TEST_FILE = /(?:^|\/)(?:test|tests)\/[^]*\.(?:js|mjs|cjs)$|(?:^|\/)[^/]+\.(?:test|spec)\.(?:js|mjs|cjs)$/i;
 export const REPORT_PAGE = new RegExp(`^${REPORT_DIR}/.*\\.html$`, "i");
 
 export const isTestFile = (p) => TEST_FILE.test(String(p || "").replace(/\\/g, "/"));
@@ -212,24 +226,34 @@ export function testKey({ baseCommit = null, testedTree = null, blobs = {} } = {
 // ---------- the pull request ----------
 
 /**
- * The PR record, normalized off gh's `--json` shape (or a fixture that copies it): `mergeCommit` is an object with
- * an `oid` in gh's answer, `files` are objects with a `path`, and `state` is the host's word uppercased.
+ * The PR record, normalized off gh's `--json` shape (or a fixture that copies it, or a host reader below): `mergeCommit`
+ * is an object with an `oid` in gh's answer, `files` are objects with a `path`, and `state` is the host's word
+ * uppercased. `repo` is the `owner/repo` the record belongs to - its own `repo`, GitHub's repository name, or the
+ * repository in its `url` - and is what keys the receipt (queue row 1563).
  */
 export function normalisePr(raw) {
   const doc = raw && typeof raw === "object" ? raw : {};
   const number = Number(doc.number);
   const state = String(doc.state || "").trim().toUpperCase();
   const mergeCommit =
-    (doc.mergeCommit && typeof doc.mergeCommit === "object" ? String(doc.mergeCommit.oid || "") : String(doc.mergeCommit || "")).trim() || null;
+    (doc.mergeCommit && typeof doc.mergeCommit === "object" ? String(doc.mergeCommit.oid || doc.mergeCommit.id || "") : String(doc.mergeCommit || "")).trim() || null;
   const headName = String(doc.headRefName || doc.head || "").trim() || null;
   const headCommit = String(doc.headRefOid || doc.headCommit || "").trim() || null;
   const files = (Array.isArray(doc.files) ? doc.files : [])
-    .map((f) => (typeof f === "string" ? f : f && f.path))
-    .map((p) => String(p || "").trim())
+    .map((f) => (typeof f === "string" ? f : f && (f.path || (f.path && f.path.toString) || f.toString)))
+    .map((p) => String(p && p.toString ? p.toString() : p || "").trim())
     .filter(Boolean);
+  const url = String(doc.url || "").trim() || null;
+  const repo =
+    normaliseRepoName(doc.repo) ||
+    normaliseRepoName(doc.repository && (doc.repository.nameWithOwner || doc.repository.name)) ||
+    repoKeyOfUrl(url) ||
+    null;
   return {
     number: Number.isFinite(number) && number > 0 ? number : null,
-    url: String(doc.url || "").trim() || null,
+    url,
+    repo,
+    source: String(doc.source || "").trim() || null,
     state: state || null,
     merged: state === "MERGED",
     mergeCommit,
@@ -250,6 +274,157 @@ function ghRunner(opt = {}) {
 export function readPr(gh, pr) {
   const out = gh(["pr", "view", String(pr), "--json", PR_JSON_FIELDS]);
   return normalisePr(JSON.parse(out));
+}
+
+// ---------- a Bitbucket Server pull request, read natively (queue row 1563) ----------
+//
+// `gh` reads GitHub and nothing else, so a Sefl Bitbucket PR could not be read by this tool at all: the record had to
+// be hand-built six times in one day and passed with --pr-json. This reads it: the PR record for `state`, the source
+// branch and its head, and `/changes` (paginated) for the touched paths, with `Authorization: Bearer` from
+// BITBUCKET_SEFL_TOKEN - never in argv, always on curl's stdin (a process list is not a secret store).
+//
+// THE MERGE COMMIT IS NOT IN BITBUCKET'S ANSWER. Its PR record reports `state: MERGED` and carries no merge commit id,
+// and `toRef.latestCommit` stays at the target it had when the merge ran. So the commit is found on the base by its
+// MERGE SUBJECT - `Merge pull request #79 in IA/ai-pipeline-gui from <branch> to main`, or a squash's
+// `<title> (pull request #79)` - which is exactly how the hand-built records found it. An instance that does report
+// one (`properties.mergeCommit`) is believed first.
+export const BITBUCKET_DEFAULT_URL = "https://git.sefl.com";
+
+/** `owner/repo` plus the environment, reduced to the two path segments and the credential a REST read needs. */
+export function bitbucketTarget({ repoName = null, baseUrl = null, token = null } = {}) {
+  const name = normaliseRepoName(repoName);
+  if (!name) {
+    return { ok: false, error: "no repository could be named for the Bitbucket read - pass --repo-key <owner/repo> or name a remote this clone carries" };
+  }
+  const [project, slug] = name.split("/");
+  const raw = String(baseUrl || process.env.BITBUCKET_SEFL_URL || BITBUCKET_DEFAULT_URL).trim().replace(/\/+$/, "");
+  const api = /\/rest\/api\/1\.0$/i.test(raw) ? raw : `${raw}/rest/api/1.0`;
+  const secret = String(token || process.env.BITBUCKET_SEFL_TOKEN || "").trim();
+  if (!secret) {
+    return {
+      ok: false,
+      error:
+        "BITBUCKET_SEFL_TOKEN is not set in this process (the Sefl token is a User-scope variable, so a non-login shell " +
+        "often reads it empty), so the Bitbucket PR cannot be read - set it for this command, or hand the record in with --pr-json (the recipe is in --help)",
+    };
+  }
+  return { ok: true, project, slug, api, token: secret, repo: name };
+}
+
+const curlValue = (key, value) => `${key} = "${String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/** One Bitbucket REST read, through curl with the credential on stdin. Throws a sentence, never a token. */
+export function bitbucketGet(target, rel, { timeoutS = 20 } = {}) {
+  const url = `${target.api}${rel}`;
+  // THE CREDENTIAL IS THE ONLY THING ON STDIN. curl's config parser is version-sensitive about some options
+  // (`write-out` is refused on this host's build), so the request itself is argv and only the Authorization header,
+  // which must not appear in a process list, travels through `--config -`.
+  const config = curlValue("header", `Authorization: Bearer ${target.token}`);
+  let out;
+  try {
+    out = execFileSync(
+      "curl",
+      ["--config", "-", "-sS", "--max-time", String(Math.max(1, Math.round(timeoutS))), "-H", "Accept: application/json", "-w", "\n%{http_code}", url],
+      {
+        input: config,
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+        timeout: (timeoutS + 10) * 1000,
+        maxBuffer: 64 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      },
+    );
+  } catch (e) {
+    const why = String((e && e.stderr) || (e && e.message) || e).trim().split("\n")[0];
+    throw new Error(`the Bitbucket read of ${rel} could not run - ${why || "curl answered nothing"}`);
+  }
+  const cut = out.lastIndexOf("\n");
+  const status = Number(out.slice(cut + 1).trim());
+  const body = out.slice(0, cut);
+  if (!Number.isFinite(status) || status < 200 || status >= 300) {
+    let said = "";
+    try {
+      const doc = JSON.parse(body);
+      said = ` - ${String((doc && doc.message) || "").trim()}`;
+    } catch {
+      said = "";
+    }
+    throw new Error(`Bitbucket answered ${Number.isFinite(status) ? status : "no status"} for ${rel}${said}`);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error(`Bitbucket's answer for ${rel} was not JSON`);
+  }
+}
+
+const bbPath = (value) => {
+  if (value == null) return null;
+  if (typeof value === "string") return value;
+  if (typeof value.toString === "string") return value.toString;
+  return null;
+};
+
+/** Every path a Bitbucket PR touches, from `/changes` paginated to its last page. Moves list both sides. */
+export function bitbucketChangedPaths(target, pr, { maxPages = 25 } = {}) {
+  const base = `/projects/${encodeURIComponent(target.project)}/repos/${encodeURIComponent(target.slug)}/pull-requests/${encodeURIComponent(pr)}/changes`;
+  const out = new Set();
+  let start = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const doc = bitbucketGet(target, `${base}?limit=1000${start == null ? "" : `&start=${start}`}`);
+    for (const entry of (doc && doc.values) || []) {
+      const to = bbPath(entry && entry.path);
+      if (to) out.add(String(to));
+      const from = bbPath(entry && entry.srcPath);
+      if (from) out.add(String(from));
+    }
+    if (!doc || doc.isLastPage !== false || doc.nextPageStart == null) break;
+    start = doc.nextPageStart;
+  }
+  return [...out];
+}
+
+/** A Bitbucket Server PR as this tool's PR record. */
+export function readPrBitbucket(target, pr) {
+  const rel = `/projects/${encodeURIComponent(target.project)}/repos/${encodeURIComponent(target.slug)}/pull-requests/${encodeURIComponent(pr)}`;
+  const doc = bitbucketGet(target, rel);
+  const self = (doc && doc.links && doc.links.self && doc.links.self[0] && doc.links.self[0].href) || null;
+  const merged = doc && doc.properties && doc.properties.mergeCommit ? doc.properties.mergeCommit : null;
+  return normalisePr({
+    number: (doc && doc.id) || pr,
+    url: self,
+    repo: target.repo,
+    state: doc && doc.state,
+    mergeCommit: merged ? merged.id || merged : null,
+    baseRefName: doc && doc.toRef && doc.toRef.displayId,
+    headRefName: doc && doc.fromRef && doc.fromRef.displayId,
+    headRefOid: doc && doc.fromRef && doc.fromRef.latestCommit,
+    files: bitbucketChangedPaths(target, pr),
+    source: "bitbucket",
+  });
+}
+
+/** A regex for text git will be asked to match, with everything that is not a word character escaped. */
+const escapeRe = (text) => String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The merge commit a merged Bitbucket PR left on its base, found by the subject the instance writes for it: a merge
+ * commit's `Merge pull request #79 in IA/ai-pipeline-gui from <branch> to main`, or a squash commit's
+ * `<title> (pull request #79)`. First-parent history only, so a commit that merely mentions the PR on a side branch
+ * is never mistaken for the landing.
+ */
+export function mergeCommitBySubject(root, { baseRef = null, number = null, project = null, slug = null, limit = 400 } = {}) {
+  const n = Math.trunc(Number(number));
+  if (!root || !baseRef || !(n > 0)) return null;
+  const named = project && slug ? new RegExp(`^Merge pull request #${n} in ${escapeRe(project)}/${escapeRe(slug)}\\b`, "i") : null;
+  const squash = new RegExp(`\\(pull request #${n}\\)\\s*$`, "i");
+  for (const line of lines(git(root, ["log", "--first-parent", "--format=%H%x09%s", "-n", String(Math.max(1, limit)), baseRef]))) {
+    const at = line.indexOf("\t");
+    if (at < 0) continue;
+    const subject = line.slice(at + 1);
+    if ((named && named.test(subject)) || squash.test(subject)) return line.slice(0, at);
+  }
+  return null;
 }
 
 // ---------- the scratch checkout, its cleanup, and the one test run ----------
@@ -567,7 +742,7 @@ export function reusableTests({ previous = null, blobs = {}, testedTree = null }
  * passes the commit the landing left (the base's tip); `releaseCarrying` then finds the FIRST tag that ships the
  * page, which is the right answer however far main has moved since.
  */
-export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = null, ref = null } = {}) {
+export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = null, ref = null, noReleaseLine = false } = {}) {
   const pages = (pagePaths || []).filter(isReportPage);
   if (!pages.length) return { judged: false, ok: true, pages: [], findings: [], why: "the PR touched no page under docs/reports" };
   if (!mergeCommit) return { judged: true, ok: false, pages, findings: pages.map((p) => ({ path: p, message: `${p} cannot be judged: the PR names no merge commit` })) };
@@ -575,7 +750,7 @@ export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = 
   // often tagged at the merge commit or after it, and a base of `mergeCommit^1` stops the first-parent walk one
   // commit too early to see its own tag. `changedPages` then reads an empty range (the merge is an ancestor of the
   // base), so the `undeclared` rule cannot misfire on the pages that landed after this one.
-  const read = checkReportVersions({ root: repo, ref: ref || mergeCommit, base: base || `${mergeCommit}^1`, limit: 0 });
+  const read = checkReportVersions({ root: repo, ref: ref || mergeCommit, base: base || `${mergeCommit}^1`, limit: 0, noReleaseLine });
   if (read.code === 2) {
     return { judged: true, ok: false, pages, findings: pages.map((p) => ({ path: p, message: `${p} could not be judged - ${read.error}` })), error: read.error };
   }
@@ -584,17 +759,33 @@ export function judgeReports({ repo, pagePaths = [], mergeCommit = null, base = 
   const claims = (read.claims || []).filter((c) => wanted.has(c.path));
   // A touched page the check makes no statement about (no field, and not added by a version-writing change) is not a
   // finding of that tool - but "the field matches the release that carries it" is unproved for it, and this gate is
-  // fail-closed, so it is named here rather than passed.
-  const spokeFor = new Set([...claims.map((c) => c.path), ...findings.map((f) => f.path)]);
-  for (const p of pages) {
-    if (!spokeFor.has(p)) {
-      findings.push({
-        path: p,
-        message: `${p} carries no landing-version field, so the release that carries it cannot be compared - add <meta name="landing-version" content="<version>"> to its head`,
-      });
+  // fail-closed, so it is named here rather than passed. IN A REPOSITORY WITH NO RELEASE LINE that requirement is
+  // what the repository has declared it cannot meet (queue row 1563): the page is judged by the release-line rule
+  // instead, and the receipt says which mode judged it and why.
+  if (read.mode === "release") {
+    const spokeFor = new Set([...claims.map((c) => c.path), ...findings.map((f) => f.path)]);
+    for (const p of pages) {
+      if (!spokeFor.has(p)) {
+        findings.push({
+          path: p,
+          message: `${p} carries no landing-version field, so the release that carries it cannot be compared - add <meta name="landing-version" content="<version>"> to its head`,
+        });
+      }
     }
   }
-  return { judged: true, ok: findings.length === 0, pages, claims, findings, version: read.version || null, ref: read.ref || mergeCommit };
+  return {
+    judged: true,
+    ok: findings.length === 0,
+    pages,
+    claims,
+    findings,
+    mode: read.mode || "release",
+    version: read.version || null,
+    version_source: read.versionSource || null,
+    declared_by: read.declaredBy || null,
+    why: read.why || null,
+    ref: read.ref || mergeCommit,
+  };
 }
 
 // ---------- the verifier ----------
@@ -619,6 +810,10 @@ export function verifyLanding({
   phase = "auto",
   prJson = null,
   gh = null,
+  repoKey = null,
+  prSource = "auto",
+  bitbucket = null,
+  noReleaseLine = false,
   now = () => new Date().toISOString(),
   onLine = () => {},
 } = {}) {
@@ -631,27 +826,67 @@ export function verifyLanding({
   const state = stateDir || resolveStateDir();
   const redsEarly = [];
   let record = null;
+  // THE REPOSITORY THE RECEIPT IS KEYED BY (queue row 1563). The record's own url is the strongest answer; the
+  // checkout's origin is next; --repo-key overrides both for a clone whose remote is a filesystem path (a fixture) or
+  // for a repo that keeps its PRs on another host.
+  const source = String(prSource || "auto").trim().toLowerCase();
+  const namedRepo = normaliseRepoName(repoKey) || repoKeyOfTree(root) || null;
   if (prJson) {
     try {
-      record = normalisePr(JSON.parse(readFileSync(prJson, "utf8")));
+      record = normalisePr({ ...JSON.parse(readFileSync(prJson, "utf8")), source: "file" });
     } catch (e) {
       return { ok: false, code: 2, error: `the PR record ${prJson} could not be read - ${String((e && e.message) || e)}`, receipt: null, path: null };
     }
   } else {
-    try {
-      record = readPr(gh || ghRunner({}), pr);
-    } catch (e) {
-      const why = String((e && e.stderr) || (e && e.message) || e).trim().split("\n")[0] || "unknown error";
-      return { ok: false, code: 2, error: `the pull request could not be read - ${why}`, receipt: null, path: null };
+    const wantsBitbucket = source === "bitbucket";
+    const bitbucketRead = () => {
+      const named = bitbucket && (bitbucket.repo || (bitbucket.project && bitbucket.slug ? `${bitbucket.project}/${bitbucket.slug}` : null));
+      const target = bitbucketTarget({
+        repoName: named || namedRepo,
+        baseUrl: bitbucket && bitbucket.baseUrl,
+        token: bitbucket && bitbucket.token,
+      });
+      if (!target.ok) return { ok: false, error: target.error };
+      try {
+        return { ok: true, record: readPrBitbucket(target, pr), target };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    };
+    if (wantsBitbucket) {
+      const got = bitbucketRead();
+      if (!got.ok) return { ok: false, code: 2, error: `the pull request could not be read - ${got.error}`, receipt: null, path: null };
+      record = got.record;
+    } else {
+      try {
+        record = readPr(gh || ghRunner({}), pr);
+      } catch (e) {
+        // `gh` reads GitHub only. A checkout whose PR lives on Bitbucket is read natively when the token is set, and
+        // the fallback is said out loud rather than hidden behind gh's error.
+        const got = bitbucketRead();
+        if (got.ok) {
+          say(`landing-receipt: gh could not read PR #${pr}, so it was read from Bitbucket (${got.target.project}/${got.target.slug})`);
+          record = got.record;
+        } else {
+          const why = String((e && e.stderr) || (e && e.message) || e).trim().split("\n")[0] || "unknown error";
+          const extra = got.error && !/BITBUCKET_SEFL_TOKEN is not set/.test(got.error) ? `; the Bitbucket read answered: ${got.error}` : "";
+          return { ok: false, code: 2, error: `the pull request could not be read - ${why}${extra}. A Bitbucket PR is read with --pr-source bitbucket and BITBUCKET_SEFL_TOKEN, or handed in with --pr-json (the recipe is in --help)`, receipt: null, path: null };
+        }
+      }
     }
   }
   const number = record.number || Number(pr) || null;
   if (!number) return { ok: false, code: 2, error: "no pull request number was given and the record names none", receipt: null, path: null };
   const mode = phase === "auto" ? (record.merged ? "post" : "pre") : phase;
-
-  say(`landing-receipt: PR #${number} reads ${record.state || "unknown"} - the ${mode === "pre" ? "pre-flight" : "post-merge proof"} runs`);
-
+  // The repository the receipt is keyed by, now that the record may have answered it.
+  const repoName = record.repo || namedRepo || null;
   const baseRef = `refs/remotes/${remote}/${base}`;
+  // A merged Bitbucket PR carries no merge commit in its record: find it on the base by the merge subject the
+  // instance writes. Done after the fetch below, when the base ref is current.
+  const findsMergeCommit = Boolean(record.merged && !record.mergeCommit && record.source === "bitbucket");
+
+  say(`landing-receipt: PR #${number}${repoName ? ` (${repoName})` : ""} reads ${record.state || "unknown"} - the ${mode === "pre" ? "pre-flight" : "post-merge proof"} runs`);
+
   if (fetch) {
     const fetched = spawnSync("git", ["-C", root, "fetch", "--prune", remote, base], {
       encoding: "utf8",
@@ -664,6 +899,24 @@ export function verifyLanding({
     return { ok: false, code: 2, error: `${baseRef} cannot be read in ${root}, so nothing at main can be compared`, receipt: null, path: null };
   }
   const mainCommit = git(root, ["rev-parse", baseRef]);
+  // A MERGED BITBUCKET PR'S MERGE COMMIT, FOUND BY ITS SUBJECT ON THE BASE (queue row 1563). Bitbucket's PR record
+  // carries no merge commit id, and `toRef.latestCommit` is the target it had BEFORE the merge, so the commit that
+  // carried the PR is found the way the hand-built records found it - on the base's first-parent history, by the
+  // subject the instance writes. Not found is not a green: the verdict below names the missing merge commit.
+  if (findsMergeCommit) {
+    const [project, slug] = String(repoName || "").split("/");
+    const found = mergeCommitBySubject(root, { baseRef, number, project, slug });
+    if (found) {
+      record = { ...record, mergeCommit: found, mergeCommitFrom: "merge subject on the base" };
+      say(`landing-receipt: the merge commit is ${SHORT(found)}, found by its merge subject on ${remote}/${base}`);
+    } else {
+      redsEarly.push(
+        `PR #${number} reads MERGED but no commit on ${remote}/${base} carries the merge subject for it` +
+          ` ("Merge pull request #${number} in ${repoName || "<project>/<repo>"} ..." or a squash's "(pull request #${number})"),` +
+          ` so nothing on main can be attributed to it - fetch the base, or hand the record in with --pr-json naming the merge commit`,
+      );
+    }
+  }
   // LAYER 3, AT THE START: finish what a hard-killed earlier run could not. It never touches a box whose owner is
   // alive, so a verifier running beside this one is left alone. Best effort: a sweep that cannot read the list is a
   // line in the log, never a refusal of this run.
@@ -673,7 +926,7 @@ export function verifyLanding({
   } catch (e) {
     say(`landing-receipt: the stale-box sweep could not run - ${String((e && e.message) || e).split(String.fromCharCode(10))[0]}`);
   }
-  const previous = readReceipt(state, number);
+  const previous = readReceipt(state, number, repoName);
   // The base the receipt names is the one the tests were run against: reading it AFTER a merge would name the merge
   // commit itself, and a reader comparing "base tested" with "merge parent" would then be comparing a commit with
   // itself. `main_commit` is what main reads now; `base_commit` is what the pre-flight rebased onto.
@@ -802,7 +1055,7 @@ export function verifyLanding({
   // (row 1577), so the merge commit declares the number the landing raised FROM. The tip's first tag that ships the
   // page is the release that carries it, which is the comparison the rule wants.
   const tipRef = git(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]) || record.mergeCommit;
-  const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef, ref: tipRef }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
+  const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef, ref: tipRef, noReleaseLine }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
 
   const verdict = landingVerdict({ pr: record, files, tests, reports, phase: mode });
   for (const why of redsEarly) verdict.reds.unshift({ kind: mode === "pre" ? "rebase" : "git", path: null, message: why });
@@ -814,9 +1067,14 @@ export function verifyLanding({
     phase: mode,
     row: Number(row) > 0 ? Math.trunc(Number(row)) : (previous && Number(previous.row) > 0 ? Number(previous.row) : null),
     pr: number,
+    // THE REPOSITORY AND THE NUMBER ARE THE KEY (queue row 1563): `pr-79.json` was one file for every repository's
+    // PR 79, so a green in one could be read back as covering another. `repo` is also what the queue's door matches.
+    repo: repoName,
     url: record.url,
+    source: record.source || (prJson ? "file" : "gh"),
     state: record.state,
     merge_commit: record.mergeCommit,
+    merge_commit_from: record.mergeCommitFrom || null,
     base: `${remote}/${base}`,
     base_commit: baseCommit,
     main_commit: mainCommit,
@@ -830,6 +1088,7 @@ export function verifyLanding({
     test_runs: testsRan,
     test_reused: testsReused,
     run_reason: runReason,
+    no_release_line: Boolean(noReleaseLine),
     ok,
     reds: verdict.reds,
     counts: verdict.counts,
@@ -852,7 +1111,7 @@ export function receiptLines(result, { max = 12 } = {}) {
   const lines = [];
   if (!r) return [`landing-receipt: not judged - ${(result && result.error) || "no receipt"}`];
   const where = r.phase === "pre" ? "pre-flight" : "post-merge proof";
-  const head = `landing-receipt: PR #${r.pr} ${r.state || "unknown"}${r.merge_commit ? ` at ${SHORT(r.merge_commit)}` : ""}`;
+  const head = `landing-receipt: PR ${r.repo ? `${r.repo}#${r.pr}` : `#${r.pr}`} ${r.state || "unknown"}${r.merge_commit ? ` at ${SHORT(r.merge_commit)}` : ""}`;
   const filesPart = r.phase === "pre" ? "nothing to compare with main yet (the merge is what carries the files)" : `${r.counts.files_ok}/${r.counts.files} files identical`;
   lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green`);
   const rows = [];
@@ -868,6 +1127,7 @@ export function receiptLines(result, { max = 12 } = {}) {
     const claims = r.reports.claims || [];
     for (const c of claims) rows.push(`  page  ${c.path}  claims ${c.claimed}  carried by ${c.real}${c.tag ? ` (${c.tag})` : " (no release yet)"}  ${c.ok ? "ok" : "RED"}`);
     for (const f of r.reports.findings || []) rows.push(`  page  ${f.path}  ${f.kind || "finding"}: ${f.message}  RED`);
+    if (r.reports.mode && r.reports.mode !== "release") rows.push(`  page  judged with NO RELEASE LINE (${r.reports.mode}) - ${r.reports.why || "the repository declares none"}`);
   } else if (r.reports) {
     rows.push(`  page  none judged - ${r.phase === "pre" ? "the release is read after the merge" : `no page touched under ${REPORT_DIR}`}`);
   }
@@ -875,9 +1135,19 @@ export function receiptLines(result, { max = 12 } = {}) {
   if (rows.length > max) lines.push(`  ... and ${rows.length - max} more row${rows.length - max === 1 ? "" : "s"} in the receipt`);
   if (r.run_reason) lines.push(`landing-receipt: tests ${r.test_reused ? `${r.test_reused} reused` : r.test_runs ? `${r.test_runs} file(s) run` : "not run"} - ${r.run_reason}`);
   for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}`);
+  const pageWord =
+    r.reports && r.reports.judged
+      ? r.reports.mode === "release"
+        ? ", and the touched pages declare the release that carries them"
+        : `, and the touched pages were judged with NO RELEASE LINE (${r.reports.mode}) - ${r.reports.why || "the repository declares none"}`
+      : "";
   lines.push(
     r.ok
-      ? `landing-receipt: GREEN - ${r.phase === "pre" ? `the content main will contain is proved: ${r.counts.tests}/${r.counts.tests} touched tests pass on the rebase of the branch onto ${SHORT(r.base_commit)}` : `the merge is on main, every touched blob matches the tested commit${r.reports && r.reports.judged ? ", and the touched pages declare the release that carries them" : ""}`}`
+      ? `landing-receipt: GREEN - ${
+          r.phase === "pre"
+            ? `the content main will contain is proved: ${r.counts.tests}/${r.counts.tests} touched tests pass on the rebase of the branch onto ${SHORT(r.base_commit)}`
+            : `the merge is on main, every touched blob matches the tested commit${pageWord}`
+        }`
       : `landing-receipt: RED - this landing is not proved; the queue will refuse the row's done until a green post-merge receipt exists`,
   );
   lines.push(`landing-receipt: receipt ${result.path || "(not written)"}`);
@@ -901,6 +1171,8 @@ export function landingReceiptStep({
   timeoutS = 300,
   budgetS = 900,
   fetch = false,
+  repoKey = null,
+  noReleaseLine = false,
   now = () => new Date().toISOString(),
 } = {}) {
   const lines = [];
@@ -916,6 +1188,8 @@ export function landingReceiptStep({
       stateDir,
       row,
       phase,
+      repoKey,
+      noReleaseLine,
       now,
       onLine: (line) => lines.push(line),
     });
@@ -931,7 +1205,8 @@ export function landingReceiptStep({
 // ---------- the CLI ----------
 
 const USAGE = [
-  "node tools/verify-landing.mjs <pr> [--pre|--post] [--json] [--row <id>] [--repo <path>] [--base main] [--remote origin]",
+  "node tools/verify-landing.mjs <pr> [--pre|--post] [--json] [--row <id>] [--repo <path>] [--repo-key <owner/repo>]",
+  "       [--base main] [--remote origin] [--pr-source auto|gh|bitbucket] [--pr-json <file>] [--no-release-line]",
   "  Prove a landing the way a second run at main does, at the price of ONE test run:",
   "    --pre (the default until the PR reads MERGED) rebases the branch onto origin/main in a THROWAWAY worktree,",
   "      runs every touched test file there whole (bounded, counts printed), records the tested sha and tree, and",
@@ -942,22 +1217,61 @@ const USAGE = [
   "      (tools/report-landing-version.mjs owns that rule; it is called, never re-implemented). The pre-flight's",
   "      test counts are reused; the tests run again only when the merge does not carry the tested tree, and the",
   "      receipt says which and why.",
-  "  The receipt goes to <stateDir>/landing-receipts/pr-<n>.json. Exit 0 green, 1 red, 2 nothing could be judged.",
+  "  WHERE THE PULL REQUEST IS READ FROM - one of three places:",
+  "    gh (the default) reads GitHub through the gh CLI; it must be installed and authenticated.",
+  "    Bitbucket (--pr-source bitbucket, or the automatic fallback when gh cannot read the number and a token is",
+  "      present) reads Git.sefl REST: /rest/api/1.0/projects/<project>/repos/<slug>/pull-requests/<n> for state,",
+  "      source branch and head, and .../pull-requests/<n>/changes for the touched paths. The credential is",
+  "      BITBUCKET_SEFL_TOKEN (Bearer, passed to curl on stdin, never in argv); the host is BITBUCKET_SEFL_URL,",
+  "      default https://git.sefl.com. Bitbucket's PR record carries NO merge commit, so it is found on the base",
+  "      by its merge subject - \"Merge pull request #<n> in <PROJECT>/<repo> from <branch> to <target>\", or a",
+  "      squash's \"<title> (pull request #<n>)\" - unless the instance reports properties.mergeCommit.",
+  "    --pr-json <file> reads the record from a file, for a host this tool cannot reach. THE RECIPE, exactly these",
+  "      fields (gh's `pr view --json` shape; unknown fields are ignored, so gh's whole answer can be saved as-is):",
+  "        {",
+  "          \"number\": 79,",
+  "          \"url\": \"https://git.sefl.com/projects/IA/repos/ai-pipeline-gui/pull-requests/79\",",
+  "          \"state\": \"MERGED\",",
+  "          \"mergeCommit\": { \"oid\": \"<sha>\" },",
+  "          \"baseRefName\": \"main\",",
+  "          \"headRefName\": \"<source branch>\",",
+  "          \"headRefOid\": \"<sha>\",",
+  "          \"files\": [ { \"path\": \"docs/reports/the-page.html\" }, { \"path\": \"lib/thing.js\" } ]",
+  "        }",
+  "      state is the host's word uppercased; mergeCommit may also be a bare sha string; files may also be strings;",
+  "      repo may be given instead of a url (owner/repo, which also keys the receipt). Required: number and state,",
+  "      plus mergeCommit for a post-merge proof. gh's own field list, when a file is produced from it, is:",
+  `      ${PR_JSON_FIELDS}`,
+  "  THE REPOSITORY THAT KEYS THE RECEIPT. --repo-key <owner/repo> names it; otherwise the PR record's url, then the",
+  "      checkout's origin. The receipt is <stateDir>/landing-receipts/pr-<n>-<owner>-<repo>.json, and pr-<n>.json",
+  "      only for a run whose repository could not be read; a legacy pr-<n>.json is read when its url names the same",
+  "      repository.",
+  "  THE PAGES IN A REPOSITORY WITH NO VERSION. The release line is read from package.json, composer.json, pom.xml,",
+  "      gradle.properties, pyproject.toml, Cargo.toml, VERSION or version.txt, whichever the tree carries; a",
+  "      repository with none may declare {\"releaseLine\": false, \"why\": \"...\"} (or {\"version\": \"x.y.z\"}) in",
+  "      .landing-version.json, and --no-release-line declares the same thing for one run, recorded in the receipt.",
+  "      In that mode the pages are still judged - an ambiguous or unreadable claim, and a claim no release can",
+  "      back, are RED - and reports.mode / reports.why in the receipt say what was judged and why.",
+  "  The receipt goes to <stateDir>/landing-receipts/. Exit 0 green, 1 red, 2 nothing could be judged.",
 ];
+export { USAGE };
 
 function parseArgs(argv) {
-  const opt = { pr: null, json: false, row: null, repo: null, base: "main", remote: "origin", fetch: true, timeoutS: 300, budgetS: 900, receipts: null, prJson: null, gh: null, phase: "auto", sweep: false, help: false };
+  const opt = { pr: null, json: false, row: null, repo: null, repoKey: null, base: "main", remote: "origin", fetch: true, timeoutS: 300, budgetS: 900, receipts: null, prJson: null, gh: null, prSource: "auto", noReleaseLine: false, phase: "auto", sweep: false, help: false };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = String(argv[i]);
     if (a === "--help" || a === "-h") opt.help = true;
     else if (a === "--json") opt.json = true;
     else if (a === "--no-fetch") opt.fetch = false;
+    else if (a === "--no-release-line") opt.noReleaseLine = true;
     else if (a === "--pre") opt.phase = "pre";
     else if (a === "--post") opt.phase = "post";
     else if (a === "--sweep") opt.sweep = true;
     else if (a === "--row") opt.row = argv[++i];
     else if (a === "--repo") opt.repo = argv[++i];
+    else if (a === "--repo-key") opt.repoKey = argv[++i];
+    else if (a === "--pr-source") opt.prSource = argv[++i];
     else if (a === "--base") opt.base = argv[++i];
     else if (a === "--remote") opt.remote = argv[++i];
     else if (a === "--timeout") opt.timeoutS = Number(argv[++i]);
@@ -1006,6 +1320,9 @@ function main(argv) {
     phase: opt.phase,
     prJson: opt.prJson,
     gh: opt.gh ? ghRunner({ gh: opt.gh }) : null,
+    repoKey: opt.repoKey,
+    prSource: opt.prSource,
+    noReleaseLine: opt.noReleaseLine,
   });
   if (opt.json) {
     if (result.receipt) console.log(JSON.stringify(result.receipt, null, 2));

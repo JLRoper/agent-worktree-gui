@@ -21,20 +21,24 @@
 // Plus the runtime promises: a PR that touches NO test file cuts no worktree and starts no process, and a repeated
 // check of the same content starts none either.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
-import { doneReceiptRefusal, namedPr, readReceipt } from "../lib/landing-receipt.js";
+import { doneReceiptRefusal, namedPr, readReceipt, readReceipts } from "../lib/landing-receipt.js";
 import {
+  USAGE,
   fileVerdict,
   isTestFile,
   judgeReports,
   landingReceiptStep,
   landingVerdict,
+  normalisePr,
   parseTestCounts,
+  receiptLines,
   reusableTests,
   testKey,
   verifyLanding,
@@ -99,8 +103,9 @@ test("the pre-flight verdict has no merge to read, and is still red for a failin
 });
 
 test("a row names a PR in three shapes, and a bare row number is not one", () => {
-  assert.deepEqual(namedPr({ reviewPr: "owner/repo#77" }), { pr: 77, from: "reviewPr", ref: "owner/repo#77" });
+  assert.deepEqual(namedPr({ reviewPr: "owner/repo#77" }), { pr: 77, from: "reviewPr", ref: "owner/repo#77", repo: "owner/repo" });
   assert.equal(namedPr({ selfLanded: { pr: 78, state: "MERGED" } }).pr, 78);
+  assert.equal(namedPr({ selfLanded: { pr: 78, state: "MERGED", repo: "owner/repo" } }).repo, "owner/repo");
   assert.equal(namedPr({ detail: "LANDED: PR #79 MERGED at version 3.4.0" }).pr, 79);
   assert.equal(namedPr({ reason: "behind row #1576 and #1580" }), null, "a bare hash on this board is a queue row, not a PR");
   assert.equal(namedPr({ title: "no pull request here" }), null);
@@ -156,11 +161,20 @@ test("a repeated check of the same content is free: the key follows the base, th
   assert.equal(reusableTests({ previous: null, blobs, testedTree: tree }), null);
 });
 
-test("a test file is a test file wherever it sits under test/", () => {
-  assert.equal(isTestFile("test/a.test.js"), true);
-  assert.equal(isTestFile("test/e2e/a.spec.mjs"), true);
-  assert.equal(isTestFile("test/helpers/a.js"), false);
-  assert.equal(isTestFile("lib/a.test.js"), false);
+test("a test file is recognised by its suffix anywhere, and by sitting under test/ or tests/", () => {
+  for (const p of [
+    "test/a.test.js",
+    "test/e2e/a.spec.mjs",
+    "tools/s504-exit-fixture.test.mjs",
+    "lib/a.test.cjs",
+    "apps/x/tests/check.mjs",
+    "test/helpers/a.js",
+  ]) {
+    assert.equal(isTestFile(p), true, `${p} is a test file`);
+  }
+  for (const p of ["lib/a.js", "tools/fixture.mjs", "docs/reports/a.html", "testy/a.js", "test/a.txt"]) {
+    assert.equal(isTestFile(p), false, `${p} is not a test file`);
+  }
 });
 
 test("the reports rule is not re-implemented: no touched page means not applicable, and a missing merge commit is red", () => {
@@ -188,7 +202,7 @@ test("the landing hook never throws, whatever it is handed", () => {
  * (a no-ff merge, the tag on the merge commit) and publishes main, so every read below is compared with a real
  * origin/main.
  */
-function fixture({ name, testBody = "assert.equal(1, 1)" }) {
+function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, declare = null, mergeSubject = null, extraFiles = null }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), `wag-verify-${name}-`));
   const origin = path.join(dir, "origin.git");
   const repo = path.join(dir, "repo");
@@ -200,10 +214,15 @@ function fixture({ name, testBody = "assert.equal(1, 1)" }) {
     writeFileSync(path.join(repo, rel), text, "utf8");
   };
   const page = (version) => `<!doctype html><html><head><meta name="landing-version" content="${version}"><title>fixture</title></head><body>fixture</body></html>\n`;
-  write("package.json", `${JSON.stringify({ name: "fixture", version: "1.0.0", type: "module" }, null, 2)}\n`);
+  // A REPOSITORY WITH NO VERSION AT ALL (queue row 1563): no manifest, and pages whose head carries no release line.
+  // This is the shape of IA/ai-pipeline-gui and IA/ai-development-factory, whose three receipts went red on
+  // "package.json in the tree being judged has no readable version" while every touched blob matched.
+  const prose = (mark) => `<!doctype html><html><head><title>fixture</title></head><body>fixture ${mark}</body></html>\n`;
+  if (!versionless) write("package.json", `${JSON.stringify({ name: "fixture", version: "1.0.0", type: "module" }, null, 2)}\n`);
+  if (declare) write(".landing-version.json", `${JSON.stringify(declare, null, 2)}\n`);
   write("test/pass.test.js", "import assert from 'node:assert/strict';\nimport test from 'node:test';\ntest('one', () => assert.equal(1, 1));\n");
   write("lib/thing.js", "export const thing = 'v1';\n");
-  write("docs/reports/fixture-page.html", page("1.0.0"));
+  write("docs/reports/fixture-page.html", versionless ? prose("base") : page("1.0.0"));
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "base");
   git(repo, "branch", "-M", "main");
@@ -216,8 +235,9 @@ function fixture({ name, testBody = "assert.equal(1, 1)" }) {
   git(repo, "checkout", "-q", "-b", "pr");
   write("test/new.test.js", `import assert from 'node:assert/strict';\nimport test from 'node:test';\ntest('the new one', () => ${testBody});\n`);
   write("lib/thing.js", "export const thing = 'v2';\n");
-  write("package.json", `${JSON.stringify({ name: "fixture", version: "1.1.0", type: "module" }, null, 2)}\n`);
-  write("docs/reports/fixture-page.html", page("1.1.0"));
+  if (!versionless) write("package.json", `${JSON.stringify({ name: "fixture", version: "1.1.0", type: "module" }, null, 2)}\n`);
+  write("docs/reports/fixture-page.html", versionless ? prose("the change") : page("1.1.0"));
+  for (const [rel, text] of Object.entries(extraFiles || {})) write(rel, text);
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "the change under test");
   const tip = git(repo, "rev-parse", "HEAD");
@@ -237,25 +257,26 @@ function fixture({ name, testBody = "assert.equal(1, 1)" }) {
       return sha;
     },
     /** Merge the branch into main, tag the merge, and publish main the way a landing does. */
-    land({ tag = "v1.1.0" } = {}) {
+    land({ tag = "v1.1.0", subject = mergeSubject || `Merge pull request #${PR_NUMBER}` } = {}) {
       git(repo, "checkout", "-q", "main");
-      git(repo, "merge", "-q", "--no-ff", "pr", "-m", `Merge pull request #${PR_NUMBER}`);
+      git(repo, "merge", "-q", "--no-ff", "pr", "-m", subject);
       const merge = git(repo, "rev-parse", "HEAD");
       if (tag) git(repo, "tag", "-a", tag, "-m", tag);
       git(repo, "push", "-q", "origin", "main:main", ...(tag ? ["--tags"] : []));
       git(repo, "fetch", "-q", "origin");
       return merge;
     },
-    prJson(files, mergeCommit) {
+    prJson(files, mergeCommit, { url = "https://example.invalid/pull/4242", repo: repoName = null } = {}) {
       const file = path.join(dir, `pr-${PR_NUMBER}.json`);
       writeFileSync(
         file,
         JSON.stringify(
           {
             number: PR_NUMBER,
-            url: "https://example.invalid/pull/4242",
+            url,
+            ...(repoName ? { repo: repoName } : {}),
             state: "MERGED",
-            mergeCommit: { oid: mergeCommit },
+            mergeCommit: mergeCommit ? { oid: mergeCommit } : null,
             baseRefName: "main",
             headRefName: "pr",
             headRefOid: tip,
@@ -278,8 +299,8 @@ function fixture({ name, testBody = "assert.equal(1, 1)" }) {
 }
 
 const TOUCHED = ["docs/reports/fixture-page.html", "lib/thing.js", "package.json", "test/new.test.js"];
-const run = (box, record, stateDir, phase) =>
-  verifyLanding({ repo: box.repo, prJson: record, stateDir, fetch: true, timeoutS: 90, budgetS: 300, row: 1576, phase });
+const run = (box, record, stateDir, phase, extra = {}) =>
+  verifyLanding({ repo: box.repo, prJson: record, stateDir, fetch: true, timeoutS: 90, budgetS: 300, row: 1576, phase, ...extra });
 
 test("ONE test run per landing: the pre-flight runs the touched test on the rebase, the post-merge proof is free", { timeout: 240000 }, async (t) => {
   const box = fixture({ name: "green" });
@@ -425,6 +446,258 @@ test("the reader is never blocked, and a row that names a different PR still nee
     box.done();
   }
 });
+
+// ---------- the three measured defects (queue row 1563) ----------
+
+test("a repository with no version has its page judged, and the receipt says in which mode and why", { timeout: 240000 }, () => {
+  const box = fixture({ name: "noversion", versionless: true });
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const files = ["docs/reports/fixture-page.html", "lib/thing.js", "test/new.test.js"];
+    const merge = box.land({ tag: null });
+    const record = box.prJson(files, merge, { url: "https://github.com/fixture-org/no-version/pull/4242" });
+    const post = run(box, record, stateDir, "post");
+    assert.equal(post.code, 0, `a page in a versionless repository must be judged green, got ${JSON.stringify(post.receipt && post.receipt.reds)}`);
+    // WHAT IT JUDGED, AND WHY: the count is a judged page, and the mode and sentence say no release line could be
+    // compared - the three receipts of 2026-12-29 went red precisely because this was a code 2 "nothing judged".
+    assert.equal(post.receipt.reports.judged, true);
+    assert.equal(post.receipt.reports.ok, true);
+    assert.equal(post.receipt.reports.mode, "no-release-line");
+    assert.equal(post.receipt.reports.version, null);
+    assert.equal(post.receipt.reports.declared_by, "none");
+    assert.match(String(post.receipt.reports.why), /no manifest/);
+    assert.equal(post.receipt.reports.pages.length, 1, "the touched page was named");
+    assert.equal(post.receipt.counts.reports, 1);
+    // AND THE RECEIPT IS KEYED BY THE REPOSITORY the record's url names.
+    assert.equal(post.receipt.repo, "fixture-org/no-version");
+    assert.match(String(post.path).replace(/\\/g, "/"), /landing-receipts\/pr-4242-fixture-org-no-version\.json$/);
+    assert.equal(readReceipt(stateDir, PR_NUMBER, "fixture-org/no-version").ok, true);
+    assert.match(reqLines(post), /judged with NO RELEASE LINE \(no-release-line\)/);
+  } finally {
+    box.done();
+  }
+});
+
+test("a repository that declares it carries no release line is judged by that declaration, and the flag is recorded too", { timeout: 240000 }, () => {
+  const declared = fixture({ name: "declared", versionless: true, declare: { releaseLine: false, why: "this repository ships no versioned releases" } });
+  const flagged = fixture({ name: "flagged", versionless: true });
+  try {
+    const files = ["docs/reports/fixture-page.html", "lib/thing.js"];
+    const mergeA = declared.land({ tag: null });
+    const a = run(declared, declared.prJson(files, mergeA, { repo: "owner-a/prose-only" }), path.join(declared.dir, "state"), "post");
+    assert.equal(a.code, 0, JSON.stringify(a.receipt && a.receipt.reds));
+    assert.equal(a.receipt.reports.mode, "no-release-line");
+    assert.equal(a.receipt.reports.declared_by, "file");
+    assert.match(String(a.receipt.reports.why), /\.landing-version\.json declares this repository carries no release line/);
+
+    // THE FLAG: the same repository without a declaration is judged green, and the receipt records that the run said
+    // so itself (reports.declared_by "flag", no_release_line true, and the sentence carries the flag).
+    const mergeB = flagged.land({ tag: null });
+    const b = run(flagged, flagged.prJson(files, mergeB, { repo: "owner-b/prose-only" }), path.join(flagged.dir, "state"), "post", { noReleaseLine: true });
+    assert.equal(b.code, 0, JSON.stringify(b.receipt && b.receipt.reds));
+    assert.equal(b.receipt.no_release_line, true);
+    assert.equal(b.receipt.reports.declared_by, "flag");
+    assert.match(String(b.receipt.reports.why), /--no-release-line/);
+  } finally {
+    declared.done();
+    flagged.done();
+  }
+});
+
+test("a .test.mjs under tools/ is run, and a failing one makes the receipt RED and names the file", { timeout: 240000 }, () => {
+  // The fourth defect (queue row 1563): pr-120 in IA/ai-development-factory added tools/s504-exit-fixture.test.mjs,
+  // the matcher required `^test/`, and the receipt said "the PR touched no test file" - a green that could hide an
+  // unproven test. Here the same shape is planted with a FAILING body: it must be counted, run, and named red.
+  const box = fixture({
+    name: "mjsred",
+    extraFiles: {
+      "tools/new-fixture.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\ntest('the mjs one', () => assert.equal(2, 1));\n",
+    },
+  });
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const files = ["lib/thing.js", "package.json", "tools/new-fixture.test.mjs"];
+    const merge = box.land();
+    const post = run(box, box.prJson(files, merge), stateDir, "post");
+    assert.equal(post.code, 1, "a failing .test.mjs is a red receipt");
+    assert.equal(post.receipt.counts.tests, 1, "the touched .test.mjs was counted as a test");
+    assert.equal(post.receipt.test_runs, 1, "and it really ran");
+    const reds = post.receipt.reds.filter((r) => r.kind === "test");
+    assert.equal(reds.length, 1, JSON.stringify(post.receipt.reds));
+    assert.match(reds[0].message, /tools\/new-fixture\.test\.mjs FAILS/);
+    assert.doesNotMatch(String(post.receipt.run_reason), /touched no test file/, "the reason no longer says no test was touched");
+  } finally {
+    box.done();
+  }
+});
+
+test("two repositories' same-numbered PRs write two receipts, and a green in one never covers the other", { timeout: 240000 }, () => {
+  const box = fixture({ name: "tworepos" });
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const merge = box.land();
+    const mergeParent = git(box.repo, "rev-parse", `${merge}^1`);
+    const noTest = ["docs/reports/fixture-page.html", "lib/thing.js", "package.json"];
+
+    const green = run(box, box.prJson(TOUCHED, merge, { repo: "owner-a/repo" }), stateDir, "post", { repoKey: "owner-a/repo" });
+    assert.equal(green.code, 0, JSON.stringify(green.receipt && green.receipt.reds));
+    // The same number, another repository, and a "merge" that did not carry the branch: a RED receipt for owner-b.
+    const red = run(box, box.prJson(noTest, mergeParent, { repo: "owner-b/repo" }), stateDir, "post", { repoKey: "owner-b/repo" });
+    assert.equal(red.code, 1, "the second repository's receipt is its own, and it is red on the blobs");
+
+    assert.notEqual(green.path, red.path, "one file per repository, not pr-4242.json for both");
+    assert.match(String(green.path).replace(/\\/g, "/"), /pr-4242-owner-a-repo\.json$/);
+    assert.match(String(red.path).replace(/\\/g, "/"), /pr-4242-owner-b-repo\.json$/);
+    assert.equal(readReceipts(stateDir).length, 2);
+    assert.equal(readReceipt(stateDir, PR_NUMBER, "owner-a/repo").ok, true);
+    assert.equal(readReceipt(stateDir, PR_NUMBER, "owner-b/repo").ok, false);
+    assert.equal(readReceipt(stateDir, PR_NUMBER, "owner-c/repo"), null, "no receipt answers for a repository that has none");
+
+    const receipts = readReceipts(stateDir);
+    // THE DOOR, SCOPED BY REPOSITORY: owner-a's row closes on its own green; owner-b's row is refused on its own red;
+    // a row that names no repository is refused as ambiguous rather than handed another repository's green.
+    assert.equal(doneReceiptRefusal({ row: { id: 41, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts, repo: "owner-a/repo" }), null);
+    const refusedB = doneReceiptRefusal({ row: { id: 42, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts, repo: "owner-b/repo" });
+    assert.equal(refusedB.ok, false);
+    assert.match(refusedB.error, /landing receipt is RED/);
+    const ambiguous = doneReceiptRefusal({ row: { id: 43, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts });
+    assert.equal(ambiguous.ok, false);
+    assert.match(ambiguous.error, /owner-a\/repo and owner-b\/repo/);
+    assert.match(ambiguous.error, /--repo-key/);
+    // And a row that names its repository in reviewPr is judged against that repository, never the other one.
+    const reviewed = doneReceiptRefusal({ row: { id: 44, reviewPr: "owner-b/repo#4242" }, by: "assistant-3", receipts });
+    assert.equal(reviewed.ok, false);
+    assert.match(reviewed.error, /landing receipt is RED/);
+  } finally {
+    box.done();
+  }
+});
+
+test("a Bitbucket PR is read end to end: state, head, changes and the merge commit found by its subject", { timeout: 240000 }, async () => {
+  // THE STAND-IN IS A SEPARATE PROCESS. The verifier's HTTP read is synchronous (curl blocks the event loop), so a
+  // server in this process could never accept the connection - the test would deadlock, not fail. A child node
+  // serves the two Bitbucket endpoints, refuses anything without the exact Bearer token, logs each request, and is
+  // killed when the test ends.
+  const files = ["docs/reports/fixture-page.html", "lib/thing.js", "package.json", "test/new.test.js"];
+  const box = fixture({ name: "bitbucket", mergeSubject: "Merge pull request #79 in IA/ai-pipeline-gui from feature/the-change to main" });
+  let child = null;
+  try {
+    const merge = box.land();
+    const mergeParent = git(box.repo, "rev-parse", `${merge}^1`);
+    const standin = path.join(box.dir, "bitbucket-standin.mjs");
+    const log = path.join(box.dir, "bitbucket-requests.log");
+    writeFileSync(
+      standin,
+      `import { appendFileSync } from "node:fs";
+import { createServer } from "node:http";
+const files = JSON.parse(process.env.WAG_BB_FILES);
+const head = process.env.WAG_BB_HEAD;
+const parent = process.env.WAG_BB_PARENT;
+const token = process.env.WAG_BB_TOKEN;
+const log = process.env.WAG_BB_LOG;
+const server = createServer((req, res) => {
+  appendFileSync(log, req.url + " " + (req.headers.authorization || "(none)") + "\\n");
+  if (req.headers.authorization !== "Bearer " + token) {
+    res.writeHead(401, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ message: "unauthorised" }));
+  }
+  const send = (body) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  if (/\\/rest\\/api\\/1\\.0\\/projects\\/IA\\/repos\\/ai-pipeline-gui\\/pull-requests\\/79$/.test(req.url)) {
+    return send({
+      id: 79,
+      state: "MERGED",
+      fromRef: { displayId: "feature/the-change", latestCommit: head },
+      toRef: { displayId: "main", latestCommit: parent },
+      links: { self: [{ href: "https://git.sefl.com/projects/IA/repos/ai-pipeline-gui/pull-requests/79" }] },
+    });
+  }
+  if (/\\/pull-requests\\/79\\/changes\\?/.test(req.url)) {
+    return send({ isLastPage: true, values: files.map((p) => ({ type: "MODIFY", path: { toString: p } })) });
+  }
+  res.writeHead(404, { "content-type": "application/json" });
+  res.end(JSON.stringify({ message: "not found" }));
+});
+server.listen(0, "127.0.0.1", () => console.log("PORT " + server.address().port));
+`,
+      "utf8",
+    );
+    child = spawn(process.execPath, [standin], {
+      env: {
+        ...process.env,
+        WAG_BB_FILES: JSON.stringify(files),
+        WAG_BB_HEAD: box.tip,
+        WAG_BB_PARENT: mergeParent,
+        WAG_BB_TOKEN: "test-token-not-a-secret",
+        WAG_BB_LOG: log,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const port = await new Promise((resolve, reject) => {
+      let buffer = "";
+      const timer = setTimeout(() => reject(new Error("the Bitbucket stand-in did not print its port")), 20000);
+      child.stdout.on("data", (chunk) => {
+        buffer += String(chunk);
+        const hit = /PORT (\d+)/.exec(buffer);
+        if (hit) {
+          clearTimeout(timer);
+          resolve(Number(hit[1]));
+        }
+      });
+      child.on("exit", (code) => reject(new Error(`the Bitbucket stand-in exited with ${code} before listening`)));
+    });
+    const stateDir = path.join(box.dir, "state");
+    const read = verifyLanding({
+      repo: box.repo,
+      pr: 79,
+      stateDir,
+      phase: "post",
+      fetch: true,
+      prSource: "bitbucket",
+      repoKey: "IA/ai-pipeline-gui",
+      bitbucket: { project: "IA", slug: "ai-pipeline-gui", token: "test-token-not-a-secret", baseUrl: `http://127.0.0.1:${port}` },
+    });
+    assert.equal(read.code, 0, `the Bitbucket PR must be read and proved: ${read.error || JSON.stringify(read.receipt && read.receipt.reds)}`);
+    assert.equal(read.receipt.source, "bitbucket");
+    assert.equal(read.receipt.repo, "IA/ai-pipeline-gui");
+    assert.equal(read.receipt.state, "MERGED");
+    assert.equal(read.receipt.merge_commit, merge, "the merge commit is the one the subject names");
+    assert.equal(read.receipt.merge_commit_from, "merge subject on the base");
+    assert.equal(read.receipt.counts.files_ok, files.length, "every touched path came from /changes");
+    assert.match(String(read.path).replace(/\\/g, "/"), /landing-receipts\/pr-79-ia-ai-pipeline-gui\.json$/);
+    // THE CREDENTIAL WAS A BEARER HEADER on every REST read, and the stand-in refused anything else.
+    const hits = readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
+    assert.ok(hits.length >= 2, `the PR record and its changes were both read: ${hits.join(" | ")}`);
+    assert.ok(hits.every((hit) => hit.endsWith("Bearer test-token-not-a-secret")), hits.join(" | "));
+  } finally {
+    if (child) child.kill();
+    box.done();
+  }
+});
+
+test("the --pr-json recipe in --help is the shape the tool actually reads", () => {
+  const help = USAGE.join("\n");
+  for (const field of ["--pr-json", "\"number\"", "\"state\"", "\"mergeCommit\"", "\"baseRefName\"", "\"headRefName\"", "\"headRefOid\"", "\"files\"", "BITBUCKET_SEFL_TOKEN", "--repo-key", ".landing-version.json"]) {
+    assert.ok(help.includes(field), `--help documents ${field}`);
+  }
+  // The documented field set, in the documented alternate shapes (a bare sha, bare path strings, an explicit repo).
+  const sha = "a".repeat(40);
+  const record = normalisePr({ number: "79", state: "merged", mergeCommit: sha, files: ["docs/reports/a.html"], repo: "IA/ai-pipeline-gui" });
+  assert.equal(record.number, 79);
+  assert.equal(record.merged, true);
+  assert.equal(record.mergeCommit, sha);
+  assert.deepEqual(record.files, ["docs/reports/a.html"]);
+  assert.equal(record.repo, "IA/ai-pipeline-gui");
+  // A gh-style object mergeCommit is read too, and a Bitbucket URL alone names the repository.
+  const gh = normalisePr({ number: 79, state: "MERGED", mergeCommit: { oid: sha }, url: "https://git.sefl.com/projects/IA/repos/ai-development-factory/pull-requests/79" });
+  assert.equal(gh.mergeCommit, sha);
+  assert.equal(gh.repo, "IA/ai-development-factory");
+});
+
+/** The lines the CLI prints for a receipt: the mode has to reach the reader, not only the JSON. */
+const reqLines = (result) => receiptLines(result).join("\n");
 
 // ---------- the door, booted the way test/queue-edit-door.test.js boots it ----------
 

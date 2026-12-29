@@ -66,6 +66,21 @@
 //               cooperation: a report that ships WITH a number must say which number, or the next reader cannot
 //               tell it from a page that measured an old build. A docs-only change (no version write) is exempt,
 //               because a page landed without a number of its own cannot know the release that will carry it.
+//   unverified  the page claims a release and the tree being judged has NO release line to compare it with: no
+//               manifest declares a version, and neither .landing-version.json nor --no-release-line supplies one.
+//               The claim is named rather than passed, because "there is no number here" must never read as "this
+//               claim is fine".
+//
+// A REPOSITORY WITH NO RELEASE LINE IS STILL JUDGED (queue row 1563). package.json was the only manifest this tool
+// could read, so a repository with none - IA/ai-pipeline-gui and IA/ai-development-factory are two - answered code 2
+// for every page, and the queue's done gate read that as a red landing. Three receipts went red in one day that way
+// while every touched blob matched the tested commit. The release line is now read from the first manifest that
+// declares one (package.json, composer.json, pom.xml, gradle.properties, pyproject.toml, Cargo.toml, VERSION,
+// version.txt); a repository with none may speak for itself in .landing-version.json
+// (`{"releaseLine": false, "why": "..."}`, or `{"version": "x.y.z"}` when the number lives somewhere this reader
+// cannot see); and --no-release-line declares the same thing for one run. In that mode the pages are read for an
+// ambiguous, unreadable or unverifiable claim, and everything the check judged - the mode, the source of the number
+// (or its absence), and the sentence why - is in its answer, so a receipt can never say "judged" and mean "skipped".
 //
 // WHAT THE SWEEP'S CANDIDATE SET IS, AND WHAT IT IS NOT (row 1579). A page's landing-version is the release that
 // FIRST carried THAT page, so the one page a landing may stamp is a page it is the first to carry: the report the
@@ -119,7 +134,166 @@ import { levelChoice, suggestLevel, versionFor } from "./land-version.mjs";
 
 export const FIELD = "landing-version";
 export const REPORT_DIR = "docs/reports";
+// THE REPOSITORY'S OWN DECLARATION, for a repository whose docs carry no release line at all (queue row 1563).
+// A page gate that answers "package.json in the tree being judged has no readable version" refuses EVERY page in a
+// repository that has no package.json - IA/ai-pipeline-gui and IA/ai-development-factory are two, and three green
+// landings went red on that sentence alone while every touched blob matched. The declaration is the repository
+// speaking for itself:
+//
+//       { "releaseLine": false, "why": "this repository ships no versioned releases; its docs carry no release line" }
+//
+// and, for a repository whose number lives in no manifest the reader below knows, it may name one:
+//
+//       { "version": "2.4.1", "why": "the shared UI library's number lives in its build file" }
+export const DECLARATION_FILE = ".landing-version.json";
 const SEMVER = /^\d+\.\d+\.\d+$/;
+
+// THE MANIFESTS A VERSION IS READ FROM, in the order a repository most likely keeps it. Reading the release line
+// from "whatever manifest it does have" is what lets a Maven or Composer repository be judged at all; a file that
+// does not exist is skipped, and a value that is not a version is skipped rather than guessed at.
+const MANIFESTS = [
+  { file: "package.json", read: (t) => jsonField(t, "version") },
+  { file: "composer.json", read: (t) => jsonField(t, "version") },
+  { file: "pom.xml", read: (t) => firstVersionTag(t) },
+  { file: "gradle.properties", read: (t) => property(t, "version") },
+  { file: "pyproject.toml", read: (t) => tomlVersion(t) },
+  { file: "Cargo.toml", read: (t) => tomlVersion(t) },
+  { file: "VERSION", read: (t) => t.trim() },
+  { file: "version.txt", read: (t) => t.trim() },
+];
+
+function jsonField(text, key) {
+  try {
+    const doc = JSON.parse(text);
+    return doc && typeof doc === "object" ? doc[key] : null;
+  } catch {
+    return null;
+  }
+}
+
+function firstVersionTag(text) {
+  // A Maven POM's <version> is the project's, and a child POM's first one can be its parent's: best effort, and the
+  // sentence that records the source says which file answered, so a reader can check it.
+  const m = /<version>\s*([^<\s]+)\s*<\/version>/i.exec(String(text || ""));
+  return m ? m[1] : null;
+}
+
+function property(text, key) {
+  const m = new RegExp(`^\\s*${key}\\s*[=:]\\s*(.+)$`, "m").exec(String(text || ""));
+  return m ? m[1].trim().replace(/^["']|["']$/g, "") : null;
+}
+
+function tomlVersion(text) {
+  // `version = "1.2.3"` under [project], [tool.poetry] or [package]; the first section that declares project
+  // metadata wins, and a dependency's version line is never the answer.
+  const lines = String(text || "").split("\n");
+  let inProject = false;
+  for (const line of lines) {
+    const head = /^\s*\[([^\]]+)\]\s*$/.exec(line);
+    if (head) {
+      inProject = /^(project|tool\.poetry|package)$/i.test(head[1].trim());
+      continue;
+    }
+    if (!inProject) continue;
+    const m = /^\s*version\s*=\s*"([^"]+)"/.exec(line);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/** The file's text at `ref`, or null when that tree does not carry it. `ref` null reads the working tree. */
+function fileAt(root, ref, rel) {
+  if (ref) return git(root, ["show", `${ref}:${rel}`]);
+  try {
+    return readFileSync(path.join(root, rel), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** A version with the decorations that are not part of the release number taken off: `v1.2.3`, `1.2.3-SNAPSHOT`. */
+function cleanVersion(value) {
+  const raw = String(value == null ? "" : value).trim().replace(/^v(?=\d)/i, "");
+  const bare = raw.replace(/[-+](?:SNAPSHOT|RELEASE|GA|FINAL|RC\d*|BETA\d*|ALPHA\d*)$/i, "");
+  return bare || null;
+}
+
+/**
+ * THE RELEASE LINE THE TREE DECLARES, and why: the version a page's claim is compared with. A manifest answers
+ * first (see MANIFESTS); a repository with none may declare one in DECLARATION_FILE, or declare that its docs carry
+ * no release line at all. The answer always carries its SOURCE and a sentence, so a receipt can say what it judged
+ * against and why nothing was compared - never a silent skip.
+ *
+ * @returns {{version: string|null, source: string|null, declared: boolean, releaseLine: boolean, readable: boolean,
+ *            why: string}}
+ */
+export function readReleaseLine(root, ref = null) {
+  for (const manifest of MANIFESTS) {
+    const text = fileAt(root, ref, manifest.file);
+    if (text == null) continue;
+    const version = cleanVersion(manifest.read(text));
+    if (!version) continue;
+    return {
+      version,
+      source: manifest.file,
+      declared: true,
+      releaseLine: true,
+      readable: SEMVER.test(version),
+      why: `${manifest.file} declares ${version}`,
+    };
+  }
+  const text = fileAt(root, ref, DECLARATION_FILE);
+  if (text != null) {
+    let doc = null;
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      doc = null;
+    }
+    const why = String((doc && doc.why) || "").trim();
+    if (doc && doc.releaseLine === false) {
+      return {
+        version: null,
+        source: DECLARATION_FILE,
+        declared: true,
+        releaseLine: false,
+        readable: false,
+        why: `${DECLARATION_FILE} declares this repository carries no release line${why ? ` - ${why}` : ""}`,
+      };
+    }
+    const version = cleanVersion(doc && doc.version);
+    if (version) {
+      return {
+        version,
+        source: DECLARATION_FILE,
+        declared: true,
+        releaseLine: true,
+        readable: SEMVER.test(version),
+        why: `${DECLARATION_FILE} declares ${version}${why ? ` - ${why}` : ""}`,
+      };
+    }
+    return {
+      version: null,
+      source: DECLARATION_FILE,
+      declared: true,
+      releaseLine: false,
+      readable: false,
+      why:
+        `${DECLARATION_FILE} is present but names neither a version nor "releaseLine": false, so this repository's release line ` +
+        `could not be read - write {"releaseLine": false, "why": "..."} or {"version": "x.y.z", "why": "..."}`,
+    };
+  }
+  return {
+    version: null,
+    source: null,
+    declared: false,
+    releaseLine: false,
+    readable: false,
+    why:
+      `no manifest in the tree being judged declares a version (looked for ${MANIFESTS.map((m) => m.file).join(", ")}) ` +
+      `and ${DECLARATION_FILE} is absent, so there is no release line to compare a page's claim with`,
+  };
+}
 
 // ---------- git, quietly ----------
 
@@ -284,7 +458,10 @@ function versionAt(root, ref) {
 }
 
 function treeVersion(root, ref) {
-  const text = ref ? git(root, ["show", `${ref}:package.json`]) : readFileSync(path.join(root, "package.json"), "utf8");
+  // A TREE WITHOUT package.json ANSWERS NULL, NEVER A THROW (queue row 1563). This read was an unguarded
+  // readFileSync, so a repository with no package.json at all crashed the change-scope read before the release-line
+  // rule ever ran - the second half of the same defect the versionless repositories exposed.
+  const text = fileAt(root, ref, "package.json");
   if (text == null) return null;
   try {
     const v = JSON.parse(text).version;
@@ -449,15 +626,24 @@ export function landingPages(root, baseRef, ref = "HEAD") {
 
 // ---------- the check ----------
 
-export function checkReportVersions({ root = process.cwd(), ref = null, base = null, limit = 20, landingVersion = null } = {}) {
+export function checkReportVersions({ root = process.cwd(), ref = null, base = null, limit = 20, landingVersion = null, noReleaseLine = false } = {}) {
   const baseRef = resolveBase(root, base);
   if (base && !baseRef) {
     return { ok: false, code: 2, error: `the base ${base} cannot be read, so no change could be compared`, claims: [], findings: [], printed: [] };
   }
-  const version = treeVersion(root, ref);
-  if (!version) {
-    return { ok: false, code: 2, error: "package.json in the tree being judged has no readable \"version\"", claims: [], findings: [], printed: [] };
-  }
+  // THE RELEASE LINE, AND THE MODE THE PAGES ARE JUDGED IN (queue row 1563). A repository with no version at all is
+  // no longer a code 2 "nothing could be judged": its pages are still read for an ambiguous, unreadable or
+  // unprovable claim, and the answer carries the mode, the source of the number and the sentence that says why no
+  // release could be compared. A repository WITH a number is judged exactly as before.
+  const releaseLine = readReleaseLine(root, ref);
+  const version = releaseLine.version;
+  const mode = !version ? "no-release-line" : releaseLine.readable ? "release" : "unreadable-version";
+  const declaredBy = mode === "release" || mode === "unreadable-version" ? "manifest" : releaseLine.source === DECLARATION_FILE ? "file" : noReleaseLine ? "flag" : "none";
+  const releaseWhy =
+    mode === "release"
+      ? `${releaseLine.why}; a page's claim is compared with the release that carries it, or with the number this landing will write`
+      : `${releaseLine.why}; the pages were judged for an ambiguous, unreadable or unprovable claim instead, because there is no release line to compare one with` +
+        (noReleaseLine && mode === "no-release-line" ? " (the caller declared --no-release-line, and this receipt records it)" : "");
   const pages = listPages(root, ref);
   // THE NUMBER THIS LANDING WILL WRITE, not the number the branch happens to declare (row 1582). The lander passes
   // its own answer; a check run before the lander derives it from the branch's judgement, and outside a landing
@@ -491,8 +677,9 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
     if (!parsed.length) {
       // The one rule that does not need the page's cooperation: a page added by a change that spends a number must
       // say which number it spends. A docs-only change is exempt - the page cannot know the release that will carry
-      // it, and the landing that does know writes the field then.
-      if (changed.added.has(page.path) && changed.writesVersion) {
+      // it, and the landing that does know writes the field then. A repository with no release line has no number
+      // for the page to declare, so the rule does not apply there either (queue row 1563).
+      if (mode === "release" && changed.added.has(page.path) && changed.writesVersion) {
         findings.push({
           kind: "undeclared",
           path: page.path,
@@ -513,6 +700,20 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
         message:
           `${page.path} declares ${FIELD} "${claim.version}", which is not a <major>.<minor>.<patch> release - ` +
           `the field names the release this page ships in, so it cannot be a build, a range or a word`,
+      });
+      continue;
+    }
+    // A REPOSITORY WITH NO RELEASE LINE CANNOT JUDGE A CLAIM, AND SAYS SO (queue row 1563). The page is still read,
+    // and a page that declares a release the repository cannot back is named rather than passed in silence: "the
+    // manifest is absent" must never become "every claim is fine".
+    if (mode !== "release") {
+      findings.push({
+        kind: "unverified",
+        path: page.path,
+        claimed: claim.version,
+        message:
+          `${page.path} claims ${claim.version}, but ${releaseLine.why}, so no release can be compared with it - ` +
+          `remove the ${FIELD} field, or give this repository a release line (${MANIFESTS.map((m) => m.file).join(", ")}, or ${DECLARATION_FILE})`,
       });
       continue;
     }
@@ -552,6 +753,11 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
     ref: ref || "the working tree",
     base: baseRef,
     version,
+    mode,
+    releaseLine: mode === "release",
+    versionSource: releaseLine.source,
+    declaredBy,
+    why: releaseWhy,
     landingVersion: landing.version || null,
     landingWhy: landing.why || null,
     carried: carriedPages ? carriedPages.size : null,
@@ -802,6 +1008,7 @@ function main(argv) {
   let repair = false;
   let dryRun = false;
   let landingVersion = null;
+  let noReleaseLine = false;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--ref") ref = String(argv[(i += 1)] || "") || null;
@@ -813,12 +1020,18 @@ function main(argv) {
     else if (a === "--repair") repair = true;
     else if (a === "--dry-run") dryRun = true;
     else if (a === "--landing-version") landingVersion = String(argv[(i += 1)] || "") || null;
+    else if (a === "--no-release-line") noReleaseLine = true;
     else if (a === "--help" || a === "-h") {
       console.log("node tools/report-landing-version.mjs [--ref <ref>] [--base <ref>] [--landing-version <v>] [--json] [--limit <n>] [--explain <page>] [--write <version>] [--repair [--dry-run]]");
       console.log(`  a landing-time report is a page under ${REPORT_DIR} carrying <meta name="${FIELD}" content="X">;`);
       console.log("  X must be the release that carries the page - the first v<version> tag whose commit carries it, or");
       console.log("  the number this landing will write while no release carries it yet (--landing-version names it;");
       console.log("  without it the check derives the number from the branch's own level, as the lander does).");
+      console.log(`  the release line is read from the first of ${MANIFESTS.map((m) => m.file).join(", ")} that declares a version;`);
+      console.log(`  a repository with none may declare {"releaseLine": false, "why": "..."} or {"version": "x.y.z"} in ${DECLARATION_FILE},`);
+      console.log("  and --no-release-line says the same thing for one run, recorded in the result's declaredBy/why.");
+      console.log("  a repository with no release line still has its pages read: an ambiguous or unreadable claim, and a");
+      console.log("  claim no release can back, are named; a page that declares nothing is not a finding there.");
       return 0;
     } else {
       console.error(`report-versions: unknown argument: ${a}`);
@@ -913,7 +1126,7 @@ function main(argv) {
     return 0;
   }
 
-  const result = checkReportVersions({ root, ref, base, limit, landingVersion });
+  const result = checkReportVersions({ root, ref, base, limit, landingVersion, noReleaseLine });
   if (json) {
     console.log(JSON.stringify(result, null, 2));
     return result.code;
@@ -927,8 +1140,10 @@ function main(argv) {
     `report-versions: ${result.pages} page${result.pages === 1 ? "" : "s"} under ${REPORT_DIR}, ` +
       `${result.claimed} landing-time report${result.claimed === 1 ? "" : "s"}` +
       `${result.inFlight ? ` (${result.inFlight} with no release carrying ${result.inFlight === 1 ? "it" : "them"} yet)` : ""}` +
-      `, judged against ${result.base || "no base"}: the release that carries each, or ` +
-      `${result.landingVersion ? `the number this landing will write (${result.landingVersion})` : `this tree's ${result.version}`}`,
+      `, judged against ${result.base || "no base"}: ` +
+      (result.mode === "release"
+        ? `the release that carries each, or ${result.landingVersion ? `the number this landing will write (${result.landingVersion})` : `this tree's ${result.version}`}`
+        : `NO RELEASE LINE (${result.mode}: ${result.why})`),
   );
   for (const c of result.claims) {
     console.log(`  ${c.ok ? "agrees    " : "DISAGREES "} ${c.path} claims ${c.claimed}, landed as ${c.real}${c.tag ? ` (${c.tag})` : c.landing ? " (this landing)" : " (in flight)"}`);
