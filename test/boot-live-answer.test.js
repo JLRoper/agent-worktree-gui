@@ -315,9 +315,10 @@ test("the boot's ls-remote and base-ref probe are answered on worker threads", a
       mainBranch: project.mainBranch,
       metaAt: new Date().toISOString(),
     });
-    // One seeded row per project, so a cached boot maps instead of reading, and the row's own scan asks this
-    // project's context (the base-ref probe) exactly as the reader's restart does.
-    store.seedCached({ project: project.name, path: project.path, branch: "main", sha: "0".repeat(12), readAt: new Date().toISOString() });
+    // NO SEEDED ROWS, deliberately. A cached boot whose board already holds this project's rows parks the rows and
+    // reads no remote answers for it (a boot paints what the cache holds and fills the backlog on the tick), so a
+    // seeded fixture would never exercise either read. A project with no rows is the case that reads them: the boot
+    // reconciles its trees, scans the row, and asks the heads and the base ref on the way.
   }
   const pool = new Pool(2);
   try {
