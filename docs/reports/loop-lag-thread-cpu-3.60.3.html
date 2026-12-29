@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Loop lag is measured on the panel's own thread - 3.60.2</title>
-<meta name="landing-version" content="3.60.2">
+<title>Loop lag is measured on the panel's own thread - 3.60.3</title>
+<meta name="landing-version" content="3.60.3">
 <style>
   :root { color-scheme: dark; --bg:#12141a; --panel:#1a1d26; --ink:#e6e8ee; --dim:#9aa3b2; --line:#2e3341; --good:#7ee0a2; --bad:#ff8f8f; --warn:#ffd479; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
@@ -26,8 +26,8 @@
 <body>
 <main>
   <h1>Loop lag is measured on the panel's own thread</h1>
-  <p class="sub">agent-worktree-gui 3.60.2 - queue row 1591 (assistant-3) - measured on this host (16 cores, node v26.3.0)
-  in the row's own worktree 20261229_0648_ASSISTANT-3_loopLagOwnThread, at commit <code>e9c1bdaf</code> on a base of 3.60.1.</p>
+  <p class="sub">agent-worktree-gui 3.60.3 - queue row 1591 (assistant-3) - measured on this host (16 cores, node v26.3.0)
+  in the row's own worktree 20261229_0648_ASSISTANT-3_loopLagOwnThread, at commit <code>a0babfa6</code> on a base of 3.60.2.</p>
 
   <div class="card">
     <strong>The row said the loop-lag classifier reads process-wide CPU, so a busy worker thread reads as loop lag.</strong>
@@ -53,6 +53,12 @@
     Scenarios A-C ran three times each; D and E (the 15 s suspend rule) once each. The harness writes one JSON row per
     (scenario, run, side) and is not part of the tree: it is a throwaway measurement, and its rows are what the tables below
     quote.
+  </p>
+  <p class="note">
+    The harness ran while this branch sat on 3.60.0; the base moved twice under it (3.60.1, then 3.60.2) and the branch
+    was replayed onto the newer base. Those landings touched docs, package.json and CHANGELOG.md - not the two modules
+    or the fixture - so the code measured is byte-identical to the code at <code>a0babfa6</code>; the rebase moved the
+    commit, not the reading.
   </p>
   <p class="note">
     Two readings taken first, so the room for the fix was known. (1) The cost: <code>process.threadCpuUsage()</code>
@@ -111,7 +117,7 @@
 
   <h2>What each label means now</h2>
   <table>
-    <thead><tr><th>kind</th><th>condition (thresholds unchanged from 3.60.1)</th></tr></thead>
+    <thead><tr><th>kind</th><th>condition (thresholds unchanged from 3.60.0)</th></tr></thead>
     <tbody>
       <tr><td><code>loop-pause</code></td><td><strong>this thread</strong> consumed at least 25 % of the gap, floor 100 ms: synchronous JS or GC</td></tr>
       <tr><td><code>gc-pause</code></td><td>the GC observer's own time covers at least half the gap</td></tr>
