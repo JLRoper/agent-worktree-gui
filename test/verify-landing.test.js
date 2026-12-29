@@ -22,7 +22,7 @@
 // check of the same content starts none either.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -39,11 +39,15 @@ import {
   judgeReports,
   landingReceiptStep,
   landingVerdict,
+  linkDependencies,
   normalisePr,
   parseTestCounts,
   receiptLines,
   reusableTests,
+  runTestFile,
+  testFileMatch,
   testKey,
+  unlinkDependencies,
   verifyLanding,
 } from "../tools/verify-landing.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
@@ -218,19 +222,126 @@ test("a repeated check of the same content is free: the key follows the base, th
   assert.equal(reusableTests({ previous: null, blobs, testedTree: tree }), null);
 });
 
-test("a test file is recognised by its suffix anywhere, and by sitting under test/ or tests/", () => {
-  for (const p of [
-    "test/a.test.js",
-    "test/e2e/a.spec.mjs",
-    "tools/s504-exit-fixture.test.mjs",
-    "lib/a.test.cjs",
-    "apps/x/tests/check.mjs",
-    "test/helpers/a.js",
-  ]) {
-    assert.equal(isTestFile(p), true, `${p} is a test file`);
+// ---------- what counts as a test, and what runs it (queue row 1577) ----------
+
+test("the matcher names each convention, and the runner it will use", () => {
+  // EVERY SHAPE the matcher must see, each with the sentence the receipt prints beside it and the runner it chose.
+  // The two that were missing and made a landed PR read "the PR touched no test file" (row 1577): a .test.ts file in
+  // CITDEV/sales-territory-poc and a test-*.mjs script in the same repository that is not a *.test.mjs.
+  const cases = [
+    ["sales-territory-POC-stage-1/artifacts/territory-planner/src/lib/google-keys-view.test.ts", /^the \.test\.ts suffix$/, "node --test"],
+    ["apps/x/src/Settings.test.tsx", /^the \.test\.tsx suffix$/, null],
+    ["test/e2e/a.spec.mjs", /^the \.spec\.mjs suffix$/, "node --test"],
+    ["tools/s504-exit-fixture.test.mjs", /^the \.test\.mjs suffix$/, "node --test"],
+    ["lib/a.test.cjs", /^the \.test\.cjs suffix$/, "node --test"],
+    ["src/lib/a.spec.ts", /^the \.spec\.ts suffix$/, "node --test"],
+    ["sales-territory-POC-stage-1/scripts/test-load-real-territory.mjs", /^the test-\* prefix \(test-load-real-territory\.mjs\)$/, "node --test"],
+    ["scripts/test-load-real.mjs", /^the test-\* prefix \(test-load-real\.mjs\)$/, "node --test"],
+    ["scripts/test-load-real.ts", /^the test-\* prefix \(test-load-real\.ts\)$/, "node --test"],
+    ["scripts/test-load-real.js", /^the test-\* prefix \(test-load-real\.js\)$/, "node --test"],
+    ["apps/x/tests/check.mjs", /^a script under tests\/$/, "node --test"],
+    ["test/helpers/a.js", /^a script under test\/$/, "node --test"],
+  ];
+  for (const [p, convention, runner] of cases) {
+    const match = testFileMatch(p);
+    assert.ok(match, `${p} is a test file`);
+    assert.match(match.convention, convention, `${p}: the convention that matched is named`);
+    assert.equal(match.runner, runner, `${p}: the runner is named`);
+    assert.equal(match.path, p);
+    assert.equal(isTestFile(p), true);
   }
-  for (const p of ["lib/a.js", "tools/fixture.mjs", "docs/reports/a.html", "testy/a.js", "test/a.txt"]) {
+  // A .tsx test matches, and the receipt says WHY node cannot run it: named and red, never skipped.
+  const tsx = testFileMatch("apps/x/src/Settings.test.tsx");
+  assert.match(tsx.runner_why, /does not transform JSX/);
+  // A .ts test is runnable because node strips the types itself, and the receipt says so.
+  assert.match(testFileMatch("src/lib/a.test.ts").runner_why, /strips the TypeScript types/);
+});
+
+test("a non-test file is still not matched by any convention", () => {
+  for (const p of [
+    "lib/a.js",
+    "lib/google-keys-view.ts",
+    "apps/x/src/Settings.tsx",
+    "tools/fixture.mjs",
+    "docs/reports/a.html",
+    "testy/a.js",
+    "test/a.txt",
+    "scripts/loader-real-territory.mjs",
+    "scripts/test-data.json",
+  ]) {
+    assert.equal(testFileMatch(p), null, `${p} is not a test file`);
     assert.equal(isTestFile(p), false, `${p} is not a test file`);
+  }
+});
+
+test("a TypeScript test file is really run by node --test, and its counts are parsed", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-ts-test-"));
+  try {
+    writeFileSync(
+      path.join(dir, "sample.test.ts"),
+      [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'test("a typed value is equal to itself", () => { const n: number = 2; assert.equal(n, 2); });',
+        'test("a second test is counted", () => { const s: string = "x"; assert.equal(s.length, 1); });',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const ran = runTestFile(dir, "sample.test.ts");
+    assert.equal(ran.ok, true, ran.why || "the TypeScript test passes");
+    assert.equal(ran.ran, true);
+    assert.equal(ran.pass, 2, "both tests are counted");
+    assert.equal(ran.fail, 0);
+    assert.equal(ran.runner, "node --test");
+    assert.match(ran.matched, /\.test\.ts suffix/);
+    assert.match(ran.runner_why, /strips the TypeScript types/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a .tsx test is named and RED, never skipped, because node does not transform JSX", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-tsx-test-"));
+  try {
+    mkdirSync(path.join(dir, "src"), { recursive: true });
+    writeFileSync(path.join(dir, "src", "Settings.test.tsx"), "export const view = <div />;\n", "utf8");
+    const ran = runTestFile(dir, "src/Settings.test.tsx");
+    assert.equal(ran.ok, false);
+    assert.equal(ran.ran, false);
+    assert.equal(ran.runner, null);
+    assert.match(ran.why, /does not transform JSX/);
+    assert.match(ran.matched, /\.test\.tsx suffix/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("installed node_modules are linked into a throwaway tree, and unlinked without touching the checkout", () => {
+  // DEPENDENCIES ARE NOT CONTENT (row 1577): a test that imports react cannot run in a tree cut from a commit, because
+  // node_modules is never committed. The link makes the tree runnable without copying the checkout's packages into it.
+  const root = mkdtempSync(path.join(os.tmpdir(), "wag-deps-"));
+  try {
+    const checkout = path.join(root, "checkout");
+    const tree = path.join(root, "tree");
+    mkdirSync(path.join(checkout, "node_modules", "left-pad"), { recursive: true });
+    writeFileSync(path.join(checkout, "node_modules", "left-pad", "package.json"), '{"name":"left-pad"}');
+    mkdirSync(path.join(checkout, "apps", "web", "node_modules", "dep"), { recursive: true });
+    writeFileSync(path.join(checkout, "apps", "web", "node_modules", "dep", "package.json"), '{"name":"dep"}');
+    mkdirSync(path.join(checkout, "apps", "web", "src"), { recursive: true });
+    mkdirSync(path.join(tree, "apps", "web", "src"), { recursive: true });
+    const linked = linkDependencies(checkout, tree);
+    assert.deepEqual(linked.linked.slice().sort(), ["apps/web/node_modules", "node_modules"]);
+    assert.deepEqual(linked.errors, []);
+    assert.equal(readFileSync(path.join(tree, "node_modules", "left-pad", "package.json"), "utf8"), '{"name":"left-pad"}');
+    assert.equal(existsSync(path.join(tree, "apps", "web", "node_modules", "dep", "package.json")), true);
+    const removed = unlinkDependencies(tree);
+    assert.equal(removed.length, 2, "both links were taken out before the tree is deleted");
+    assert.equal(existsSync(path.join(tree, "node_modules")), false, "the link is gone");
+    assert.equal(existsSync(path.join(checkout, "node_modules", "left-pad", "package.json")), true, "the checkout's packages are untouched");
+    assert.equal(existsSync(path.join(checkout, "apps", "web", "node_modules", "dep", "package.json")), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
