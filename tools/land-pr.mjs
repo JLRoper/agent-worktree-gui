@@ -50,6 +50,15 @@
 // candidate answers it compares the branch's own delta path by path. Only a path the merge really dropped stops the
 // landing there.
 //
+// THE SAME MOVED BASE, ONE WINDOW LATER (queue row 1598, bug #13). Fixing the two above still left the receipt's
+// pre-flight and the merge about thirteen minutes apart: the pre-flight rebases the branch onto origin/main and runs
+// the touched tests there, and the merge then asks the host to rebase onto whatever main IS. On PR #1678 attempt 1
+// main moved inside that window, the pre-flight was green, and the merge answered "Pull Request has merge
+// conflicts"; attempt 2 landed only because main stayed quiet. So the base is now re-read immediately before the
+// merge, and when it differs from the base the receipt proved, the branch is re-aligned onto the new base and the
+// receipt is taken again - about thirteen minutes slower, and NEVER a merge on a proof taken on another base. A
+// quiet base costs the one extra read and lands in the single pass it always did.
+//
 // A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
 // commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
@@ -533,6 +542,62 @@ export function resolveMovedBase({ root, baseRef, tipCommit, mergedCommit, merge
     why:
       `the merge at ${short(mergedCommit)} dropped or changed ` +
       `${verdict.dropped.join(", ") || "content"} - the branch's own bytes are not at that path, and nothing in this run rewrites it`,
+  };
+}
+
+// ---------- the base the receipt proved, re-read before the merge (queue row 1598, bug #13) ----------
+
+// HOW MANY TIMES A LANDING WILL RE-ALIGN AND RE-PROVE BEFORE IT REFUSES. The same bound the version alignment uses
+// (three re-alignments), because it is the same judgement: a base that will not hold still for the length of one
+// proof cannot be landed on, and a fourth attempt is not more likely to be quiet than the third.
+export const BASE_REREAD_ROUNDS = 3;
+
+/**
+ * THE DECISION BETWEEN THE RECEIPT'S PRE-FLIGHT AND THE MERGE, as a verdict over two commit ids.
+ *
+ * The receipt proves the content main will contain by rebasing the branch onto origin/main and running the touched
+ * tests there; the merge then asks the host to rebase onto whatever main IS. On PR #1678 attempt 1 those were about
+ * thirteen minutes apart, main moved inside that window, and the merge answered "Pull Request has merge conflicts"
+ * after a green pre-flight - attempt 2 landed only because main happened to stay quiet. The reader's decision
+ * (2026-12-29) is that a MOVED BASE RE-ALIGNS THE BRANCH AND RE-PROVES THE RECEIPT ON THE NEW BASE, about thirteen
+ * minutes slower, and NEVER merges an aligned tree whose pre-flight was taken on a different base.
+ *
+ * So: `provedBase` is the base the receipt at hand rebased onto (its `base_commit`); `currentBase` is the base read
+ * immediately before the merge. Equal means the quiet base, and today's single pass. A different base means the
+ * branch is re-aligned onto it and the receipt taken again. `round` is how many re-alignments have already happened
+ * in this run, and a base that keeps moving past the bound is a refusal, never a merge on the wrong proof.
+ *
+ * A run whose receipt named no base (`provedBase` null - a receipt that could not be produced, or a host that named
+ * none) cannot be compared, and says so in a line instead of inventing a proof; that is the behaviour the landing
+ * had before this rule, kept so a red receipt still reports rather than stranding a merge the reader asked for.
+ */
+export function baseRereadVerdict({ provedBase = null, currentBase = null, round = 0, maxRounds = BASE_REREAD_ROUNDS, baseRef = "origin/main" } = {}) {
+  if (!currentBase) {
+    return {
+      action: "refuse",
+      why: `refused - ${baseRef} could not be read immediately before the merge, so there is no proof the merge would be on the base the receipt was taken on; nothing was merged`,
+    };
+  }
+  if (!provedBase) {
+    return {
+      action: "merge",
+      why: `no receipt named the base it proved, so ${baseRef} at ${short(currentBase)} is the only base this run has and the merge is not compared against a proof it never took`,
+    };
+  }
+  if (String(provedBase) === String(currentBase)) return { action: "merge", why: null };
+  if (round >= maxRounds) {
+    return {
+      action: "refuse",
+      why:
+        `refused - ${baseRef} moved again while the receipt was being proved, after ${maxRounds} re-alignment${maxRounds === 1 ? "" : "s"} ` +
+        `(now ${short(currentBase)}, the receipt proved ${short(provedBase)}); nothing was merged, and this landing needs a quiet base to prove itself on`,
+    };
+  }
+  return {
+    action: "realign",
+    why:
+      `${baseRef} moved from ${short(provedBase)} to ${short(currentBase)} while the receipt was being proved, so the branch is ` +
+      `re-aligned onto it and the receipt is proved again before any merge (round ${round + 1} of ${maxRounds})`,
   };
 }
 
@@ -1445,6 +1510,31 @@ function main(argv) {
   let takeover = { ok: false, why: "the pull request is already merged, so the merge decided its number" };
   // The pages this landing carries, so the post-merge write touches its own report and no other page on disk.
   let pagePaths = [];
+  // THE PAGE STAMP, in THIS scope because a landing can be aligned twice: once before the receipt, and once more
+  // when origin/main moves while the receipt is being proved (queue row 1598, bug #13). Both alignments call this one
+  // function, so a re-alignment can never stamp a page with a number the landing will not write. THE LANDING'S OWN
+  // PAGES, NAMED - including none (row 1579): without this list the write read docs/reports and every page the
+  // folder holds became a candidate, which is how 20 private copies of pages from November were stamped with 3.53.1.
+  // `pagePaths` is the set the pull request ADDS, read from git.
+  const stampPages = (version) => {
+    const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
+    if (!written.ok) {
+      console.log(`land-pr: the landing-version field was not written - ${written.error}`);
+      return [];
+    }
+    const touched = [...written.changed, ...written.added];
+    pagePaths = touched;
+    // A PAGE GIT DOES NOT CARRY IS SKIPPED BY THE REWRITE AND SAID IN ONE LINE (row 1578). The branch rewrite
+    // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
+    // reason are printed once, and nothing is owed for it.
+    if (written.note) console.log(`land-pr: ${written.note}`);
+    if (touched.length) {
+      console.log(
+        `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
+      );
+    }
+    return touched;
+  };
   if (!pr.merged) {
     if (!level.level) {
       console.error(`land-pr: refused - ${level.why}`);
@@ -1524,33 +1614,9 @@ function main(argv) {
         );
         return 1;
       }
-      // THE PAGE NAMES THE NUMBER THIS LANDING WILL WRITE, NOT THE BASE'S (queue row 1593). The align callback used
-      // to be handed the TARGET's number, so a landing whose base moved mid-run stamped the base's release into the
-      // page it carried - one release low, and it forced the hand repair that became PR #1666. The number is the
-      // one `readTakeover` resolved for this landing, and each re-alignment stamps the number that alignment's base
-      // resolves to, so a page can never name a release the write will not carry.
-      const stampPages = (version) => {
-        // THE LANDING'S OWN PAGES, NAMED - including none (row 1579). Without this list the write read
-        // docs/reports and every page the folder holds became a candidate, which is how 20 private copies of pages
-        // from November were stamped with 3.53.1. `pagePaths` is the set the pull request ADDS, read from git.
-        const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
-        if (!written.ok) {
-          console.log(`land-pr: the landing-version field was not written - ${written.error}`);
-          return [];
-        }
-        const touched = [...written.changed, ...written.added];
-        pagePaths = touched;
-        // A PAGE GIT DOES NOT CARRY IS SKIPPED BY THE REWRITE AND SAID IN ONE LINE (row 1578). The branch rewrite
-        // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
-        // reason are printed once, and nothing is owed for it.
-        if (written.note) console.log(`land-pr: ${written.note}`);
-        if (touched.length) {
-          console.log(
-            `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
-          );
-        }
-        return touched;
-      };
+      // The align callback keeps the number THIS LANDING WILL WRITE, never the base's (see `stampPages` above and
+      // queue row 1593): each re-alignment stamps the number that alignment's base resolves to, so a page can never
+      // name a release the write will not carry.
       const moved = moveBranchBump({
         align: () => stampPages(takeover.version),
         root,
@@ -1732,12 +1798,119 @@ function main(argv) {
     // what main will contain, so a green there is a green at main - which is why the run happens BEFORE the merge and
     // never again after it, unless main moves underneath. It REPORTS: a red pre-flight does not stop this landing
     // (the merge is the reader's decision to make), and the QUEUE is what refuses the row's done. A PR that touched
-    // no test file cuts no worktree here and starts no process. A stand-in host (--gh-script) is not a landing on a
-    // remote, so it says so instead of asking gh about a fixture.
-    if (!opt.gh) {
-      const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false });
+    // no test file cuts no worktree here and starts no process.
+    //
+    // THE BASE IS RE-READ IMMEDIATELY BEFORE THE MERGE, AND A BASE THAT MOVED IS PROVED AGAIN (queue row 1598, bug
+    // #13). The receipt answers "what content does main carry after this branch lands"; the merge then asks the host
+    // to rebase onto whatever main IS. Those were two different questions asked about thirteen minutes apart, and on
+    // PR #1678 attempt 1 the second one answered "Pull Request has merge conflicts" after a green pre-flight, because
+    // main had moved inside the window; attempt 2 landed only because main stayed quiet. The reader's decision
+    // (2026-12-29) is the re-align-and-re-prove below, never a merge on a proof taken elsewhere: about thirteen
+    // minutes slower when the base moves, and the single pass it always was when it does not.
+    //
+    // ONE BOUNDED READ OF THE BASE. The fetch is what makes the answer a fact about the remote rather than about this
+    // clone's last fetch - that staleness is the defect. `--no-fetch` is honoured, and the line says the read is the
+    // local ref's. A read that fails answers null, and the verdict refuses rather than merging on an unknown base.
+    const baseNow = () => {
+      if (opt.fetch) {
+        try {
+          git(primary, ["fetch", "--prune", remote, base]);
+        } catch (e) {
+          return { sha: null, why: `could not fetch ${remote} - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}` };
+        }
+      }
+      const sha = gitOk(primary, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]);
+      return sha ? { sha, why: null } : { sha: null, why: `${baseRef} does not resolve in ${primary}` };
+    };
+
+    // THE RE-ALIGNMENT ONTO THE MOVED BASE, as the landing's own alignment step: the branch's version line, changelog
+    // and pages are taken from the NEW base, so a base that moved OVER those files can no longer conflict with the
+    // branch. What proves the content is the receipt that follows, because it rebases onto the base it reads. The
+    // branch is written from this tree, so a tree that is not the PR's branch cannot re-align and says so - never a
+    // merge on a branch this run could not move.
+    const realignForBase = () => {
+      if (!pr.head || branchName !== pr.head) {
+        return {
+          ok: false,
+          error: `this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the pull request's branch"}, so the branch cannot be re-aligned from here`,
+        };
+      }
+      const atVersion = readVersionAt(root, baseRef);
+      const atText = readAt(root, baseRef, CHANGELOG_FILE);
+      if (atVersion === null || atText === null) {
+        return { ok: false, error: `${baseRef} carries no readable ${atVersion === null ? PACKAGE_FILE : CHANGELOG_FILE} to align the branch onto` };
+      }
+      const again = versionFor({ targetVersion: atVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
+      if (again.ok) takeover = { ...takeover, version: again.version };
+      const before = tipCommit;
+      const redo = moveBranchBump({
+        align: () => stampPages(takeover.version),
+        root,
+        baseRef,
+        tipCommit,
+        targetVersion: atVersion,
+        targetText: atText,
+        remote,
+        branch: pr.head,
+      });
+      if (!redo.ok) return { ok: false, error: redo.error };
+      tipCommit = redo.sha;
+      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
+      takeover = { ...takeover, targetVersion: atVersion, targetText: atText };
+      console.log(
+        `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.sha)}, pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
+      );
+      try {
+        pr = rereadMergeable({ gh, pr });
+      } catch {
+        /* the merge below names its own reason */
+      }
+      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      if (plan.action === "refuse") return { ok: false, error: plan.why };
+      return { ok: true };
+    };
+
+    let provedBase = null;
+    let mergedBase = null;
+    for (let round = 0; ; round += 1) {
+      // The base as fresh as this clone can make it BEFORE the receipt proves it: a receipt taken on a ref that is
+      // already minutes stale is the same defect one layer down.
+      const start = baseNow();
+      if (!start.sha) console.log(`land-pr: ${start.why}; the receipt proves the ${baseRef} this clone already carries`);
+      // A stand-in host (--gh-script) is handed to the receipt, so a fixture's landing proves its base against the
+      // fixture's own origin instead of declining to prove anything: the pre-flight is a git read plus the tests, and
+      // the only thing the stand-in supplies is the pull request's record.
+      const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false, gh: opt.gh ? gh : null });
       for (const line of preflight.lines) console.log(line);
+      // WHAT THE RECEIPT PROVED: its own `base_commit`, which is the base it rebased onto. A receipt that could not be
+      // produced names none, and then the base read before it is the best this run has - and it is still compared,
+      // because a base that moved during the window is exactly what must not be merged on.
+      provedBase = (preflight.receipt && preflight.receipt.base_commit) || start.sha || null;
+      // IMMEDIATELY BEFORE THE MERGE, the base is read AGAIN. Nothing but another landing can move it after this read,
+      // and a merge that loses that race is the host's own conflict, reported by the merge itself.
+      const at = baseNow();
+      const verdict = baseRereadVerdict({ provedBase, currentBase: at.sha, round, maxRounds: BASE_REREAD_ROUNDS, baseRef });
+      if (verdict.why) {
+        if (verdict.action === "refuse") console.error(`land-pr: ${verdict.why}`);
+        else console.log(`land-pr: ${verdict.why}`);
+      }
+      if (verdict.action === "merge") {
+        mergedBase = at.sha;
+        break;
+      }
+      if (verdict.action === "refuse") return 1;
+      const realigned = realignForBase();
+      if (!realigned.ok) {
+        console.error(
+          `land-pr: refused - ${baseRef} moved to ${short(at.sha)} while the receipt was being proved, and the branch could not be re-aligned onto it - ${realigned.error}; nothing was merged`,
+        );
+        return 1;
+      }
     }
+    // The merge's own base, printed BEFORE the merge so the fact is in the record even when the host refuses it.
+    console.log(
+      `land-pr: the merge is on ${baseRef} at ${short(mergedBase)}${provedBase ? `, the base the receipt proved (${short(provedBase)})` : ""}`,
+    );
     if (opt.method === "squash") {
       // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
       // asked for, so a refusal is reported as a refusal and nothing is retried behind their back.
