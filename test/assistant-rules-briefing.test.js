@@ -131,7 +131,7 @@ test("thirty assistant-written rules cannot displace a reader rule added before 
   );
 });
 
-test("a reader whose own rules fill the twelve keeps every place from the assistant", async (t) => {
+test("a reader list that fills the window still leaves the assistant's newest rules a seat", async (t) => {
   const thirteen = Array.from({ length: 13 }, (_, i) => `reader rule ${i + 1}: keep the board honest`);
   // 13 + 27 is exactly the store's own cap of 40. A bigger fixture would be trimmed on the way in — by POSITION,
   // the load-time `slice(-RULE_MAX)` — and the three oldest reader rules would be gone before the briefing ran,
@@ -141,11 +141,25 @@ test("a reader whose own rules fill the twelve keeps every place from the assist
   const block = rulesBlock(assistant.systemBriefing());
   const shown = numbered(block);
 
+  // THE ASSISTANT'S OWN CORRECTION KEEPS A QUARTER OF THE WINDOW (queue row 1585). A list is per assistant, and a
+  // new one is seeded with a copy of Assistant #1's reader rules; before this, thirteen reader rules held all
+  // twelve seats and every rule the assistant wrote for itself was stored and never shown.
   assert.equal(shown.length, RULE_BRIEFING_MAX, "still twelve");
-  assert.ok(shown.every((line) => line.includes("keep the board honest")), "all twelve are the reader's");
-  assert.ok(!shown.some((line) => line.includes("reader rule 1:")), "and the window took the reader's OLDEST, not one of the assistant's");
-  assert.ok(!block.some((line) => ASSISTANT_TEXTS.some((text) => line.includes(text))), "the assistant's fill nothing");
-  // 1 reader rule plus all 27 of the assistant's are behind the window.
+  assert.equal(
+    shown.filter((line) => line.includes("keep the board honest")).length,
+    9,
+    "the reader's keep nine of the twelve",
+  );
+  assert.ok(shown[0].includes("reader rule 5:"), "and the nine are the reader's NEWEST, not its oldest");
+  assert.ok(!shown.some((line) => line.includes("reader rule 4:")), "the window took the reader's oldest, not one of the assistant's");
+  for (let i = 27; i > 24; i -= 1) {
+    assert.ok(block.some((line) => line.includes(ASSISTANT_TEXTS[i - 1])), `the assistant's rule ${i} holds one of the three seats`);
+  }
+  assert.ok(
+    !block.some((line) => line.includes(ASSISTANT_TEXTS[0])),
+    "and rule 1, the oldest of the twenty-seven, is the one the window leaves out",
+  );
+  // 4 reader rules plus 24 of the assistant's are behind the window.
   assert.ok(block.includes("(28 older rules left out to fit the twelve)"), "and the count says what is behind it");
 });
 
