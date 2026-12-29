@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP } from "../tools/land-pr.mjs";
+import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -443,4 +443,70 @@ test("the page refusal names both numbers and the half that is actually wrong", 
   }).join("\n");
   assert.match(other, /node tools\/report-landing-version\.mjs --repair/);
   assert.doesNotMatch(other, /fix the page:/);
+});
+
+// ---------- bugs #9 and #10 (queue row 1596): the ordering defects a moved base exposes ----------
+
+test("a conflict is the lander's own only when every path it touches is a file the landing rewrites", () => {
+  assert.equal(allLandingOwned(["package.json"]), true);
+  assert.equal(allLandingOwned(["CHANGELOG.md", "package.json"]), true, "the two files the alignment pins, in either order");
+  assert.equal(allLandingOwned(["package.json", "lib/assistant.js"]), false, "one path the alignment does not own is somebody else's conflict");
+  assert.equal(allLandingOwned([]), false, "no conflict at all is not a conflict the alignment settles");
+  assert.equal(allLandingOwned(["", "  "]), false);
+});
+
+test("the branch's own delta is proved path by path, and only a path the merge really lost is dropped", () => {
+  // One branch: a modified file, an added page, a deletion, the landing's own changelog, and a file the base moved too.
+  const delta = ["M\tlib/capability.js", "A\tdocs/reports/page.html", "D\told.txt", "M\tCHANGELOG.md", "M\tshared.txt"];
+  const tip = { "lib/capability.js": "b1", "docs/reports/page.html": "b2", "shared.txt": "branch" };
+
+  // EVERYTHING THE BRANCH CHANGED IS THERE: the landing rewrites CHANGELOG.md, and shared.txt is a path the base moved
+  // too - a three-way resolution is not a drop, and neither file may stop the landing.
+  const whole = droppedBranchPaths({
+    branchDelta: delta,
+    baseTouched: ["shared.txt", "package.json"],
+    tipBlobs: tip,
+    mergedBlobs: { "lib/capability.js": "b1", "docs/reports/page.html": "b2", "shared.txt": "resolved" },
+  });
+  assert.equal(whole.ok, true, JSON.stringify(whole));
+  assert.deepEqual(whole.checked, ["lib/capability.js", "docs/reports/page.html", "old.txt"]);
+  assert.deepEqual(whole.dropped, []);
+
+  // THE DROP: the merge does not carry the capability at all, and that fails by name. The deletion is not a drop -
+  // the merged tree has no old.txt either, which is what the branch asked for.
+  const lost = droppedBranchPaths({ branchDelta: delta, baseTouched: [], tipBlobs: tip, mergedBlobs: { "docs/reports/page.html": "b2" } });
+  assert.equal(lost.ok, false);
+  assert.deepEqual(lost.dropped.sort(), ["lib/capability.js", "shared.txt"].sort());
+
+  // A DELETION THE BRANCH MADE MUST STAY DELETED: a file the merge kept is a change the branch did not make.
+  const undeleted = droppedBranchPaths({ branchDelta: ["D\told.txt"], baseTouched: [], tipBlobs: {}, mergedBlobs: { "old.txt": "still-here" } });
+  assert.equal(undeleted.ok, false);
+  assert.deepEqual(undeleted.dropped, ["old.txt"]);
+
+  // A branch that changed nothing outside the landing's own files proves nothing, and that is not a pass.
+  const onlyOwned = droppedBranchPaths({ branchDelta: ["M\tpackage.json"], baseTouched: [], tipBlobs: {}, mergedBlobs: {} });
+  assert.equal(onlyOwned.ok, false);
+  assert.deepEqual(onlyOwned.checked, []);
+});
+
+test("the plan's conflict refusals carry a code, so the alignment can run before the one it settles", () => {
+  const conflicting = landPrPlan({ ...ok, pr: { ...ok.pr, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } });
+  assert.equal(conflicting.action, "refuse");
+  assert.equal(conflicting.code, "conflicting");
+  assert.match(conflicting.why, /is CONFLICTING against main/);
+
+  const dirty = landPrPlan({ ...ok, pr: { ...ok.pr, mergeable: "MERGEABLE", mergeStateStatus: "DIRTY" } });
+  assert.equal(dirty.code, "dirty", "a DIRTY branch is the same conflict read from the other field");
+
+  const unknown = landPrPlan({ ...ok, pr: { ...ok.pr, mergeable: "UNKNOWN" } });
+  assert.equal(unknown.code, "unknown");
+
+  // THE REFUSALS THAT ARE NOT ABOUT A CONFLICT KEEP THEIR OWN CODE, because none of them may be aligned away.
+  assert.equal(landPrPlan({ ...ok, primaryBranch: "feature" }).code, "primary-branch");
+  assert.equal(landPrPlan({ ...ok, tracked: 1, dirtyLines: ["M lib/x.js"] }).code, "tracked");
+  assert.equal(landPrPlan({ ...ok, ahead: 1 }).code, "ahead");
+  assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, state: "CLOSED" } }).code, "closed");
+  assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, base: "trunk" } }).code, "base");
+  // The decision that merges carries no code at all: it is not a refusal.
+  assert.equal(landPrPlan(ok).code, undefined);
 });

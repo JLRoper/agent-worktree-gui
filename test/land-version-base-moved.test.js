@@ -14,13 +14,13 @@
 //      nothing is written; a record whose number is spent and whose level did not survive refuses instead of guess.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { alignBranch, applyTakeover, versionField } from "../tools/land-version.mjs";
 import { landingNumber, takeoverPlan, takeoverStep } from "../tools/land-version.mjs";
-import { landingOwnedDelta, changelogOnlyDelta } from "../tools/land-pr.mjs";
+import { landingOwnedDelta, changelogOnlyDelta, resolveMovedBase } from "../tools/land-pr.mjs";
 import { writeLandingVersions } from "../tools/report-landing-version.mjs";
 
 const EM = String.fromCharCode(8212);
@@ -277,4 +277,84 @@ test("the moved-base delta is the two files the landing writes, and nothing else
   assert.equal(landingOwnedDelta([]), false);
   // The narrower question the render asks is unchanged.
   assert.equal(changelogOnlyDelta(["M\tCHANGELOG.md", "M\tpackage.json"]), false);
+});
+
+// BUG #9 (queue row 1596): THE PROOF CANNOT BE COMPARED WITH `mergeCommit^1` ON A MOVED BASE. A rebase merge
+// re-creates every branch commit on the base, so the merged commit's first parent is the PREVIOUS REPLAYED COMMIT -
+// on a branch of more than one commit, `merge-tree` of it and the tip counts the branch's earlier work twice and
+// exits 1. Neither the tip nor that parent can match, and the version, render and tag steps never ran. This pins the
+// resolved proof on a real repository: the base the merge used answers, and a merge that really dropped a path still
+// refuses, by name.
+test("a moved base is resolved rather than assumed: the merge commit's first parent is a replayed commit, and the proof still holds", { timeout: 120_000 }, () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-1596-moved-"));
+  const bare = path.join(dir, "origin.git");
+  const work = path.join(dir, "work");
+  mkdirSync(work, { recursive: true });
+  try {
+    git(dir, "init", "-q", "--bare", "-b", "main", bare);
+    git(dir, "init", "-q", "-b", "main", work);
+    git(work, "config", "core.autocrlf", "false");
+    git(work, "remote", "add", "origin", bare.replace(/\\/g, "/"));
+    writeFileSync(path.join(work, "package.json"), PKG("1.0.0"));
+    writeFileSync(path.join(work, "CHANGELOG.md"), CHANGE("1.0.0", "the release before this landing"));
+    writeFileSync(path.join(work, "NOTES.md"), "one\n");
+    mkdirSync(path.join(work, "docs", "reports"), { recursive: true });
+    writeFileSync(path.join(work, PAGE), page("1.0.0"));
+    mkdirSync(path.join(work, "tools"), { recursive: true });
+    writeFileSync(path.join(work, "tools", "the-lander.mjs"), "export const version = 1;\n");
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "feat: the base this branch is cut from");
+    git(work, "push", "-q", "-u", "origin", "main");
+    const fork = git(work, "rev-parse", "HEAD");
+
+    // TWO commits above the base, both appending to one file: the merge re-creates both, so the first parent of the
+    // merge commit is the first REPLAYED commit and the whole-delta three-way merge double-counts it.
+    git(work, "checkout", "-q", "-b", "feature");
+    appendFileSync(path.join(work, "NOTES.md"), "two\n");
+    git(work, "commit", "-q", "-am", "feat: the first note this landing carries");
+    appendFileSync(path.join(work, "NOTES.md"), "three\n");
+    git(work, "commit", "-q", "-am", "feat: the second note it carries");
+    git(work, "push", "-q", "origin", "feature");
+    const tip = git(work, "rev-parse", "feature");
+
+    // THE BASE MOVES between the alignment and the merge, and it touches the report page and the lander's own tool -
+    // the shape the 3.60.0 landing hit at ac0a0ca3.
+    git(work, "checkout", "-q", "main");
+    writeFileSync(path.join(work, PAGE), page("1.0.1"));
+    writeFileSync(path.join(work, "tools", "the-lander.mjs"), "export const version = 2;\n");
+    writeFileSync(path.join(work, "package.json"), PKG("1.0.1"));
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "docs: the sibling landing that reached main before the merge");
+    git(work, "push", "-q", "origin", "main");
+
+    // THE MERGE, the way a rebase merge makes it: every branch commit re-created on the moved base.
+    git(work, "checkout", "-q", "feature");
+    git(work, "rebase", "-q", "--onto", "origin/main", fork);
+    const merged = git(work, "rev-parse", "HEAD");
+    const mergedTree = git(work, "rev-parse", `${merged}^{tree}`);
+    const firstParent = git(work, "rev-parse", `${merged}^1`);
+    assert.notEqual(firstParent, git(work, "rev-parse", "origin/main"), "the merge commit's first parent is a replayed commit, not the base");
+    assert.notEqual(mergedTree, git(work, "rev-parse", `${tip}^{tree}`), "and the merged tree is not the tip's: the base moved");
+
+    // THE DEFECT, MEASURED: the comparison the proof used to make cannot produce a tree here at all.
+    assert.equal(tryGit(work, "merge-tree", "--write-tree", "--no-messages", firstParent, tip), null, "merge-tree of the first parent and the tip conflicts");
+
+    // THE FIX: the base the merge used is resolved and the merged tree is proved against it.
+    const resolved = resolveMovedBase({ root: work, baseRef: "origin/main", tipCommit: tip, mergedCommit: merged, mergedTree });
+    assert.equal(resolved.ok, true, resolved.why);
+    assert.equal(resolved.how, "merge");
+    assert.equal(resolved.base, git(work, "rev-parse", "origin/main"), "the base that produced the merge is the one that answers");
+    assert.match(resolved.why, /every branch change is present/);
+
+    // THE REFUSAL IS NOT LOOSENED: a merge that really dropped the branch's notes still stops, naming the file.
+    const baseTree = git(work, "rev-parse", "origin/main^{tree}");
+    const dropped = git(work, "commit-tree", baseTree, "-p", git(work, "rev-parse", "origin/main"), "-m", "a merge that dropped the branch's own file");
+    const refused = resolveMovedBase({ root: work, baseRef: "origin/main", tipCommit: tip, mergedCommit: dropped, mergedTree: baseTree });
+    assert.equal(refused.ok, false);
+    assert.equal(refused.how, "delta");
+    assert.deepEqual(refused.dropped, ["NOTES.md"]);
+    assert.match(refused.why, /dropped or changed NOTES\.md/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
