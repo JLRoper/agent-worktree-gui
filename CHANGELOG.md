@@ -4,18 +4,39 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.58.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.59.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1473 releases from v0.1.0 (2026-10-20) to v3.58.0 (2026-12-29), 4167 commits listed between the tags. The landing's own version bump
+1474 releases from v0.1.0 (2026-10-20) to v3.59.0 (2026-12-29), 4175 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.59.0 — 2026-12-29 · 8 commits
+
+[`08a6fcf`](https://github.com/JLRoper/agent-worktree-gui/commit/08a6fcf9f6e84f7e133e986a3ac827afdc12ea1d) · [compare v3.58.0...v3.59.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.58.0...v3.59.0)
+
+### Added
+
+- feat: one assistant's rules, read by assistant id ([`f485f2c`](https://github.com/JLRoper/agent-worktree-gui/commit/f485f2c9354ad544eb1fe38c098f9ca07ff95d78))
+
+### Fixed
+
+- fix: the page gate judges a report against the number the landing will write ([`9c07fe2`](https://github.com/JLRoper/agent-worktree-gui/commit/9c07fe2b1a07d08fa4f7f199ca2eb13a8c6a5d4c))
+
+### Docs & tests
+
+- docs: v3.58.0 - the landing's changelog entry and the number its pages name ([`0420c70`](https://github.com/JLRoper/agent-worktree-gui/commit/0420c70b150f88fcb13313f09736e772a3297154))
+- docs: render the changelog - 1473 releases ([`c7c08d4`](https://github.com/JLRoper/agent-worktree-gui/commit/c7c08d4877cc3b84a41edd48350fcc0caf01e7f3))
+- docs: the page names 3.59.0, the number this landing writes ([`6aaed9a`](https://github.com/JLRoper/agent-worktree-gui/commit/6aaed9acbbd4dbc728c39d7b227275785ab41c2e))
+- docs: the assistant-rules report page, at the number this landing declares ([`efc9dd6`](https://github.com/JLRoper/agent-worktree-gui/commit/efc9dd68852c474c7b95f687de039d22b8ed7aef))
+- docs: the boot-pass page names the release that carries it ([`7fb2fdc`](https://github.com/JLRoper/agent-worktree-gui/commit/7fb2fdc99e9a224fd83e0d4e8b7610cef9018ebf))
+- docs: the landing-version fields follow the branch the lander aligned ([`2ddadca`](https://github.com/JLRoper/agent-worktree-gui/commit/2ddadca834567f23c6928d8e40e6cdb3f3c7d070))
 
 ## v3.58.0 — 2026-12-29 · 3 commits
 
