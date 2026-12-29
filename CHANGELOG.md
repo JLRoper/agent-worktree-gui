@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.55.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.56.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1468 releases from v0.1.0 (2026-10-20) to v3.55.0 (2026-12-29), 4148 commits listed between the tags. The landing's own version bump
+1469 releases from v0.1.0 (2026-10-20) to v3.56.0 (2026-12-29), 4152 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.56.0 — 2026-12-29 · 4 commits
+
+[`87b0539`](https://github.com/JLRoper/agent-worktree-gui/commit/87b0539303c24ca729da81e0aefada8dd61573e7) · [compare v3.55.0...v3.56.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.55.0...v3.56.0)
+
+### Added
+
+- feat: console tables - a pipe table is drawn as a real grid ([`630047c`](https://github.com/JLRoper/agent-worktree-gui/commit/630047cdbe6d6640b9d6454fe32436514feb88ff))
+
+### Docs & tests
+
+- docs: v3.55.0 - the landing's changelog entry and the number its pages name ([`0fe1cdb`](https://github.com/JLRoper/agent-worktree-gui/commit/0fe1cdb69ea7b428efc341066e0f324204455b30))
+- docs: render the changelog - 1468 releases ([`b8e0708`](https://github.com/JLRoper/agent-worktree-gui/commit/b8e0708b57a389ede89f9bc89a326f3cdbfd8b5c))
+- docs: the console-table report - the grid, the pair of captures, and both host conditions ([`0f9b511`](https://github.com/JLRoper/agent-worktree-gui/commit/0f9b511baff3ca4c0ec5a3d443a6d5f651ee1c94))
 
 ## v3.55.0 — 2026-12-29 · 3 commits
 
