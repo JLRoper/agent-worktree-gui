@@ -593,7 +593,8 @@ export function reportVersionsGate({ root = ROOT, base = null } = {}) {
   if (read.more) lines.push(`  ... and ${read.more} more (node tools/report-landing-version.mjs --limit 0)`);
   lines.push(
     `  fix: declare the release that will carry the page, ${landingField(read.version)}, then run this again`,
-    "       (node tools/report-landing-version.mjs --write <version> writes it into every page this change touches)",
+    "       (node tools/report-landing-version.mjs --write <version> writes it into every page this change ADDS;",
+    "        --repair restores the release that first carried a page, and removes a field no release ever carried)",
   );
   return { ok: false, summary, lines, claimed: read.claimed, findings: read.findings };
 }

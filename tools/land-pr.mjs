@@ -1203,7 +1203,10 @@ function main(argv) {
       }
       const moved = moveBranchBump({
         align: (version) => {
-          const written = writeLandingVersions({ root, version, base: baseRef });
+          // THE LANDING'S OWN PAGES, NAMED - including none (row 1579). Without this list the write read
+          // docs/reports and every page the folder holds became a candidate, which is how 20 private copies of pages
+          // from November were stamped with 3.53.1. `pagePaths` is the set the pull request ADDS, read from git.
+          const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
           if (!written.ok) {
             console.log(`land-pr: the landing-version field was not written - ${written.error}`);
             return [];

@@ -44,7 +44,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { githubRepoUrl, renderRepo } from "./changelog.mjs";
-import { writeLandingVersions } from "./report-landing-version.mjs";
+import { landingPages, writeLandingVersions } from "./report-landing-version.mjs";
 import { resolveStateDir } from "../lib/landing-receipt.js";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
@@ -645,6 +645,10 @@ export function readTakeover({ root, baseRef, tipRef, level, tags = [], blocked 
     entries: entries.entries,
     version: next.version,
     needsAlign: cmp !== 0 || entries.entries.length > 0,
+    // THE PAGES THIS LANDING IS THE FIRST TO CARRY: the reports the pull request ADDS, named by git's own diff of its
+    // tip against the base. Not every page in the folder, and not an older page the branch merely edits - a page's
+    // field names the release that FIRST carried it (row 1579). The landing step writes exactly this list.
+    pages: landingPages(root, baseRef, tipRef),
     why:
       `the branch's ${branchVersion} ${cmp === 1 ? "is above" : cmp === -1 ? "is below" : "equals"} ${baseRef}'s ${targetVersion}; ` +
       `at a ${level} this landing carries ${next.version}, with ${entries.entries.length} entr${entries.entries.length === 1 ? "y" : "ies"} from the branch`,

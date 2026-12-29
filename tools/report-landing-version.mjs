@@ -62,6 +62,21 @@
 //               tell it from a page that measured an old build. A docs-only change (no version write) is exempt,
 //               because a page landed without a number of its own cannot know the release that will carry it.
 //
+// WHAT THE SWEEP'S CANDIDATE SET IS, AND WHAT IT IS NOT (row 1579). A page's landing-version is the release that
+// FIRST carried THAT page, so the one page a landing may stamp is a page it is the first to carry: the report the
+// landing ADDS. The candidate set is therefore git's own diff (--diff-filter=A, base...HEAD) and never a read of
+// docs/reports. The folder holds private copies this host's ignore file leaves in a checkout, and row 1578's sweep
+// still built its list from that folder, so the 3.53.1 landing stamped 20 of them with its own number - pages from
+// November that had landed at their own versions - and they were left claiming a release that never carried them.
+// A page the change merely EDITS keeps the release that first carried it: rewriting it is the same defect in
+// another file.
+//
+// --repair IS THE REPAIR FOR WHAT IS ALREADY STAMPED. For every page the check names it asks git the one question
+// that has an answer - the commit that first added the page, and the first v<major>.<minor>.<patch> tag whose commit
+// carries that add - and writes that tag's number. A page git does not carry has no such commit, so no release ever
+// carried it: the field is REMOVED rather than given a number, and the page is named in the run's own line. A page
+// whose first release cannot be resolved is reported, never guessed at.
+//
 //   node tools/report-landing-version.mjs                     check this working tree (what a landing carries)
 //   node tools/report-landing-version.mjs --ref <ref>         check another ref's pages and numbers
 //   node tools/report-landing-version.mjs --base <ref>        the base the change is compared with (default: the
@@ -71,11 +86,16 @@
 //   node tools/report-landing-version.mjs --explain <path>    what one page claims and what carries it, whether or
 //                                                             not it declares a field (the shape a report cites)
 //   node tools/report-landing-version.mjs --write <version>   rewrite (or insert) the field in the pages this change
-//                                                             adds or changes THAT THIS REPOSITORY CARRIES: a page git
-//                                                             does not track is never written, and the count is said in
-//                                                             one line (row 1578: the landing's sweep used to rewrite
-//                                                             the private copies an ignored docs/reports/ leaves in a
-//                                                             checkout, then owe the operator a step over them)
+//                                                             ADDS and THAT THIS REPOSITORY CARRIES: the candidate list
+//                                                             is git's own diff, never the folder, and a page the change
+//                                                             only edits keeps the release that first carried it (row
+//                                                             1579: the folder-reading sweep stamped the current number
+//                                                             onto 20 pages from November that landed at their own)
+//   node tools/report-landing-version.mjs --repair            give every page the check names the release that FIRST
+//                                                             carried it (the first v-tag whose commit carries the
+//                                                             page's add commit), and REMOVE the field from a page git
+//                                                             does not carry, which no release ever carried; --dry-run
+//                                                             prints the same lines and writes nothing
 //
 // Exit codes: 0 every landing-time report agrees with the release that carries it and every page added with a number
 // declares one; 1 a finding above; 2 the check could not run (no readable tree, a base that cannot be read, a
@@ -185,19 +205,54 @@ export function writeClaim(html, version) {
   return { html: `${line}\n${text}`, changed: true, existed: false };
 }
 
+// THE FIELD TAKEN BACK OUT (row 1579). A page the repository does not carry has no add commit, so no release ever
+// carried it: the number it holds was written by a sweep, and the honest repair is to remove it rather than replace
+// it with another guess. The whole line goes when the tag owned it, so the head is not left with a blank line where
+// a claim was; a tag sharing a line with other markup loses only the tag.
+export function removeClaim(html) {
+  const text = String(html || "");
+  if (!parseClaims(text).length) return { html: text, removed: false };
+  // A FIELD ALONE ON ITS LINE TAKES THE WHOLE LINE, indentation included, so removing it never leaves the page with
+  // a stray indent glued to the line that followed it (the landing writes the field as its own line).
+  let out = text.replace(/^[ \t]*<meta\b[^>]*>[ \t]*(?:\r?\n)?/gim, (line) => {
+    const name = attribute(line, "name");
+    return name != null && name.trim().toLowerCase() === FIELD ? "" : line;
+  });
+  // A CLAIM sharing its line with other markup loses only the tag.
+  out = out.replace(/<meta\b[^>]*>/gi, (tag) => {
+    const name = attribute(tag, "name");
+    return name != null && name.trim().toLowerCase() === FIELD ? "" : tag;
+  });
+  return { html: out, removed: out !== text };
+}
+
 // ---------- the pages, and the version tree they live in ----------
+
+// EVERY page under the folder, at every depth. The `--ref` half has always read a tree recursively (ls-tree -r), so a
+// working-tree read that stopped at the top level judged 554 of this repository's pages as 543 and left eleven pages
+// in subdirectories unaccounted for. One walk, and the same list either way.
+function htmlUnder(dir, rel, out = []) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    const at = `${rel}/${entry.name}`;
+    if (entry.isDirectory()) htmlUnder(path.join(dir, entry.name), at, out);
+    else if (entry.name.toLowerCase().endsWith(".html")) out.push(at);
+  }
+  return out;
+}
 
 function listPages(root, ref) {
   if (!ref) {
     const dir = path.join(root, REPORT_DIR);
     if (!existsSync(dir)) return [];
-    return readdirSync(dir)
-      .filter((f) => f.toLowerCase().endsWith(".html"))
+    return htmlUnder(dir, REPORT_DIR)
       .sort()
-      .map((f) => ({
-        path: `${REPORT_DIR}/${f}`,
-        html: readFileSync(path.join(dir, f), "utf8"),
-      }));
+      .map((rel) => ({ path: rel, html: readFileSync(path.join(root, rel), "utf8") }));
   }
   const listed = lines(git(root, ["ls-tree", "-r", "--name-only", ref, "--", REPORT_DIR]));
   return listed
@@ -308,21 +363,32 @@ function changedPages(root, base, ref) {
   // carry, and a page from an earlier release declares the release that carried it, not this one.
   if (!ref) {
     const inHead = new Set(lines(git(root, ["ls-tree", "-r", "--name-only", "HEAD", "--", REPORT_DIR])));
-    const dir = path.join(root, REPORT_DIR);
-    if (existsSync(dir)) {
-      for (const f of readdirSync(dir)) {
-        if (!f.toLowerCase().endsWith(".html")) continue;
-        const p = `${REPORT_DIR}/${f}`;
-        if (inHead.has(p)) continue;
-        touched.add(p);
-        added.add(p);
-      }
+    for (const p of htmlUnder(path.join(root, REPORT_DIR), REPORT_DIR)) {
+      if (inHead.has(p)) continue;
+      touched.add(p);
+      added.add(p);
     }
   }
   const baseVersion = ref ? treeVersion(root, base) : versionAt(root, base);
   const here = treeVersion(root, ref);
   const writesVersion = Boolean(baseVersion && here && baseVersion !== here);
   return { added, touched, writesVersion, readable: true, baseVersion, here };
+}
+
+// ---------- the pages the change itself carries ----------
+
+// THE SWEEP'S CANDIDATE SET, AND THE ONLY ONE (row 1579). The pages this change ADDS - git's own diff,
+// --diff-filter=A, base...HEAD - and nothing else. Not every page in the folder, and not every page the change
+// EDITS: a page's landing-version names the release that FIRST carried THAT page, so the only page a landing may
+// stamp is one it is the first to carry. A page the change merely touches keeps the number it landed as, which is
+// the rule the check reads back (the position of the page's ADD commit, releaseCarrying below).
+export function landingPages(root, baseRef, ref = "HEAD") {
+  if (!baseRef) return [];
+  const target = ref || "HEAD";
+  return lines(git(root, ["diff", "--diff-filter=A", "--name-only", `${baseRef}...${target}`, "--", REPORT_DIR]))
+    .filter((p) => p.toLowerCase().endsWith(".html"))
+    .filter((p) => git(root, ["cat-file", "-e", `${target}:${p}`]) !== null)
+    .sort();
 }
 
 // ---------- the check ----------
@@ -467,14 +533,116 @@ function skippedNote(root, skipped) {
   );
 }
 
+// ---------- the repair: what the gate names, resolved against git ----------
+
+// THE ONE QUESTION WITH AN ANSWER. A page's landing version is the release whose commit FIRST carried the page, so the
+// repair asks git for the commit that added it and for the v-tags whose commits carry that add; the first of those in
+// the base's own order is the release the page shipped in. A page git does not carry has no add commit and no
+// release: its field is REMOVED. Nothing is written from a guess, and a page whose release cannot be resolved is
+// reported rather than given a number.
+export function repairLandingVersions({ root = process.cwd(), base = null, ref = null, apply = true } = {}) {
+  if (ref) {
+    return { ok: false, error: "repair writes this working tree; it cannot repair another ref's files", applied: false, repaired: [], removed: [], unresolved: [], agreed: [], pages: 0 };
+  }
+  const read = checkReportVersions({ root, ref, base, limit: 0 });
+  if (read.code === 2) {
+    return { ok: false, error: read.error, applied: false, repaired: [], removed: [], unresolved: [], agreed: [], pages: 0 };
+  }
+  const carried = carriedPaths(root);
+  const adds = addsByPath(root, "HEAD");
+  const index = read.base ? releaseIndex(root, read.base) : null;
+  const repaired = [];
+  const removed = [];
+  const unresolved = [];
+  const agreed = [];
+  for (const finding of read.findings) {
+    // A page with TWO claims has no single release to restore, and a page with NO field is not this repair's (the
+    // landing writes that one). Both are left for a person, and the check keeps naming them.
+    if (finding.kind === "ambiguous" || finding.kind === "undeclared") continue;
+    const rel = finding.path;
+    const add = adds.get(rel) || null;
+    const query = add
+      ? `git log --diff-filter=A -1 --format=%H -- ${rel} -> ${short(add)}`
+      : `git log --diff-filter=A -1 --format=%H -- ${rel} -> no commit adds it`;
+    if (!carried.has(rel)) {
+      const file = path.join(root, rel);
+      if (!existsSync(file)) {
+        unresolved.push({ path: rel, claimed: finding.claimed || null, why: "it is neither in the index nor on disk, so no commit and no release carries it", query });
+        continue;
+      }
+      const before = readFileSync(file, "utf8");
+      const out = removeClaim(before);
+      if (apply && out.removed) writeFileSync(file, out.html);
+      removed.push({
+        path: rel,
+        claimed: finding.claimed || null,
+        why: "no commit in HEAD carries it, so no release ever carried it, and the field is removed rather than given a number",
+        query,
+      });
+      continue;
+    }
+    if (!add) {
+      unresolved.push({ path: rel, claimed: finding.claimed || null, why: "it is in the index but no commit adds it yet, so the release that carries it cannot be resolved", query });
+      continue;
+    }
+    const release = releaseCarrying(root, index, add);
+    if (!release) {
+      unresolved.push({ path: rel, claimed: finding.claimed || null, why: `no v<major>.<minor>.<patch> tag carries ${short(add)}, the commit that adds it`, query });
+      continue;
+    }
+    const contains = lines(git(root, ["tag", "--contains", add])).sort();
+    const answer = `${query}; git tag --contains ${short(add)} -> ${contains.length ? contains.join(", ") : "none"}; first on ${read.base} is ${release.name}`;
+    if (finding.claimed === release.version) continue;
+    if (apply) {
+      const file = path.join(root, rel);
+      const out = writeClaim(readFileSync(file, "utf8"), release.version);
+      if (out.changed) writeFileSync(file, out.html);
+    }
+    repaired.push({ path: rel, claimed: finding.claimed || null, version: release.version, tag: release.name, commit: release.commit, query: answer });
+  }
+  // THE PAGES THAT ALREADY AGREE ARE ANSWERED TOO, with the same git question and answer, so a repair run on a clean
+  // tree still shows that each claim is the release whose commit first carried the page - not a silence a reader has
+  // to trust.
+  const seen = new Set(repaired.map((r) => r.path));
+  for (const claim of read.claims) {
+    if (!claim.ok || seen.has(claim.path)) continue;
+    const add = adds.get(claim.path) || null;
+    if (!add) continue;
+    const release = releaseCarrying(root, index, add);
+    if (!release || release.version !== claim.claimed) continue;
+    const contains = lines(git(root, ["tag", "--contains", add])).sort();
+    agreed.push({
+      path: claim.path,
+      claimed: claim.claimed,
+      version: release.version,
+      tag: release.name,
+      commit: release.commit,
+      query: `git log --diff-filter=A -1 --format=%H -- ${claim.path} -> ${short(add)}; git tag --contains ${short(add)} -> ${contains.length ? contains.join(", ") : "none"}; first on ${read.base} is ${release.name}`,
+    });
+  }
+  return {
+    ok: true,
+    applied: Boolean(apply),
+    base: read.base,
+    pages: read.pages,
+    findings: read.findings.length,
+    repaired,
+    removed,
+    unresolved,
+    agreed: agreed.sort((a, b) => a.path.localeCompare(b.path)),
+  };
+}
+
 // ---------- the landing step's write ----------
 
-// Rewrite the field in the pages this change touches, and insert it into the pages this change ADDS. Called by
-// tools/land-pr.mjs inside the bump commit, so the commit the release tag anchors carries the same number the page
-// declares. It writes only what the landing knows: the version it is landing, never a guess at a future one.
+// Rewrite the field in the pages this change ADDS. Called by tools/land-pr.mjs inside the bump commit, so the commit
+// the release tag anchors carries the same number the page declares. It writes only what the landing knows: the
+// version it is landing, never a guess at a future one.
 //
-// AND IT WRITES ONLY WHAT THE REPOSITORY CARRIES. Every candidate is checked against git before a byte is written;
-// a path the index does not hold is skipped, counted and said in one line, and the landing owes nothing for it.
+// AND IT WRITES ONLY WHAT THE REPOSITORY CARRIES, AND ONLY WHAT THE LANDING CARRIES. The candidate list is a
+// caller's own page list or git's diff of the pages it adds (landingPages above) - never a readdir of docs/reports.
+// Every candidate is still checked against the index before a byte is written: a path git does not hold is skipped,
+// counted and said in one line, so a caller that names a private copy is answered rather than obeyed.
 export function writeLandingVersions({ root = process.cwd(), version, base = null, ref = null, only = null } = {}) {
   if (!SEMVER.test(String(version || ""))) {
     return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [], skipped: [], note: null };
@@ -483,9 +651,19 @@ export function writeLandingVersions({ root = process.cwd(), version, base = nul
   const baseRef = resolveBase(root, base);
   // A CALLER THAT KNOWS WHICH PAGES THIS LANDING CARRIED SAYS SO, INCLUDING WHEN THE ANSWER IS "NONE": an empty list
   // is a landing with no report page and writes nothing, never "the list was empty, so read the folder". Without a
-  // list the folder is read, and the git check below is what keeps a private copy out of the write.
-  const changed = only ? { touched: new Set(only), added: new Set(), writesVersion: true } : changedPages(root, baseRef, null);
-  const touched = changed.touched;
+  // list the change's OWN diff answers - the pages it adds - and the FOLDER IS NEVER READ (row 1579: reading it is
+  // how the 3.53.1 landing stamped 20 private copies of pages from November with its own number).
+  if (!only && !baseRef) {
+    return {
+      ok: false,
+      error: "the base cannot be read, so the pages this change adds cannot be named - pass --base, or repair the stamped pages with --repair",
+      changed: [],
+      added: [],
+      skipped: [],
+      note: null,
+    };
+  }
+  const touched = only ? new Set(only) : new Set(landingPages(root, baseRef, "HEAD"));
   const carried = carriedPaths(root);
   const changedFiles = [];
   const addedFiles = [];
@@ -542,6 +720,8 @@ function main(argv) {
   let json = false;
   let write = null;
   let explainPath = null;
+  let repair = false;
+  let dryRun = false;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--ref") ref = String(argv[(i += 1)] || "") || null;
@@ -550,8 +730,10 @@ function main(argv) {
     else if (a === "--json") json = true;
     else if (a === "--write") write = String(argv[(i += 1)] || "");
     else if (a === "--explain") explainPath = String(argv[(i += 1)] || "");
+    else if (a === "--repair") repair = true;
+    else if (a === "--dry-run") dryRun = true;
     else if (a === "--help" || a === "-h") {
-      console.log("node tools/report-landing-version.mjs [--ref <ref>] [--base <ref>] [--json] [--limit <n>] [--explain <page>] [--write <version>]");
+      console.log("node tools/report-landing-version.mjs [--ref <ref>] [--base <ref>] [--json] [--limit <n>] [--explain <page>] [--write <version>] [--repair [--dry-run]]");
       console.log(`  a landing-time report is a page under ${REPORT_DIR} carrying <meta name="${FIELD}" content="X">;`);
       console.log("  X must be the release that carries the page - the first v<version> tag whose commit carries it, or");
       console.log("  package.json's number in this tree while no release carries it yet.");
@@ -585,6 +767,48 @@ function main(argv) {
     console.log(`  carries   ${e.real}  (${e.source})`);
     if (e.claim != null) console.log(`  verdict   ${e.claim === e.real ? "agrees" : `DISAGREES - claims ${e.claim}, landed as ${e.real}`}`);
     return 0;
+  }
+
+  if (repair) {
+    const out = repairLandingVersions({ root, base, ref, apply: !dryRun });
+    if (!out.ok) {
+      console.error(`report-versions: ${out.error}`);
+      return 2;
+    }
+    const total = out.repaired.length + out.removed.length;
+    console.log(
+      `report-versions: repair of ${out.findings} finding${out.findings === 1 ? "" : "s"} across ${out.pages} page${out.pages === 1 ? "" : "s"}` +
+        `${dryRun ? " (dry run, nothing written)" : ""} - the release that first carried each page, asked of git`,
+    );
+    for (const r of out.repaired) {
+      console.log(`  repaired   ${r.path} claims ${r.claimed || "nothing readable"} -> ${r.version} (${r.tag} at ${short(r.commit)})`);
+      console.log(`             ${r.query}`);
+    }
+    for (const r of out.removed) {
+      console.log(`  removed    ${r.path} (claimed ${r.claimed || "nothing readable"}) - ${r.why}`);
+      console.log(`             ${r.query}`);
+    }
+    for (const r of out.unresolved) console.log(`  unresolved ${r.path} (claimed ${r.claimed || "nothing readable"}) - ${r.why}`);
+    const shown = limit > 0 ? out.agreed.slice(0, limit) : out.agreed;
+    for (const r of shown) {
+      console.log(`  agrees     ${r.path} names ${r.version} (${r.tag} at ${short(r.commit)})`);
+      console.log(`             ${r.query}`);
+    }
+    if (out.agreed.length > shown.length) console.log(`  ... and ${out.agreed.length - shown.length} more already agreeing (--limit 0 prints all)`);
+    console.log(
+      `report-versions: ${out.repaired.length} repaired, ${out.removed.length} field${out.removed.length === 1 ? "" : "s"} removed, ` +
+        `${out.unresolved.length} unresolved${dryRun ? " (nothing written)" : ""}`,
+    );
+    if (!total && !out.unresolved.length) console.log("  every page the check named already names the release that first carried it");
+    if (!dryRun) {
+      const after = checkReportVersions({ root, ref: null, base, limit: 0 });
+      console.log(
+        after.code === 0
+          ? `report-versions: the check after the repair reads PASS (${after.pages} page${after.pages === 1 ? "" : "s"}, ${after.claimed} landing-time report${after.claimed === 1 ? "" : "s"})`
+          : `report-versions: the check after the repair reads FAIL - ${after.findings.length} finding${after.findings.length === 1 ? "" : "s"} left`,
+      );
+    }
+    return out.unresolved.length ? 1 : 0;
   }
 
   if (write != null) {
