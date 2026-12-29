@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The boot's process-table read, off the panel's thread - 3.60.0</title>
+<meta name="landing-version" content="3.59.0">
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#1a1d26; --ink:#e6e8ee; --dim:#9aa3b2; --line:#2e3341; --good:#7ee0a2; --bad:#ff8f8f; --warn:#ffd479; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 22px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background:#0d0f14; border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; }
+  .before { color: var(--bad); } .after { color: var(--good); } .floor { color: var(--warn); }
+  .note { color: var(--dim); font-size: 13px; }
+  .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The boot's process-table read, off the panel's thread</h1>
+  <p class="sub">agent-worktree-gui 3.60.0 - queue row 1589 (assistant-3) - measured on this host, December 29 2026, against commit 6cb6e407.</p>
+
+  <div class="card">
+    <strong>The row said the boot's process-table read still holds the panel's thread ~1252 ms.</strong>
+    It did, and the read was one <code>tasklist</code>: a single <code>CreateProcess</code> that this host's endpoint
+    filter bills to the thread that starts it (21-1252 ms measured here, one indivisible call - a yield cannot split
+    it). The board pass and the boot pass's own row phase both want the pid set, so the spawn sat on the panel's loop
+    while the boot pass was the activity in flight; the panel's sampler then wrote
+    <code>event loop stalled ... activity: full pass (boot)</code> and blamed the pass for a stall the process table
+    caused. The read now runs in <code>lib/pids-worker.js</code>: the same answer, the same three callers, the same
+    4 s memo - and no spawn on the panel's thread.
+  </div>
+
+  <h2>How this was measured, before anything changed</h2>
+  <p>
+    A temporary probe inside <code>lib/child-tree.js</code> <code>ChildTree.exec</code> timed the <em>synchronous
+    prefix</em> of every <code>execFile</code> - from just before the call to just after it returns the handle, which
+    is where the <code>CreateProcess</code> is paid - and wrote one JSON line per child: thread, milliseconds, binary,
+    the panel's current activity label (<code>lib/loop-lag.js</code> <code>currentActivity</code>), and the caller's
+    frames. It was reverted before the commit; the numbers below are its output.
+  </p>
+  <p>
+    The board was a sandbox of <strong>10 real repositories</strong>, two worktrees each, an
+    <code>.agentboard/{pid}.json</code> claim in every checkout (that claim is what makes the pass read the process
+    table at all - <code>lib/activity.js</code> <code>signalsFor</code> reads it only when a board entry exists), the
+    discovery cache and the tree cache seeded, and the real panel booted through
+    <code>tools/panel-testkit.mjs</code> with <code>threads: 1</code> and <code>fetchSeconds: -1</code>. Three boots
+    per side, one variable: the code.
+  </p>
+  <p class="note">
+    A bare control on a quiet process, before the boots: <code>tasklist /FO CSV /NH</code> sync prefix 21.3 / 130.0 /
+    703.6 ms (min / median / max, <span class="n">8 samples</span>, 1 of 8 at or over 200 ms), wall time 1.52-3.16 s;
+    <code>git --version</code> beside it reached 1 940.9 ms sync. The spawn is expensive; its variance is the host's.
+  </p>
+
+  <h2>The process-table read, before and after</h2>
+  <table>
+    <thead><tr><th>measure</th><th>samples</th><th>before</th><th>samples</th><th>after</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>tasklist</code> spawns on the panel's thread</td>
+        <td class="n">3 boots</td>
+        <td class="before">14</td>
+        <td class="n">3 boots</td>
+        <td class="after">0</td>
+      </tr>
+      <tr>
+        <td>their synchronous hold on the panel's thread</td>
+        <td class="n">14</td>
+        <td class="before">1 074 ms total, max 294.1 ms, 2 at or over 200 ms</td>
+        <td class="n">0</td>
+        <td class="after">0 ms</td>
+      </tr>
+      <tr>
+        <td>the same reads on a worker thread</td>
+        <td class="n">0</td>
+        <td>none</td>
+        <td class="n">17</td>
+        <td class="after">3 979 ms total, max 683.5 ms</td>
+      </tr>
+      <tr>
+        <td>every one of those spawns labelled <code>full pass (boot)</code></td>
+        <td class="n">14</td>
+        <td class="before">14 of 14</td>
+        <td class="n">0</td>
+        <td class="after">none on the panel's thread</td>
+      </tr>
+      <tr>
+        <td>stalls the sampler attributed to the boot pass</td>
+        <td class="n">3 boots</td>
+        <td class="before">1, 1 197 ms, <code>loop-pause</code>, cpu 39%</td>
+        <td class="n">3 boots</td>
+        <td class="after">0 (the one stall was <code>descheduled</code> at 1 149 ms, activity <code>full scan: alpha-8</code>)</td>
+      </tr>
+      <tr>
+        <td>worst loop sample per boot</td>
+        <td class="n">3</td>
+        <td class="before">1 197 / 864 / 140 ms</td>
+        <td class="n">3</td>
+        <td class="after">1 149 / 646 / 662 ms</td>
+      </tr>
+      <tr>
+        <td>the pass's own line: mapped / recent / rows / trees / slices</td>
+        <td class="n">3 boots</td>
+        <td>10 / 10 / 30 / 30 / 70 in every boot</td>
+        <td class="n">3 boots</td>
+        <td class="after">10 / 10 / 30 / 30 / 70 in every boot</td>
+      </tr>
+      <tr>
+        <td>first <code>GET /api/jobs</code> at the moment the port answered</td>
+        <td class="n">3</td>
+        <td>3 / 2 / 2 ms, <code>cached: true</code></td>
+        <td class="n">3</td>
+        <td class="after">2 / 2 / 3 ms, <code>cached: true</code></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">
+    Sample counts are per side: 3 boots each, 237 main-thread spawns each. The pids read's own numbers are the
+    attributable ones; the totals below move with the host, not with this change.
+  </p>
+
+  <h2>What is proved, and by what</h2>
+  <table>
+    <thead><tr><th>claim</th><th>witness</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>the process table is read on a worker thread, and still answers the real, live pid set</td>
+        <td><code>test/boot-live-answer.test.js:255</code>: a child this test starts is on the set, this process is on the set, every entry is a number, and <code>pidsReadStats()</code> names a worker threadId (1), not the panel's (0)</td>
+      </tr>
+      <tr>
+        <td>a booting panel answers <code>GET /api/jobs</code> inside 2 000 ms <em>while the pass is still running</em>, from the seeded board</td>
+        <td>the same file's first test: the read's wall time, the list's own <code>cached: true</code> flag, every seeded row present</td>
+      </tr>
+      <tr>
+        <td>the pass still completes with the same work: identical projects, rows, trees and cache entries</td>
+        <td>the same file's control test: <code>bootPass()</code> against <code>fullPass()</code> with a budget that never takes a turn - identical counts, identical row set, identical tree cache</td>
+      </tr>
+      <tr>
+        <td>nothing else on the board moved</td>
+        <td><code>npm run verify:row-chips</code> 178 checks, 0 failed; <code>npm run test:changed</code> 12 files, exit 0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>The change</h2>
+  <ul>
+    <li><code>lib/pids-worker.js</code> (new): one read - <code>tasklist /FO CSV /NH</code> through
+      <code>lib/child-tree.js</code> at line 28, the same pid regex as before at line 34, the array posted back with
+      the worker's <code>threadId</code> at line 35. Its child is reported up and adopted by the panel's registry
+      (<code>lib/activity.js:247</code>), because terminating a worker does not touch the process it started.</li>
+    <li><code>lib/activity.js:137</code>: <code>runningPids()</code> asks the activity host's <code>pids</code> slot
+      (<code>ACTIVITY_WORKERS</code>, line 210; <code>slotRead</code>, line 285) instead of spawning here. Same memo
+      key, same 4 s TTL, same <code>Set</code>; the in-process read stays as the fallback and says so once in the log
+      if a worker cannot start.</li>
+    <li>The parse and the reply are the old ones: <code>/","(\d+)","/g</code> over the same command's stdout, so the
+      same pids answer reaches the same three callers (<code>signalsFor</code> line 802, <code>projectBoardSummary</code>
+      line 883, <code>claudeSessions</code> line 683).</li>
+  </ul>
+
+  <h2>What still holds the boot's thread - named, not moved by this row</h2>
+  <p>
+    The probe's before and after both name main-thread <code>git</code> spawns over 200 ms, labelled
+    <code>full pass (boot)</code> only because the pass is the activity in flight while they run: the parent-line warm
+    reads (<code>lib/parents.js</code> <code>reflogCut</code>, <code>backfillCandidates</code>,
+    <code>ParentBook.forgetDead</code>, called from <code>server.js</code> 11706-11719), <code>worktreeList</code>
+    (<code>lib/project.js:42</code>) and <code>lib/cleanup-run.js</code>'s sweep. 62 such spawns totalling 24 127 ms
+    in the before boot, 94 totalling 34 074 ms in the after boot - the after window was busier, and this row does not
+    move them: the row names the ls-remote answers and the base-ref probe as filed separately, and the rest live
+    outside this lane.
+  </p>
+  <p class="note">
+    The host window, said plainly: a second measurement asked <code>GET /api/jobs</code> every 120 ms through each
+    boot (2 boots per side). Before: 820 and 787 reads, p50 2 ms, p95 327 and 340 ms, max 2 473 and 3 292 ms, 12 and
+    11 reads at or over 1 000 ms. After: 635 and 821 reads, p50 2 ms, p95 259 and 360 ms, max 1 630 and 2 483 ms, 6
+    and 18 at or over 1 000 ms. Both windows were CPU-starved (19 stall lines each, <code>descheduled</code> at cpu
+    0-25% with 40 node processes live on the box), so that window does NOT isolate this row and is reported for what
+    it is: the host's starvation floor, unchanged. The attributable numbers are the spawn table above.
+  </p>
+
+  <h2>Not proved, said plainly</h2>
+  <ul>
+    <li>The fixture cannot reproduce the host's 1 252 ms spawn. It gates the contract and the seam; the magnitude is
+      the host table above, and the host's own per-spawn spread is 21-1 252 ms.</li>
+    <li>The live-read window above does not show an improvement this change owns: the box was starved on both sides.
+      What is owned and shown is the removal of the spawn from the panel's thread - 14 to 0, 1 074 ms to 0 ms.</li>
+    <li>A back-to-back set comparison (old in-process read against the worker read) was measured and rejected as
+      evidence: on this box 45-56 of ~570 pids differ between two spawns taken 1.6-4.8 s apart, which is process
+      churn, not a parse difference. The parse expression is unchanged and the liveness test above is the honest
+      gate.</li>
+  </ul>
+</main>
+</body>
+</html>
