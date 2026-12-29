@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.60.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.60.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1475 releases from v0.1.0 (2026-10-20) to v3.60.0 (2026-12-29), 4182 commits listed between the tags. The landing's own version bump
+1476 releases from v0.1.0 (2026-10-20) to v3.60.1 (2026-12-29), 4185 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.60.1 — 2026-12-29 · 3 commits
+
+[`b8d1841`](https://github.com/JLRoper/agent-worktree-gui/commit/b8d1841e860b98cadbd328b745fbb8aeefa6f2ff) · [compare v3.60.0...v3.60.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.60.0...v3.60.1)
+
+### Fixed
+
+- fix: the version step writes the number the landing resolves from the base as it is now ([`7611eec`](https://github.com/JLRoper/agent-worktree-gui/commit/7611eecb75a5cbb6cb85c44adac924c08c1970ba))
+
+### Docs & tests
+
+- docs: render the changelog - 1475 releases ([`c6448cc`](https://github.com/JLRoper/agent-worktree-gui/commit/c6448cca6727f3cfe17ec0d1e1a2e819f289e469))
+- docs: the landing version the page now names ([`f3b7bad`](https://github.com/JLRoper/agent-worktree-gui/commit/f3b7bad6d20aedd74874f5b7d56fbf07ce0a07cb))
 
 ## v3.60.0 — 2026-12-29 · 7 commits
 
