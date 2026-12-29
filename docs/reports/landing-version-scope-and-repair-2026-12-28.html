@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.53.2">
+<title>A page's landing version is the release that first carried it (row 1579)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  .box { margin: 18px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .box.good { border-left-color: var(--good); }
+  .box.bad { border-left-color: var(--bad); }
+  .box.warn { border-left-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.ok { color: var(--good); }
+  td.no { color: var(--bad); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .new { color: var(--good); }
+  .old { color: var(--bad); }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<h1>A page's landing version is the release that first carried it</h1>
+<p class="lede">Queue row 1579. The landing-version sweep still built its candidate list by reading
+<code>docs/reports</code> from disk, so the 3.53.1 landing stamped its own number onto 20 private copies of pages from
+November - copies no commit carries - and the gate then named all 20 as claiming 3.53.1 while the tree declared
+3.53.2. The sweep now writes only the pages the landing itself ADDS, named by git's own diff, and
+<code>--repair</code> restores what is already mis-stamped: the release whose commit FIRST carried the page, or no
+field at all where no commit and no release ever carried it. Five proofs, real runs, below.</p>
+
+<div class="meta">
+  <div><b>Tree</b> <code>.worktrees/20261228_1900_ASSISTANT-3_landingVersionRepair</code>, branch <code>20261228_1900_ASSISTANT-3_landingVersionRepair</code>.</div>
+  <div><b>Measured on</b> main at <code>b642e890</code>, which declares <code>3.53.2</code>. This page names that number in its own field; the landing that carries it rewrites the field to the release that ships it.</div>
+  <div><b>Touched</b> <code>tools/report-landing-version.mjs</code>, <code>tools/land-version.mjs</code>, <code>tools/land-pr.mjs</code>, <code>tools/landing-gates.mjs</code>, <code>test/report-landing-version.test.js</code>, <code>test/land-pr-repo.test.js</code>, this page.</div>
+  <div><b>Left alone</b> the gate's comparison rule, <code>server.js</code>'s queue door, the watchdog, the reaper, the stall rules, the docs shape gate, the queue row model.</div>
+</div>
+
+<h2>1. The defect, as it was measured</h2>
+<p>The project checkout at <code>b642e890</code> carried the red the queue row names. Reproduced there, in the
+checkout, with the tool as main has it:</p>
+<pre><code># in the project checkout
+node tools/report-landing-version.mjs --base origin/main --limit 0
+report-versions: 563 pages under docs/reports, 25 landing-time reports
+  DISAGREES  docs/reports/own-send-tails-1.230.0.html claims 3.53.1, landed as 3.53.2 (in flight)
+  DISAGREES  docs/reports/row-912-reason-fold-flip-2026-12-03.html claims 3.53.1, landed as 3.53.2 (in flight)
+  DISAGREES  docs/reports/worktree-cleanup-2026-11-29-2358.html claims 3.53.1, landed as 3.53.2 (in flight)
+  ... 17 more worktree-cleanup pages, all claims 3.53.1
+FAIL - 20 findings across 25 landing-time reports</code></pre>
+<p>Every one of the 20 is a page the repository does not carry. Asked one at a time, git answers nothing:</p>
+<pre><code>git ls-files docs/reports | grep -c 'own-send-tails\|row-912-reason-fold\|worktree-cleanup-2026-11-29-2358'
+0
+git log --diff-filter=A -1 --format=%H -- docs/reports/worktree-cleanup-2026-11-29-2358.html
+(no output)
+git log --all --oneline -- docs/reports/worktree-cleanup-2026-11-29-2358.html
+(no output)</code></pre>
+<p>They are private copies an ignored <code>docs/reports</code> has left in the checkout; this host's global ignore
+file carries <code>reports/</code>, so they are invisible to <code>git status</code>. Their file names carry November
+dates, but no commit in this repository's history carries any of them, so they are copies of reports, not releases:
+whatever number they name, no tag can lead a reader to them. The 3.53.1 landing's sweep
+read that folder, rewrote every <code>.html</code> it found to the landing's number, and the commit it made could
+not carry them - which is the defect row 1578 filed, fixed on the write half only. The 3.53.2 sweep, corrected,
+left them alone at 3.53.1, and the gate read them as 20 claims that disagree with the tree.</p>
+<div class="box bad">
+  <p><b>The sentence that is wrong.</b> A page's landing version is the release that FIRST carried THAT page. A page
+  from November landed in a November release whatever number 3.53.2 carries today, and a page no commit carries
+  never landed at all. Stamping the current number on the folder is not a claim any reader can follow.</p>
+</div>
+
+<h2>2. The rule, in two halves</h2>
+<ul>
+  <li><b>What the sweep writes.</b> Only the pages THE LANDING ITSELF CARRIES, which is the reports it ADDS:
+  <code>git diff --diff-filter=A --name-only &lt;base&gt;...HEAD -- docs/reports</code>, filtered to paths the change's
+  tree carries (<code>tools/report-landing-version.mjs:385</code>). The folder is never read. A page the change merely
+  EDITS keeps the release that first carried it, because rewriting that one is the same defect in another file.</li>
+  <li><b>What the repair restores.</b> For every page the gate names, the commit that added it
+  (<code>git log --diff-filter=A -1</code>) and the first <code>v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code> tag
+  whose commit carries that add are asked of git, and that tag's number is written
+  (<code>tools/report-landing-version.mjs:543</code>). A page git does not carry has no add commit, so no release
+  ever carried it: its field is REMOVED (<code>removeClaim</code>, <code>tools/report-landing-version.mjs:212</code>),
+  never replaced with a guess. A page whose release cannot be resolved is named and left alone.</li>
+</ul>
+<p>The gate's comparison rule is untouched: the field is still the whole test, the page is still judged by the
+position of its ADD commit, and the undeclared rule is unchanged. What changed is WHICH pages the landing writes
+and what it does about one that is already stamped.</p>
+
+<h2>3. Half one: the sweep's candidate set is the pages the landing adds</h2>
+<p>Two callers now name their own pages, and the tool cannot read the folder even when nobody names any:</p>
+<ul>
+  <li><code>tools/land-version.mjs:651</code> - the takeover returns <code>pages: landingPages(root, baseRef, tipRef)</code>,
+  the pages the pull request adds against its base.</li>
+  <li><code>tools/land-pr.mjs:1209</code> - the pre-merge align sweep passes
+  <code>only: pagePaths</code>; before this row it passed no list at all, and the tool read <code>docs/reports</code>.</li>
+  <li><code>tools/report-landing-version.mjs:647</code> - with no list, <code>writeLandingVersions</code> uses
+  <code>landingPages</code> itself, and an unreadable base is a refusal rather than a folder read.</li>
+</ul>
+<p>The working-tree page listing was also made recursive while it was in hand
+(<code>htmlUnder</code>, <code>tools/report-landing-version.mjs:234</code>): the <code>--ref</code> half has always read
+a tree with <code>ls-tree -r</code>, so the working-tree read judged 543 pages where the repository carries 554. It is
+a tightening, not a relaxation: the eleven pages in subdirectories are now judged too, and none of them carries a
+field.</p>
+
+<h2>4. Half two: the repair, applied to what is already stamped</h2>
+<p>Run from the project checkout, where the private copies live, with the corrected tool:</p>
+<pre><code># in the project checkout
+node .worktrees/20261228_1900_ASSISTANT-3_landingVersionRepair/tools/report-landing-version.mjs --repair --base origin/main --limit 0
+report-versions: repair of 20 findings across 574 pages - the release that first carried each page, asked of git
+  removed    docs/reports/own-send-tails-1.230.0.html (claimed 3.53.1) - no commit in HEAD carries it, so no release
+             ever carried it, and the field is removed rather than given a number
+             git log --diff-filter=A -1 --format=%H -- docs/reports/own-send-tails-1.230.0.html -> no commit adds it
+  ... 19 more, every one "no commit adds it"
+report-versions: 0 repaired, 20 fields removed, 0 unresolved
+report-versions: the check after the repair reads PASS (574 pages, 5 landing-time reports)</code></pre>
+<p>Each removal is one line and nothing else. Diffed against a copy taken before the run:</p>
+<pre><code>diff -u before/worktree-cleanup-2026-11-29-2358.html docs/reports/worktree-cleanup-2026-11-29-2358.html
+--- before
++++ after
+@@ -41,7 +41,6 @@
+   .box ol{ padding-left:22px; margin:6px 0 0; }
+   .box li{ margin:6px 0; }
+ &lt;/style&gt;
+-  &lt;meta name="landing-version" content="3.53.1"&gt;
+ &lt;/head&gt;
+ &lt;body&gt;
+ &lt;main&gt;</code></pre>
+<p>The same run also answers for every page that already agrees, so a repair on a clean tree is not a silence. On the
+repository's four tracked pages from earlier releases the answer comes from git, not from the current number:</p>
+<pre><code>  agrees     docs/reports/report-landing-version-3.50.0-2026-12-28.html names 3.50.0 (v3.50.0 at f66c36f742)
+             git log --diff-filter=A -1 --format=%H -- docs/reports/report-landing-version-3.50.0-2026-12-28.html
+               -> f66c36f742; git tag --contains f66c36f742 -> v3.50.0, v3.51.0, v3.52.0, v3.53.0, v3.53.1,
+               v3.53.2; first on origin/main is v3.50.0
+  agrees     docs/reports/landing-receipt-2026-12-28.html names 3.52.0 (v3.52.0 at d411561538)
+  agrees     docs/reports/landing-version-ownership-2026-12-28.html names 3.53.0 (v3.53.0 at 4b3806346f)
+  agrees     docs/reports/worktree-husk-reaper-2026-12-28.html names 3.51.0 (v3.51.0 at e7bfcaee28)</code></pre>
+<div class="box warn">
+  <p><b>None of the 20 could be given a number, and that is the answer, not a gap.</b> Each names a page no commit
+  carries: not in <code>refs/heads</code>, not on any tag, not in the history of any ref
+  (<code>git log --all -- &lt;path&gt;</code> is empty). No release ever carried them, so the honest field is none.
+  The number-writing half is proved where a release really carries a page: the scratch repository in section 5,
+  proof 5, and the four tracked pages above.</p>
+</div>
+
+<h2>5. The five proofs</h2>
+<table>
+  <tr><th>#</th><th>What it must show</th><th>Where the real output is</th></tr>
+  <tr><td>1</td><td>The gate is green on main with every page accounted for</td><td class="ok">574 pages read, 5 claims, 0 findings, PASS; the reader's own test file 11 of 11 in the checkout</td></tr>
+  <tr><td>2</td><td>A landing that adds ONE report writes exactly one page</td><td class="ok">CLI: 1 page declared; two older pages byte-identical; test at line 229</td></tr>
+  <tr><td>3</td><td>A landing that touches no page writes none</td><td class="ok">CLI: 0 pages, "nothing was written"; tree clean; test at line 264</td></tr>
+  <tr><td>4</td><td>A page whose field was removed stays unflagged</td><td class="ok">the 20 removed pages are absent from the gate's output; <code>--explain</code> reads "claims nothing"</td></tr>
+  <tr><td>5</td><td>A repaired page names the release whose commit first carried it</td><td class="ok">scratch repo: 1.1.0 -&gt; 1.0.0 with the tag query and its answer; tracked pages re-derived</td></tr>
+</table>
+
+<h3>Proof 1 - the gate green on main, every page accounted for</h3>
+<pre><code># in the project checkout
+node .../tools/report-landing-version.mjs --base origin/main --limit 0
+report-versions: 574 pages under docs/reports, 5 landing-time reports, judged against origin/main
+  agrees     docs/reports/lander-page-sweep-2026-12-28.html claims 3.53.2, landed as 3.53.2 (v3.53.2)
+  agrees     docs/reports/landing-receipt-2026-12-28.html claims 3.52.0, landed as 3.52.0 (v3.52.0)
+  agrees     docs/reports/landing-version-ownership-2026-12-28.html claims 3.53.0, landed as 3.53.0 (v3.53.0)
+  agrees     docs/reports/report-landing-version-3.50.0-2026-12-28.html claims 3.50.0, landed as 3.50.0 (v3.50.0)
+  agrees     docs/reports/worktree-husk-reaper-2026-12-28.html claims 3.51.0, landed as 3.51.0 (v3.51.0)
+  each one names the release that carries it, so a reader following a tag finds the page that measured it
+PASS</code></pre>
+<p>The 574 is every page, and the arithmetic is checkable: 554 the repository carries
+(<code>git ls-tree -r --name-only HEAD -- docs/reports | grep -c '\.html$'</code>) plus 20 private copies the folder
+holds and no commit does. 5 of the 574 carry the field and all 5 agree; the other 569 make no claim and are not
+judged, which is the gate's own rule.</p>
+<p>The reader's reproduction, run in the same checkout after the repair, with that checkout's own test file and its
+own tool:</p>
+<pre><code># in the project checkout
+node --test test/report-landing-version.test.js
+✔ ... 11 tests
+ℹ tests 11  ℹ pass 11  ℹ fail 0
+ℹ duration_ms 32226.7318</code></pre>
+<p>In the row's tree, with the corrected tool and the new cases: <b>17 tests, 17 pass</b>
+(<code>node --test test/report-landing-version.test.js</code>, 56.8 s).</p>
+
+<h3>Proof 2 - a landing that adds ONE report writes exactly one page</h3>
+<p>A real repository in the scratch directory: two pages from earlier releases, then a landing commit that adds one
+report and edits one of the old pages, with <code>package.json</code> moved to the landing's number.</p>
+<pre><code>node .../tools/report-landing-version.mjs --write 9.1.0 --base HEAD~1
+report-versions: wrote landing-version 9.1.0 into 1 page (0 rewritten, 1 declared for the first time)
+  declared   docs/reports/the-one-report.html
+git diff --name-only
+docs/reports/the-one-report.html
+# the older pages, hashed before and after the write:
+d7b01b8ae4c4180f23e5c29a9c0f91ba6a748bbd == d7b01b8ae4c4180f23e5c29a9c0f91ba6a748bbd   (old-a.html)
+bb3f81772422e42c7ef359d56550a177c2326760 == bb3f81772422e42c7ef359d56550a177c2326760   (old-b.html)</code></pre>
+<p>The edited old page keeps <code>content="8.1.0"</code>, the release that first carried it: the landing does not
+touch it. Pinned by <code>test/report-landing-version.test.js:229</code>, where the same case also asserts the added
+page is the only entry in <code>changed</code>.</p>
+
+<h3>Proof 3 - a landing that touches no page writes none</h3>
+<pre><code>node .../tools/report-landing-version.mjs --write 9.2.0 --base HEAD~1
+report-versions: wrote landing-version 9.2.0 into 0 pages (0 rewritten, 0 declared for the first time)
+  no page under docs/reports was added or changed by this change, so nothing was written
+git status --porcelain | wc -l
+0</code></pre>
+<p>A bump-only landing on a repository that holds page files writes none of them, and the tree stays clean.
+Pinned by <code>test/report-landing-version.test.js:264</code>. The end-to-end landing case is
+<code>test/land-pr-repo.test.js:1084</code>, where a landing over a folder holding a private copy rewrites its own
+report, leaves the copy byte-identical by digest in both checkouts, and prints no skip line because it never read
+the folder.</p>
+
+<h3>Proof 4 - a page whose field was removed stays unflagged</h3>
+<pre><code># in the project checkout
+grep -c 'landing-version' docs/reports/worktree-cleanup-2026-11-29-2358.html
+0
+node .../tools/report-landing-version.mjs --explain docs/reports/worktree-cleanup-2026-11-29-2358.html
+report-versions: docs/reports/worktree-cleanup-2026-11-29-2358.html
+  claims    nothing (no landing-version field)
+  carries   3.53.2  (no release carries it yet, so it would land as 3.53.2)</code></pre>
+<p>And the gate's own run above (proof 1) names none of the 20: the page carries no field, so it is not a
+landing-time report and nothing is compared. The number was not replaced, so there is no claim left to disagree.</p>
+
+<h3>Proof 5 - a repaired page names the release whose commit FIRST carried it</h3>
+<p>A scratch repository where a page shipped in 1.0.0 and a later sweep stamped 1.1.0 over it. The gate names the
+page, and the repair answers with git's own two questions:</p>
+<pre><code>node .../tools/report-landing-version.mjs --base main --limit 0
+  DISAGREES  docs/reports/early.html claims 1.1.0, landed as 1.0.0 (v1.0.0)
+FAIL - 1 finding across 1 landing-time report
+
+node .../tools/report-landing-version.mjs --repair --base main
+report-versions: repair of 1 finding across 1 page - the release that first carried each page, asked of git
+  repaired   docs/reports/early.html claims 1.1.0 -> 1.0.0 (v1.0.0 at 0d4d198085)
+             git log --diff-filter=A -1 --format=%H -- docs/reports/early.html -> 0d4d198085;
+             git tag --contains 0d4d198085 -> v1.0.0, v1.1.0; first on main is v1.0.0
+report-versions: 1 repaired, 0 fields removed, 0 unresolved
+report-versions: the check after the repair reads PASS (1 page, 1 landing-time report)
+
+grep -o 'name="landing-version" content="[^"]*"' docs/reports/early.html
+name="landing-version" content="1.0.0"</code></pre>
+<p>Asked by hand, the same answer:</p>
+<pre><code>git log --diff-filter=A -1 --format='%h %s' -- docs/reports/early.html
+0d4d198 chore: 1.0.0 - the release that first carried the page
+git tag --contains 0d4d198085 | sort -V | head -2
+v1.0.0
+v1.1.0</code></pre>
+<p>The repair wrote 1.0.0, not the current 1.1.0 and not the number the page claimed. On this repository the same
+query answers for the tracked pages in section 4, and the test that pins it is
+<code>test/report-landing-version.test.js:327</code>; the removal half is at line 345, and the CLI at line 366.</p>
+
+<h2>6. What this does not do, and what is left as it was</h2>
+<ul>
+  <li><b>It does not add the private copies to the repository.</b> Adding a page is a person's act; the landing
+  leaves them byte-identical, and <code>tools/reports-tracked.mjs</code> is the check that names an untracked page.
+  The 20 copies still exist in the project checkout, and they still carry no field.</li>
+  <li><b>It does not weaken the gate.</b> The comparison, the field, the add-commit rule and the undeclared rule are
+  unchanged; the only change on the read side makes the page listing recursive, which judges more pages, not fewer.</li>
+  <li><b>It does not repair a page it cannot resolve.</b> An <code>ambiguous</code> page (two fields) and a page
+  whose add commit no tag carries are reported and left alone; the check keeps naming them.</li>
+  <li><b>It leaves the queue door, the watchdog, the reaper, the stall rules and the docs shape gate untouched.</b></li>
+</ul>
+
+<h2>7. How to check it yourself</h2>
+<pre><code># in the project checkout
+node .worktrees/20261228_1900_ASSISTANT-3_landingVersionRepair/tools/report-landing-version.mjs --base origin/main --limit 0
+node .worktrees/20261228_1900_ASSISTANT-3_landingVersionRepair/tools/report-landing-version.mjs --repair --dry-run --base origin/main
+cd .worktrees/20261228_1900_ASSISTANT-3_landingVersionRepair
+node --test test/report-landing-version.test.js
+npm run test:changed</code></pre>
+<p>The dry run prints the same 20 lines and writes nothing. The check prints PASS with 574 pages. The test file
+prints 17 passing. The project gate, run in the row's tree:</p>
+<pre><code>npm run test:changed
+test:changed - 12 test files selected, 1 batch
+&#8505; tests 175   pass 175   fail 0   duration_ms 513304.1251
+test:changed - 12 file(s), 1 batch, 513.4s, exit 0
+
+npm run verify:row-chips
+-- 178 checks, 0 failed</code></pre>
+</main>
+</body>
+</html>
