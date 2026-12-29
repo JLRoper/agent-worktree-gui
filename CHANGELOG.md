@@ -4,18 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.56.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.57.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1469 releases from v0.1.0 (2026-10-20) to v3.56.0 (2026-12-29), 4152 commits listed between the tags. The landing's own version bump
+1470 releases from v0.1.0 (2026-10-20) to v3.57.0 (2026-12-29), 4158 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.57.0 — 2026-12-29 · 6 commits
+
+[`a57c63f`](https://github.com/JLRoper/agent-worktree-gui/commit/a57c63f69937c1ba0d8d6263f12c07c8061d3770) · [compare v3.56.0...v3.57.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.56.0...v3.57.0)
+
+### Added
+
+- feat: the board's tag registry is tags.json - a read migration, the old file kept ([`e80e105`](https://github.com/JLRoper/agent-worktree-gui/commit/e80e1052184e5d2ae78333c207130f010faeedf7))
+
+### Docs & tests
+
+- docs: v3.56.0 - the landing's changelog entry and the number its pages name ([`d9075a5`](https://github.com/JLRoper/agent-worktree-gui/commit/d9075a514ba744ac814cbd7554125fc602993f2a))
+- docs: render the changelog - 1469 releases ([`194500d`](https://github.com/JLRoper/agent-worktree-gui/commit/194500d21d5915a173e3d5a3b391d64c9ef55586))
+- test: the migration fixture's provenance is prose, not a path on this machine ([`a2a3ef6`](https://github.com/JLRoper/agent-worktree-gui/commit/a2a3ef6111dbc17eb4a95b2148bd95c65b6060f3))
+- docs: the row 1584 report - the registry is tags.json, measured at 3.57.0 ([`4db0584`](https://github.com/JLRoper/agent-worktree-gui/commit/4db0584d851aac6ffda5f1394678bd80b8c98ded))
+- docs: the jobs-cold-read page names the release that carried it, 3.56.0 ([`00e0d0d`](https://github.com/JLRoper/agent-worktree-gui/commit/00e0d0d055b62afdc34afa3da4e429b2db38b56e))
 
 ## v3.56.0 — 2026-12-29 · 4 commits
 
