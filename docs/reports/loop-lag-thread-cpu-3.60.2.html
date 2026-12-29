@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loop lag is measured on the panel's own thread - 3.60.2</title>
+<meta name="landing-version" content="3.60.2">
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#1a1d26; --ink:#e6e8ee; --dim:#9aa3b2; --line:#2e3341; --good:#7ee0a2; --bad:#ff8f8f; --warn:#ffd479; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 22px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background:#0d0f14; border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; }
+  .before { color: var(--bad); } .after { color: var(--good); } .floor { color: var(--warn); }
+  .note { color: var(--dim); font-size: 13px; }
+  .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Loop lag is measured on the panel's own thread</h1>
+  <p class="sub">agent-worktree-gui 3.60.2 - queue row 1591 (assistant-3) - measured on this host (16 cores, node v26.3.0)
+  in the row's own worktree 20261229_0648_ASSISTANT-3_loopLagOwnThread, at commit <code>e9c1bdaf</code> on a base of 3.60.1.</p>
+
+  <div class="card">
+    <strong>The row said the loop-lag classifier reads process-wide CPU, so a busy worker thread reads as loop lag.</strong>
+    It did. <code>lib/loop-lag.js</code> decided <code>loop-pause</code> with <code>process.cpuUsage()</code>, which bills
+    every thread in the process - and since 3.60.0 the panel's blocking reads run on worker threads (the process table in
+    <code>lib/pids-worker.js</code>, the Hermes store in <code>lib/hermes-activity-worker.js</code>). A worker's burn
+    therefore arrived in the number the sampler used to judge the loop, so a tick held by anything else - a blocking
+    spawn, a starved machine - read <code>loop-pause</code> and the activity breadcrumb took the blame for CPU the loop
+    never spent. The classifier now measures <em>this</em> thread's own time
+    (<code>lib/activity.js:340</code> <code>panelThreadCpuUsage</code>), and the labels and thresholds the panel already
+    drew are unchanged. Every report carries both readings and says which one <code>cpuMs</code>/<code>cpuPct</code> are.
+  </div>
+
+  <h2>How this was measured</h2>
+  <p>
+    One harness ran the <strong>3.60.0 module</strong> and <strong>this tree's module</strong> side by side over the same
+    real windows: real <code>Date.now</code>/<code>setTimeout</code>, three real worker threads spinning
+    <code>node:worker_threads</code>, and the panel's thread held by a real synchronous spawn
+    (<code>execFileSync(process.execPath, ["-e", "setTimeout(...)"])</code> - a CreateProcess wait, which the calling
+    thread cannot escape and spends almost no CPU doing). The "before" side is exactly what 3.60.0 shipped:
+    <code>cpuUsage: () => process.cpuUsage()</code>. Both sides judge the same held tick: <code>warnMs</code> 250,
+    <code>sampleMs</code> 100, <code>getActivity</code> labelling <code>full pass (boot)</code> for the contended cases.
+    Scenarios A-C ran three times each; D and E (the 15 s suspend rule) once each. The harness writes one JSON row per
+    (scenario, run, side) and is not part of the tree: it is a throwaway measurement, and its rows are what the tables below
+    quote.
+  </p>
+  <p class="note">
+    Two readings taken first, so the room for the fix was known. (1) The cost: <code>process.threadCpuUsage()</code>
+    0.45 us a call against <code>process.cpuUsage()</code> 2.69 us, 20 000 calls each, so the narrower read is also the
+    cheaper one at the sampler's 4 Hz. (2) The standalone directions, one process, no sampler: a worker thread burning
+    1.2 s moved the process by 1 235 ms and this thread by <strong>0 ms</strong> while the loop ticked 11 times on time;
+    a 400 ms synchronous block on this thread moved the process by 358 ms and this thread by 328 ms.
+  </p>
+  <p class="note">
+    A busy worker thread does not, by itself, delay this loop: 16 / 32 / 64 burners on this 16-core box gave max tick
+    delay 15 / 36 / 71 ms (37 samples per leg), all under the 1 000 ms warn line. That is the "reads no lag" direction,
+    and it is why the mislabel needs a tick that is late for another reason while a worker burns inside the same window -
+    which is what A and D construct.
+  </p>
+
+  <h2>The same held tick, judged two ways</h2>
+  <table>
+    <thead><tr><th>scenario</th><th>samples per side</th><th>before (process-wide CPU)</th><th>after (the panel's thread)</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>A: three workers burning, the panel's thread held by a spawn (3 runs)</td>
+        <td class="n">7 + 7 + 7</td>
+        <td class="before"><code>loop-pause</code>, cpu <strong>287 / 286 / 302 %</strong> - the workers' time, 3 298 / 3 312 / 8 172 ms of it</td>
+        <td class="after"><code>descheduled</code>, cpu <strong>3 / 0 / 1 %</strong> - the thread's own 31 / 0 / 16 ms; the process still carries 3 298 / 3 312 / 8 172 ms</td>
+      </tr>
+      <tr>
+        <td>B: the panel's thread blocked on its own work, 500 ms (3 runs)</td>
+        <td class="n">5 + 5 + 5</td>
+        <td>cpu 92 / 97 / 116 % <code>loop-pause</code></td>
+        <td class="after">cpu <strong>91 / 98 / 116 %</strong> <code>loop-pause</code> - unchanged, because this time the loop did the work</td>
+      </tr>
+      <tr>
+        <td>C: three workers burning, the loop on time (3 runs)</td>
+        <td class="n">9 + 9 + 9</td>
+        <td>0 stalls, worst tick 12 / 10 / 11 ms</td>
+        <td class="after">0 stalls, worst tick 12 / 10 / 10 ms - a busy worker thread is not a stall of the panel's loop</td>
+      </tr>
+      <tr>
+        <td>D: a 17 s gap with three workers burning inside it</td>
+        <td class="n">7</td>
+        <td class="before"><code>loop-pause</code>, cpu 198 % (34 220 ms of process time)</td>
+        <td class="after"><code>descheduled</code>, cpu 0 % (32 ms of this thread's), process 34 220 ms</td>
+      </tr>
+      <tr>
+        <td>E: a 17 s gap with nothing else running (control)</td>
+        <td class="n">6</td>
+        <td><code>system-sleep</code>, not a stall</td>
+        <td class="after"><code>system-sleep</code>, not a stall - the rule still recognises a real gap</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">
+    Held-tick magnitude in A was 1 124-2 702 ms across the three runs, in B 431-449 ms, in D 17 276 ms. The held tick is
+    the same instant on both sides - the labels are the only thing that moved, which is the whole claim.
+  </p>
+
+  <h2>What each label means now</h2>
+  <table>
+    <thead><tr><th>kind</th><th>condition (thresholds unchanged from 3.60.1)</th></tr></thead>
+    <tbody>
+      <tr><td><code>loop-pause</code></td><td><strong>this thread</strong> consumed at least 25 % of the gap, floor 100 ms: synchronous JS or GC</td></tr>
+      <tr><td><code>gc-pause</code></td><td>the GC observer's own time covers at least half the gap</td></tr>
+      <tr><td><code>descheduled</code></td><td>this thread spent no real CPU - another thread did, or a pass was active, or the gap was short. The loop did not run: a worker, a blocking call or the OS held it</td></tr>
+      <tr><td><code>system-sleep</code></td><td>no CPU on this thread <em>and none elsewhere in the process</em>, activity idle, gap of 15 s or more</td></tr>
+      <tr><td><code>clock-jump</code></td><td>the wall clock leapt ahead of the monotonic one</td></tr>
+    </tbody>
+  </table>
+  <p>
+    The suspend rule gained one condition, and it is the reason D exists: a real suspend stops <em>every</em> thread in the
+    process, so a long zero-CPU gap on this thread with a worker burning inside it is a starved loop and a stall, never a
+    sleep. That mattered because a sleep is deliberately not counted as a stall and raises no stall report - which is how a
+    worker-thread stall could previously disappear from the count instead of being attributed to the wrong pass.
+  </p>
+
+  <h2>What is proved, and by what</h2>
+  <table>
+    <thead><tr><th>claim</th><th>witness</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>a worker thread's CPU reads as no loop-pause, while the 3.60.0 reading calls the same tick one</td>
+        <td><code>test/loop-lag-thread-cpu.test.js:87</code> - real workers, real spawn hold, both classifiers over one window; asserts <code>descheduled</code> with <code>cpuPct &lt; 25</code> on this thread and <code>loop-pause</code> with <code>cpuPct &gt; 25</code> on the process</td>
+      </tr>
+      <tr>
+        <td>the panel's own loop actually blocked reads as a loop-pause</td>
+        <td><code>test/loop-lag-thread-cpu.test.js:113</code> - a 400 ms synchronous block on this thread: <code>loop-pause</code>, <code>cpuPct &gt;= 50</code>, <code>cpuScope</code> <code>thread</code></td>
+      </tr>
+      <tr>
+        <td>a busy worker thread with the loop on time reads no lag at all</td>
+        <td><code>test/loop-lag-thread-cpu.test.js:130</code> - 6 or more samples, 0 stalls, 0 descheduled</td>
+      </tr>
+      <tr>
+        <td>the labels and thresholds are the ones the panel already drew</td>
+        <td><code>test/loop-lag.test.js</code> and every one of its 12 earlier cases still asserts what it did (same labels, same thresholds), plus <code>:274</code> a worker's burn does not make a held tick a loop-pause, <code>:291</code> this thread's own CPU does, <code>:303</code> a long zero-CPU gap on a starved loop is a stall and not a sleep</td>
+      </tr>
+      <tr>
+        <td>the reading the classifier defaults to is the panel thread's, and it is exposed where the panel reports itself</td>
+        <td><code>test/activity-bounds.test.js:107</code> (<code>activityStats().panelThread</code> = id 0, main, scope <code>thread</code>), <code>:111</code> (a 120 ms busy loop on this thread shows at least 50 ms of its own CPU)</td>
+      </tr>
+      <tr>
+        <td>nothing else on the board moved</td>
+        <td><code>npm run verify:row-chips</code> 178 checks, 0 failed; <code>npm run test:changed</code> 17 files, exit 0 (38.2 s)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>The change</h2>
+  <ul>
+    <li><code>lib/activity.js:340</code>: <code>panelThreadCpuUsage(previous)</code> - the panel's own thread's user+system
+      microseconds, in <code>process.cpuUsage()</code>'s shape, read with <code>process.threadCpuUsage()</code> and
+      degrading to the process-wide reading on a runtime that has none. <code>:336</code> <code>panelThreadCpuScope()</code>
+      names which of the two answered, <code>:329</code> the panel thread's id (0). The module is where the panel's threads
+      live - the activity slots run every off-loop read and <code>pidsReadStats()</code> already names the worker threadId -
+      so it is the one place that names the panel's own. <code>:604</code>: <code>activityStats().panelThread</code> reports
+      it, so <code>/api/diagnostics</code> says which thread its numbers are.</li>
+    <li><code>lib/loop-lag.js:105</code>: the sampler's default <code>cpuUsage</code> is
+      <code>panelThreadCpuUsage()</code>. <code>:109</code> a second reader, <code>processCpuUsage</code>, defaults to
+      <code>process.cpuUsage()</code>. <code>:167</code> the floor the classifier always used is now judged against this
+      thread; <code>:171</code>/<code>:177</code> the process reading decides only whether a long zero-CPU gap may be called
+      a sleep. <code>:190</code>-<code>:194</code> every report carries <code>cpuScope</code>,
+      <code>processCpuMs</code> and <code>processCpuPct</code>; <code>:261</code> <code>stats().cpuScope</code> is on the
+      rolling reading too.</li>
+    <li>Nothing downstream changed shape: <code>cpuMs</code>/<code>cpuPct</code> keep their names and now mean this
+      thread, so the stall log line, <code>/api/diagnostics</code> and the sleep-gap wake read as they did - they inherit
+      the narrower reading.</li>
+  </ul>
+
+  <h2>What this does not do</h2>
+  <ul>
+    <li>The activity breadcrumb is still the pass that was in flight, and it is still attached to a
+      <code>descheduled</code> stall. It is a coarse label by design (<code>lib/loop-lag.js</code> says so at the top of
+      the file); what changed is that the <em>kind</em> no longer claims the loop was working when a worker was.</li>
+    <li>The labels have no separate word for "blocked in a syscall" against "starved by a worker": both are
+      <code>descheduled</code>, and the row's instruction was to keep the labels. The evidence tells them apart -
+      <code>processCpuMs</code> near zero is a wait, high is contention.</li>
+    <li>It does not move work off the panel's thread. A synchronous hold is still a stall, and 3.60.0's own report lists
+      the main-thread <code>git</code> spawns that still hold it - those are other rows'.</li>
+  </ul>
+
+  <h2>Not proved, said plainly</h2>
+  <ul>
+    <li>The measured windows hold the panel's thread with a spawn and burn with three workers. That is a faithful shape of
+      the defect (a held tick plus a busy worker in the same window) but not a real boot: the panel's own 3.60.0 report
+      measured 1 074 ms of main-thread <code>tasklist</code> against concurrent activity-worker reads, and this page does
+      not claim that boot.</li>
+    <li>The 15 s suspend legs (D and E) are one run each: a longer series costs 17 s a leg and would not change a rule
+      that both legs already separate cleanly.</li>
+    <li>The fixture cannot prove the absence of contention delays on a smaller box. On this 16-core host worker burners
+      alone never crossed the warn line (15-71 ms); on a 2-core machine the same three workers might, and the fixture
+      asserts labels, not magnitudes.</li>
+  </ul>
+</main>
+</body>
+</html>
