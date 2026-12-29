@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.57.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>Row 1585 - an assistant's own rule, and the preamble that never showed it - agent-worktree-gui 3.57.1</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  p{ margin:10px 0; }
+  code, .m{ font-family:ui-monospace,Consolas,monospace; font-size:13px; background:var(--sunk); border:1px solid var(--rule); border-radius:4px; padding:1px 5px; }
+  table{ border-collapse:collapse; width:100%; margin:12px 0 6px; font-size:13.5px; }
+  th,td{ text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--rule); }
+  th{ color:var(--muted); font-weight:600; }
+  td.mono{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
+  .ans{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .ans b{ display:block; margin-bottom:4px; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  ul{ margin:8px 0; padding-left:22px; } li{ margin:5px 0; }
+  .foot{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1585 - an assistant's own rule, and the preamble that never showed it</h1>
+<p class="sub">agent-worktree-gui 3.57.1 · measured 2026-12-29, live state read at 08:05Z · branch <span class="m">20261229_0249_ASSISTANT-3_assistantRuleStore</span></p>
+
+<div class="cards">
+  <div class="card"><b>40</b><span>rules on assistant-3's record</span></div>
+  <div class="card"><b>16 / 24</b><span>reader's / assistant's own, on that record</span></div>
+  <div class="card"><b>12</b><span>seats in the preamble window</span></div>
+  <div class="card"><b>0</b><span>of the assistant's rules shown, before this fix</span></div>
+</div>
+
+<h2>The finding</h2>
+<p>The report said a RULE line from a non-default assistant reaches no store and fails silently. Measured, the failure is one step later and it is entirely on the READ side: the two rules the report named were <b>written and are on disk</b> - <span class="m">a92e4773</span> at 2026-12-29T06:47:41Z and <span class="m">fee4abd6</span> at 07:22:29Z, both <span class="m">by: "assistant"</span>, both on assistant-3's record in <span class="m">~/.wag/state/assistants.json</span>. What never happened is that either one was <b>shown</b>: the preamble's twelve-seat rule window gave every seat to the reader's rules first, and assistant-3's list is seeded with a copy of Assistant #1's sixteen reader rules, so no rule the assistant wrote for itself could ever appear. A rule stored and never shown reads exactly like a dropped line, which is why the report was right about the harm and off by one step about the cause.</p>
+
+<h2>The three questions, in the order they were asked</h2>
+
+<div class="ans">
+  <b>(a) Where does the rule list in an assistant's own preamble come from?</b>
+  <p>From a <b>per-assistant file</b>: the record's own <span class="m">rules</span> array in <span class="m">state/assistants.json</span> for #2/#3/#5, and <span class="m">state/assistant.json</span>'s array for #1. <span class="m">lib/assistant/rules.js:178 rulesOf</span> picks the list, <span class="m">lib/assistant/briefing.js:510</span> reads it through <span class="m">rulesFor(rec.id)</span>, and <span class="m">briefing.js:515</span> cuts it to twelve. The role contributes no rules at all. The forty rules that looked like Assistant #1's <i>are</i> a snapshot of Assistant #1's list: <span class="m">lib/assistant/rules.js:167 seedRulesFrom</span> copies #1's list onto every new assistant exactly once, with fresh ids, and the copies keep #1's <span class="m">by</span>, so sixteen of assistant-3's forty are the reader's answers copied from #1.</p>
+</div>
+
+<div class="ans">
+  <b>(b) Does the RULE harvest reach a write path for a NON-default assistant?</b>
+  <p>Yes, and it works. <span class="m">lib/assistant/actions.js:531</span> reads the line, <span class="m">lib/assistant/apply.js:992</span> resolves the turn's assistant into <span class="m">who</span>, and <span class="m">apply.js:1068</span> calls <span class="m">applyRule(this, text, { by: "assistant", assistantId: who })</span>. For a non-default id <span class="m">lib/assistant/rules.js:262</span> writes the record and then writes <span class="m">assistants.json</span> synchronously, rolling the list back if the write fails. Both rules the report named are on that record with their ids and timestamps, which is the proof.</p>
+</div>
+
+<div class="ans">
+  <b>(c) Is there a per-assistant rules store at all, and what was <span class="m">rules</span> in assistant-3/settings.json meant to hold?</b>
+  <p>Yes: the record's <span class="m">rules</span> array in <span class="m">assistants.json</span> (cap 40, <span class="m">lib/assistants.js:265</span>). The <span class="m">rules</span> field in <span class="m">state/assistants/assistant-3/settings.json</span> is <b>not that store</b> and never was: <span class="m">lib/assistant/profile.js:99</span> normalises it with <span class="m">pickRules</span> (<span class="m">lib/assistant/config.js:446</span>), which keeps only the watchdog escalation table - the per-rule levels <span class="m">log / alert / wake / act</span>. The file on this host carries <span class="m">"rules": {}</span> today (an empty table), and any array an older build wrote there is normalised to <span class="m">{}</span> on read. So the two files the report read (settings.json, assistant.json) are, respectively, not the store and Assistant #1's store; the third read, <span class="m">GET /api/state</span>, carries the assistant block whose <span class="m">rules</span> is <span class="m">this.rules</span> (<span class="m">lib/assistant.js:5202</span>) - always #1's list. That is the whole "no file anywhere holds the rules I authored": the file exists, it is just not any of the three surfaces the reader was given.</p>
+</div>
+
+<h2>The fix</h2>
+<p><span class="m">lib/assistant/rules.js:79 briefingRules</span> now keeps a quarter of the window - at least one seat - for the newest rules the assistant wrote itself, whenever it has written any (<span class="m">rules.js:86</span>). The reader's rules fill the rest and still outrank the model's older guesses; a list that is only the reader's answers comes out byte for byte as before. With the live shape (16 reader's + 24 own) the window is 9 reader's + the assistant's newest 3, so a correction it just wrote is always readable, and a list that is full of inherited answers can no longer hide it.</p>
+<ul>
+  <li>The store, the cap and the trim are untouched: this is a read-side change only.</li>
+  <li>Isolation is untouched and is now pinned: a rule written on assistant-3 is in its own list and preamble, and in neither of Assistant #1's.</li>
+  <li>The block still says how many rules the window left out, so twelve shown never reads as twelve stored.</li>
+</ul>
+
+<h2>The proofs</h2>
+
+<h3>Two tests</h3>
+<table>
+  <tr><th>test</th><th>what it asserts</th></tr>
+  <tr><td class="mono">test/assistant-rule-per-assistant.test.js<br>"a rule added to assistant-3 is readable from its own path and rides its next preamble"</td><td>The fixture is the live shape (16 inherited reader rules + 20 own). <span class="m">addRuleFor("assistant-3", ...)</span> then: the rule is in <span class="m">rulesFor("assistant-3")</span>; it is on the record re-read from <span class="m">assistants.json</span>; it is in <span class="m">systemBriefing("assistant-3")</span>; the block still numbers exactly twelve.</td></tr>
+  <tr><td class="mono">test/assistant-rule-per-assistant.test.js<br>"a rule added to assistant-3 does not reach assistant-1's list or preamble"</td><td>The same door, then: not in <span class="m">rulesFor("assistant-1")</span> and not in <span class="m">systemBriefing("assistant-1")</span>.</td></tr>
+  <tr><td class="mono">test/assistant-rules-briefing.test.js<br>"a reader list that fills the window still leaves the assistant's newest rules a seat"</td><td>The old case pinned the defect as intended behaviour (thirteen reader rules took all twelve seats and the assistant filled nothing). It now asserts 9 reader's + the assistant's newest 3, with the oldest of each behind the window and the left-out count unchanged.</td></tr>
+</table>
+
+<h3>Live round trip on the panel this was written from (127.0.0.1:7331)</h3>
+<table>
+  <tr><th>step</th><th>result</th></tr>
+  <tr><td>POST <span class="m">/api/assistant/rule</span> <span class="m">{assistantId:"assistant-3", text:"rule store probe 2026-12-29 ..."}</span></td><td>201; rule <span class="m">f49334fa</span> on assistant-3</td></tr>
+  <tr><td>read <span class="m">assistants.json</span></td><td class="ok">present on assistant-3's record, count 40</td></tr>
+  <tr><td>read assistant-3's next preamble, and assistant-1's</td><td class="ok">assistant-3: stored / shown · assistant-1: absent / hidden</td></tr>
+  <tr><td>POST <span class="m">/api/assistant/rule/remove</span> <span class="m">{assistantId:"assistant-3", id:"f49334fa"}</span></td><td>200</td></tr>
+  <tr><td>read both again</td><td class="ok">0 entries in the state file, hidden in both preambles, count 39</td></tr>
+</table>
+<p>The preamble reads are this tree's builder run over a <b>copy</b> of the live state directory: the running panel still serves 3.56.0, so its own in-process builder is the pre-fix one, and running a second writer against the live store to ask it was not worth the risk. The state file reads are the live file.</p>
+
+<h3>The difference the fix makes, on the two rules the report named</h3>
+<table>
+  <tr><th></th><th>before</th><th>after</th></tr>
+  <tr><td>assistant-3's store</td><td class="mono">stored / hidden</td><td class="mono ok">stored / shown</td></tr>
+  <tr><td>assistant-1's store</td><td class="mono">absent / hidden</td><td class="mono">absent / hidden</td></tr>
+</table>
+
+<h2>What the live round trip cost, said plainly</h2>
+<p>assistant-3's list sat at its 40-rule cap, so the add's own cap rule bumped the oldest rule the assistant had written: <span class="m">de93bd63</span>, "A park whose hold names a row that is already done is STALE - on the next wake, unpark it ...". The panel journaled the bump by name (<span class="m">j112810</span>). The same answer is already in assistant-3's charter ("A park whose hold names a row that is already done is stale: clear it on the next wake"), so no answer was lost, but the list is now 39 rather than 40. It was left at 39 rather than re-added: the only door the panel offers writes a rule as the reader's, and a rule the assistant wrote, re-added as the reader's, would outrank the assistant's own rules for ever - a silent behaviour change in place of a visible one.</p>
+
+<h2>What was run</h2>
+<ul>
+  <li><span class="m">node --test test/assistant-rule-per-assistant.test.js test/assistant-rules-briefing.test.js test/assistant-rule-owner.test.js</span> - 6/6 pass.</li>
+  <li><span class="m">npm run test:module lib/assistant/rules.js</span> - 6 files, 42 tests, 0 fail. <span class="m">npm run test:module lib/assistant/briefing.js</span> - 4 files, 33 tests, 0 fail.</li>
+  <li><span class="m">node --test</span> over every test file that names or imports the two changed modules - 37/37 pass.</li>
+  <li><span class="m">npm run test:changed -- --list</span> is green after the branch was rebased onto origin/main 3.57.0, and its set is 24 files (about 3 to 5 min). The branch's first gate run was red on two pages that named a release they did not land as (<span class="m">jobs-cold-read-3.56.0</span>, repaired on main while this ran, and <span class="m">tag-registry-rename-3.57.0</span>); this landing repaired the second one's field, which <span class="m">node tools/report-landing-version.mjs --repair</span> now reads as PASS over 560 pages.</li>
+  <li><span class="m">npm run verify:landing -- 1665</span> - GREEN, 2/2 touched tests on the throwaway rebase onto origin/main.</li>
+</ul>
+
+<h2>What is still open</h2>
+<p>The panel still has no per-assistant rule READ for the reader. <span class="m">GET /api/state</span> answers <span class="m">rules: this.rules</span> - Assistant #1's list - whichever assistant the float is showing, so a rule that lands on #3 is visible in #3's preamble and nowhere the reader can click. The fix here makes the preamble honest; giving the Notes tab a per-assistant list is a separate change in <span class="m">lib/assistant.js</span> and the Settings pane.</p>
+
+<p class="foot">File:line citations are against 3.57.1 on branch <span class="m">20261229_0249_ASSISTANT-3_assistantRuleStore</span>. A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>
