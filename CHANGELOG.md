@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.60.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.60.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1477 releases from v0.1.0 (2026-10-20) to v3.60.2 (2026-12-29), 4187 commits listed between the tags. The landing's own version bump
+1478 releases from v0.1.0 (2026-10-20) to v3.60.3 (2026-12-29), 4191 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.60.3 — 2026-12-29 · 4 commits
+
+[`ed68e65`](https://github.com/JLRoper/agent-worktree-gui/commit/ed68e655770c58e581fb592553f48406e9eeb03a) · [compare v3.60.2...v3.60.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.60.2...v3.60.3)
+
+### Fixed
+
+- fix: the loop-lag classifier measures the panel's own thread, so worker CPU is not a loop pause (row 1591) ([`6d5fb96`](https://github.com/JLRoper/agent-worktree-gui/commit/6d5fb9684f4a88e7427227ca8694b8d380744055))
+
+### Docs & tests
+
+- docs: render the changelog - 1477 releases ([`4f47ede`](https://github.com/JLRoper/agent-worktree-gui/commit/4f47edede7d75a94a354f81006bb12638305bdf9))
+- docs: the row-1591 report - the loop-lag classifier's own thread, measured before and after ([`7c6380c`](https://github.com/JLRoper/agent-worktree-gui/commit/7c6380c6447f3b323d3c430ec9a0d6a8ee06af48))
+- docs: the row-1591 page names the number this landing writes, 3.60.3, and the rebased commit ([`707ff11`](https://github.com/JLRoper/agent-worktree-gui/commit/707ff11804a7c879aeb9ad9ec59ca463479c7c12))
 
 ## v3.60.2 — 2026-12-29 · 2 commits
 
