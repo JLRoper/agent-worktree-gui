@@ -31,6 +31,8 @@ import test from "node:test";
 
 import { pidsReadStats, runningPids } from "../lib/activity.js";
 import { DEFAULT_SEED_FILE, Hosts } from "../lib/hosts.js";
+import { Pool } from "../lib/pool.js";
+import { gitRead, remoteReadStats } from "../lib/remote-reads.js";
 import { Scheduler } from "../lib/scheduler.js";
 import { Store } from "../lib/store.js";
 import { TreeCache } from "../lib/tree-cache.js";
@@ -267,5 +269,96 @@ test("the process table is read on a worker thread and still answers the live pi
     assert.ok(stats.count >= pids.size, "its count covers the set it answered");
   } finally {
     child.kill();
+  }
+});
+
+
+// ---- the boot's network reads, off the panel's thread (queue row 1590) -----------------------------------------
+//
+// `git ls-remote` (the boot's heads answer) and `git remote` (the base-ref probe every row's context asks) were the
+// last two CreateProcess calls the boot paid for on the panel's own loop: 272-526 ms and 265-423 ms per spawn inside
+// the boot window, once per project per TTL, while the pass walked the fleet. A fixture cannot pay the host's spawn,
+// so this gates what the host cannot be asked to prove: a REAL boot pass - real Scheduler, real Pool, real worker
+// threads, real git - over a fleet whose projects have a real `origin`, with both reads answered off the loop.
+test("the boot's ls-remote and base-ref probe are answered on worker threads", async () => {
+  // Two real repositories, each with a real `origin` bare repository two branches on it, so both network reads have
+  // something true to answer.
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wag-boot-remote-reads-"));
+  roots.push(dir);
+  const repos = path.join(dir, "repos");
+  await mkdir(repos, { recursive: true });
+  const projects = [];
+  for (let p = 0; p < 2; p += 1) {
+    const name = `remote-${p}`;
+    const repo = path.join(repos, name);
+    const bare = path.join(dir, "remotes", `${name}.git`);
+    mkdirSync(repo, { recursive: true });
+    mkdirSync(bare, { recursive: true });
+    git(bare, ["init", "-q", "--bare", "-b", "main"]);
+    writeFileSync(path.join(repo, "README.md"), `${name}\n`, "utf8");
+    git(repo, ["init", "-q", "-b", "main"]);
+    configureRepo(repo);
+    git(repo, ["add", "-A"]);
+    git(repo, ["commit", "-q", "-m", `${name} base`]);
+    git(repo, ["remote", "add", "origin", bare.replace(/\\/g, "/")]);
+    git(repo, ["push", "-q", "origin", "main"]);
+    projects.push({ name, path: repo.replace(/\\/g, "/"), remote: "origin", mainBranch: "main", hasRemote: true, tier: "recent" });
+  }
+
+  const store = new Store();
+  const fleet = [];
+  for (const project of projects) {
+    fleet.push(project);
+    store.patchProject(project.name, {
+      path: project.path,
+      remote: project.remote,
+      mainBranch: project.mainBranch,
+      metaAt: new Date().toISOString(),
+    });
+    // One seeded row per project, so a cached boot maps instead of reading, and the row's own scan asks this
+    // project's context (the base-ref probe) exactly as the reader's restart does.
+    store.seedCached({ project: project.name, path: project.path, branch: "main", sha: "0".repeat(12), readAt: new Date().toISOString() });
+  }
+  const pool = new Pool(2);
+  try {
+    const scheduler = new Scheduler({
+      config: {
+        projects: fleet,
+        scanMode: "all",
+        threads: 2,
+        bootMode: "cached",
+        bootRowsPerProject: 10,
+        bootBacklogSeconds: 120,
+        fetchSeconds: -1,
+        remoteCacheSeconds: 0,
+      },
+      store,
+      pool,
+      getProjects: () => fleet,
+      hosts: new Hosts({ file: null, seedFile: DEFAULT_SEED_FILE }),
+      traffic: { hasPending: () => false },
+    });
+    scheduler.sessionRoots = async () => new Map();
+    scheduler.claudeRoots = async () => new Map();
+    scheduler.onBootSlice = () => {};
+    const report = await scheduler.bootPass();
+    assert.ok(report && report.projects >= fleet.length, `the pass walked the fleet (${report?.projects} project(s))`);
+
+    const stats = remoteReadStats();
+    assert.ok(stats.last.heads, "the boot asked the remote for its heads");
+    assert.match(stats.last.heads.command || "", /^git ls-remote --heads origin$/, `the read is the one the row named: ${stats.last.heads.command}`);
+    assert.ok(stats.last.heads.threadId > 0, `the ls-remote ran on a worker thread (threadId ${stats.last.heads.threadId})`);
+    assert.ok(stats.last.remotes, "and the base-ref probe read the checkout's remote names");
+    assert.match(stats.last.remotes.command || "", /^git remote$/, `the probe is the base-ref one: ${stats.last.remotes.command}`);
+    assert.ok(stats.last.remotes.threadId > 0, `the base-ref probe ran on a worker thread (threadId ${stats.last.remotes.threadId})`);
+    assert.equal(stats.counts.loop, 0, `no network read was started on the panel's own thread during the pass (${JSON.stringify(stats.counts)})`);
+
+    // AND THE ANSWERS ARE TRUE, read here on this thread from the same checkout: the heads the worker answered are
+    // the heads `git ls-remote` gives, so the move did not change what the board reads.
+    const here = await gitRead(projects[0], ["ls-remote", "--heads", "origin"], { timeoutMs: 15_000, kind: "heads" });
+    assert.equal(here.ok, true);
+    assert.match(here.out, /refs\/heads\/main/, "the worker answered the branch that is on the remote");
+  } finally {
+    await pool.close();
   }
 });

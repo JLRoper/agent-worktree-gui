@@ -68,6 +68,9 @@ import { ProjectRegistry, projectsOf } from "./lib/projects.js";
 // server.js has no use for the name any more — the import keeps their new name and drops the moved one.
 import { Jobs, RELEASE_BRIEF, hermesHome, isLiveJobStatus, makeThreadName } from "./lib/jobs.js";
 import { gitIn, scanWorktree, setChildTracker } from "./lib/scan.js";
+// The network git reads (`ls-remote`, and the base-ref probe's `git remote`) go through this seam, which hands them to
+// the pool's `gitread` job: one `CreateProcess` each, and on this host that is the loop's block (queue row 1590).
+import { gitRead } from "./lib/remote-reads.js";
 // "Is this directory a tree of its own?" — asked before a reply is started, because a released tree's leftover
 // folder answers every `git` call from the project's primary checkout.
 import { replyTree } from "./lib/own-tree.js";
@@ -4286,7 +4289,10 @@ remoteWrites.setVerifier(async ({ worktree, remote, branch }) => {
   const rem = String(remote || "origin");
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const out = await gitIn(worktree, ["ls-remote", "--heads", rem, `refs/heads/${name}`], 12_000);
+    // OFF THE LOOP, like the boot's own ls-remote (queue row 1590): this is the same ssh dial and the same
+    // `CreateProcess`, paid by the handler only because a reader pressed a button - and the loop serves every other
+    // reader meanwhile. The pool's `gitread` job answers `gitIn`'s own shape; no pool or a refusal reads it here.
+    const out = await gitRead({ path: worktree }, ["ls-remote", "--heads", rem, `refs/heads/${name}`], { pool, timeoutMs: 12_000, kind: "heads" });
     if (out.ok && out.out) {
       const sha = out.out.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0].trim();
       if (sha) return { found: true, sha };

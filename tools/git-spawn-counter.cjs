@@ -21,9 +21,14 @@
 // its arguments untouched. Nothing about the panel's behaviour changes.
 const cp = require("node:child_process");
 const fs = require("node:fs");
+const { threadId } = require("node:worker_threads");
 
 const LOG = process.env.WAG_GIT_COUNT_LOG || "";
 const PHASE = () => process.env.WAG_PHASE || "-";
+// WHICH THREAD STARTED IT. `pid` cannot answer that: a worker thread shares its process, so a spawn inside the scan
+// pool and a spawn on the panel's loop carried the same pid and the same caller (the seam's own frame). This module is
+// preloaded into every worker thread, so `threadId` is the thread's own number here - 0 is the main thread (queue row
+// 1590, where the question is exactly "did this read leave the loop").
 
 const isGit = (cmd) => typeof cmd === "string" && /(^|[\\/])git(\.exe)?$/i.test(cmd.trim());
 
@@ -50,7 +55,7 @@ function note(cmd, args) {
   if (!LOG || !isGit(cmd)) return;
   const flat = (Array.isArray(args) ? args : []).map(String).join(" ").replace(/\s+/g, " ").slice(0, 160);
   try {
-    fs.appendFileSync(LOG, `${Date.now()}\t${process.pid}\t${PHASE()}\t${caller()}\t${flat}\n`);
+    fs.appendFileSync(LOG, `${Date.now()}\t${process.pid}\t${threadId}\t${PHASE()}\t${caller()}\t${flat}\n`);
   } catch {
     /* a measurement that cannot write its own log is over; never break the panel for it */
   }

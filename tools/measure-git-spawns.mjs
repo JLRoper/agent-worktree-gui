@@ -129,8 +129,10 @@ function entries(fromLine) {
   return lines
     .slice(fromLine)
     .map((line) => {
-      const [at, pid, phase, caller, rest] = line.split("\t");
-      return { at: Number(at) || 0, pid, phase, caller: caller || "unknown", args: rest || "" };
+      // at, pid, THREAD, phase, caller, args. The thread column is what separates a spawn the panel's loop paid for
+      // from the same spawn in a worker thread - the two carry the same pid (queue row 1590).
+      const [at, pid, thread, phase, caller, rest] = line.split("\t");
+      return { at: Number(at) || 0, pid, thread: Number(thread) || 0, phase, caller: caller || "unknown", args: rest || "" };
     });
 }
 
@@ -146,6 +148,7 @@ async function phase(name, fn) {
     git: rows.length,
     ms: Date.now() - t0,
     callers: topCallers(rows),
+    threads: topThreads(rows),
     repos: out && typeof out === "object" ? out : null,
   };
   phases.push(record);
@@ -157,6 +160,13 @@ function topCallers(rows) {
   const by = new Map();
   for (const row of rows) by.set(row.caller, (by.get(row.caller) || 0) + 1);
   return [...by.entries()].sort((a, b) => b[1] - a[1]).map(([caller, n]) => ({ caller, n }));
+}
+
+// A count of spawns the panel's own loop started (thread 0) and of the ones a worker thread started. The difference
+// is the whole question a "move it off the loop" row asks, and it cannot be read from the pid.
+function topThreads(rows) {
+  const loop = rows.filter((row) => row.thread === 0).length;
+  return { loop, worker: rows.length - loop };
 }
 
 // ---- the fixture: this machine's own fleet ------------------------------------------------------------------
@@ -334,6 +344,7 @@ if (JSON_OUT) {
   console.log(`${LABEL}: discovery ${report.discoveryGit} git | refresh ${report.refreshGit} git | stat ${report.statGit} git | first map ${report.mapGit} git`);
   const top = (refresh?.callers || []).slice(0, 6);
   if (top.length) console.log(`refresh spawned from: ${top.map((c) => `${c.caller} x${c.n}`).join(", ")}`);
+  console.log(`threads: ${phases.map((p) => `${p.phase} ${p.threads?.loop ?? "n/a"} loop / ${p.threads?.worker ?? "n/a"} worker`).join(" | ")}`);
 }
 
 // A worker that outlives the run would keep writing to the log and hold git processes open.
