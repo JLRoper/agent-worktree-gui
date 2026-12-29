@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.63.2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The receipt expands a script's glob and runs each file on the runner that script uses (row 1588)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.path{ min-width:250px; overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The receipt expands a script's glob, and runs each file on the runner that script uses</h1>
+<p class="sub">agent-worktree-gui 3.63.2, queue row 1588, 2026-12-29. The measurement is CITDEV/sales-territory-poc PR 14, re-run twice in the same environment from this tree: once by the receipt as 3.63.1 produced it, once by the receipt this version produces. Both runs read the same MERGED PR (<code>574324b</code>), the same merge tree <code>f84b3ea</code> and the same two test files. Everything below is a count, a receipt field or a line of output from those two runs, from the commands quoted beside it, or a <code>file:line</code> in this repository.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">0 pass / 1 fail</b><span>before: google-keys.test.ts via <code>node --test</code> (fallback)</span></div>
+  <div class="card"><b class="ok">9 pass / 0 fail</b><span>after: the same file via <code>tsx --test</code></span></div>
+  <div class="card"><b class="ok">2 / 2</b><span>touched tests green, 0 on the fallback</span></div>
+  <div class="card"><b>15</b><span>files the <code>test:services</code> glob covers</span></div>
+  <div class="card"><b>3</b><span>new tests in <code>test/verify-landing.test.js</code></span></div>
+</div>
+
+<h2>The red that was not about the branch</h2>
+<p>PR 14 touched two TypeScript tests. Its receipt, run by the code this version replaces, printed:</p>
+<pre>test  sales-territory-POC-stage-1/artifacts/api-server/src/routes/settings.test.ts
+      10 pass, 0 fail  ok  via tsx --test, matched by the .test.ts suffix,
+      runner - script "test:settings" names this file and runs tsx --test
+test  sales-territory-POC-stage-1/artifacts/api-server/src/services/google-keys.test.ts
+      0 pass, 1 fail  RED  via node --test, matched by the .test.ts suffix,
+      FALLBACK runner - the repository declares no runner for this file, so node --test runs it
+landing-receipt: RED - .../src/services/google-keys.test.ts FAILS (0 pass, 1 fail) -
+      Error [ERR_MODULE_NOT_FOUND]: Cannot find module '.../src/services/google-keys'</pre>
+<p>The repository DOES declare a runner for that file. <code>scripts/package.json</code>'s <code>test:services</code> names the api-server's service tests by a glob that climbs out of its own directory, beside two files it lists literally:</p>
+<pre>pnpm --filter @workspace/api-server build &amp;&amp; tsx --test "../artifacts/api-server/src/services/*.test.ts"
+  ../artifacts/api-server/src/routes/visits.test.ts
+  ../artifacts/api-server/src/routes/accounts-import.test.ts</pre>
+<p>The matcher read the two literal paths. Its glob test refused any file whose path from the package.json began with <code>..</code>, so the glob covered <em>none</em> of the fifteen files it lists - and <code>google-keys.test.ts</code> fell back to <code>node --test</code>. Node's runner strips the types and nothing else; the test imports <code>./google-keys</code> without an extension, which node's ESM resolver refuses and <code>tsx</code> resolves. A runner mismatch was printed as a broken test.</p>
+
+<h2>The rule now</h2>
+<ul>
+  <li><b>A glob is EXPANDED against the tree before coverage is decided</b> - <code>tools/verify-landing.mjs:347</code> (<code>expandGlobToken</code>). The walk starts at the glob's static prefix, skips <code>node_modules</code> and the build trees, is bounded (2000 files, depth 12) and reports the bound and any failure in the record. The file is covered when the expansion lists it, and only then - <code>tools/verify-landing.mjs:422</code>.</li>
+  <li><b>A literal path beats a glob, and a glob beats a directory</b>, in one command - <code>tools/verify-landing.mjs:637</code>. The rank is fixed, not the order the tokens appear in.</li>
+  <li><b>A bare <code>test</code> or <code>test:*</code> script that runs a test runner and names no file at all</b> is the repository's own runner for a file no glob lists, recorded as <code>runner_declared_by.names = "suite"</code> - <code>tools/verify-landing.mjs:685</code>. It never reads as a file match, because it did not make one.</li>
+  <li><b>The receipt quotes the script and the expansion</b>: <code>runner_script_text</code> is the script's own command, <code>runner_glob</code> carries the token, the base, every file matched, the count and the rule sentence - <code>tools/verify-landing.mjs:720</code>. The receipt also carries a top-level <code>glob_expansions</code> array (<code>tools/verify-landing.mjs:2077</code>), and the printed table prints one <code>landing-receipt: glob - ...</code> line per covered file (<code>tools/verify-landing.mjs:2162</code>).</li>
+  <li><b>An unresolved module import is a runner mismatch, never a failing test</b> - <code>tools/verify-landing.mjs:1554</code>. The unchanged rule that a test is green only when the runner's exit status is 0 and its fail count is 0 still decides: <code>ok</code> is false, the record carries <code>failure_kind: "runner"</code> and the <code>ERR_*</code> code, the verdict files it as kind <code>runner</code> (<code>tools/verify-landing.mjs:872</code>), the table prints <code>RED (runner mismatch)</code> and a <code>RUNNER MISMATCH</code> line, and <code>counts.tests_runner_mismatch</code> counts it.</li>
+</ul>
+<div class="note">A file <em>is not</em> a pass because its runner could not load it. It is unproved, and the landing stays RED. What changed is only the sentence a reader gets: a runner gap is now named as one.</div>
+
+<h2>The proof, before and after, in the same minute</h2>
+<p>Both commands run from <code>agent-worktree-gui/.worktrees/20261229_1637_ASSISTANT-2_receiptGlobExpand</code>. The "before" run is the same command against the previous commit's tool, with its receipts written to a scratch directory so the real receipt was not touched:</p>
+<pre>node &lt;3.63.1 verify-landing.mjs&gt; 14 --repo &lt;that repository's checkout&gt; \
+  --repo-key CITDEV/sales-territory-poc --pr-source bitbucket --row 1588 --receipts &lt;scratch&gt;
+  -&gt; post-merge proof: 6/6 files identical, 1/2 tests green (1 on the FALLBACK runner)   RED
+
+node tools/verify-landing.mjs 14 --repo &lt;that repository's checkout&gt; \
+  --repo-key CITDEV/sales-territory-poc --pr-source bitbucket --row 1588
+  -&gt; post-merge proof: 6/6 files identical, 2/2 tests green                              GREEN</pre>
+<p>The green receipt (<code>&lt;stateDir&gt;/landing-receipts/pr-14-citdev-sales-territory-poc.json</code>) records, for both files:</p>
+<table>
+  <thead><tr><th>test</th><th>runner</th><th>via</th><th>counts</th><th>glob</th></tr></thead>
+  <tbody>
+    <tr><td class="path">sales-territory-POC-stage-1/artifacts/api-server/src/routes/settings.test.ts</td><td><code>tsx --test</code></td><td>literal, script <code>test:settings</code></td><td class="ok">10 pass, 0 fail</td><td>none</td></tr>
+    <tr><td class="path">sales-territory-POC-stage-1/artifacts/api-server/src/services/google-keys.test.ts</td><td><code>tsx --test</code></td><td>glob, script <code>test:services</code></td><td class="ok">9 pass, 0 fail</td><td>15 files</td></tr>
+  </tbody>
+</table>
+<p>and its own rule sentence for the second file reads, verbatim:</p>
+<pre>the repository declares it: sales-territory-POC-stage-1/scripts/package.json script "test:services" =
+  pnpm --filter @workspace/api-server build &amp;&amp; tsx --test "../artifacts/api-server/src/services/*.test.ts" ...
+the glob "../artifacts/api-server/src/services/*.test.ts" ... expanded to 15 files under
+  sales-territory-POC-stage-1/artifacts/api-server/src/services, and this file is one of them,
+so the script runs tsx --test</pre>
+<p><code>counts</code> for the run: <code>{"files":6,"files_ok":6,"files_excluded":0,"tests":2,"tests_ok":2,"tests_fallback":0,"tests_runner_mismatch":0}</code>. The 15 files the glob expanded to are listed in <code>glob_expansions[0].matched</code>, from <code>backup-validation.test.ts</code> through <code>suggestions.test.ts</code>, with <code>google-keys.test.ts</code> among them - a reader can check the coverage without re-running anything.</p>
+
+<h2>The tests this row adds</h2>
+<ul>
+  <li><code>test/verify-landing.test.js:501</code> - a glob in a sibling workspace script is expanded, the file it covers runs on that script's runner (a stub <code>tsx</code> records its argv), the count is 2 of the 5 files in the fixture, and the printed table quotes both the script text and the expansion.</li>
+  <li><code>test/verify-landing.test.js:569</code> - a bare <code>test: "vitest run"</code> script is the repository's runner for a file no glob names, recorded as <code>names: "suite"</code> with no glob, and vitest's argv is <code>["run", &lt;file&gt;]</code>.</li>
+  <li><code>test/verify-landing.test.js:600</code> - an extensionless import under the fallback runner is <code>failure_kind: "runner"</code>, the verdict is still RED (kind <code>runner</code>, <code>tests_runner_mismatch: 1</code>, <code>tests_ok: 0</code>), and the table prints <code>RED (runner mismatch)</code>.</li>
+</ul>
+<p>The seven runner tests in that file pass together: <code>node --test --test-name-pattern="glob|bare test|RUNNER MISMATCH|runner its own package|declares no runner|declared runner this tree|runner rule reads" test/verify-landing.test.js</code> answers <code>tests 7 / pass 7 / fail 0</code> in 4.1 s.</p>
+
+<h2>What did not change</h2>
+<ul>
+  <li>A test is green only on exit status 0 with a zero fail count; the runner-mismatch kind never turns one into a pass.</li>
+  <li>A repository that declares no runner still runs its TypeScript test on <code>node --test</code>, and the record still says <code>runner_fallback: true</code> and prints the FALLBACK line.</li>
+  <li>A declared runner this tree does not carry is still RED with the script named, never replaced quietly.</li>
+  <li>A file run by the repository's OWN runner that hits <code>ERR_MODULE_NOT_FOUND</code> is still a failing test: the classification applies only to the fallback runner, where the mismatch is this tool's.</li>
+</ul>
+
+<footer>agent-worktree-gui 3.63.2 - row 1588. Receipt: <code>&lt;stateDir&gt;/landing-receipts/pr-14-citdev-sales-territory-poc.json</code>. Frozen at the version it measured: a later main is a new report, never an edit to this page.</footer>
+</main>
+</body>
+</html>

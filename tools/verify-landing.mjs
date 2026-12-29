@@ -24,14 +24,27 @@
 // whose content matches reuses the counts instead of starting a process. `npm run verify:landing -- <pr>` twice in a
 // row costs one test run and then nothing.
 //
-// WHAT COUNTS AS A TEST, AND WHAT RUNS IT (queue rows 1577 and 1585). A touched file is a test when it is a
+// WHAT COUNTS AS A TEST, AND WHAT RUNS IT (queue rows 1577, 1585 and 1588). A touched file is a test when it is a
 // `.<test|spec>.<ext>` file anywhere (js, mjs, cjs, and TypeScript's ts/tsx/mts/cts), a `test-*.<ext>` script anywhere,
 // or any script under test/ or tests/. Each run NAMES its file, the runner, the convention that matched and the RULE
 // THAT CHOSE THE RUNNER, so a receipt answers "what ran this and why does it count" and not only the binary ok/RED. A
 // TypeScript file is run by the runner the repository already declares for it - the program of the nearest
-// package.json script that names the file or its directory (`tsx --test`, `vitest run`, `node --test --import tsx`, ...)
-// - because node's own runner only strips the types: it does not resolve what a repository's loader resolves, and on
-// CITDEV/sales-territory-poc PR 13 a directory import read RED here while the repository's `tsx --test` read it green.
+// package.json script that names the file, its directory, or a glob whose EXPANSION lists it (`tsx --test`,
+// `vitest run`, `node --test --import tsx`, ...) - because node's own runner only strips the types: it does not
+// resolve what a repository's loader resolves, and on CITDEV/sales-territory-poc PR 13 a directory import read RED
+// here while the repository's `tsx --test` read it green.
+//
+// A GLOB IS EXPANDED, NOT GUESSED (queue row 1588). PR 14 of that repository declares every api-server service test
+// with `"../artifacts/api-server/src/services/*.test.ts"` in a sibling `scripts/package.json`; the matcher's regex
+// refused any path that began with `..`, so the glob covered none of the fifteen files it lists, google-keys.test.ts
+// fell back to `node --test`, and its extensionless TypeScript import read `ERR_MODULE_NOT_FOUND` - a runner mismatch
+// printed as a broken test. The expansion runs against the tree before coverage is decided, and the receipt prints the
+// script's own text, the files its glob expanded to, how many, and the rule that chose it (`runner_script_text`,
+// `runner_glob`, `glob_expansions`). A bare `test`/`test:*` script that runs a runner and names no file is the
+// repository's runner for a file no glob lists, recorded as `names: "suite"`. An unresolved module import under the
+// FALLBACK runner is still RED, but it is recorded as `failure_kind: "runner"` and the receipt says the file is
+// unproved rather than broken - never a pass, and never a broken test that was not broken.
+//
 // `node --test` is the fallback only when the repository declares nothing, and that file's record says
 // `runner_fallback: true`; a declared runner this tree does not carry is RED with the script named, never replaced
 // quietly. Node's runner cannot transform JSX, so a .tsx test with no declared runner is named and RED, not skipped.
@@ -307,25 +320,123 @@ function commandSegments(text) {
   return segs;
 }
 
+/** A token that names a path or a glob rather than a flag, a runner name or `VAR=value`: the shape a script's
+ *  arguments use when they name the tests to run (`../src/*.test.ts`, `apps/api/src/a.test.ts`, `--test` is not one). */
+function looksLikePathToken(token) {
+  const t = String(token || "");
+  if (!t || t.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) return false;
+  if (/[*?]/.test(t) || t.includes("/") || t.includes("\\")) return true;
+  return /\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts)$/i.test(t);
+}
+
 /**
- * Does one token NAME this file, or its directory? `"file"` when the token is the file itself (literal, or a glob
- * that matches it), `"directory"` when it is the file's own directory, null otherwise. Flags, `VAR=value` prefixes and
- * every other token are null: a script that names the whole repository with `**\/*.test.ts` names no particular file.
+ * THE GLOB A SCRIPT'S ARGUMENTS CARRY, EXPANDED AGAINST THE TREE (queue row 1588).
+ *
+ * WHY AN EXPANSION AND NOT A REGULAR EXPRESSION OVER THE FILE'S PATH. Row 1577 matched a glob by regex, and its guard
+ * refused any file whose path from the package.json started with `..` - so the one script that actually declares
+ * CITDEV/sales-territory-poc's api-server tests, `scripts/package.json`'s `test:services`
+ * (`tsx --test "../artifacts/api-server/src/services/*.test.ts" ...`), named the two files it lists LITERALLY and
+ * covered none of the files its glob covers: `google-keys.test.ts` fell back to `node --test` and read
+ * `ERR_MODULE_NOT_FOUND` for an extensionless TypeScript import - a red about the runner, printed as a broken test.
+ *
+ * WHAT IT ANSWERS: every file the glob actually lists in THIS tree, relative to the repository root, the sentence
+ * naming the rule the expansion used, and the count. `base` is the directory the walk started in (the glob's static
+ * prefix), `truncated` says the walk hit its bound, and `error` says why a glob could not be expanded at all - in that
+ * case the caller falls back to the regex, and the record says the expansion failed rather than pretending it matched.
  */
-function tokenNamesFile(token, pkgDir, fileAbs) {
+export function expandGlobToken(token, pkgDir, root) {
+  const t = String(token || "").replace(/\\/g, "/").replace(/^\.\//, "");
+  if (!t || !/[*?]/.test(t)) return null;
+  const stop = path.resolve(root);
+  const before = t.slice(0, t.search(/[*?]/));
+  const prefix = before.slice(0, before.lastIndexOf("/") + 1);
+  const baseDir = path.resolve(pkgDir, prefix || ".");
+  const rel = (abs) => path.relative(stop, abs).replace(/\\/g, "/") || ".";
+  const out = { token: t, base: rel(baseDir), files: [], count: 0, truncated: false, error: null };
+  if (!existsSync(baseDir)) {
+    out.error = `its base ${out.base} does not exist in the tree`;
+    return out;
+  }
+  if (!insideOrSame(stop, baseDir)) {
+    out.error = `its base ${out.base} is outside the tree`;
+    return out;
+  }
+  const re = globToRegExp(t);
+  // BOUNDED: a `**` glob at the repository root must not read a whole installed tree, and a receipt never needs the
+  // four-thousandth match to decide coverage. The bound is named in the record when it is hit.
+  const MAX_FILES = 2000;
+  const MAX_DEPTH = 12;
+  const walk = (dir, depth) => {
+    if (out.files.length >= MAX_FILES) {
+      out.truncated = true;
+      return;
+    }
+    if (depth > MAX_DEPTH) {
+      out.truncated = true;
+      return;
+    }
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.isSymbolicLink()) continue;
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!WALK_SKIP.has(e.name)) walk(abs, depth + 1);
+        continue;
+      }
+      if (!e.isFile()) continue;
+      const fromPkg = path.relative(pkgDir, abs).replace(/\\/g, "/");
+      if (re.test(fromPkg)) out.files.push(rel(abs));
+    }
+  };
+  walk(baseDir, 0);
+  out.files.sort();
+  out.count = out.files.length;
+  return out;
+}
+
+/** One expansion per (package.json, glob) for a whole scan: a receipt asks the same script about file after file, and
+ *  the walk is the expensive part. */
+function cachedExpansion(ctx, token, pkgDir) {
+  const key = `${pkgDir}\u0000${token}`;
+  if (ctx.expansions.has(key)) return ctx.expansions.get(key);
+  const made = expandGlobToken(token, pkgDir, ctx.root);
+  ctx.expansions.set(key, made);
+  return made;
+}
+
+/**
+ * Does one token NAME this file, or its directory? `{names: "file"|"directory", glob}` when it does, null otherwise.
+ * Flags, `VAR=value` prefixes and every other token are null: a script that names the whole repository with
+ * `**\/*.test.ts` names no particular file.
+ *
+ * A GLOB IS EXPANDED BEFORE COVERAGE IS DECIDED (queue row 1588), never only matched by regex: the expansion is what
+ * the shell the repository runs would give the runner, so a lagging regex can neither invent a coverage nor lose one.
+ * When the expansion cannot run (its base is missing or outside the tree) the regex is the fallback and the caller's
+ * record carries the expansion's own `error`, so a reader can see which rule decided.
+ */
+function tokenNamesFile(token, pkgDir, fileAbs, ctx = null) {
   const t = String(token || "").replace(/\\/g, "/");
   if (!t || t.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) return null;
   const normalised = t.replace(/^\.\//, "");
-  const fromPkg = path.relative(path.resolve(pkgDir), fileAbs).replace(/\\/g, "/");
   if (!/[*?]/.test(normalised)) {
     const abs = path.resolve(pkgDir, normalised);
-    if (samePath(abs, fileAbs)) return "file";
-    if (samePath(abs, path.dirname(fileAbs))) return "directory";
+    if (samePath(abs, fileAbs)) return { names: "file", glob: null };
+    if (samePath(abs, path.dirname(fileAbs))) return { names: "directory", glob: null };
     return null;
   }
-  // A glob names this file only when it MATCHES it: `src/*.test.js` does not name a `.test.ts` beside it.
-  if (fromPkg && !fromPkg.startsWith("..") && globToRegExp(normalised).test(fromPkg)) return "file";
-  return null;
+  const expansion = ctx ? cachedExpansion(ctx, normalised, pkgDir) : null;
+  const covered = expansion && !expansion.error
+    ? expansion.files.some((one) => samePath(path.resolve(ctx.root, one), fileAbs))
+    // A glob names this file only when it MATCHES it: `src/*.test.js` does not name a `.test.ts` beside it. The
+    // relative path keeps its `..`, because a sibling workspace script names a file above its own directory.
+    : globToRegExp(normalised).test(path.relative(path.resolve(pkgDir), fileAbs).replace(/\\/g, "/"));
+  if (!covered) return null;
+  return { names: "file", glob: expansion };
 }
 
 /**
@@ -487,17 +598,50 @@ function packageJsonCandidates(root, rel) {
   return out;
 }
 
+/** A command collapsed to one line for a sentence, whitespace runs kept as they were but newlines removed. */
+const oneLine = (text) => String(text || "").replace(/\s+/g, " ").trim();
+
+/** The glob record a receipt prints: the token, the files it expanded to, the count, and the rule that used it. */
+function globRecord(glob, { where, script }) {
+  if (!glob) return null;
+  const shown = (glob.files || []).slice(0, 20);
+  const more = Math.max(0, (glob.count || 0) - shown.length);
+  return {
+    token: glob.token,
+    base: glob.base,
+    matched_count: glob.count || 0,
+    matched: shown,
+    matched_more: more,
+    truncated: Boolean(glob.truncated),
+    error: glob.error || null,
+    rule: glob.error
+      ? `the glob "${glob.token}" in ${where} script "${script}" could not be expanded (${glob.error}), so the file's own path was matched against the pattern itself`
+      : `the glob "${glob.token}" in ${where} script "${script}" expanded to ${glob.count} file${glob.count === 1 ? "" : "s"} under ${glob.base}, and this file is one of them`,
+  };
+}
+
 /**
  * THE RUNNER THE REPOSITORY DECLARES FOR `rel`, or `{runner: null, notes}` when it declares none. The shape is the
- * plan `runTestFile` runs: `{runner, program, args, exec, error, package, script, names}`. A script that names the file
- * but runs no test runner (a build step, a self-running script) is kept in `notes`, so the fallback sentence can say
- * the repository speaks about the file without naming a runner for it.
+ * plan `runTestFile` runs: `{runner, program, args, exec, error, package, script, names, text, glob}`. A script that
+ * names the file but runs no test runner (a build step, a self-running script) is kept in `notes`, so the fallback
+ * sentence can say the repository speaks about the file without naming a runner for it.
+ *
+ * THREE WAYS A SCRIPT CAN DECLARE THE FILE, AND THE ORDER THEY WIN IN (queue rows 1585 and 1588):
+ *   1. `names: "file"` - a literal path equal to the file, or a GLOB THAT EXPANDS TO IT. A literal is preferred over
+ *      a glob in the same command because it is the more specific claim, and the glob's record is still carried;
+ *   2. `names: "directory"` - a token that is the file's own directory, which the runner then discovers in;
+ *   3. `names: "suite"` - a bare `test` or `test:*` script (`tsx --test`, `vitest run`, `node --test --import tsx`)
+ *      that runs a test runner and NAMES NO FILE AT ALL. It is the repository's own runner for a file no glob lists,
+ *      and the receipt says so in those words, so it can never read as a script that named this file.
  */
 export function declaredRunnerFor({ worktree = null, rel = null } = {}) {
   const notes = [];
   if (!worktree || !rel) return { runner: null, notes };
   const root = path.resolve(worktree);
   const fileAbs = path.join(root, ...String(rel).split("/"));
+  // One expansion per glob per package.json: the walk is the expensive part, and a receipt asks the same script
+  // about file after file.
+  const ctx = { root, expansions: new Map() };
   for (const pkgDir of packageJsonCandidates(root, rel)) {
     let scripts;
     try {
@@ -507,26 +651,45 @@ export function declaredRunnerFor({ worktree = null, rel = null } = {}) {
     }
     if (!scripts || typeof scripts !== "object") continue;
     const pkgRel = path.relative(root, pkgDir).replace(/\\/g, "/") || ".";
-    const hits = { file: [], directory: [] };
+    const hits = { file: [], directory: [], suite: [] };
     for (const [name, command] of Object.entries(scripts)) {
       if (typeof command !== "string") continue;
       let hit = null;
+      let suite = null;
       for (const segment of commandSegments(command)) {
+        const run = runnerFromSegment(segment);
+        // Every token is read, not only the first that names the file: a script may reach the file by a glob and by a
+        // literal path in the same command, and the more specific claim is the one that wins.
+        let named = null;
+        // A literal path is the most specific claim a command can make, a glob the next, a directory the least: the
+        // strongest one found in this segment wins, whatever order the tokens appear in.
+        const rank = { directory: 0, glob: 1, literal: 2 };
         for (const token of segment) {
-          const names = tokenNamesFile(token, pkgDir, fileAbs);
+          const names = tokenNamesFile(token, pkgDir, fileAbs, ctx);
           if (!names) continue;
-          const run = runnerFromSegment(segment);
+          const via = names.names === "directory" ? "directory" : names.glob ? "glob" : "literal";
+          if (!named || rank[via] > rank[named.via]) named = { ...names, via };
+          if (named.via === "literal") break;
+        }
+        if (named) {
           if (run) {
-            hit = { ...run, names };
+            hit = { ...run, names: named.names, via: named.via, glob: named.glob };
             break;
           }
-          notes.push({ package: pkgRel, script: name, names });
+          notes.push({ package: pkgRel, script: name, names: named.names });
+          continue;
         }
-        if (hit) break;
+        // A BARE TEST SCRIPT (queue row 1588): it starts with `test` and its runner reaches no file in this segment
+        // - no path, no glob - so its runner is the repository's choice for the whole suite, and this file is run by
+        // it too. A script that names OTHER files (a per-area `test:security-fast`) is not bare and is not used here.
+        if (run && !suite && /^test(:|$)/i.test(name) && !segment.some(looksLikePathToken)) {
+          suite = { ...run, names: "suite", via: "suite", glob: null };
+        }
       }
-      if (hit) hits[hit.names].push({ ...hit, script: name, package: pkgRel, pkgDir });
+      if (hit) hits[hit.names].push({ ...hit, script: name, package: pkgRel, pkgDir, text: command });
+      else if (suite) hits.suite.push({ ...suite, script: name, package: pkgRel, pkgDir, text: command });
     }
-    const pick = hits.file[0] || hits.directory[0];
+    const pick = hits.file[0] || hits.directory[0] || hits.suite[0];
     if (!pick) continue;
     const resolved = resolveRunnerExec(pick.program, pick.pkgDir, root);
     return {
@@ -538,6 +701,9 @@ export function declaredRunnerFor({ worktree = null, rel = null } = {}) {
       package: pick.package,
       script: pick.script,
       names: pick.names,
+      via: pick.via,
+      text: pick.text,
+      glob: pick.glob || null,
       notes,
     };
   }
@@ -548,20 +714,41 @@ export function declaredRunnerFor({ worktree = null, rel = null } = {}) {
  * THE PLAN FOR ONE MATCHED FILE: which runner will run it, why that runner, and - when no repository runner was
  * declared - the recorded fallback. `runner_rule` is a full sentence a receipt can print; `runner_fallback` is true
  * only when a file that needed a declared runner was run by `node --test` because the repository declared none.
+ * `runner_script_text` is the script's own command and `runner_glob` the expansion that covered the file (queue row
+ * 1588), so a reader sees WHAT the repository runs and WHICH files its glob lists, not only a runner's name.
  */
 export function runnerPlan({ worktree = null, rel = null, match = null } = {}) {
   const m = match || testFileMatch(rel) || { path: rel, convention: null, ...runnerFor(rel) };
   const needsDeclared = DECLARED_RUNNER_EXTENSIONS.has(extOf(rel));
-  const base = { matched: m.convention || null, runner_fallback: false, runner_declared_by: null };
+  const base = { matched: m.convention || null, runner_fallback: false, runner_declared_by: null, runner_script_text: null, runner_glob: null };
   const declared = worktree && needsDeclared ? declaredRunnerFor({ worktree, rel }) : null;
   if (declared && declared.runner) {
     const where = declared.package === "." ? "package.json" : `${declared.package}/package.json`;
+    const glob = globRecord(declared.glob, { where, script: declared.script });
+    const text = oneLine(declared.text);
+    let rule;
+    if (declared.via === "suite") {
+      rule = `the repository declares it: ${where} script "${declared.script}" = ${text} runs ${declared.runner} and names no file at all, so that runner is the repository's own for this file - a suite script, not a glob and not a file match`;
+    } else if (glob) {
+      rule = `the repository declares it: ${where} script "${declared.script}" = ${text}; ${glob.rule}, so the script runs ${declared.runner}`;
+    } else {
+      rule = `the repository declares it: ${where} script "${declared.script}" names ${declared.names === "file" ? "this file" : "its directory"} and runs ${declared.runner}`;
+    }
     return {
       ...base,
       runner: declared.runner,
       runner_why: `the repository's own runner, read from ${where} script "${declared.script}"`,
-      runner_rule: `the repository declares it: ${where} script "${declared.script}" names ${declared.names === "file" ? "this file" : "its directory"} and runs ${declared.runner}`,
-      runner_declared_by: { package: declared.package, script: declared.script, names: declared.names },
+      runner_rule: rule,
+      runner_script_text: declared.text,
+      runner_glob: glob,
+      runner_declared_by: {
+        package: declared.package,
+        script: declared.script,
+        names: declared.names,
+        via: declared.via,
+        script_text: declared.text,
+        glob: glob ? { token: glob.token, matched_count: glob.matched_count } : null,
+      },
       exec: declared.exec,
       args: declared.args,
       nodeFlavored: Boolean(declared.nodeFlavored),
@@ -680,6 +867,9 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
     if (t && t.budget) said("test", rel, `${rel} was NOT RUN: the test budget was spent before it started, so its landing is unproved`);
     else if (t && t.timeout) said("test", rel, `${rel} did not finish inside its ${t.timeoutS}s bound, so it is unproved`);
     else if (t && t.ran === false) said("test", rel, `${rel} could not be run - ${t.why || "the runner did not start"}`);
+    // A RUNNER MISMATCH IS ITS OWN RED (queue row 1588): the file is unproved, and a reader must not be told a test
+    // failed when what failed was this tool's choice of runner. It is still RED - never a pass - and the kind says why.
+    else if (t && t.failure_kind === "runner") said("runner", rel, `${rel} is UNPROVED - ${t.why}`);
     else said("test", rel, `${rel} FAILS (${t ? `${t.pass == null ? "?" : t.pass} pass, ${t.fail == null ? "?" : t.fail} fail` : "no counts"})${t && t.why ? ` - ${t.why}` : ""}`);
   }
   if (reports && reports.judged && !reports.ok) {
@@ -698,6 +888,8 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
       // single test row, whether any of the green came from node --test standing in for a runner the repository never
       // declared.
       tests_fallback: tests.filter((t) => t && t.runner_fallback).length,
+      // A RED THAT IS A RUNNER MISMATCH IS COUNTED APART FROM A FAILING TEST (queue row 1588), for the same reason.
+      tests_runner_mismatch: tests.filter((t) => t && !t.ok && t.failure_kind === "runner").length,
       reports: reports && reports.judged ? (reports.pages || []).length : 0,
     },
   };
@@ -1314,6 +1506,8 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = nul
     runner_rule: chosen.runner_rule || null,
     runner_fallback: Boolean(chosen.runner_fallback),
     runner_declared_by: chosen.runner_declared_by || null,
+    runner_script_text: chosen.runner_script_text || null,
+    runner_glob: chosen.runner_glob || null,
   };
   if (!existsSync(file)) {
     return { path: rel, ok: false, ran: false, why: "the file is not in the tree the change carries", pass: null, fail: null, ms: 0, ...who };
@@ -1351,6 +1545,20 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = nul
   const counts = parseTestCounts(out);
   const timedOut = res.error && String(res.error.code || "") === "ETIMEDOUT";
   const ok = !timedOut && res.status === 0 && counts.fail === 0;
+  // AN UNRESOLVED MODULE IMPORT IS NOT A FAILING TEST (queue row 1588). A file run by this tool's FALLBACK runner can
+  // read ERR_MODULE_NOT_FOUND or ERR_UNSUPPORTED_DIR_IMPORT because node's resolver refuses what the repository's own
+  // loader resolves - an extensionless TypeScript import (`import ... from "./google-keys"`) or a directory import.
+  // That is still RED, because the file is unproved, but it is a RUNNER MISMATCH and the receipt must say so: the row
+  // this fixes read as a broken test when nothing was wrong with the test at all. A file run by a repository's OWN
+  // runner that cannot resolve its own import is a genuine failure and is left as one.
+  const importFailure = (() => {
+    if (ok || !chosen.runner_fallback) return null;
+    const code = /\b(ERR_MODULE_NOT_FOUND|ERR_UNSUPPORTED_DIR_IMPORT|ERR_UNKNOWN_FILE_EXTENSION|ERR_PACKAGE_PATH_NOT_EXPORTED)\b/.exec(out);
+    if (!code) return null;
+    const spec = /(?:Cannot find module|Directory import|Unknown file extension|Cannot find package)\s+'?([^'\r\n]+?)'?(?:\s+imported from|\s+is not supported|$)/m.exec(out);
+    return { code: code[1], spec: spec ? spec[1].trim() : null };
+  })();
+  const failureKind = ok ? null : importFailure ? "runner" : "test";
   // THE FAILING LINE, not the tail of the report: the receipt has to name the assertion a reader can go and look at.
   // Node picks its reporter by context (spec here, TAP under another harness), so both shapes are read: `not ok 1 -
   // <name>` with the `error:` line, or `AssertionError ...: <sentence>` with the value line under it.
@@ -1363,6 +1571,9 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = nul
     if (errAt >= 0) return [lines[errAt], next].filter(Boolean).join(" / ").slice(0, 240);
     return (lines.filter((l) => l && !l.startsWith("at ")).slice(-1)[0] || "the runner printed nothing").slice(0, 240);
   })();
+  const mismatch = importFailure
+    ? `RUNNER MISMATCH, not a failing test: the fallback runner ${chosen.runner} cannot resolve ${importFailure.spec ? `'${importFailure.spec}'` : "an import"} (${importFailure.code}), and the repository declares no runner that names this file, so the file is UNPROVED here - not red because a test failed`
+    : null;
   return {
     path: rel,
     ok,
@@ -1375,7 +1586,9 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = nul
     fail: counts.fail,
     tests: counts.tests,
     skipped: counts.skipped,
-    why: ok ? null : timedOut ? `did not finish inside ${timeoutS}s` : failure,
+    failure_kind: failureKind,
+    import_failure: importFailure || null,
+    why: ok ? null : timedOut ? `did not finish inside ${timeoutS}s` : mismatch || failure,
     ...who,
   };
 }
@@ -1839,21 +2052,31 @@ export function verifyLanding({
     tested_from: testedFrom,
     test_blobs: blobs,
     test_key: testKey({ baseCommit, testedTree, blobs }),
-    // WHAT COUNTS AS A TEST, AND THE RUNNER RULES THE RECEIPT APPLIED (queue rows 1577 and 1585): the conventions this
-    // matcher applied, the runner a TypeScript file is given (the repository's own, read from the package.json script
-    // that names it), the fallback this tool uses when the repository declares none, and the per-file `runner_rule`,
-    // `runner_fallback` and `runner_declared_by` fields each test record carries.
+    // WHAT COUNTS AS A TEST, AND THE RUNNER RULES THE RECEIPT APPLIED (queue rows 1577, 1585 and 1588): the conventions
+    // this matcher applied, the runner a TypeScript file is given (the repository's own, read from the package.json
+    // script that names it), the fallback this tool uses when the repository declares none, and the per-file
+    // `runner_rule`, `runner_fallback`, `runner_script_text`, `runner_glob` and `runner_declared_by` fields each test
+    // record carries.
     test_matcher: {
       conventions: TEST_CONVENTIONS,
-      runner: "the repository's declared runner when a package.json script names the file, else node --test",
+      runner: "the repository's declared runner when a package.json script names the file or its glob expands to it, else node --test",
       runner_why: "the runner the repository already names for the file (tsx --test, vitest run, node --test --import tsx, jest, mocha) is kept, with the file appended; node --test runs it only when the repository declares none, and that file then carries runner_fallback: true",
       rules: [
-        `a TypeScript or JSX test (.${[...DECLARED_RUNNER_EXTENSIONS].join(", .")}) is run by the program a script in the nearest package.json names the file (or a glob matching it) with, else one that names its directory`,
+        `a TypeScript or JSX test (.${[...DECLARED_RUNNER_EXTENSIONS].join(", .")}) is run by the program a script in the nearest package.json names the file with, else one that names its directory`,
+        `a glob in a script's arguments is EXPANDED against the tree before coverage is decided: the receipt quotes the script text and the expansion, how many files the glob covered, and the rule that chose it (runner_glob.matched_count and runner_glob.rule)`,
+        `a bare test or test:* script that runs a test runner and names no file at all is the repository's runner for a file no glob lists, recorded as runner_declared_by.names = "suite" so it never reads as a file match`,
         `node --test is the fallback for a file the repository declares no runner for, and the record says runner_fallback: true and names the rule that chose it`,
+        `an unresolved module import (ERR_MODULE_NOT_FOUND, ERR_UNSUPPORTED_DIR_IMPORT, ERR_UNKNOWN_FILE_EXTENSION) under that fallback is a RUNNER MISMATCH, never a failing test: it is still RED, failure_kind is "runner", and the receipt says the file is unproved rather than broken`,
         `a declared runner this tree does not carry is RED with the script named, never quietly replaced by another runner`,
       ],
       fallback_runner: "node --test",
     },
+    // THE EXPANSIONS THIS RECEIPT FOLLOWED (queue row 1588), one record per test file a glob covered: the script's own
+    // text, the glob's token, every file it lists and the count. A reader can check the coverage without re-running
+    // anything, and a file the glob no longer covers is a diff in this array on the next run.
+    glob_expansions: tests
+      .filter((t) => t && t.runner_glob)
+      .map((t) => ({ path: t.path, script_text: t.runner_script_text, ...t.runner_glob })),
     test_runs: testsRan,
     test_reused: testsReused,
     // The node_modules links made into the throwaway tree (row 1577): dependencies are not content, and a receipt that
@@ -1907,13 +2130,15 @@ export function receiptLines(result, { max = 12 } = {}) {
   }
   for (const t of r.tests) {
     const counts = t.ran === false ? (t.budget ? "not run (budget)" : `not run - ${t.why || "?"}`) : `${t.pass == null ? "?" : t.pass} pass, ${t.fail == null ? "?" : t.fail} fail`;
-    // THE RUNNER, THE MATCHED CONVENTION AND THE RULE THAT CHOSE THE RUNNER, in the row (queue rows 1577 and 1585):
-    // `ok`/`RED` alone answered whether the run passed and never what ran it, why the file was counted as a test, or
-    // whether the runner was the repository's own or this tool's fallback guess.
+    // THE RUNNER, THE MATCHED CONVENTION AND THE RULE THAT CHOSE THE RUNNER, in the row (queue rows 1577, 1585 and
+    // 1588): `ok`/`RED` alone answered whether the run passed and never what ran it, why the file was counted as a
+    // test, whether the runner was the repository's own or this tool's fallback guess, or - for a file a glob covers -
+    // which script's glob listed it and how many files that glob expanded to.
     const how = t.runner ? `via ${t.runner}` : "no runner";
     const why = t.matched ? `, matched by ${t.matched}` : "";
     const rule = t.runner_rule ? `, ${t.runner_fallback ? "FALLBACK runner - " : "runner - "}${t.runner_rule}` : "";
-    rows.push(`  test  ${t.path}  ${counts}  ${t.ok ? "ok" : "RED"}  ${how}${why}${rule}${r.test_reused ? " (reused)" : ""}`);
+    const verdict = t.ok ? "ok" : t.failure_kind === "runner" ? "RED (runner mismatch)" : "RED";
+    rows.push(`  test  ${t.path}  ${counts}  ${verdict}  ${how}${why}${rule}${r.test_reused ? " (reused)" : ""}`);
   }
   if (r.reports && r.reports.judged) {
     const claims = r.reports.claims || [];
@@ -1927,6 +2152,17 @@ export function receiptLines(result, { max = 12 } = {}) {
   if (rows.length > max) lines.push(`  ... and ${rows.length - max} more row${rows.length - max === 1 ? "" : "s"} in the receipt`);
   for (const one of exclusions) lines.push(`landing-receipt: excluded - ${one.path}: ${one.why}`);
   if (r.run_reason) lines.push(`landing-receipt: tests ${r.test_reused ? `${r.test_reused} reused` : r.test_runs ? `${r.test_runs} file(s) run` : "not run"} - ${r.run_reason}`);
+  // THE GLOB THE RECEIPT FOLLOWED, quoted with its script (queue row 1588): a reader has to see the script's own text,
+  // the files its glob expanded to, and how many were covered - the runner's name alone cannot show that a file the
+  // repository declares was run by the repository's runner rather than this tool's fallback.
+  for (const t of (r.tests || []).filter((one) => one && one.runner_glob)) {
+    const g = t.runner_glob;
+    const listed = (g.matched || []).slice(0, 4).join(", ");
+    lines.push(
+      `landing-receipt: glob - ${t.path}: ${g.rule || `the glob "${g.token}" expanded to ${g.matched_count} files`}` +
+        ` (${listed}${g.matched_more ? ` and ${g.matched_more} more` : ""}); script text ${JSON.stringify(t.runner_script_text || "")}`,
+    );
+  }
   // A GREEN THAT RODE THE FALLBACK IS SAID OUT LOUD (queue row 1585), not only in the per-file row: a reader scanning
   // the table must not take "tests green" for "the repository's own runner said so".
   const onFallback = (r.tests || []).filter((t) => t && t.runner_fallback);
@@ -1934,6 +2170,14 @@ export function receiptLines(result, { max = 12 } = {}) {
     const names = onFallback.slice(0, 3).map((t) => t.path).join(", ");
     lines.push(
       `landing-receipt: FALLBACK runner - ${onFallback.length} test file${onFallback.length === 1 ? "" : "s"} ran on node --test because no package.json script names ${onFallback.length === 1 ? "it" : "them"}: ${names}${onFallback.length > 3 ? ` and ${onFallback.length - 3} more` : ""}; a green there is this tool's fallback, not the repository's own runner`,
+    );
+  }
+  // AND A RED THAT IS A RUNNER MISMATCH IS NOT A FAILING TEST (queue row 1588): the table says which it was, so the
+  // next reader does not go looking for a broken assertion that was never broken.
+  const mismatched = (r.tests || []).filter((t) => t && !t.ok && t.failure_kind === "runner");
+  if (mismatched.length) {
+    lines.push(
+      `landing-receipt: RUNNER MISMATCH - ${mismatched.length} test file${mismatched.length === 1 ? "" : "s"} could not be loaded by this tool's fallback runner, which is not the same thing as a failing test: ${mismatched.slice(0, 3).map((t) => t.path).join(", ")}${mismatched.length > 3 ? ` and ${mismatched.length - 3} more` : ""}; the landing is still RED, and the file is unproved, not broken`,
     );
   }
   for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}`);
@@ -2015,9 +2259,14 @@ const USAGE = [
   "    --pre (the default until the PR reads MERGED) rebases the branch onto origin/main in a THROWAWAY worktree,",
   "      runs every touched test file there whole (bounded, each named with its runner, the convention that matched",
   "      it and the rule that chose the runner), records the tested sha and tree, and discards the worktree. A",
-  "      TypeScript test runs on the runner its own package.json script names (tsx --test, vitest run, ...); node",
+  "      TypeScript test runs on the runner its own package.json script names (tsx --test, vitest run, ...), and a",
+  "      glob in that script's arguments is EXPANDED against the tree before coverage is decided - the receipt quotes",
+  "      the script text, the files the glob lists and how many (runner_glob, glob_expansions). A bare test/test:*",
+  "      script that names no file is the repository's runner for a file no glob lists (names: \"suite\"). node",
   "      --test is the recorded fallback only when the repository declares none, and a declared runner that is not",
-  "      installed is RED with the script named. No test file touched -> no worktree and no process. A test file is a",
+  "      installed is RED with the script named. An unresolved module import under that fallback is RED as a RUNNER",
+  "      MISMATCH (failure_kind: \"runner\"), never reported as a failing test. No test file touched -> no worktree and",
+  "      no process. A test file is a",
   "      .<test|spec>.<js|mjs|cjs|jsx|ts|tsx|mts|cts> file, a test-*.<ext> script, or any script under test/ or tests/.",
   "    the post-merge proof (the default once the PR reads MERGED) is cheap git reads: the PR reads MERGED with its",
   "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the TESTED commit's (the files the",

@@ -367,7 +367,14 @@ test("a TypeScript test runs on the runner its own package.json script names, an
     const plan = runnerPlan({ worktree: dir, rel });
     assert.equal(plan.runner, "tsx --test", "the program the script names is the runner");
     assert.equal(plan.runner_fallback, false, "a declared runner is not a fallback");
-    assert.deepEqual(plan.runner_declared_by, { package: "scripts", script: "test:services", names: "file" });
+    assert.deepEqual(
+      { package: plan.runner_declared_by.package, script: plan.runner_declared_by.script, names: plan.runner_declared_by.names },
+      { package: "scripts", script: "test:services", names: "file" },
+    );
+    // THE SCRIPT'S OWN TEXT AND THE WAY IT NAMED THE FILE (queue row 1588): this fixture lists the file LITERALLY
+    // beside a glob, and the literal is the more specific claim, so it is the one the receipt quotes.
+    assert.equal(plan.runner_declared_by.via, "literal");
+    assert.match(plan.runner_declared_by.script_text, /tsx --test "\.\.\/artifacts\/api\/src\/routes\/\*\.test\.ts"/);
     assert.match(plan.runner_rule, /scripts\/package\.json script "test:services" names this file and runs tsx --test/);
     const ran = runTestFile(dir, rel, { plan });
     assert.equal(ran.ok, true, ran.why || "the stub runner answers green");
@@ -483,6 +490,157 @@ test("the runner rule reads the nearest package.json, needs a match, and keeps t
     } finally {
       rmSync(dir2, { recursive: true, force: true });
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+// ---------- the glob a script declares its tests with (queue row 1588) ----------
+
+test("a glob in a sibling workspace script is expanded, and the file it covers runs on that script's runner", () => {
+  // THE SHAPE PR 14 MEASURED, in miniature: `scripts/package.json`'s test:services names the api-server's service tests
+  // ONLY by a glob that climbs out of its own directory (`../artifacts/api-server/src/services/*.test.ts`), beside two
+  // files it lists literally. Before this row the `..` glob covered nothing, so the file fell back to node --test and
+  // read ERR_MODULE_NOT_FOUND for its extensionless TypeScript import: a red about the runner, printed as a broken test.
+  const record = path.join(os.tmpdir(), `wag-glob-argv-${process.pid}-${Date.now()}.json`);
+  const scriptText = 'pnpm --filter @workspace/api-server build && tsx --test "../artifacts/api-server/src/services/*.test.ts" ../artifacts/api-server/src/routes/visits.test.ts';
+  const files = {
+    "package.json": JSON.stringify({ name: "root", scripts: { typecheck: "tsc --noEmit" } }),
+    "scripts/package.json": JSON.stringify({
+      scripts: { "test:services": scriptText, "test:settings": "tsx --test ../artifacts/api-server/src/routes/settings.test.ts" },
+    }),
+    "artifacts/api-server/src/services/google-keys.test.ts": "export const a = 1;\n",
+    "artifacts/api-server/src/services/other.test.ts": "export const b = 2;\n",
+    "artifacts/api-server/src/services/google-keys.ts": "export const source = 3;\n",
+    "artifacts/api-server/src/routes/settings.test.ts": "export const d = 4;\n",
+    "artifacts/api-server/src/routes/visits.test.ts": "export const e = 5;\n",
+  };
+  stubRunner(files, { home: "scripts", name: "tsx", record });
+  const dir = fixtureTree(files);
+  try {
+    const rel = "artifacts/api-server/src/services/google-keys.test.ts";
+    const plan = runnerPlan({ worktree: dir, rel });
+    assert.equal(plan.runner, "tsx --test", plan.runner_rule);
+    assert.equal(plan.runner_fallback, false, "the repository declares this file by a glob; nothing is guessed");
+    assert.equal(plan.runner_declared_by.names, "file");
+    assert.equal(plan.runner_declared_by.via, "glob", "the glob is the rule that named it");
+    assert.equal(plan.runner_declared_by.package, "scripts");
+    // THE EXPANSION, WITH ITS COUNT: the two service tests are the only files it covers. The source file beside them,
+    // the routes the other scripts name, and the settings test named literally by a different script are not in it.
+    assert.equal(plan.runner_glob.token, "../artifacts/api-server/src/services/*.test.ts");
+    assert.equal(plan.runner_glob.matched_count, 2);
+    assert.deepEqual(plan.runner_glob.matched, [
+      "artifacts/api-server/src/services/google-keys.test.ts",
+      "artifacts/api-server/src/services/other.test.ts",
+    ]);
+    assert.match(plan.runner_glob.rule, /expanded to 2 files under artifacts\/api-server\/src\/services, and this file is one of them/);
+    assert.match(plan.runner_rule, /script "test:services" = pnpm --filter @workspace\/api-server build && tsx --test/);
+    const ran = runTestFile(dir, rel, { plan });
+    assert.equal(ran.ok, true, ran.why || "the stub runner answers green");
+    assert.equal(ran.runner, "tsx --test");
+    assert.equal(ran.runner_declared_by.via, "glob");
+    assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).slice(-1), [rel], "the file is appended to tsx --test");
+    // AND THE TABLE QUOTES BOTH the script's own text and the expansion, with the count (the row's second ask).
+    const receipt = {
+      schema: "landing-receipt/2",
+      phase: "pre",
+      row: 1588,
+      pr: 14,
+      repo: "CITDEV/sales-territory-poc",
+      state: "OPEN",
+      excluded: [],
+      files: [],
+      counts: landingVerdict({ files: [], tests: [ran], phase: "pre" }).counts,
+      tests: [ran],
+      reports: { judged: false, pages: [], findings: [] },
+      reds: [],
+      ok: true,
+    };
+    const printed = receiptLines({ receipt, path: "/tmp/receipt.json" }).join("\n");
+    assert.match(printed, /landing-receipt: glob - artifacts\/api-server\/src\/services\/google-keys\.test\.ts: the glob "\.\.\/artifacts\/api-server\/src\/services\/\*\.test\.ts" .* expanded to 2 files/);
+    assert.match(printed, /script text "pnpm --filter @workspace\/api-server build && tsx --test/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(record, { force: true });
+  }
+});
+
+test("a bare test script is the repository's runner for a file no glob names, and says it named no file", () => {
+  // THE SECOND HALF OF THE ROW: a repository may declare its runner in a script that names nothing at all (`test:
+  // "vitest run"`). That is the repository's own runner for a file no glob lists, and the record says it is a SUITE
+  // script - never that it named this file - so the receipt cannot be read as a file match that was not made.
+  const record = path.join(os.tmpdir(), `wag-suite-argv-${process.pid}-${Date.now()}.json`);
+  const files = {
+    "package.json": JSON.stringify({ scripts: { test: "vitest run", "test:other": "vitest run src/other/**/*.test.ts" } }),
+    "src/lib/math.test.ts": "export const a = 1;\n",
+    "src/other/one.test.ts": "export const b = 2;\n",
+  };
+  stubRunner(files, { home: ".", name: "vitest", record });
+  const dir = fixtureTree(files);
+  try {
+    const rel = "src/lib/math.test.ts";
+    const plan = runnerPlan({ worktree: dir, rel });
+    assert.equal(plan.runner, "vitest run", plan.runner_rule);
+    assert.equal(plan.runner_fallback, false);
+    assert.equal(plan.runner_declared_by.names, "suite");
+    assert.equal(plan.runner_declared_by.via, "suite");
+    assert.equal(plan.runner_glob, null, "a bare script carries no glob, so nothing is expanded for it");
+    assert.equal(plan.runner_declared_by.glob, null);
+    assert.match(plan.runner_rule, /script "test" = vitest run runs vitest run and names no file at all/);
+    const ran = runTestFile(dir, rel, { plan });
+    assert.equal(ran.ok, true, ran.why || "the stub runner answers green");
+    assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), ["run", rel], "vitest gets run plus the file");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(record, { force: true });
+  }
+});
+
+test("an unresolved module import under the fallback runner is a RUNNER MISMATCH, and the landing stays RED", () => {
+  // NEVER WEAKEN A PASS, AND NEVER CALL A RUNNER GAP A BROKEN TEST (queue row 1588). The file below has no repository
+  // runner declared, so node --test strips its types and cannot resolve the extensionless relative import - exactly the
+  // error PR 14's receipt printed over google-keys.test.ts. The run is RED (the file is unproved), the record says the
+  // red is the runner's, and the printed table says so in the row and in a line of its own.
+  const dir = fixtureTree({
+    "src/lib/broken.test.ts": 'import test from "node:test";\nimport { thing } from "./missing";\ntest("one", () => { thing(); });\n',
+  });
+  try {
+    const rel = "src/lib/broken.test.ts";
+    const ran = runTestFile(dir, rel);
+    assert.equal(ran.ok, false, "an unproved file is never green");
+    assert.equal(ran.runner_fallback, true);
+    assert.equal(ran.failure_kind, "runner");
+    assert.equal(ran.import_failure.code, "ERR_MODULE_NOT_FOUND");
+    assert.match(ran.why, /RUNNER MISMATCH, not a failing test/);
+    assert.match(ran.why, /declares no runner that names this file, so the file is UNPROVED/);
+    const verdict = landingVerdict({ files: [], tests: [ran], phase: "pre" });
+    assert.equal(verdict.ok, false, "a runner mismatch is still a red landing");
+    assert.equal(verdict.reds.length, 1);
+    assert.equal(verdict.reds[0].kind, "runner", "filed as a runner mismatch, not as a failing test");
+    assert.match(verdict.reds[0].message, /is UNPROVED - RUNNER MISMATCH/);
+    assert.equal(verdict.counts.tests_runner_mismatch, 1);
+    assert.equal(verdict.counts.tests_ok, 0);
+    const printed = receiptLines({
+      receipt: {
+        schema: "landing-receipt/2",
+        phase: "pre",
+        row: 1588,
+        pr: 14,
+        repo: "CITDEV/sales-territory-poc",
+        state: "OPEN",
+        excluded: [],
+        files: [],
+        counts: verdict.counts,
+        tests: [ran],
+        reports: { judged: false, pages: [], findings: [] },
+        reds: verdict.reds,
+        ok: false,
+      },
+      path: "/tmp/receipt.json",
+    }).join("\n");
+    assert.match(printed, /RED \(runner mismatch\)/);
+    assert.match(printed, /RUNNER MISMATCH - 1 test file could not be loaded by this tool's fallback runner/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
