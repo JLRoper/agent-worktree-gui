@@ -195,6 +195,14 @@ test("5. a granted cut-from-remote cuts once from the remote ref and a replay ra
   await assert.rejects(cut, (e) => e.code === FRESH_BASE_ASK_CODE, "a stale checkout asks before anything is cut");
   assert.equal(asks.length, 1, "one card, for the project and checkout");
   assert.equal(asks[0].upstream, "origin/main", "the card compares the checkout with its upstream");
+  // THE RECORD'S OWN TITLE (queue row 1684). It is the dock's head, so it has to read as a base question: the project
+  // and the choice of base, and none of the push guard's words (the record grants nothing and writes nothing).
+  assert.equal(
+    asks[0].title,
+    "demo: main is not fresh - choose the base the new tree starts from",
+    `the title names the base question, not a push: ${asks[0].title}`,
+  );
+  assert.doesNotMatch(asks[0].title, /push|local-only/);
   assert.equal(r.git("rev-parse", "main"), behind, "nothing moved while the question was open");
 
   // THE READER'S ANSWER, the way the panel's own resume applies it: `cut-from-remote` writes nothing to the checkout,

@@ -19,8 +19,9 @@ import { RemoteWrites } from "../lib/remote-writes.js";
 
 // public/board/approvals.js is a classic script with no export statement: the page's load order is its module
 // system. The slice is evaluated in a context with exactly the names its dock functions read, then the functions
-// this test exercises are handed out through one object.
-function loadDock() {
+// this test exercises are handed out through one object. `extra` supplies a global the page would have supplied -
+// `wtCommandSummary` (core/command-summary.js) is the one a card's derived step summary is read from.
+function loadDock(extra = {}) {
   const source = readFileSync(new URL("../public/board/approvals.js", import.meta.url), "utf8");
   const escape = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -35,9 +36,10 @@ function loadDock() {
     CSS: { escape: (value) => String(value) },
     localStorage: { getItem: () => null, setItem: () => {} },
     document: { querySelector: () => null, querySelectorAll: () => [] },
+    ...extra,
   });
   vm.runInContext(
-    `${source}\n;globalThis.__dock = { dockAsks, dockRequestId, askIsOrphaned, orphanedAskHtml, approvalCard, remoteWriteBoxHtml, retireAnsweredAsk };`,
+    `${source}\n;globalThis.__dock = { dockAsks, dockRequestId, askIsOrphaned, orphanedAskHtml, approvalCard, remoteWriteBoxHtml, remoteWriteDecidedHtml, retireAnsweredAsk };`,
     context,
     { filename: "approvals.js" },
   );
@@ -45,6 +47,10 @@ function loadDock() {
 }
 
 const dock = loadDock();
+// The page's own command-summary module, reduced to the one thing a card is being tested for: whether it was asked
+// to draw a step summary at all. On a real page the block is `what this will do` + `harmless step: before`.
+const SUMMARY_MARK = '<div data-ta-summary="derived">what this will do</div>';
+const dockWithSummary = loadDock({ wtCommandSummary: { html: () => SUMMARY_MARK } });
 
 // A store with a clock the test spends by hand: an orphan is the passage of time, and no test here sleeps.
 function stores(t, start = "2026-12-03T21:00:00.000Z") {
@@ -310,4 +316,116 @@ test("a live card still draws its choices, so the orphan branch did not swallow 
   assert.match(html, /data-approve="rw_live"/);
   assert.match(html, /data-choice="once"/);
   assert.doesNotMatch(html, /data-dismiss-ask/);
+});
+
+// ---- 5. a card named for a BASE reads as a base question (queue row 1684) ------------------------------
+// The reader was shown two of these beside each other, both headed "a push from this worktree:
+// agent-worktree-gui is local-only", both badged CHANGES THINGS, both saying "1 harmless step: before" - and asked
+// why the panel wanted to stash things on their main checkout. Nothing was being pushed: the record grants nothing
+// and asks which commit a new tree should start from. So the fresh-base ask has its own head and its own body now,
+// and the push guard's card is untouched for a real push. Both are rendered here from the same dock, side by side.
+
+// The record lib/jobs.js raises, as lib/remote-writes.js publishes it: `kind` fresh-base, `grants: false`, the
+// record's own title, and a description whose first sentence is the comparison's finding.
+function freshBaseRecord(over = {}) {
+  return {
+    id: "rw_fresh_1",
+    requestId: "rw_fresh_1",
+    kind: "fresh-base",
+    worktree: "/w/agent-worktree-gui",
+    project: "agent-worktree-gui",
+    branch: "main",
+    remote: "origin",
+    title: "agent-worktree-gui: main is not fresh - choose the base the new tree starts from",
+    command: "before cutting from main in agent-worktree-gui: compare the checkout with origin/main",
+    description:
+      'the checkout is 2 commits behind origin/main and carries 1 uncommitted file. There are 2 commit(s) to take and 0 of the checkout\'s own, with 1 uncommitted file(s). "stash the checkout\'s changes, fast-forward it, then cut", "leave the checkout alone and cut from the remote\'s main", or "cancel - cut nothing".',
+    allowed: ["stash-ff", "cut-from-remote", "cancel"],
+    deadline: 0,
+    timeoutSeconds: 300,
+    grants: false,
+    asker: "panel",
+    ...over,
+  };
+}
+
+test("a fresh-base card says what it is: its own head and a body naming the checkout, the base and the three answers", () => {
+  const html = dockWithSummary.remoteWriteBoxHtml(freshBaseRecord());
+  // The card's text as a reader reads it: `esc` writes an apostrophe as an entity, and the words are what is tested.
+  const text = html.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const head = text.slice(text.indexOf('class="ta-head mono">'), text.indexOf("</div>", text.indexOf('class="ta-head mono">')));
+  assert.match(
+    head,
+    /agent-worktree-gui: main is not fresh - choose the base the new tree starts from/,
+    "the head is the record's own title, which asks a base question",
+  );
+  // THE GUARD'S SENTENCE IS NOT ON THIS CARD, in any of its words: it was the defect.
+  assert.doesNotMatch(text, /a push from this worktree/);
+  assert.doesNotMatch(text, /is local-only/);
+  assert.doesNotMatch(text, /local-only/);
+  assert.doesNotMatch(text, /push/, "a base question is not a push, and says no such word");
+  // THE BODY: the checkout it is about, the base it is compared with, the finding, and what an answer does.
+  assert.match(text, /checkout {2}\/w\/agent-worktree-gui/);
+  assert.match(text, /base {6}main, compared with origin\/main/);
+  assert.match(text, /why {7}the checkout is 2 commits behind origin\/main and carries 1 uncommitted file/);
+  assert.match(text, /this card picks the commit the new tree starts from/);
+  assert.match(text, /writes nothing to origin\/main and touches no/);
+  assert.match(text, /branch, file or stash until you answer/);
+  for (const [choice, line] of [
+    ["stash-ff", "moves the checkout's uncommitted files into a git stash, fast-forwards main, then cuts"],
+    ["cut-from-remote", "leaves the checkout and its files exactly as they are, and cuts from the remote's main"],
+    ["cancel", "cuts nothing - the row goes back to the queue as it was"],
+  ]) {
+    assert.match(text, new RegExp(`data-rw-fresh-line="${choice}">${choice} - `), `each answer carries its own line: ${choice}`);
+    assert.equal(text.includes(line), true, `the line for ${choice} says what it does`);
+    assert.match(html, new RegExp(`data-choice="${choice}"`), `${choice} is still the answer the record is resumed with`);
+  }
+  // NO DERIVED COMMAND SUMMARY: "1 harmless step: before" was the summary reading a sentence as a program.
+  assert.doesNotMatch(html, /data-ta-summary/, "the command summary is not drawn for a card with no command");
+  assert.equal(html.includes(SUMMARY_MARK), false);
+  assert.doesNotMatch(text, /before cutting from main in agent-worktree-gui: compare the checkout/);
+});
+
+test("the push card keeps the guard's own head and its summary, for a real push", () => {
+  const html = dockWithSummary.remoteWriteBoxHtml({
+    id: "rw_push_9",
+    requestId: "rw_push_9",
+    kind: "push",
+    project: "agent-worktree-gui",
+    worktree: "/w/agent-worktree-gui/.worktrees/t",
+    branch: "feature/b",
+    command: "git push -u origin feature/b",
+    allowed: ["once", "session", "always", "deny"],
+    deadline: 0,
+    timeoutSeconds: 300,
+    asker: "guard",
+  });
+  assert.match(html, /a push from this worktree: agent-worktree-gui is local-only/, "the guard's sentence, unchanged");
+  assert.match(html, /<pre class="ta-cmd mono">git push -u origin feature\/b<\/pre>/, "the command is still the card's face");
+  assert.equal(html.includes(SUMMARY_MARK), true, "and a real command still gets its derived step summary");
+  for (const choice of ["once", "session", "always", "deny"]) assert.match(html, new RegExp(`data-choice="${choice}"`));
+  const titles = html.match(/title="allow this one write[^"]*"/);
+  assert.ok(titles, "the push card's own choice tooltips are still there");
+});
+
+test("a fresh-base card nobody answered says no base was chosen, not that a write was denied", () => {
+  const late = freshBaseRecord({ deadline: Date.now() - 1000 });
+  const html = dock.remoteWriteBoxHtml(late);
+  assert.match(html, /no base was chosen and nothing was cut/);
+  assert.match(html, /the checkout is exactly as it was, and no tree was cut/);
+  assert.doesNotMatch(html, /this write has been denied/);
+  assert.doesNotMatch(html, /nothing was pushed/);
+  assert.doesNotMatch(html, /data-approve/, "an expired card offers no choice it can no longer take");
+});
+
+test("a base question whose asker is gone is still dismissed, never allowed", () => {
+  const html = dock.remoteWriteBoxHtml(freshBaseRecord({ orphaned: true }));
+  assert.match(html, /the asker is gone/);
+  assert.match(html, /data-dismiss-ask="rw_fresh_1"/);
+  assert.doesNotMatch(html, /data-approve/);
+});
+
+test("the receipt for a base answer is a base choice, not a remote write", () => {
+  const html = dock.remoteWriteDecidedHtml({ id: "rw_fresh_1x", kind: "fresh-base", choice: "cut-from-remote" });
+  assert.match(html, /<span class="rw-record-text">✓ fresh-base choice allowed cut-from-remote<\/span>/);
 });
