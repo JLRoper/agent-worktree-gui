@@ -144,6 +144,26 @@ summary.
 - Read it back: the queue read for the row, the job read for the run, the pull request for the
   merge, and the tree at its recorded parent for a child.
 
+## A run's arm reads the live store
+
+A run's turns are served by a panel instance of its own, under `<scratch>/<runId>/arm` (its `dataDir`), with an
+assistant state of its own. That state used to start as a scaffold - `queue.json` with `version, nextId, tasks` and
+no rows - while every API read and write used the live store, so a SPAWN naming a row the live store held was
+answered `no task #<id> in <assistant>'s queue`. Measured 2026-12-30: three SPAWN lines naming row 1648, refused
+about a row that existed.
+
+- At boot an arm SEEDS itself from the live store it is an arm of: the roster, and each queue its own copy has not
+  started, copied once (`lib/arm-state.js`, `Assistant#seedArmState`). A row the live store holds is then found by the
+  arm's row check, and a SPAWN naming it links.
+- An arm that names no store is an arm of the default install, `<home>/.wag/state`. A launcher that builds an arm
+  out of another data directory names it with `armOf` in the panel's config (or `WAG_ARM_OF`), the live store's STATE
+  directory - the one holding `assistants/<id>/queue.json`.
+- `armSeed: false` (or `WAG_ARM_SEED=0`) leaves an arm empty on purpose. A row check there refuses with
+  `task-missing-arm`, naming the arm, the live store and that store's count for the same assistant, and never with
+  "no task #N".
+- The live store is READ, never written. The arm's own writes - a row linked to a run, a row added, a row closed -
+  stay in the arm.
+
 ## Ask, do not guess
 
 When a decision belongs to the reader (a landing policy, a budget, a scope change, which of two
