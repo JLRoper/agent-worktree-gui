@@ -835,6 +835,48 @@ function reaimHotHit() {
   if (typeof globalThis.wtHotAim === "function") globalThis.wtHotAim();
 }
 
+// ONE GROUP OF THE UNATTACHED CARD (queue row 1620): a fold line carrying the count, then the cards. The line is a real
+// button, so it opens from the keyboard like every other control here, and a folded group hides its cards with the
+// group's own attribute rather than removing them - a fold must never throw away a console the reader has scrolled, and
+// the press repaints the same content.
+function unattachedGroupHtml(name, list, { folded = false, head = "", title = "" } = {}) {
+  if (!list.length) return "";
+  const caret = folded ? "\u25b8" : "\u25be";
+  return (
+    `<div class="job-group" data-group="${esc(name)}"${folded ? ' data-folded="1"' : ""}>` +
+    `<button type="button" class="job-group-head" data-fold-group="${esc(name)}" title="${esc(title)}"><span class="chev">${caret}</span> ${esc(head)}</button>` +
+    `${list.map(conversationHtml).join("")}` +
+    `</div>`
+  );
+}
+
+// THE HEAD'S "show archived" CONTROL, CREATED WHEN THERE IS SOMETHING TO SHOW. It sits beside Clear finished in the
+// card's own head and carries the count, so the reader can see what is behind it without opening anything, and it is
+// removed the moment the last archived card goes (a control over nothing is worse than no control). Pressing it is the
+// only thing that draws an archived card again: the record was never deleted, this page simply stopped drawing it.
+function paintArchivedToggle(count) {
+  const head = document.querySelector('#agents .project-head[data-toggle-fixed="agents"]');
+  if (!head) return;
+  const showing = state.showArchived === true;
+  let button = head.querySelector("[data-archived-toggle]");
+  if (!count) {
+    if (button) button.remove();
+    return;
+  }
+  if (!button) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.dataset.archivedToggle = "1";
+    const clear = head.querySelector("#btn-clear-jobs");
+    if (clear) clear.before(button);
+    else head.append(button);
+  }
+  button.textContent = `${showing ? "Hide" : "Show"} archived (${count})`;
+  button.title = showing
+    ? "hide the archived cards again - they are kept, and this only stops drawing them"
+    : `draw the ${count} archived card${count === 1 ? "" : "s"} again: finished agents whose tree is gone and whose last turn ended longer ago than the archive window. Nothing was deleted`;
+}
+
 function renderJobs() {
   // The reader's corner gesture is holding a console in the unattached list: this rebuild replaces every card in it,
   // and the box under their pointer with them. The release asks for the repaint back (public/core/console-grip.js end).
@@ -853,7 +895,26 @@ function renderJobs() {
   // The assistant's thread is not a board agent and must not be drawn in #jobs. The layout pass used to find its card
   // in #jobs and in a row, keep the row copy and warn "dropped a duplicate card" on every load (panel-assistant-3/5).
   // Both lists the panel draws are filtered; the assistant's card is rendered only inside its floating panel.
-  const convs = homelessConversations().filter((c) => !assistantSessionFor(c.thread));
+  //
+  // THE CARD'S THREE GROUPS (queue row 1620). Every homeless conversation the page holds - the ARCHIVED ones included,
+  // because the head's control has to say how many are behind it - is split by the store's own stamps
+  // (public/app.js unattachedGroupOf reads `releasedAt` and `archivedAt`, which lib/jobs.js measured):
+  //
+  //   open       drawn first, card for card, exactly as this list has always drawn them
+  //   released   ONE COLLAPSED ROW carrying the count of finished agents whose tree is gone, then their cards
+  //   archived   drawn only while the reader has pressed "show archived": a released card whose last turn ended
+  //              longer ago than the archive window. The RECORD is untouched; this list just stops drawing it.
+  //
+  // Ownership still decides membership before any of this: a card a tree claims is on that tree's row and never
+  // reaches this list at all (public/board/worktrees.js isHomelessConv), so the archive can only ever hide a card
+  // whose tree is gone.
+  const groups = { open: [], released: [], archived: [] };
+  const homeless = allConversations()
+    .filter((c) => !assistantSessionFor(c.thread))
+    .filter((c) => isHomelessConv(c));
+  for (const c of homeless) (groups[unattachedGroupOf(c)] || groups.open).push(c);
+  const showArchived = state.showArchived === true;
+  const convs = [...groups.open, ...groups.released, ...(showArchived ? groups.archived : [])];
   // A card whose tree the list has not named YET: no scan has completed in this process, so the page cannot say the
   // agent is unattached - its owner is a path the list has simply not reached (state/treeList.completedAt is the gate;
   // see isHomelessConv). They are drawn in their own group, above the unattached list and counted apart from it,
@@ -862,8 +923,11 @@ function renderJobs() {
   // rows, not after them.
   const pending = pendingScanConversations().filter((c) => !assistantSessionFor(c.thread));
   const listed = pending.length ? [...pending, ...convs] : convs;
-  const nested = boardConvs.length - convs.length - pending.length;
-  for (const id of [...state.collapsedJobs]) if (!conversations().some((c) => c.thread === id)) state.collapsedJobs.delete(id);
+  // Counted against the page's own set: `homeless` above is the whole box (archived cards included, so the head could
+  // count them), while `boardConvs` is what this page treats as agents - subtracting one from the other read "-1 in
+  // worktrees" the first time the two disagreed.
+  const nested = boardConvs.length - homeless.filter((c) => showArchived || !agentArchived(c.latest)).length - pending.length;
+  for (const id of [...state.collapsedJobs]) if (!allConversations().some((c) => c.thread === id)) state.collapsedJobs.delete(id);
   // Forgetting a cleared job's explicit turn state keeps the map from growing forever — and the module owns which
   // keys belong to which turn (a pinned copy prunes on the turn it was cloned from) and a cleared thread's page.
   const live = new Set([...state.jobs.keys()]);
@@ -887,7 +951,7 @@ function renderJobs() {
   // place in both come back as new nodes. So the markup is only written when the set of cards, or any card's own
   // signature, has moved. A card whose run is alive therefore keeps its node through a resync, and a card that is
   // genuinely dead changes signature (its status, its run, its ownership) and is rebuilt exactly as before.
-  const listSig = `${listed.map((c) => `${c.thread}:${conversationSignature(c)}`).join("|")}#${convs.length}#${pending.length}`;
+  const listSig = `${listed.map((c) => `${c.thread}:${conversationSignature(c)}`).join("|")}#${groups.open.length}|${groups.released.length}|${groups.archived.length}#${state.releasedOpen ? "r1" : "r0"}#${pending.length}`;
   const sameList = listSig === state.jobsListSig && $("jobs").querySelectorAll(".job[data-thread]").length === listed.length;
   state.jobsListSig = listSig;
   if (!sameList) {
@@ -905,9 +969,25 @@ function renderJobs() {
     // job list changed - the box was replaced under the reader and focus fell to the page.
     const typing = captureTyping($("jobs"));
     const holder = document.createElement("div");
+    // The pending group keeps its own shape; the open cards draw exactly as they always have; the released and archived
+    // groups are one fold line each, so the card's head no longer reads as a pile of finished agents (row 1620).
+    const pendingHtml = pending.length
+      ? `<div class="job-pending" data-pending="${pending.length}"><p class="empty">Waiting for the first scan: ${pending.length} agent${pending.length === 1 ? "" : "s"} whose tree the list has not named yet. Not unattached - the tree list is still arriving.</p>${pending.map(conversationHtml).join("")}</div>`
+      : "";
+    const releasedHtml = unattachedGroupHtml("released", groups.released, {
+      folded: !state.releasedOpen,
+      head: `${groups.released.length} released · completed agents whose tree is gone`,
+      title: "finished agents whose worktree was released - press to show or hide them. Nothing here is waiting on you",
+    });
+    const archivedHtml = showArchived
+      ? unattachedGroupHtml("archived", groups.archived, {
+          head: `${groups.archived.length} archived · kept, never deleted`,
+          title: "finished agents whose tree is gone and whose last turn ended longer ago than the archive window. The record and its transcript are kept",
+        })
+      : "";
     holder.innerHTML = listed.length
-      ? `${pending.length ? `<div class="job-pending" data-pending="${pending.length}"><p class="empty">Waiting for the first scan: ${pending.length} agent${pending.length === 1 ? "" : "s"} whose tree the list has not named yet. Not unattached - the tree list is still arriving.</p>${pending.map(conversationHtml).join("")}</div>` : ""}${convs.map(conversationHtml).join("")}`
-      : `<p class="empty">No unattached agents${nested ? ` — ${nested} agent${nested === 1 ? "" : "s"} listed under their worktree rows` : ""}.</p>`;
+      ? `${pendingHtml}${groups.open.map(conversationHtml).join("")}${releasedHtml}${archivedHtml}`
+      : `<p class="empty">No unattached agents${nested ? ` — ${nested} agent${nested === 1 ? "" : "s"} listed under their worktree rows` : ""}${groups.archived.length ? ` · ${groups.archived.length} archived` : ""}.</p>`;
     // The list is rebuilt on every arrival, and a card that comes back with the same rows keeps those rows' NODES: a
     // fresh node for an unchanged turn is the jitter this landing is about (the console inside it is a new box at its
     // first line until a restore puts it back). The old cards are read before the swap; the rebuilt DOM is then moved
@@ -956,9 +1036,15 @@ function renderJobs() {
   scheduleBoardSweep(anchor);
   const running = listed.filter((c) => c.turns.some((t) => turnLive(t))).length;
   const folded = listed.filter((c) => state.collapsedJobs.has(c.thread)).length;
-  const turns = [...state.jobs.values()].filter((j) => !assistantSessionFor(j.thread || j.id)).length;
+  const turns = boardConvs.reduce((n, c) => n + c.turns.length, 0);
+  // THE COUNT LINE, AND EVERY NUMBER ON IT IS A GROUP'S CARD COUNT: the open cards drawn first, the folded released
+  // group, and the archived cards while the reader is showing them. A chip never counts a card the list is not
+  // drawing, which is the whole complaint this row answers - the old line said "2 unattached" over one live agent and
+  // one card from a worktree released days before.
   $("agents-chips").innerHTML =
-    `<span class="chip">${convs.length} unattached</span>` +
+    `<span class="chip">${groups.open.length} unattached</span>` +
+    (groups.released.length ? `<span class="chip">${groups.released.length} released</span>` : "") +
+    (showArchived && groups.archived.length ? `<span class="chip">${groups.archived.length} archived</span>` : "") +
     // Counted apart from unattached on purpose: these are not a claim that the work has no tree, only that the list has
     // not finished arriving. The chip clears the moment the scan completes (or the cached list already named the tree).
     (pending.length ? `<span class="chip warn">${pending.length} waiting for the scan</span>` : "") +
@@ -966,6 +1052,7 @@ function renderJobs() {
     (turns > listed.length ? `<span class="chip">${turns} turns</span>` : "") +
     (running ? `<span class="chip warn">${running} running</span>` : "") +
     (folded ? `<span class="chip">${folded} minimized</span>` : "");
+  paintArchivedToggle(groups.archived.length);
   const fold = $("btn-fold-jobs");
   if (fold) fold.textContent = listed.length && folded === listed.length ? "Expand all" : "Minimize all";
   paintAgentBadges();

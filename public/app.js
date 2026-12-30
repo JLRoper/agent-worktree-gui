@@ -1009,6 +1009,12 @@ const state = {
   turnView: { on: false, thread: null, turnId: "", at: 0 },
   turnViewFrame: 0,
   collapsedJobs: loadCollapsedJobs(),
+  // THE UNATTACHED CARD'S ARCHIVE (queue row 1620). `showArchived` is whether this page draws the cards the store has
+  // archived; the head's own control writes it and this browser remembers it. `releasedOpen` is whether the collapsed
+  // `released` group is unfolded for THIS visit - never persisted, because the group ships collapsed and a reload is
+  // not a reason to remember a visit.
+  showArchived: loadShowArchived(),
+  releasedOpen: false,
   // One timer per collapsed parent (`kind:id`), for the cascade above: a parent left collapsed for
   // `collapseAfterSeconds` writes every card under it into `collapsedJobs`. Never persisted — a reload has no
   // collapse to time, and a parent that arrives collapsed is not a decision this session made.
@@ -1235,6 +1241,61 @@ function saveCollapsedJobs() {
     /* no storage available: folding just won't survive a reload */
   }
 }
+
+// ---- the unattached card's archive, page side ----------------------------------------------
+// TWO FACTS THE STORE MEASURED (lib/jobs.js sweepUnattachedArchive), read here and never re-derived:
+//   latest.releasedAt   the card's last turn ended and the tree the panel cut for it is gone
+//   latest.archivedAt   the same, and that end is older than `archiveUnattachedDays` (default 2, config.json)
+//
+// So a card in the Unattached agents list is one of three things, and the card draws them in that order:
+//   open       nothing measured it as released: a live turn, a turn nobody has ended, an agent whose tree was never
+//              cut, or one whose tree still EXISTS (ownership wins over age, always)
+//   released   finished, and its cut tree is gone. Drawn as ONE COLLAPSED GROUP carrying the count, because these are
+//              not agents anybody has to act on - which is what made the card read as a graveyard.
+//   archived   released and old enough to leave the list. Never deleted: the record and its transcript stay, and the
+//              head's "show archived" control brings the card back (state.showArchived, remembered in this browser).
+//
+// STRANDED is the shape that must never be archived: a turn that never finished (an interrupted run, a panel restarted
+// under it) has no end for age to be measured from, so it stays in the open group until a person attaches it or drops
+// it. The store enforces that; the page only reads the two stamps, so the two cannot disagree.
+function agentArchived(job) {
+  return Boolean(job && job.archivedAt);
+}
+
+function agentReleased(job) {
+  return Boolean(job && job.releasedAt) && !agentArchived(job);
+}
+
+// Which group a conversation's card belongs in, from its NEWEST turn - the turn whose end the store measured.
+function unattachedGroupOf(conv) {
+  const latest = (conv && conv.latest) || {};
+  if (agentArchived(latest)) return "archived";
+  if (agentReleased(latest)) return "released";
+  return "open";
+}
+
+// Whether this page is showing the archived cards (the head's control writes it).
+function showArchivedAgents() {
+  return state.showArchived === true;
+}
+
+function loadShowArchived() {
+  try {
+    return localStorage.getItem("wm.showArchived") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveShowArchived() {
+  try {
+    if (state.showArchived) localStorage.setItem("wm.showArchived", "1");
+    else localStorage.removeItem("wm.showArchived");
+  } catch {
+    /* no storage: the choice simply will not survive a reload */
+  }
+}
+// ---- end the unattached card's archive, page side
 
 // ---- the height a console was dragged to ------------------------------------------------
 // A console is a browser-resized box (`resize: vertical` under a max-height), so the size the reader gave it lives in
@@ -5473,6 +5534,38 @@ $("btn-fold-jobs").addEventListener("click", () => {
   const convs = conversations();
   const allFolded = convs.length > 0 && convs.every((c) => state.collapsedJobs.has(c.thread));
   foldAll(!allFolded);
+});
+
+// THE UNATTACHED CARD'S ARCHIVE, AND THE RELEASED GROUP'S FOLD (queue row 1620). Both are presses on nodes that the
+// list rebuilds on every jobs event - the head's control is created by the renderer when something is archived, and
+// the group's head lives inside the list - so both handlers are delegated from the document rather than bound to a
+// node a repaint would replace. A press REPAINTS the list with its signature forgotten: nothing a card draws has
+// changed, and the signature is what would otherwise keep the old markup on the page.
+document.addEventListener("click", (e) => {
+  const toggle = e.target?.closest?.("[data-archived-toggle]");
+  if (toggle) {
+    e.preventDefault();
+    e.stopPropagation();
+    state.showArchived = !state.showArchived;
+    saveShowArchived();
+    state.jobsListSig = "";
+    renderJobs();
+    return;
+  }
+  const fold = e.target?.closest?.("[data-fold-group]");
+  if (!fold) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const which = fold.dataset.foldGroup;
+  if (which === "released") state.releasedOpen = !state.releasedOpen;
+  // The archived group's own line is its way back out: pressing it hides the archived cards again, the same act as the
+  // head's control, so a reader who opened them can close them where they are.
+  else if (which === "archived") {
+    state.showArchived = false;
+    saveShowArchived();
+  }
+  state.jobsListSig = "";
+  renderJobs();
 });
 $("job-prompt").addEventListener("input", () => updateSpawnNote());
 
