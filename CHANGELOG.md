@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.64.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.64.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1494 releases from v0.1.0 (2026-10-20) to v3.64.0 (2026-12-29), 4228 commits listed between the tags. The landing's own version bump
+1495 releases from v0.1.0 (2026-10-20) to v3.64.1 (2026-12-30), 4231 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.64.1 — 2026-12-30 · 3 commits
+
+[`61fdca1`](https://github.com/JLRoper/agent-worktree-gui/commit/61fdca1c32f7704a87751dd407cbf63b1aa93d6f) · [compare v3.64.0...v3.64.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.64.0...v3.64.1)
+
+### Fixed
+
+- fix: Enter always steps the search walk forward, and every step moves the card to its word (row 1605) ([`71a01e7`](https://github.com/JLRoper/agent-worktree-gui/commit/71a01e7239c26c2d7b429b1452656386d7f183f2))
+
+### Docs & tests
+
+- docs: render the changelog - 1494 releases ([`0f0b9cb`](https://github.com/JLRoper/agent-worktree-gui/commit/0f0b9cbc06f797f668297a02c8fda24c4a4b7e84))
+- test: point the search-walk region pin at the happy path the reveal now carries (row 1605) ([`b77f7ae`](https://github.com/JLRoper/agent-worktree-gui/commit/b77f7aeb894ac93fcc2919dff8cbfadc0922002f))
 
 ## v3.64.0 — 2026-12-29 · 2 commits
 
