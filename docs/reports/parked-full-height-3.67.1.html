@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parked full height 3.67.1: the ledger's amber band is the row (row 1612)</title>
+<style>
+  :root {
+    --bg:#0b0e13; --card:#121722; --line:#1e2735; --ink:#cfd8e3; --ink2:#93a1b3; --dim:#6b7889;
+    --accent:#b07cff; --done:#3fb950; --run:#56d364; --queue:#8b95a5; --park:#e3b341; --red:#e5534b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1000px; margin:0 auto; padding:40px 28px 90px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:38px 0 6px; }
+  h3 { font-size:13px; margin:18px 0 6px; color:var(--ink2); text-transform:uppercase; letter-spacing:.08em; }
+  p { margin:8px 0; }
+  p.lede { color:var(--ink2); font-size:15px; }
+  .kicker { font:11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  code, pre { font-family:var(--mono); font-size:12.5px; }
+  code { background:#182031; padding:1px 5px; border-radius:4px; color:#d7e2f0; }
+  pre { background:#10151c; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; color:#c7d3e2; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--ink2); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  td.num { font-family:var(--mono); white-space:nowrap; }
+  .good { color:#6fd39a; }
+  .bad { color:#ff9b93; }
+  figure { margin:18px 0; }
+  figure img { display:block; max-width:100%; border:1px solid var(--line); border-radius:8px; background:#0b0e13; }
+  figure.zoom img { width:348px; max-width:100%; image-rendering: pixelated; }
+  figcaption { color:var(--ink2); font-size:12.5px; margin-top:6px; }
+  .pair { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+  .pair figure { flex:0 0 auto; margin:6px 0; }
+  .swatches { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink2); margin:8px 0; }
+  .swatches span { display:inline-flex; align-items:center; gap:6px; }
+  .swatches b { width:22px; height:10px; border-radius:2px; display:inline-block; }
+  ul { margin:8px 0 8px 18px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:12.5px; color:var(--ink2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<p class="kicker">queue row 1612 &middot; the initiative card's wave ledger</p>
+<h1>The parked segment is the whole row</h1>
+<p class="lede">The ledger beside an initiative's title drew a parked segment at <b>half</b> the row's height, with the
+row's own dark track above it. The reader asked what that half height was for, and the measurement answered: nothing.
+The band is now the full row, the same box every other state draws, and only its amber says parked.</p>
+
+<div class="panel">
+  <p class="small" style="margin:0">
+    <b>Measured versions.</b> Base <code>07513342</code> (package 3.67.0, <code>origin/main</code>).
+    Fix: this branch, packaged as <b>3.67.1</b> when this page was written.
+    Gate: <code>tools/verify-wave-ledger.mjs</code> on a booted fixture panel, viewport 1440x900,
+    <b>deviceScaleFactor 3</b>, which is the scale every number below is read at.
+  </p>
+</div>
+
+<h2>1. The reader's test, and what it measured</h2>
+<p>His test was conditional: the half-height amber earns its place only if a full-height amber exists beside it, or
+another half-height band exists, or amber means something other than parked. None of the three is true of this mark,
+and each was measured rather than argued.</p>
+
+<table>
+  <tr><th>the half height earns its place if</th><th>measured</th><th>where</th></tr>
+  <tr>
+    <td>a full-height amber exists beside it</td>
+    <td class="bad">no full-height amber band exists in the ledger's bar: the amber <i>is</i> the half band</td>
+    <td class="small">the only rule in the bar that reads <code>--tab-warn</code> is the parked segment's own</td>
+  </tr>
+  <tr>
+    <td>another half-height band exists</td>
+    <td class="bad">no: the parked segment was the stylesheet's only 50 per cent height</td>
+    <td class="small"><code>public/initiatives.css</code>: a search of every height in the sheet found one 50 per cent, on this rule</td>
+  </tr>
+  <tr>
+    <td>amber means something other than parked</td>
+    <td class="bad">not inside this mark: no other state of the bar is amber, so hue and height said one fact twice</td>
+    <td class="small"><code>public/initiatives.css:408</code> is the bar's only amber; the tab's other warms are ink and wash on other surfaces, not bands in the ledger</td>
+  </tr>
+</table>
+
+<p>So the reader dropped the half height. A channel that repeats what its colour already says is not a second
+reading, it is the same reading drawn twice, and it cost the segment half of its own area at every row size. This
+<b>reverses row 1509's half-height rule</b>, which had added the band as "the one second channel a dot could not
+carry"; the second channel was never there.</p>
+
+<h2>2. What changed</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr>
+    <td class="num">public/initiatives.css:408</td>
+    <td><code>#as-initiatives .init-glyph .init-bar i.is-parked</code> takes <code>height: 100%</code> where it typed
+      <code>height: 50%</code>; its <code>--tab-warn</code> background is unchanged. A comment above the rule records
+      the reader's test and the date it was applied.</td>
+  </tr>
+  <tr>
+    <td class="num">public/core/initiative-fold.js:364</td>
+    <td>rule 4 of the ledger's contract comment no longer claims a half-height band. It records that the reader
+      dropped it on 2026-12-30 because it carried no second meaning, the amber being unambiguous, and names the gate
+      that measures the row at 8px and at 2.13px.</td>
+  </tr>
+  <tr>
+    <td class="num">tools/verify-wave-ledger.mjs:466, 556</td>
+    <td>the half-height half of the gate is rewritten. The DOM assertion now reads the segment's box as the row
+      (<code>height</code> against the bar, <code>top</code> at 0); the pixel assertion now reads the orange run as
+      the row's own device pixels instead of half of them. The rest of the gate is untouched.</td>
+  </tr>
+  <tr>
+    <td class="num">test/wave-ledger.test.js:243</td>
+    <td>the stylesheet pin follows the rule: it asserts <code>height: 100%</code>, and rule 4 of the file's header
+      says full height for the same reason.</td>
+  </tr>
+  <tr>
+    <td class="num">tools/css-split-pin.txt, tools/verify-css-split.mjs</td>
+    <td>the pin is re-measured, and its re-pin line records the one edited rule. The rule arrived after the split with
+      row 1386, so the origin half reads both faces as added since and needs no <code>ACCEPTED_EDITS</code> receipt;
+      the pin's rule count stands still at 3879 and only that one line moves.</td>
+  </tr>
+  <tr>
+    <td class="num">public/assistant.js:5365</td>
+    <td>the drawing code's own restatement of the five rules stops saying "parked at half height". No code in the
+      file changed.</td>
+  </tr>
+</table>
+
+<h2>3. The changed assertion, red against today's stylesheet</h2>
+<p>Run on the tree with the CSS change reverted and nothing else: the new assertion fails at <b>every</b> row size, in
+both readings, which is what makes it a gate rather than a description.</p>
+
+<pre>FAIL  init_ledger3: the parked segment is the FULL row (8px row) - 4px of 8px
+FAIL  init_ledger13: the parked segment is the FULL row (4.92px row) - 2.45px of 4.92px
+FAIL  init_ledger30: the parked segment is the FULL row (2.13px row) - 1.06px of 2.13px
+FAIL  init_ledger10: the parked segment is the FULL row (8px row) - 4px of 8px
+FAIL  init_ledger3: the drawn parked run is the FULL row, with no track above it (24 device px in the row) - 12px of 24px orange, 50%
+FAIL  init_ledger13: the drawn parked run is the FULL row, with no track above it (14.76 device px in the row) - 6px of 14.76px orange, 41%
+FAIL  init_ledger30: the drawn parked run is the FULL row, with no track above it (6.39 device px in the row) - 3px of 6.39px orange, 47%
+FAILED: 80/91 checks passed</pre>
+
+<p>The stylesheet pin's own test was red at the same moment, for the same reason: the sheet no longer matched the rule
+the test asserted. Both were re-run after the change and both pass.</p>
+
+<h2>4. The green run</h2>
+<p><code>node tools/verify-wave-ledger.mjs</code> on the fix: <b class="good">OK: 91/91 checks passed</b>, no page or
+console errors. The three readings of the parked row, before and after:</p>
+
+<table>
+  <tr><th>ledger</th><th>row height</th><th>segment box, before</th><th>segment box, after</th><th>orange run, before</th><th>orange run, after</th></tr>
+  <tr>
+    <td class="num">3 waves</td><td class="num">8px</td>
+    <td class="num bad">4px of 8px</td><td class="num good">8px of 8px</td>
+    <td class="num bad">12px of 24px (50 per cent)</td><td class="num good">24px of 24px (100 per cent)</td>
+  </tr>
+  <tr>
+    <td class="num">13 waves</td><td class="num">4.92px</td>
+    <td class="num bad">2.45px of 4.92px</td><td class="num good">4.92px of 4.92px</td>
+    <td class="num bad">6px of 14.76px (41 per cent)</td><td class="num good">15px of 14.76px (102 per cent)</td>
+  </tr>
+  <tr>
+    <td class="num">30 waves</td><td class="num">2.13px</td>
+    <td class="num bad">1.06px of 2.13px</td><td class="num good">2.13px of 2.13px</td>
+    <td class="num bad">3px of 6.39px (47 per cent)</td><td class="num good">6px of 6.39px (94 per cent)</td>
+  </tr>
+</table>
+
+<p>The 102 and 94 per cent are device-pixel snapping on a fractional row: the gate allows two device pixels of slack
+at the 4.92px and 2.13px rows, and it is the DOM rect measured beside the pixels that carries the exact number.</p>
+
+<p>One thing the red run taught, and the gate now records: the separator is the bar's <b>inset shadow</b>, which paints
+above the bar's own background and <b>below its children</b>. So a full-height segment covers the line, exactly as a
+done or a running segment always has, and the orange run is the row's whole height rather than the row less 1px. The
+half band was the only thing that ever showed the line inside a row's own column.</p>
+
+<h2>5. What did not move</h2>
+<p>Every other channel of the mark and every other claim the gate makes is untouched, and the run proves it rather
+than the diff:</p>
+<ul>
+  <li><b>58px bars</b> at every wave count: <code>58, 58, 58</code> in the three-wave ledger, all thirteen and all
+    thirty identical in theirs.</li>
+  <li><b>Flush rows</b>: the gap between consecutive bars reads 0 at every pair, and the block is its rows and
+    nothing else (<code>58x24px</code> at three waves, <code>58x63.98px</code> at thirteen,
+    <code>58x63.75px</code> at thirty).</li>
+  <li><b>The separator</b> is still the 1px inset line the stylesheet declares:
+    <code>rgb(15, 17, 21) 0px 1px 0px 0px inset</code>.</li>
+  <li><b>The running ring</b> is still 1px and lighter than its fill: <code>0px 0px 0px 1px inset</code>, and a 3
+    device px lighter run at the bar's top edge in the pixels.</li>
+  <li><b>The queued fill</b> is still the dim translucent mix of <code>--tab-idle</code>; nothing about it changed.</li>
+  <li><b>The block's height</b> still does not grow with the wave count: thirteen and thirty draw the same block.</li>
+</ul>
+
+<h2>6. The mark itself, before and after</h2>
+<p>Clipboard-size pictures, shown at 3x because the mark is 58px wide. Both rows are the same fixture, the same page
+and the same device scale.</p>
+
+<h3>Three waves, an 8px row</h3>
+<div class="pair">
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-3-waves-before.png" alt="Three-wave ledger before: the third row's right-hand amber segment is the lower half of the row, with a dark track above it">
+    <figcaption><b>Before</b>: amber on the lower half, track above.</figcaption>
+  </figure>
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-3-waves-after.png" alt="Three-wave ledger after: the third row's amber segment fills the row's whole height, flush with the queued segment beside it">
+    <figcaption><b>After</b>: amber is the row, flush with its neighbour.</figcaption>
+  </figure>
+</div>
+
+<h3>Thirteen waves, a 4.92px row</h3>
+<div class="pair">
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-13-waves-before.png" alt="Thirteen-wave ledger before: the parked row's amber is the lower half of the row">
+    <figcaption><b>Before</b></figcaption>
+  </figure>
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-13-waves-after.png" alt="Thirteen-wave ledger after: the parked row's amber fills the row">
+    <figcaption><b>After</b></figcaption>
+  </figure>
+</div>
+
+<h3>Thirty waves, a 2.13px row</h3>
+<div class="pair">
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-30-waves-before.png" alt="Thirty-wave ledger before: the last row's amber is the lower half of a very short row">
+    <figcaption><b>Before</b></figcaption>
+  </figure>
+  <figure class="zoom">
+    <img src="assets/parked-full-height/ledger-30-waves-after.png" alt="Thirty-wave ledger after: the last row's amber fills the row">
+    <figcaption><b>After</b></figcaption>
+  </figure>
+</div>
+
+<h3>The card the mark sits in</h3>
+<div class="pair">
+  <figure>
+    <img src="assets/parked-full-height/card-3-waves-after.png" alt="The three-wave initiative card as the tab draws it, with the ledger in its 58px gutter beside the title">
+    <figcaption>The three-wave card, ledger in its gutter, at 3.67.1.</figcaption>
+  </figure>
+</div>
+
+<h2>7. Re-running this</h2>
+<pre>node tools/verify-wave-ledger.mjs --shots &lt;dir&gt; --json &lt;file&gt;   # 91 checks, DOM and rendered pixels
+node --test test/wave-ledger.test.js                              # 11 tests, the stylesheet pin among them
+node tools/verify-css-split.mjs                                   # the pin and the origin half, 3879 rules
+npm run verify:row-chips                                          # this project's recorded verify gate
+npm run test:changed                                              # the landing's own gate</pre>
+<p class="small">The gate's fixture is <code>tools/initiatives-fixture.mjs</code>: its own home, its own port, three
+projects with real git worktrees, and three initiatives at 3, 13 and 30 waves. The parked card is in every one of
+them, so the two row sizes in the brief are the 8px row and the 2.13px row, with 4.92px as the middle size.</p>
+
+<p class="small">Frozen at 3.67.1. A later <code>main</code> is a new report, never an edit to this one.</p>
+
+</div>
+</body>
+</html>

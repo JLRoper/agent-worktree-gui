@@ -5362,7 +5362,7 @@
     // itself is the LEDGER now (row 1386): one horizontal bar per wave, wave one on top, each bar split in
     // proportion to that wave's own cards by state. `wtInitiativeFold.waveLedger` owns the five rules (every bar
     // the full 58px whatever its wave's size, min(8, max(1.5, 64 / waves)) tall rows, the segments sharing the bar
-    // in proportion to that wave's cards, parked at half height, running outlined) and
+    // in proportion to that wave's cards, parked in the same box with its amber, running outlined) and
     // the counts, which come from the members the expanded card's wave lane is already folded from. The glyph is
     // aria-hidden: the status word says the same fact in words, so the tab never carries a state in colour alone.
     const route = wtInitiativeFold.routeGlyph(init, initDoc?.waveStatus || null);

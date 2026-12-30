@@ -361,8 +361,11 @@
   //      and the block never grows past `LEDGER_MAX` however many waves are added.
   //   3. ROWS SIT FLUSH with a 1px dark line inside each row's top edge (the stylesheet's inset shadow). That
   //      is the separator, and it costs no height - which is why the height rule has no gap term.
-  //   4. A PARKED SEGMENT IS DRAWN AT HALF HEIGHT (the stylesheet), the one second channel a dot cannot
-  //      carry. It has to survive an 8px row and a 2px one; tools/verify-wave-ledger.mjs measures both.
+  //   4. A PARKED SEGMENT IS THE SAME BOX AS EVERY OTHER, its amber the only thing that marks it. Row 1509 drew
+  //      it at half height as a second channel; the READER DROPPED THAT ON 2026-12-30 because it carried no
+  //      second meaning: no full-height amber stands beside it, no other state draws a band, and the amber means
+  //      parked alone - so the band and the hue said one fact twice, and the band is gone. The rule is measured at
+  //      an 8px row and at a 2.13px one by tools/verify-wave-ledger.mjs.
   //   5. THE RUNNING SEGMENT CARRIES A 1PX LIGHTER OUTLINE (the stylesheet).
   //
   // THE COUNTS COME FROM THE SNAPSHOT THE EXPANDED CARD ALREADY BUILDS. `init.waves[].members` is folded on

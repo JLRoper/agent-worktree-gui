@@ -14,7 +14,8 @@
 //      lines nobody can count; a floor without a cap is how the block grew with the count.
 //   3. THE ROWS ARE FLUSH, with a 1px dark line inside each row's top edge. A gap would be a second term in
 //      the height and the block would creep past 64px as waves were added.
-//   4. A PARKED SEGMENT IS HALF HEIGHT, the one second channel a dot cannot carry.
+//   4. A PARKED SEGMENT IS THE FULL ROW, the same box every other channel draws. The amber already means parked,
+//      so the half band row 1509 added was a second reading of one fact; the reader dropped it on 2026-12-30.
 //   5. THE RUNNING SEGMENT IS OUTLINED a 1px lighter, so "live now" does not rest on hue alone.
 //
 // AND THE ONE THIS ROW EXISTS FOR: the block's height does not grow with the number of waves. Thirteen waves and
@@ -231,7 +232,7 @@ test("the pane draws the ledger from the module, and the block carries its own r
   assert.match(assistant, /<i class="\$\{seg\.cls\}" style="flex:\$\{seg\.n\}"><\/i>/, "each segment weighted by its own count");
 });
 
-test("the stylesheet draws the five rules: 58px, the row variable, flush rows, half-height parked, outlined running", () => {
+test("the stylesheet draws the five rules: 58px, the row variable, flush rows, full-height parked, outlined running", () => {
   // The exact selector the mark lives on: #as-initiatives .init-card .init-head .init-head-btn > .init-glyph.
   assert.match(css, /--init-dot-slot: 58px/, "the slot is the ledger's 58px width, at every wave count");
   assert.match(css, /--init-title-gutter: 76px/, "and the title's reading edge pays it, 10px in plus 58px plus 8px");
@@ -239,8 +240,8 @@ test("the stylesheet draws the five rules: 58px, the row variable, flush rows, h
   assert.match(css, /#as-initiatives \.init-glyph \.init-bar \{[^}]*height: var\(--ledger-row, 2px\);/);
   assert.match(css, /#as-initiatives \.init-glyph \.init-bar \{[^}]*box-shadow: inset 0 1px 0 var\(--tab-ground\);/,
     "the separator is a 1px line inside the row's top edge, not a gap that would add height");
-  assert.match(css, /#as-initiatives \.init-glyph \.init-bar i\.is-parked \{[^}]*height: 50%;/,
-    "parked is half height, the second channel beside its hue");
+  assert.match(css, /#as-initiatives \.init-glyph \.init-bar i\.is-parked \{[^}]*height: 100%;/,
+    "parked is the full row: the amber alone says parked, and no second band writes the same fact twice");
   assert.match(css, /#as-initiatives \.init-glyph \.init-bar i\.is-running \{[^}]*box-shadow: inset 0 0 0 1px/,
     "running carries a 1px lighter outline");
   assert.doesNotMatch(css, /\.init-glyph i \{[^}]*border-radius: 50%/, "the dots the ledger replaced are gone");
