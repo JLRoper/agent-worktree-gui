@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.67.3">
+<title>The Initiatives tab gate was red on main: measured, named, fixed (queue row 1617, bug 19)</title>
+<style>
+  :root { --bg:#0b0e13; --card:#121722; --line:#1e2735; --ink:#cfd8e3; --ink2:#93a1b3; --dim:#6b7889; --accent:#b07cff; --done:#3fb950; --red:#e5534b; --warn:#e3b341; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:38px 26px 90px; }
+  h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:17px; margin:34px 0 8px; }
+  h3 { font-size:12px; margin:20px 0 6px; color:var(--ink2); text-transform:uppercase; letter-spacing:.08em; }
+  p { margin:8px 0; }
+  p.lede { color:var(--ink2); font-size:15px; }
+  code, pre { font-family:var(--mono); }
+  code { color:#c7d3e2; }
+  pre { background:#10151c; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; color:#c7d3e2; font-size:12.5px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 4px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { color:var(--ink2); font-weight:600; }
+  .kicker { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.1em; margin:0 0 10px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .good { color:var(--done); font-weight:600; }
+  .bad { color:var(--red); font-weight:600; }
+  .warn { color:var(--warn); font-weight:600; }
+  .small { font-size:12.5px; color:var(--ink2); }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:5px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="kicker">agent-worktree-gui &middot; queue row 1617 &middot; bug 19 &middot; measured on 3.67.2 (b503bf12)</p>
+<h1>The Initiatives tab gate was red on main: what it refused, which refusals were the page and which were the gate</h1>
+<p class="lede">The worker on row 1612 recorded <code>npm run verify:initiatives-tab</code> answering 63/78 on the base and 69/78
+with its change, the same failures in both runs, one of them a TypeError reading <code>id</code>. Reproduced here on a clean tree,
+then taken past it: the refusals were three page defects, one assertion stale since row 1138, and a gate that read a pane while
+it was rebuilding itself. The page defects are fixed, the stale assertion is re-pinned to what the page does, and the gate now
+reads the page it draws. The last full green run is quoted; the two edits after it are named unproven at the end.</p>
+
+<h2>1. The inherited measurement, reproduced</h2>
+<p>On a clean tree at <code>b503bf12</code> (3.67.2), nothing stashed:</p>
+<pre>FAILED  63/78 checks passed</pre>
+<p>The run threw at <code>tools/verify-initiatives-tab.mjs:669</code> - <code>counted[1].id</code> with no second assistant row - so
+the 78 was the checks REACHED, not the checks the gate owns: the whole gate is 106 checks, and the toolbar and health sections
+below the throw had never run on main in either of the worker's runs.</p>
+<table>
+<tr><th>Refusal, verbatim</th><th>What it actually was</th></tr>
+<tr><td><code>the card names the worktree - Add alpha to "SSO migration"</code></td><td class="bad">page defect: the picker dropped the reader's pick on a repaint, and it offered the project's own checkout as a worktree (2, 3)</td></tr>
+<tr><td><code>Allow once adds the tree</code> got <code>[["alpha",["alpha"]]]</code></td><td class="bad">the same defect: the store received the project root, not <code>sso-one</code></td></tr>
+<tr><td><code>the answered move updates the chart at once</code></td><td>consequence of the same wrong attach</td></tr>
+<tr><td><code>…with the body behind the fold: no project folds, no worktree rows, no Edit</code> got <code>edit:1</code></td><td class="warn">stale assertion: row 1138 moved the four card controls into the card's head on EVERY card</td></tr>
+<tr><td><code>a press on the title card unfolds it…</code> (caret font size empty)</td><td>gate race: the read was taken on a card the pane had already detached</td></tr>
+<tr><td><code>…its body is drawn: two project folds…</code> got <code>projects:1</code></td><td>the same detached read</td></tr>
+<tr><td><code>…clamped to three lines…</code> got <code>0px / 0px per line</code></td><td>the same detached read (computed style is empty on a detached node)</td></tr>
+<tr><td><code>…which is more lines than the preview drew - 2 -&gt; 0</code></td><td>the same detached read</td></tr>
+<tr><td><code>pressing a worktree name scrolls…</code> scrollY 0, in view false</td><td class="bad">page defect: the landing gave up when the row's node was not drawn yet (4); then, once pressed, its scroll stopped short of the row (5)</td></tr>
+<tr><td><code>…the row is flashing</code>, <code>…and the row opens</code></td><td>the same lost landing</td></tr>
+<tr><td><code>two assistants are shown</code> got 1; the two count strips; the TypeError</td><td>consequence of the wrong attach: assistant-2's only task was on <code>sso-one</code>, which was never attached</td></tr>
+<tr><td>The TypeError, verbatim</td><td><code>TypeError: Cannot read properties of undefined (reading 'id')</code> at <code>tools/verify-initiatives-tab.mjs:669:50</code>, inside <code>withBrowser</code> (tools/browser.mjs:199)</td></tr>
+</table>
+
+<h2>2. The page defects, and the fix for each</h2>
+<h3>2.1 The picker offered the project's own checkout as a worktree</h3>
+<p>The add-a-worktree select was built from every row on the board, and the board draws the project root as a row
+(<code>public/board/spawn.js isProjectRootRow</code>) because a reader spawns in it and reads its branch. Offering it put the
+project PATH on an initiative as a tree: the card then drew the checkout as a "worktree" named after its own project, on main.
+Measured directly: the select's first option was <code>repos/alpha</code>, and the parked question read
+<code>Add alpha to "SSO migration"</code>. The picker now skips that row (<code>public/assistant.js initAddFormHtml</code>).</p>
+<h3>2.2 A repaint dropped the worktree the reader had picked</h3>
+<p>The pane re-reads the store every four seconds and rebuilds its cards whenever the composed markup changes. A rebuilt
+<code>&lt;select&gt;</code> carries no selection of its own, so a pick made a moment earlier fell back to the FIRST option - which,
+before 2.1, was the project root. Measured three times in a probe: picked <code>sso-one</code>, still <code>sso-one</code> at
++1.2 s, <code>repos/alpha</code> at +5 s. <code>initDraft.addTree</code> already recorded the pick and was never read back;
+the option it names is now drawn <code>selected</code>.</p>
+<h3>2.3 The worktree link did nothing when the row was not drawn yet</h3>
+<p><code>openInitiativeTree</code> called <code>hotOpenPath</code> (which presses the row it finds) and then scrolled and flashed
+once, in one frame. A board still painting the project - a reload a tick earlier, another project just folded - has no row node:
+the press found nothing, the landing found nothing twice and gave up. Measured on the gate's own sequence: the link press
+collapsed alpha, and the row was never opened, never scrolled to, never flashed, with the card unchanged behind it. The landing
+now waits for the node across a bounded run of frames and presses the row itself when the page's press could not.</p>
+<h3>2.4 The landing's scroll stopped at the page's old end</h3>
+<p>Opening the row is what makes the page longer (its detail is painted after the press), so a scroll taken before that paint
+stops where the page used to end and leaves the row at the viewport's bottom edge. Measured: <code>scrollY 495 of a 979px
+range, row top 877 in a 900px window</code>, flashing, not in view. The landing now places the row just under the sticky bar -
+the page's own idiom, <code>public/app.js scrollCardUnderBar</code> - re-computed from the row's current box, and re-asserted
+after the paint. The row is wholly in view whatever its detail does afterwards.</p>
+<h3>2.5 The flash was dropped by the row's own repaint</h3>
+<p>The pulse put <code>flash</code> on the row and the board's repaint re-appended the node without it, so the same press flashed
+or did not depending on when the reader looked. The pulse now runs where the row is placed, on the node that paint left.</p>
+
+<h2>3. The gate: what was re-pinned, and what it now measures</h2>
+<ul>
+<li><b>Re-pinned, with the reason in the source:</b> a folded card carries its pencil in the head (row 1138) and draws no control
+of its own in the body. The check now states <code>bodyEdit: 0</code> and <code>headEdit: 1</code>, instead of the stale
+<code>edit: 0</code>.</li>
+<li><b>Settled reads:</b> the pane rebuilds from its poll and a locator resolved before a rebuild answers about the DETACHED card
+(empty computed styles, 0px heights, the old fold counts). Every card read is retried until the handle is the drawn node with its
+body laid out; a press is taken only once the pane has been still across a settle window.</li>
+<li><b>Named, not indexed:</b> the second assistant row is found by id; a missing row is a sentence, not a TypeError.</li>
+<li><b>New check:</b> "a repaint keeps the worktree already picked, so the press asks about that one" - the defect in 2.2, made
+deterministic by a reader's own repaint-triggering press (show more) with the form open.</li>
+<li><b>Flash as an event:</b> a mutation observer records whether the row ever carried <code>flash</code> during the landing,
+instead of sampling a 1.4 s animation once.</li>
+<li><b>Diagnostics:</b> the landing check prints the row's box, the viewport and the document's scroll range, so a short landing
+says why.</li>
+</ul>
+
+<h2>4. The measurement after</h2>
+<p>A full green run with the page fixes, the picker check and the settled reads in place:</p>
+<pre>OK  106/106 checks passed   (after5.log, exit 0)</pre>
+<p>Two earlier runs on the same code read <span class="bad">105/106</span>, the one refusal being the flash point-sample
+(<code>flash when it landed: false</code>) - the defect in 2.5, which is what the observer and the placement pulse fix. Those two
+edits are <span class="warn">unproven by a run</span>: the run that would confirm them was stopped by the budget steer for this
+row. One <code>npm run verify:initiatives-tab</code> is owed, and it is the only thing this page does not measure.</p>
+<pre>npm run verify:landing-gates  ->  PASS (six checks; the css split as both halves, report-versions 23/23)
+node --test test/initiative*.test.js test/initiatives*.test.js test/wave*.test.js  ->  567 tests, 567 pass, 0 fail</pre>
+<p class="small"><code>npm run test:changed</code> selected 214 files for this diff and its own planner refused the run as past the
+20-minute ceiling ("the set is honest, the run is not affordable"), so the initiatives/waves surface was run directly and the
+tree-wide landing checks were run through <code>verify:landing-gates</code>. The full suite is owed at the turnover landing.</p>
+
+<h2>5. What this row does not fix</h2>
+<ul>
+<li><b>A poll-driven rebuild can still steal a press.</b> The pane rebuilds its cards from its four-second read; a press that
+lands in that rebuild may act on the new node or on nothing. The gate now settles the pane before it presses (and says so), but a
+reader can still hit it. The real fix is a pane that patches nodes instead of rebuilding them - a design change, not this row's.</li>
+<li><b>The store still accepts a project root through the API.</b> Only the picker excludes it; <code>POST
+/api/initiatives/move</code> will attach any path a caller names. The picker is where a reader's move is made, which is why the
+fix is there; a store-side refusal is a separate decision.</li>
+<li><b>The row's file list is stale.</b> It names <code>public/initiatives.js</code> and
+<code>test/verify-initiatives-tab.test.js</code>, and neither exists in this repo: the tab's renderer is
+<code>public/assistant.js</code> (the card, the picker, the link), its CSS is <code>public/initiatives.css</code>, its pure fold
+logic is <code>public/core/initiative-fold.js</code>, and the gate is <code>tools/verify-initiatives-tab.mjs</code>. Nothing under
+<code>public/initiatives.js</code> could be edited because there is nothing there.</li>
+</ul>
+
+<h2>6. Files this landing touches</h2>
+<table>
+<tr><th>File</th><th>What changed</th></tr>
+<tr><td><code>public/assistant.js</code></td><td>initAddFormHtml: the project root is not offered, the pick's option is drawn selected; openInitiativeTree: bounded landing, the row pressed when the page's press could not, placement under the bar re-asserted after the paint, the pulse with the placement</td></tr>
+<tr><td><code>tools/verify-initiatives-tab.mjs</code></td><td>settled card reads, pane-quiet presses, the row 1138 assertion re-pinned, the second assistant row named, the picker-survives check, the flash observer, the landing diagnostics</td></tr>
+<tr><td><code>docs/reports/initiatives-tab-red-3.67.2.html</code></td><td>this page</td></tr>
+</table>
+<p class="small">Measured at 3.67.2 (b503bf12). A later main is a new measurement, never an edit to this page.</p>
+</div>
+</body>
+</html>

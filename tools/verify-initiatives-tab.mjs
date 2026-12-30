@@ -256,6 +256,33 @@ try {
           await page.waitForSelector("#as-initiatives:not(.hidden)", { timeout: 15_000 });
         };
         const store = async () => (await GET("/api/initiatives")).body;
+        // THE PANE REPAINTS ITSELF. It re-reads the store every four seconds and rebuilds its cards whenever the
+        // composed markup changed, which detaches every node it drew. Two readings go wrong on that, and both were
+        // measured on this gate: a PRESS dispatched a tick after a rebuild lands on the node now under the same point
+        // (or on nothing, when the rebuild moved the card), and a READ taken from an element handle resolved a tick
+        // earlier answers about the DETACHED card, where getComputedStyle returns empty strings and the fold counts
+        // are the old markup's. So a press or a read that is meant to measure the page is taken once the pane has
+        // been still across a settle window: the signature below is the cards' own identity, class and size.
+        const paneSignature = () =>
+          page.evaluate(() => {
+            const host = document.getElementById("as-initiatives");
+            if (!host) return "no pane";
+            const cards = [...host.querySelectorAll(".init-card")];
+            return JSON.stringify(cards.map((c) => `${c.dataset.initCard}|${c.className}|${c.innerHTML.length}`));
+          });
+        const paneQuiet = async (quietMs = 1200) => {
+          let last = await paneSignature();
+          let since = Date.now();
+          while (Date.now() - since < quietMs) {
+            await page.waitForTimeout(150);
+            const now = await paneSignature();
+            if (now !== last) {
+              last = now;
+              since = Date.now();
+            }
+          }
+          return last;
+        };
         const rowOf = async (treePath) => {
           const st = await GET("/api/state");
           const want = slash(treePath).toLowerCase();
@@ -348,6 +375,22 @@ try {
         const before = readFileSync(created.file, "utf8");
         await page.locator(`[data-init-card="${initId}"] [data-init-add]`).click();
         await page.selectOption(`[data-init-card="${initId}"] [data-init-field="addTree"]`, { label: "sso-one" });
+        const pickedBefore = await page.inputValue(`[data-init-card="${initId}"] [data-init-field="addTree"]`);
+        // A REPAINT THE READER DID NOT ASK FOR MUST KEEP THE PICK. The pane rebuilds from its four-second poll whenever
+        // its markup changed, and a rebuilt <select> carries no selection of its own: before the page fix below, the
+        // pick fell back to the first option and the question named that tree instead (measured: the parked card said
+        // "Add alpha", and the store took the project's own checkout). "show more" is a change of the reader's own, so
+        // it is the press that makes the repaint happen here - on purpose, and in the same card the picker is in.
+        await page.locator(`[data-init-card="${initId}"] [data-init-desc-fold]`).click();
+        await page.waitForFunction((id) => document.querySelector(`[data-init-card="${id}"] [data-init-desc-fold]`)?.getAttribute("aria-expanded") === "true", initId, { timeout: 15_000 });
+        await page.waitForSelector(`[data-init-card="${initId}"] [data-init-field="addTree"]`, { timeout: 15_000 });
+        const pickedAfter = await page.inputValue(`[data-init-card="${initId}"] [data-init-field="addTree"]`);
+        check(
+          "a repaint keeps the worktree already picked, so the press asks about that one",
+          { before: path.basename(slash(pickedBefore)), after: path.basename(slash(pickedAfter)) },
+          { before: "sso-one", after: "sso-one" },
+        );
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] .init-addform button`, { hasText: "Ask to add" }).click();
         await page.waitForSelector(`#approvals [data-remote-write] [data-choice="once"]`, { timeout: 30_000 });
         const asked = await store();
@@ -439,6 +482,14 @@ try {
               trees: el.querySelectorAll(".init-tree").length,
               assistRows: el.querySelectorAll(".init-assist").length,
               edit: el.querySelectorAll("[data-init-edit]").length,
+              // ROW 1138 PUT THE CARD'S FOUR CONTROLS IN THE HEAD. `headEdit` is the pencil where the page draws it
+              // (open or folded); `bodyEdit` is any pencil the body behind the fold still carries, which is the fact
+              // the old "no Edit on a folded card" reading was really about.
+              headEdit: el.querySelectorAll(".init-acts [data-init-edit]").length,
+              bodyEdit: [...el.querySelectorAll("[data-init-edit]")].filter((b) => !b.closest(".init-acts")).length,
+              // A REBUILT PANE DETACHES THIS NODE. A read of a detached card answers with empty computed styles and
+              // the previous markup's folds, so the read says whether it is about the card on screen at all.
+              connected: el.isConnected,
               dots: dots?.textContent || "",
               text: desc?.textContent || "",
               lines,
@@ -453,16 +504,36 @@ try {
             [initId, want ? "true" : "false"],
             { timeout: 15_000 },
           );
+        // THE READ IS ABOUT THE CARD ON SCREEN. A locator is resolved to an element handle before the evaluate runs, so a
+        // poll that rebuilt the pane between the two leaves the handle on the DETACHED card - the read that came back
+        // with empty computed styles, 0px heights and one project fold where the page had two. The read is retried
+        // until the handle is the drawn node with its body laid out; if the pane never holds still, the loop gives the
+        // last read back and the checks below print what they measured rather than a fact about a card nobody sees.
+        const cardAtRest = async (want = {}) => {
+          let last = null;
+          for (let i = 0; i < 60; i += 1) {
+            last = await cardState();
+            const shaped = !("projects" in want) || last.projects === want.projects;
+            if (last.connected && shaped && (!last.open || last.descLineHeight > 0)) return last;
+            await page.waitForTimeout(120);
+          }
+          return last;
+        };
         await page.reload({ waitUntil: "domcontentloaded" });
         await page.waitForSelector("section.project", { timeout: 60_000 });
         await expand();
         await openTab();
         await page.waitForSelector(`[data-init-card="${initId}"]`, { timeout: 15_000 });
         const storeDesc = (await store()).initiatives[0].description;
-        const titleCard = await cardState();
+        const titleCard = await cardAtRest({ projects: 0 });
         ok("a card starts as its title card", /(^|\s)is-titlecard(\s|$)/.test(titleCard.group), titleCard.group);
         ok("…whose title is the fold's own button, saying it is folded", titleCard.headTag === "BUTTON" && titleCard.open === false && titleCard.headText.startsWith("SSO migration") && titleCard.caret === "▸" && !titleCard.caretOpen, `${titleCard.headTag} aria-expanded=${titleCard.open} caret=${JSON.stringify(titleCard.caret)} ${titleCard.headText}`);
-        check("…with the body behind the fold: no project folds, no worktree rows, no Edit", { projects: titleCard.projects, trees: titleCard.trees, edit: titleCard.edit }, { projects: 0, trees: 0, edit: 0 });
+        check("…with the body behind the fold: no project folds, no worktree rows, no Edit in the body", { projects: titleCard.projects, trees: titleCard.trees, bodyEdit: titleCard.bodyEdit }, { projects: 0, trees: 0, bodyEdit: 0 });
+        // ROW 1138 MOVED THE FOUR CARD CONTROLS (edit, up, down, archive) INTO THE CARD'S HEAD, drawn on EVERY card as
+        // symbols, folded or open. The old reading here - "no Edit on a folded card" - was written before that and went
+        // stale the day it landed: what stays true of the body is that it draws no control of its own, which the check
+        // above now states. A folded card keeps its pencil, in the head, and the reader can edit without unfolding.
+        check("…and the head's pencil is on the folded card too (row 1138)", titleCard.headEdit, 1);
         check("the collapsed card shows the description's first two lines", titleCard.lines, 2);
         check("…and no header to fold: a title card has nothing inside it to fold", titleCard.hasDescHeader, false);
         ok("…ending with three dots because there is more text", titleCard.dots === "...", JSON.stringify(titleCard.text.slice(-40)));
@@ -477,9 +548,10 @@ try {
         await paneShot("title-card-preview-pane");
 
         // A press on the TITLE WORDS, not on the chevron: the whole title card is the control.
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] .init-title`).click();
         await page.waitForSelector(`[data-init-card="${initId}"] .init-project`, { timeout: 15_000 });
-        const opened = await cardState();
+        const opened = await cardAtRest({ projects: 2 });
         ok("a press on the title card unfolds it, and the open head draws the open caret", opened.open === true && opened.caret === "▾" && opened.caretOpen === true && opened.headText.endsWith("▾") && opened.caretFs === "11px", `aria-expanded=${opened.open} caret=${JSON.stringify(opened.caret)} ${opened.caretFs} ${opened.headText}`);
         check("…its body is drawn: two project folds, no worktree rows yet, Edit present", { projects: opened.projects, trees: opened.trees, edit: opened.edit }, { projects: 2, trees: 0, edit: 1 });
         // ROW 295, ASK 2: an expanded card opens CLAMPED, with show more drawn because this description overflows.
@@ -496,7 +568,7 @@ try {
         // ---- show more: the clamp lifts, the card stays open -----------------------------------------
         await page.locator(`[data-init-card="${initId}"] [data-init-desc-fold]`).click();
         await waitDesc(true);
-        const descWhole = await cardState();
+        const descWhole = await cardAtRest({ projects: 2 });
         ok("pressing show more lifts only the clamp", descWhole.open === true && descWhole.descOpen === true && descWhole.descClamped === false, `card ${descWhole.open}, description whole ${descWhole.descOpen}, clamped ${descWhole.descClamped}`);
         check("…the card's body is still drawn", descWhole.projects, 2);
         ok("…the whole description is drawn, and the control now says show less", descWhole.descHeight > descWhole.descLineHeight * 3 && descWhole.descMore === "show less" && descWhole.descMoreHidden === false, `${descWhole.descHeight}px drawn, control ${JSON.stringify(descWhole.descMore)}`);
@@ -505,7 +577,7 @@ try {
 
         await page.locator(`[data-init-card="${initId}"] [data-init-desc-fold]`).click();
         await waitDesc(false);
-        const descReclamped = await cardState();
+        const descReclamped = await cardAtRest({ projects: 2 });
         ok("pressing show less clamps it again, and the card is still open", descReclamped.descOpen === false && descReclamped.descClamped === true && descReclamped.open === true && descReclamped.descMore === "show more", `desc ${descReclamped.descOpen}, card ${descReclamped.open}`);
         await paneShot("card-open-description-reclamped");
 
@@ -515,24 +587,24 @@ try {
         ok("the description's show more control takes the keyboard's focus", focusedBefore);
         await page.keyboard.press("Enter");
         await waitDesc(true);
-        const byEnter = await cardState();
+        const byEnter = await cardAtRest({ projects: 2 });
         ok("Enter on it lifts the clamp, and leaves the card open", byEnter.descOpen === true && byEnter.descClamped === false && byEnter.open === true, `desc ${byEnter.descOpen}, card ${byEnter.open}`);
         await page.locator(`[data-init-card="${initId}"] [data-init-desc-fold]`).focus();
         await page.keyboard.press("Space");
         await waitDesc(false);
-        const bySpace = await cardState();
+        const bySpace = await cardAtRest({ projects: 2 });
         ok("Space on it clamps it again, and the card is still open", bySpace.descOpen === false && bySpace.descClamped === true && bySpace.open === true, `desc ${bySpace.descOpen}, card ${bySpace.open}`);
         await paneShot("keyboard-toggle");
         await page.locator(`[data-init-card="${initId}"] [data-init-card-toggle]`).focus();
         await page.keyboard.press("Enter");
         await page.waitForFunction((id) => document.querySelector(`[data-init-card="${id}"] [data-init-card-toggle]`)?.getAttribute("aria-expanded") === "false", initId, { timeout: 15_000 });
-        const cardByKeyboard = await cardState();
+        const cardByKeyboard = await cardAtRest({ projects: 0 });
         ok("Enter on the title card folds the initiative too", cardByKeyboard.open === false && /is-titlecard/.test(cardByKeyboard.group));
 
         // ---- one open state per initiative, remembered while the tab is open -------------------------
         await page.locator(`[data-init-card="${initId}"] .init-title`).click();
         await page.waitForSelector(`[data-init-card="${initId}"] .init-project`, { timeout: 15_000 });
-        const remembered = await cardState();
+        const remembered = await cardAtRest({ projects: 2 });
         ok("reopening the card remembers the clamp, which is the default it starts on", remembered.open === true && remembered.descOpen === false && remembered.descClamped === true && remembered.descHeight === remembered.descLineHeight * 3, `card ${remembered.open}, description whole ${remembered.descOpen}, drawn ${remembered.descHeight}px = ${remembered.descLineHeight * 3}px of clamp`);
 
         // ---- the folds inside the open card ----------------------------------------------------------
@@ -600,22 +672,56 @@ try {
         await paneShot("short-description-no-dots");
         // The clamp types no dots of its own: the browser draws the ellipsis on the third line, and the body keeps the
         // whole text (row 295, ask 2). So "the long one beside it" is still clamped, and carries no `.init-dots` span.
-        const longAgain = await cardState();
+        const longAgain = await cardAtRest({ projects: 2 });
         check("…and the long one beside it is still clamped, with no typed dots", { dots: longAgain.dots, clamped: longAgain.descClamped }, { dots: "", clamped: true });
 
         // ---- 6. the link that scrolls and flashes --------------------------------------------------
         console.log("\n== the link to the row ==");
+        // THE FLASH IS AN EVENT, NOT A PIXEL. It is a ~1.4 s animation and the board's own repaint re-appends the row
+        // node, which drops the class - so a single read after the press measured it present in one run and absent in
+        // the next for the same gesture. Recorded instead: a mutation observer on the chart notes whether the row ever
+        // carried `flash` while the press was landing, and the check reads that record.
+        await page.evaluate((p) => {
+          const want = String(p).replace(/\\/g, "/").toLowerCase();
+          const rowNow = () => [...document.querySelectorAll("#projects tr.row")].find((r) => r.dataset.key && r.dataset.key.toLowerCase().endsWith(want)) || null;
+          window.__flashSeen = Boolean(rowNow()?.classList.contains("flash"));
+          window.__flashMo = new MutationObserver(() => {
+            if (rowNow()?.classList.contains("flash")) window.__flashSeen = true;
+          });
+          const host = document.getElementById("projects");
+          if (host) window.__flashMo.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+        }, trees.menuTwo);
+        // THE PRESS IS TAKEN ON A PANE AT REST. The card that carries this link was just put back on screen by the poll
+        // that picked up the second initiative, and a press dispatched while the pane is still rebuilding lands on the
+        // node the rebuild put under the point instead of the link - measured on this gate as a press that scrolled
+        // nothing, flashed nothing and opened nothing, with the card unchanged behind it.
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] .init-tree`, { hasText: "menu-two" }).locator("a.init-tree-name").click();
         // The row is repainted as its project expands, so the flash lands on the row that repaint draws: wait for it
         // rather than sampling at a fixed tick (the flash is ~0.9 s, and a repaint a tick later drops it).
+        await waitFor(async () => page.evaluate(() => Boolean(window.__flashSeen)), { timeoutMs: 2_000, what: "the row's flash after the link press" });
+        // The record the observer kept: whether the row flashed at any moment of the landing, not at the moment read.
+        const flashed = await page.evaluate(() => {
+          try {
+            window.__flashMo?.disconnect();
+          } catch {
+            /* already gone */
+          }
+          return Boolean(window.__flashSeen);
+        });
+        // THE LANDING IS GIVEN ITS OWN FRAMES. The page scrolls to the row it just opened, and opening it paints the
+        // row's detail, which can re-slot the rows around it; the page continues the scroll over that paint, so the
+        // position is read once it has settled rather than a frame into it. A landing that never settles still fails
+        // the check below, and the read prints the row's own box and the document's scroll range.
         await waitFor(
           async () =>
             page.evaluate((p) => {
               const want = String(p).replace(/\\/g, "/").toLowerCase();
               const tr = [...document.querySelectorAll("#projects tr.row")].find((r) => r.dataset.key && r.dataset.key.toLowerCase().endsWith(want));
-              return Boolean(tr?.classList.contains("flash"));
+              const rect = tr?.getBoundingClientRect();
+              return Boolean(tr?.classList.contains("expanded") && rect && rect.top >= 0 && rect.bottom <= innerHeight);
             }, trees.menuTwo),
-          { timeoutMs: 8_000, what: "the row's flash after the link press" },
+          { timeoutMs: 1_500, what: "the opened row to be wholly in view after its landing" },
         );
         const landed = await page.evaluate((p) => {
           const want = String(p).replace(/\\/g, "/").toLowerCase();
@@ -627,10 +733,14 @@ try {
             inView: Boolean(rect && rect.top >= 0 && rect.bottom <= innerHeight),
             project: tr?.closest("section.project")?.dataset.project || "",
             expanded: Boolean(tr?.classList.contains("expanded")),
+            // What the window and the row actually did, so a landing that stops short says why: the row's own box, the
+            // viewport, and how far the page can scroll at all (a document whose range is used up cannot centre a row).
+            box: rect ? { top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height) } : null,
+            viewport: { height: innerHeight, scrollRange: Math.max(0, document.documentElement.scrollHeight - innerHeight) },
           };
         }, trees.menuTwo);
-        ok("pressing a worktree name scrolls the window to its row", landed.scrollY > 0 && landed.inView, `scrollY ${landed.scrollY}, in view ${landed.inView}`);
-        ok("…the row is flashing when it arrives", landed.flash);
+        ok("pressing a worktree name scrolls the window to its row", landed.scrollY > 0 && landed.inView, `scrollY ${landed.scrollY} of ${landed.viewport.scrollRange}, in view ${landed.inView}, row ${JSON.stringify(landed.box)} in a ${landed.viewport.height}px window`);
+        ok("…the row is flashing when it arrives", flashed && landed.flash, `flash when it landed: ${flashed}, still flashing at the read: ${landed.flash}`);
         check("…and the row opens in its own project", { project: landed.project, expanded: landed.expanded }, { project: "beta", expanded: true });
         // The link acts on itself and the card keeps its state: a press inside an open card must not fold the
         // initiative out from under the reader who followed its worktree.
@@ -643,6 +753,7 @@ try {
         console.log("\n== the assistant's name and its counts ==");
         await openTab();
         await page.waitForSelector(`[data-init-card="${initId}"] [data-init-assist-fold]`, { timeout: 20_000 });
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] [data-init-assist-fold]`).click();
         const counted = await page.locator(`[data-init-card="${initId}"]`).evaluate((el) =>
           [...el.querySelectorAll(".init-assist")].map((r) => ({
@@ -654,10 +765,15 @@ try {
         );
         check("two assistants are shown for this initiative", counted.length, 2);
         ok("the newest worker leads", counted[0]?.id === "assistant-1", counted.map((c) => c.id).join(" -> "));
+        // THE OTHER ROW IS NAMED, NOT COUNTED BY INDEX. The index used to be read straight (counted[1].id), so a run
+        // whose second row never drew threw a TypeError three lines later and skipped everything below it; a missing
+        // row is a finding, and it is said in words here.
+        const second = counted.find((c) => c.id !== counted[0]?.id) || null;
+        ok("the second assistant draws a row of its own", Boolean(second), counted.map((c) => c.id).join(" -> "));
         // Four chips, always four, in the order a task moves through: queued first because it is the state before
         // running. This assistant has work in all four, so the strip reads as a count of four buckets.
         check("its counts are queued, running, completed and parked on THIS initiative's trees", counted[0]?.chips, ["1 queued", "1 running", "2 completed", "1 parked"]);
-        check("the second assistant's counts are its own - and its zeros are chips too", counted[1]?.chips, ["0 queued", "0 running", "1 completed", "0 parked"]);
+        check("the second assistant's counts are its own - and its zeros are chips too", second?.chips, ["0 queued", "0 running", "1 completed", "0 parked"]);
         const stripOf = async (id) =>
           page.locator(`[data-init-card="${initId}"] [data-init-assistant-row="${id}"]`).evaluate((el) => ({
             chips: [...el.querySelectorAll(".init-counts .chip")].map((c) => ({
@@ -666,7 +782,7 @@ try {
               tone: [...c.classList].filter((x) => x !== "chip" && x !== "is-zero"),
             })),
           }));
-        const zeroRow = await stripOf(counted[1].id);
+        const zeroRow = second ? await stripOf(second.id) : { chips: [] };
         const liveRow = await stripOf(counted[0].id);
         check("a zero count is drawn, dimmed, not left out", zeroRow.chips.map((c) => c.zero), [true, true, false, true]);
         ok("…the strip is four chips on both rows", zeroRow.chips.length === 4 && liveRow.chips.length === 4, `${liveRow.chips.length} and ${zeroRow.chips.length}`);
@@ -706,6 +822,7 @@ try {
           if ((await page.locator(`[data-init-fold="${initId}::${name}"][aria-expanded="false"]`).count()) > 0) await page.click(`[data-init-fold="${initId}::${name}"]`);
         }
         const bytesBefore = readFileSync((await store()).file, "utf8");
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] .init-tree`, { hasText: "sso-two" }).locator("[data-init-move]").click();
         await page.waitForSelector('#approvals [data-remote-write] [data-choice="deny"]', { timeout: 30_000 });
         const removeCard = await page.locator("#approvals [data-remote-write]").first().innerText();
@@ -722,6 +839,7 @@ try {
         const alphaClass = String(await page.getAttribute('section.project[data-project="alpha"]', "class").catch(() => ""));
         if (alphaClass.includes("collapsed")) await page.click('section.project[data-project="alpha"] > .project-head[data-toggle-project="alpha"]');
         await page.waitForSelector('#projects tr.row[data-key^="alpha::"]', { state: "visible", timeout: 20_000 });
+        await paneQuiet();
         await page.locator(`[data-init-card="${initId}"] [data-init-edit]`).click();
         await page.fill(`#as-init-edit-title-${initId}`, "SSO migration (Menu)");
         await page.click(`[data-init-card="${initId}"] [data-init-save]`);
