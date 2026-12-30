@@ -11615,6 +11615,26 @@
       }
       return;
     }
+    if (action === "continue") {
+      // THE ONE PRESS A CAPPED ROW OFFERS (queue row 1625). The route cuts a NEW session in this row's own tree and
+      // writes the row itself, so this handler owns no part of the brief: it stops the click (the card's body under it
+      // is the console opener), posts, and shows the route's own sentence when it refuses - a lane re-taken meanwhile,
+      // or a row that is not capped, are sentences the reader must read rather than a silent no-op.
+      e.stopPropagation();
+      t.disabled = true;
+      try {
+        const out = await queueAct(own, "continue", { id: Number(t.dataset.asQid) });
+        if (out?.ok) {
+          // The row is running again on a new session; the pane has already repainted from the answer. Say which tree,
+          // because "continued" with no place is no better than the STALE chip it replaced.
+          queueDropNotes.set(own, `#${out.taskId} continued in ${out.tree} (${out.cap?.calls || "?"} of ${out.cap?.cap || 200} calls spent, ${out.todos || 0} TODO item${out.todos === 1 ? "" : "s"} carried) - new run ${out.runId || out.jobId}`);
+          renderAssistantQueue(own, true);
+        }
+      } finally {
+        t.disabled = false;
+      }
+      return;
+    }
     if (action === "requeue") {
       // THE REPAIR A STALE ROW OFFERS (row 570). The press is drawn inside the card's body, which is the console
       // opener, so it stops here: a repair that also opened a console (and a run the reader did not ask for) would be
