@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.74.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.74.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1514 releases from v0.1.0 (2026-10-20) to v3.74.0 (2026-12-30), 4277 commits listed between the tags. The landing's own version bump
+1515 releases from v0.1.0 (2026-10-20) to v3.74.1 (2026-12-30), 4280 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.74.1 — 2026-12-30 · 3 commits
+
+[`e3c0efa`](https://github.com/JLRoper/agent-worktree-gui/commit/e3c0efaf1ccbee3a7cc75fe09f25a7c301c4cdd8) · [compare v3.74.0...v3.74.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.74.0...v3.74.1)
+
+### Fixed
+
+- fix: a landing no longer depends on the primary checkout - the post-merge half runs in a tree of its own, a foreign path is named, and the index is proved, not repaired (rows 1626, 1632, 1624 and 1635) ([`319a528`](https://github.com/JLRoper/agent-worktree-gui/commit/319a5286a2e4d2432f4f7dfdb7a13ce897ccee78))
+
+### Docs & tests
+
+- docs: v3.74.0 - the landing's changelog entry and the number its pages name ([`34a0f1e`](https://github.com/JLRoper/agent-worktree-gui/commit/34a0f1e85f90bf110f0dab8ec4bc1d9a5b9ed43b))
+- docs: render the changelog - 1514 releases ([`4afa51f`](https://github.com/JLRoper/agent-worktree-gui/commit/4afa51fa3e58d746ef1b94f20679bbc47728da1f))
 
 ## v3.74.0 — 2026-12-30 · 3 commits
 
