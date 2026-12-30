@@ -469,8 +469,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // flag the filing wrote says what the close WAS, so a closed notice reads `notice` and the chip is drawn in the
     // quiet style rather than the done green. A notice that is still OPEN keeps its real state (queued), because that
     // is what a reader acts on; the facts line below says what the row is either way.
-    const stateWord = t.stale ? "stale" : t.notice && t.state === "done" ? "notice" : state;
-    const stateChip = t.notice ? "notice" : stateWord;
+    const stateWord = t.capped ? "capped" : t.stale ? "stale" : t.notice && t.state === "done" ? "notice" : state;
+    // A CAPPED ROW WEARS THE PARKED CHIP'S OWN FACE (queue row 1625): amber, because the row is stopped and waiting on
+    // one press. Its WORD is its own ("capped"), because "parked" is a decision somebody made and this is a budget that
+    // ran out; the class only picks the colour, and a chip rule of its own would be a sheet edit for one word.
+    const stateChip = t.capped ? "parked" : t.notice ? "notice" : stateWord;
     // `threads` is the record's whole history and `thread` its legacy field, which names the attempt the row is on
     // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is what a click on
     // the body (rather than on a sub-row) opens, and `cardRunThread` is that decision: the newest link, unless the
@@ -577,7 +580,9 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // glyph does not say it repairs anything; the one press that does the job is drawn here, beside the sentence that
     // explains why it is needed. The title is the server's own `does` when the row carries one, so the button and the
     // digest describe the same write. It stops the click: the body under it is the console opener.
-    const note = t.stale
+    const note = t.capped
+      ? `<div class="as-task-note is-stale" data-as-capped="1" title="${esc(`CAPPED - ${t.capped.why || "its run ended at its tool-call cap"}`)}">CAPPED${t.capped.spent ? ` - ${esc(t.capped.spent)}` : ""}${t.capped.todos ? `, ${Number(t.capped.todos.open) || 0} TODO item${Number(t.capped.todos.open) === 1 ? "" : "s"} unfinished` : ""}<button type="button" class="as-qrepair" data-as-qact="continue" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(t.capRepair?.does || "cuts a new session in this row's own tree, briefed with the row, the tree, the branch, the last commit, the dirty files and the leftover TODO list, and re-takes the lane")}">${esc(t.capRepair?.label || "Continue in this tree")}</button></div>`
+      : t.stale
       ? `<div class="as-task-note is-stale" title="${esc(`STALE - ${t.staleWhy || "its thread has no live run"}`)}">STALE - ${esc(t.staleWhy || "its thread has no live run")}<button type="button" class="as-qrepair" data-as-qact="requeue" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(t.staleRepair?.does || "clears the dead run and its STALE label, marks this row queued and starts nothing - press Start or SPAWN it when you want it to run again")}">${esc(t.staleRepair?.label || "Requeue")}</button></div>`
       : t.conflict
         ? `<div class="as-task-note is-bad" title="${esc(`SKIPPED — ${t.skipped || "files in use by a running task"}`)}">SKIPPED — ${esc(t.skipped || "files in use by a running task")}</div>`
@@ -931,7 +936,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // segment is absent when the queue files none, so an ordinary pane's line is unchanged.
     const noticesClosed = counts.notice ? ` · ${counts.notice} notice${counts.notice === 1 ? "" : "s"} closed` : "";
     const head = view
-      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done${noticesClosed}`
+      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""}${counts.capped ? `, ${counts.capped} capped` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done${noticesClosed}`
       : cached?.loading
         ? "loading…"
         : "not loaded yet";

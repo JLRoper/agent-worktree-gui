@@ -23,7 +23,7 @@
 //                                                The cursor is `<the row's own stamp>~<its id>` - the head's answer
 //                                                carries the first one as `page.next` - or a row id on its own. A page
 //                                                read carries no assistant state and no digest, exactly like a head.
-//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | reassign |
+//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | continue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
 //                                                `steer` is the ONE action here that writes no queue file: it names a thread (or a jobId)
 //                                                and a text, resolves the live job's runId and posts to that run's own
@@ -267,6 +267,30 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
           sendJson(res, 200, { ...out, action: "steer", assistant: assistant.state() });
         } catch (err) {
           sendJson(res, 500, { ok: false, action: "steer", error: String((err && err.message) || err) });
+        }
+        return true;
+      }
+      // CONTINUE IN THIS TREE (queue row 1625) is NOT a queue write either: it CUTS a session, which is async, and the
+      // row is written afterwards by the cut. It is served here because this is the queue's own door and the caller
+      // already names the row; a refusal is answered with its own status so a caller can tell "that row is not capped"
+      // (409) from "there is no such row" (404) from a bad request (400).
+      if (action === "continue") {
+        const by = String(payload.by || "reader").trim() || "reader";
+        try {
+          const out = await assistant.continueCappedRow(payload.assistantId || id, payload.id ?? payload.taskId, { by });
+          if (!out || out.ok !== true) {
+            sendJson(res, Number(out?.status) || 409, {
+              ok: false,
+              action: "continue",
+              code: (out && out.code) || "continue-refused",
+              error: (out && out.error) || "the continue was refused - nothing was cut",
+              holder: (out && out.holder) || null,
+            });
+            return true;
+          }
+          sendJson(res, 200, { ...out, by });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, action: "continue", error: String((err && err.message) || err) });
         }
         return true;
       }

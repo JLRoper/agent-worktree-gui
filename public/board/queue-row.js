@@ -186,7 +186,7 @@ window.WMApp.queueRow = function queueRow(deps) {
   const queueViewSig = (view) => {
     if (!view) return "";
     const tasks = Array.isArray(view.tasks) ? view.tasks : [];
-    return `${view.stamp || ""}|${JSON.stringify(view.counts || {})}|${view.head || 0}|${tasks.map((t) => `${t.id}:${t.state}${t.stale ? "!" : ""}`).join(",")}`;
+    return `${view.stamp || ""}|${JSON.stringify(view.counts || {})}|${view.head || 0}|${tasks.map((t) => `${t.id}:${t.state}${t.stale ? "!" : ""}${t.capped ? "^" : ""}`).join(",")}`;
   };
 
   // ---- a task id is a reference into this pane -------------------------------------------------------
@@ -332,7 +332,9 @@ window.WMApp.queueRow = function queueRow(deps) {
   // means here gets the rule without a paragraph under every row. The compact card passes `compact`, because the one
   // affordance it does not have is the drag: a tooltip promising one would be a control the card never draws.
   const queueStateTitle = (t, compact = false) =>
-    t.stale
+    t.capped
+      ? `capped - its run ended at its tool-call budget, not because its work was done: ${String(t.capped.why || "its work is in the tree").replace(/^its run/, "that run")}. Continue starts a new session in the same tree`
+      : t.stale
       ? `stale — the file still says running, but ${String(t.staleWhy || "its thread has no live run").replace(/^that thread/, "its thread")}`
       : t.state === "running"
         ? t.runBy === "run" && t.runId
