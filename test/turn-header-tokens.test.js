@@ -60,11 +60,18 @@ const scaffold = read("../public/board-scaffold.js");
 const esc = (s) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-// The head itself, and the state text it draws, plus every helper they reach for. Anchors rather than line numbers:
-// a slice that moved fails with the marker it could not find, not with a shifted copy of the code.
+// The head itself, the reply chip it draws last, and the state text it draws, plus every helper they reach for.
+// Anchors rather than line numbers: a slice that moved fails with the marker it could not find, not with a shifted
+// copy of the code.
+//
+// THE CHIP IS PART OF THE HEAD'S OWN SOURCE (queue row 1621). turnHead calls replyTurnChipHtml, which sits ABOVE it in
+// public/turns.js, so a slice that opened at turnHead left the head calling a name this page never bound: nine cases
+// here failed with "replyTurnChipHtml is not defined" while the shipped page was intact (public/turns.js:391, imported
+// by public/app.js:93, exercised by test/turn-read.test.js:333). The slice opens at the same region marker
+// test/turn-read.test.js slices the chip by, so the two harnesses cannot drift apart again.
 const headSrc = sliceBetween(
   turns,
-  'function turnHead(turn, index, open, copy = "", inline = false) {',
+  "// ---- the reply handle's chip",
   "function inlinePrompt(turn, inline) {",
 );
 const fmtTokSrc = sliceBetween(statsRow, "function fmtTok(n) {", "// A ten-cell meter", "public/board/stats-row.js");
@@ -86,7 +93,7 @@ try {
     "sessionReplacedHtml",
     "gatewayProfileChipHtml",
     "inlinePrompt",
-    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${headSrc}\nreturn { turnHead, turnStateText, fmtTok, signedTok, turnTokens, turnCallCount, turnTokensTitle, elapsed };`,
+    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${headSrc}\nreturn { turnHead, replyTurnChipHtml, turnStateText, fmtTok, signedTok, turnTokens, turnCallCount, turnTokensTitle, elapsed };`,
   )({ pinnedTurns: new Set() }, esc, (id) => id, () => "", () => "", () => "", () => "");
 } catch (err) {
   pageError = String((err && err.message) || err);
@@ -428,4 +435,17 @@ test("a live turn keeps its own marks", () => {
     ),
   );
   assert.match(held.text, /^turn 1 · waiting for a slot \d+s/);
+});
+
+// THE HEAD'S LAST ITEM IS THE PAGE'S OWN REPLY CHIP (queue row 1621). This file's harness slices the head out of
+// public/turns.js, so the one thing it can get wrong that test/turn-read.test.js cannot is whether the HEAD still
+// CALLS the shipped chip: a head that stopped drawing it would leave every chip case green. The handle is the scoped
+// `<jobId>:<lid>` the chip pins, and a turn with no drawn line has no position to pin, so it draws nothing.
+test("the head still draws the shipped reply chip, last, with the turn's scoped handle", () => {
+  const p = pageOrFail();
+  const html = p.turnHead(turnWith({ lines: [{ lid: 88, kind: "raw", text: "done" }] }), 0, true);
+  assert.match(html, /<button type="button" class="turn-reply" data-reply-turn="t1:88"/, "the head no longer draws the reply chip");
+  assert.ok(html.endsWith("</button></div>"), "the reply chip is not the last thing the head draws");
+  const empty = p.turnHead(turnWith({ lines: [] }), 0, true);
+  assert.doesNotMatch(empty, /turn-reply/, "a turn with no drawn line drew a chip with no position to pin");
 });

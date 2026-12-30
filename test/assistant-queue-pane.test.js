@@ -413,22 +413,41 @@ test("the window bounds the finished history only: every open row is drawn, howe
 // THE REPAINT, 2026-11-28: the pane re-read its queue on a twenty-second clock, so a page open while rows went running
 // kept drawing them as they were. The panel now stamps each assistant with its queue file's mtime+size, and the pane
 // re-reads when that stamp MOVES - one read per change, and none for a board frame that changed nothing.
+//
+// THE FLOOR ON A MOVED STAMP (queue row 1615): the pane re-reads a moved stamp AT MOST once per QUEUE_MOVED_GUARD_MS
+// (2.5 s, public/board/queue-row.js), because the head read's own answer repaints and an unfloored disagreement is the
+// read-per-paint loop this pane was fixed for once. That is the pane moving, not this assertion loosening: the case
+// still asks for exactly one read per moved stamp, on a clock the test holds. Inside the floor the same move asks for
+// NOTHING, and one past it asks for its one read. Date.now is installed for this case only and restored in `finally`.
 test("a queue file whose stamp moved is re-read on the next paint; an unchanged one is not", async () => {
-  let stamp = "1:100";
-  const { api, calls, state } = pane({ read: async () => reply({ queue: view({ stamp }), assistant: {} }) });
-  state.assistant = { assistantId: "assistant-1", assistants: [{ id: "assistant-1", name: "Assistant #1", queueStamp: stamp }] };
-  api.renderAssistantQueue("assistant-1", true);
-  await api.queueInflight.get("assistant-1");
-  assert.equal(calls.length, 1, "the first paint read the queue once");
-  api.renderAssistantQueue("assistant-1");
-  assert.equal(calls.length, 1, "an unchanged stamp asks for nothing - a board frame is not a reason to read");
-  stamp = "2:140";
-  state.assistant.assistants[0].queueStamp = stamp;
-  api.renderAssistantQueue("assistant-1");
-  assert.equal(calls.length, 2, "a moved stamp asks for exactly one read");
-  await api.queueInflight.get("assistant-1");
-  api.renderAssistantQueue("assistant-1");
-  assert.equal(calls.length, 2, "and the answer's own stamp is what settles it");
+  const realNow = Date.now;
+  let clock = 1_000_000;
+  Date.now = () => clock;
+  try {
+    let stamp = "1:100";
+    const { api, calls, state } = pane({ read: async () => reply({ queue: view({ stamp }), assistant: {} }) });
+    state.assistant = { assistantId: "assistant-1", assistants: [{ id: "assistant-1", name: "Assistant #1", queueStamp: stamp }] };
+    api.renderAssistantQueue("assistant-1", true);
+    await api.queueInflight.get("assistant-1");
+    assert.equal(calls.length, 1, "the first paint read the queue once");
+    api.renderAssistantQueue("assistant-1");
+    assert.equal(calls.length, 1, "an unchanged stamp asks for nothing - a board frame is not a reason to read");
+    // A stamp that moved a moment after the last read waits out the floor rather than starting a second read.
+    clock += 1_000;
+    stamp = "2:140";
+    state.assistant.assistants[0].queueStamp = stamp;
+    api.renderAssistantQueue("assistant-1");
+    assert.equal(calls.length, 1, "a moved stamp inside the 2.5 s floor asks for nothing");
+    // Past the floor, the same move asks for exactly one read.
+    clock += 1_600;
+    api.renderAssistantQueue("assistant-1");
+    assert.equal(calls.length, 2, "a moved stamp asks for exactly one read");
+    await api.queueInflight.get("assistant-1");
+    api.renderAssistantQueue("assistant-1");
+    assert.equal(calls.length, 2, "and the answer's own stamp is what settles it");
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 // The one control under the list: the remainder is offered as itself, and the note says what is drawn against the whole
