@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ctrl+Enter presses the reply arrow of the turn the walk stands on</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; --warn:#8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:13px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 170px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; white-space:pre-wrap; overflow-wrap:anywhere; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.num, th.num { white-space:nowrap; text-align:right; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul, ol { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+  figure { margin:14px 0; }
+  figure img { max-width:100%; border:1px solid var(--line); border-radius:6px; }
+  figcaption { font-size:12.5px; color:var(--dim); margin-top:4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Ctrl+Enter presses the reply arrow of the turn the walk stands on</h1>
+<p class="sub">agent-worktree-gui, 2026-12-30, queue row 1633. The reader asked for the thread search box to answer the turn he is standing on: Enter and Shift+Enter already step the results, and Ctrl+Enter now does what clicking the little arrow on that turn's row does, so he can walk with Enter and answer with Ctrl+Enter. The keyboard takes the same path a mouse press takes: it presses that turn's own chip, and the chip remains the single writer of the <code>@turn</code> handle.</p>
+
+<dl class="facts">
+  <dt>branch</dt><dd><code>20261230_0755_ASSISTANT-3_searchReplyKey</code>, the turnover tree for this row</dd>
+  <dt>base measured</dt><dd><code>0009c9ad</code>, <code>origin/main</code> at 3.73.0 (the branch was rebased onto it before this page was written)</dd>
+  <dt>version</dt><dd>3.73.0 - the release the measurement stands on. The landing writes its own number above it; this page makes no claim about that number</dd>
+  <dt>viewport</dt><dd>1440 x 900, deviceScaleFactor 1, headless Chromium, a sandbox panel of this checkout on a free port with its own store</dd>
+  <dt>gate</dt><dd><code>node tools/verify-search-reply.mjs</code> - 41 checks, 41 passed, 0 failed, 0 not measured</dd>
+</dl>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>file</th><th>the change</th></tr>
+  <tr>
+    <td><code>public/core/search-popover.js:136</code></td>
+    <td><code>keyIntent(key, shift, ctrl, meta)</code> classifies <code>Ctrl+Enter</code> and <code>Cmd+Enter</code> as <code>"reply"</code> at line 139, BEFORE the plain Enter branch, and answers <code>null</code> for <code>Ctrl+Shift+Enter</code> and <code>Cmd+Shift+Enter</code>: the shifted chord is undefined, not a third spelling of either neighbour.</td>
+  </tr>
+  <tr>
+    <td><code>public/core/search-popover.js:517</code></td>
+    <td>The keydown handler refuses the chord while the popover is closed (before <code>preventDefault</code>, so a closed search does not own the press), takes the row the walk stands on with <code>rowAt(current())</code>, and hands that row to the bar's <code>onReply</code> at line 534. With no row standing it writes its reason on the popover (line 531) and answers nothing.</td>
+  </tr>
+  <tr>
+    <td><code>public/core/search-popover.js:438</code></td>
+    <td><code>note(text)</code>, one line of the popover's own prose, written as a child of the popover (<code>data-search-note</code>) and moved into the list's band with the same <code>wtSearchScroll.place</code> arithmetic the walk uses. <code>show()</code> and <code>hide()</code> take it away with the list it was written for.</td>
+  </tr>
+  <tr>
+    <td><code>public/assistant.js:726</code></td>
+    <td>The turn search's mount supplies <code>onReply: replySearchHit</code>, beside its <code>onOpen</code> and <code>onStep</code>.</td>
+  </tr>
+  <tr>
+    <td><code>public/assistant.js:1520</code></td>
+    <td><code>replySearchHit(row)</code>: clears the previous reason, refuses while a new filter has not answered (line 1526), opens and places the turn exactly as a step places it with <code>revealSearchHit(hitAt, { keepList: true })</code>, finds that turn's own <code>[data-reply-turn]</code> chip, and presses it with <code>chip.click()</code> (line 1550) - the document listener <code>public/board/conversation.js</code> binds, which writes the handle at the caret. No handle text is written here.</td>
+  </tr>
+  <tr>
+    <td><code>test/search-popover.test.js:128</code></td>
+    <td>Four new tests: the chord's classification, the standing row handed to <code>onReply</code> while Enter and Shift+Enter keep their meanings, the note for a press with no row, and the closed popover doing nothing with the key.</td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-search-reply.mjs</code></td>
+    <td>The new page gate: <code>HARNESS: LIVE GATE</code>, a synthesized store of four turns (one with nothing replyable), the chord pressed on a real keyboard, and the handle read out of the card's own reply box.</td>
+  </tr>
+</table>
+
+<h2>The guards, and where each one lives</h2>
+<table>
+  <tr><th>the rule</th><th>the answer</th></tr>
+  <tr><td>Ctrl+Enter with no row standing does nothing and says so on the popover</td><td><code>search-popover.js:531</code> writes "no result is standing yet - press Down to walk to one, then Ctrl+Enter answers it"; <code>onReply</code> is not called. Unit test at <code>test/search-popover.test.js:182</code>.</td></tr>
+  <tr><td>a matched row whose turn carries no arrow answers with its reason</td><td><code>assistant.js:1545</code> says "that turn has no reply arrow: it has drawn no line a reply can point at yet", and nothing is inserted. Proved on a live page (the seeded turn whose only lines are run protocol).</td></tr>
+  <tr><td>the binding fires only while the popover is open</td><td><code>search-popover.js:517</code> returns before <code>preventDefault</code>. Proved by the page gate: after Escape, the key is not even claimed (<code>defaultPrevented false</code>, <code>dispatchEvent</code> answers true).</td></tr>
+  <tr><td>Ctrl+Shift+Enter stays undefined</td><td><code>keyIntent</code> answers <code>null</code>; on the base export the same press walked the list, which is the fold this rule refuses.</td></tr>
+  <tr><td>the received row is the row the walk stands on</td><td>The page gate reads the turn the card rings (<code>.turn.is-search-current</code>) and the handle that lands, and they name the same turn - on the first row and again after a step.</td></tr>
+</table>
+
+<h2>What the gate measured</h2>
+<p><code>node tools/verify-search-reply.mjs</code>, this tree, 1440x900:</p>
+<pre>key map: {"enter":"open","shiftEnter":"step-back","ctrlEnter":"reply",
+          "cmdEnter":"reply","ctrlShiftEnter":null,"cmdShiftEnter":null}
+answer: 4 rows, count 1 of 4, ringed ac163304,
+        chips {"ac163301":1,"ac163302":1,"ac163303":1,"ac163304":0}
+PASS  Ctrl+Enter classifies as reply
+PASS  Cmd+Enter is the same press
+PASS  plain Enter still classifies as open (the walk forward)
+PASS  Shift+Enter still classifies as step-back
+PASS  Ctrl+Shift+Enter is undefined, not folded into either chord
+PASS  the filter answers four rows and the count divides the same four
+PASS  the turn with nothing replyable draws NO arrow (the silent turn this gate needs)
+PASS  the silent turn answers with its reason, on the popover
+        - that turn has no reply arrow: it has drawn no line a reply can point at yet
+PASS  and nothing is inserted into the reply box
+PASS  and the walk does not move
+PASS  ArrowDown walks to the second row, and the card rings that turn
+PASS  Ctrl+Enter inserts that turn's scoped handle into its own reply box
+        - "@turn ac163303:32 - "saffron turn three: the row opens" ... "saffron turn three: the row closes""
+PASS  the handle names the turn the card rings - the row the walk stood on
+PASS  the chord did not step the walk: it answered the row it stood on - current 1, count 2
+PASS  the list stays up, so the reader can carry on walking
+PASS  Enter is still the walk's forward step - current 2, count 3
+PASS  the handle written a press ago survives the repaint that step made
+PASS  the walked-to turn's handle is the one that lands
+PASS  both handles are in the one box, at the caret
+PASS  Shift+Enter still steps back
+PASS  Ctrl+Shift+Enter does not step the walk
+PASS  Ctrl+Enter after the close inserts nothing, writes no note, does not reopen it
+PASS  and it does not even claim the key: a closed search owns no press
+        - {"defaultPrevented":false,"live":true}
+PASS  a real press on the same arrow writes the identical handle: the keyboard and the mouse are one writer
+PASS  the page threw no error while the chord was driven
+
+  checks 41, failed 0</pre>
+<p class="small">The list above is the gate's own lines, abbreviated only where a line repeats a 278-character box reading. The full run prints every check with its reading.</p>
+
+<h3>Failing first: the same gate against the base</h3>
+<p>The gate was also run against an export of <code>origin/main</code> (<code>git archive origin/main</code>, <code>--root</code>), where the chord does not exist:</p>
+<pre>  checks 41, failed 21, not measured 3
+  NOT MEASURED the silent turn's reason
+  NOT MEASURED the handle for the walked turn
+  NOT MEASURED the handle for the second walked turn
+FAIL  Ctrl+Enter classifies as reply            (reads "open")
+FAIL  Ctrl+Shift+Enter does not step the walk   (the base folded it and walked)
+FAIL  Ctrl+Enter after the close ... does not even claim the key
+        - {"defaultPrevented":true,"live":false}</pre>
+<p>So the 41 checks are not a restatement of the page: 21 of them answer on the base.</p>
+
+<h2>The pictures</h2>
+<figure>
+  <img src="../assets/search-reply/01-answer-walk-on-silent-turn.png" alt="The search popover over the assistant card, the walk standing on the silent turn">
+  <figcaption>1. The filter answered four rows; the walk stands on the newest turn, and that turn draws no arrow in its head. Count reads 1 of 4.</figcaption>
+</figure>
+<figure>
+  <img src="../assets/search-reply/02-silent-turn-reason.png" alt="The popover carrying the reason a silent turn cannot be answered">
+  <figcaption>2. Ctrl+Enter on it: the reason is on the popover ("that turn has no reply arrow: it has drawn no line a reply can point at yet"), the box is untouched and the walk has not moved.</figcaption>
+</figure>
+<figure>
+  <img src="../assets/search-reply/03-reply-on-walked-turn.png" alt="The scoped @turn handle written into the card's reply box">
+  <figcaption>3. One ArrowDown, then Ctrl+Enter: the card rings turn three, the list stays up at 2 of 4, and turn three's own handle sits in the reply box with its quoted first and last line.</figcaption>
+</figure>
+<figure>
+  <img src="../assets/search-reply/04-after-close.png" alt="The closed popover after Escape">
+  <figcaption>4. Escape closes the list and clears the filter; Ctrl+Enter after that inserts nothing, writes no note, and the key is not prevented.</figcaption>
+</figure>
+<figure>
+  <img src="../assets/search-reply/05-mouse-same-chip.png" alt="The same handle written a second time by a mouse press on the chip">
+  <figcaption>5. With the list out of the way, a real mouse press on the same arrow writes the identical text: <code>@turn ac163303:32</code> stands beside <code>@turn ac163302:22</code>, one writer for both presses.</figcaption>
+</figure>
+
+<h2>What was run, and what it answered</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test test/search-popover.test.js</code></td><td><span class="ok">26 tests, 26 pass, 0 fail</span></td></tr>
+  <tr><td><code>node --test test/search-popover.test.js test/assistant-search*.test.js test/turn-search.test.js test/turn-header-tokens.test.js</code></td><td><span class="ok">139 tests, 139 pass, 0 fail</span></td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">178 checks, 0 failed</span></td></tr>
+  <tr><td><code>node tools/verify-search-reply.mjs</code></td><td><span class="ok">41 checks, 0 failed</span></td></tr>
+  <tr><td><code>node tools/absolute-paths.mjs</code></td><td><span class="ok">clean - 4273 tracked files, none new</span></td></tr>
+  <tr><td><code>node tools/verify-css-split.mjs</code></td><td><span class="ok">every check passed</span> (no sheet was edited)</td></tr>
+  <tr><td><code>node tools/verify-version-tags.mjs</code></td><td><span class="ok">PASS</span> (8 historical findings, all pinned)</td></tr>
+</table>
+<p class="note"><code>npm run test:changed -- --list</code> selects 217 files for this diff, because <code>public/assistant.js</code> is a hub: it printed "about 24 min to 42 min at 6.8 to 11.6 s/file" and said itself that the fast end is past the twenty-minute ceiling a cancelled run answers nothing at. The bounded search and reply set above was run instead, and the landing's own pre-flight re-runs the touched tests on the aligned base.</p>
+
+<h2>What is not in this tree</h2>
+<p><code>docs/assistant-search-keys.md</code> states the key map for the reader and does not yet name Ctrl+Enter. It sits outside this row's file list, so it was left for the follow-up named on the row.</p>
+</main>
+</body>
+</html>
