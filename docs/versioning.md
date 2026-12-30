@@ -145,19 +145,25 @@ and the merged tip is red the moment it lands. The order is the rule, and the me
 at 1.53.6, at 1.60.0 through 1.60.3, at 1.65.0 and at 1.65.3: the merge landed, the next tip was red, and the
 render was a second command no brief named. So a brief names THIS command, not a merge. It does, in order:
 
-1. reads the pull request and judges it BEFORE anything is merged - a CLOSED PR, a PR into another base, a primary
-   checkout on another branch, one carrying tracked changes, or one carrying commits the base does not have are all
-   refusals that leave the tip untouched, because a merge that cannot be followed by its render is worse than no
-   merge: nobody then owns the render;
+1. reads the pull request and judges it BEFORE anything is merged - a CLOSED PR, a PR into another base, one GitHub
+   reads as CONFLICTING or DIRTY, or a pull request whose base moved are all refusals that leave the tip untouched,
+   because a merge that cannot be followed by its render is worse than no merge: nobody then owns the render. THE
+   PRIMARY CHECKOUT'S OWN STATE IS NOT ONE OF THEM. Its dirty files, its staged index and the branch it is on are
+   facts about that checkout, and a landing is decided by the branch, the pull request and the remote: one run's
+   scratch files must not stop another run's landing. The post-merge half runs in a tree of the landing's own, so the
+   checkout never has to be clean - it is reported in one line, and nothing here writes it;
 2. merges it with `gh pr merge <n> --rebase --admin`, reads the PR back until it reads MERGED with a merge commit,
    and never reports a landing it did not read back;
-3. fetches and fast-forwards the PRIMARY checkout (`git worktree list` names it first, so this works from a landing
-   worktree) to the merged tip - never a reset, never a stash;
+3. cuts the landing's own tree - a `git clone --shared` of the primary, on the base at the merged tip, with the
+   primary's remotes and hooks - and does the rest of the work there;
 4. moves the release tag onto the merged commit (`tools/release-tag.mjs`), before the render, so a render that fails
    still leaves the number anchored at the commit `verify-version-tags` reads;
-5. runs the render there through `npm run land`: the incremental path, one `CHANGELOG.md` docs commit, the push;
+5. runs the render in that tree through `npm run land`: the incremental path, one `CHANGELOG.md` docs commit, the push;
 6. proves the tip is not red by running `changelog --check` and printing the release count it read, e.g.
    `land-pr: done - PR #412 landed at 8f2a1b3, changelog --check reads current - 445 releases, tag v1.66.7 at 8f2a1b3`.
+   The tree is removed and the primary's index is proved untouched on every exit path, a crash included, so the next
+   landing cannot be blocked by this one; the primary is then OFFERED a fast-forward, and a checkout that declines it
+   is a note rather than an owed step.
 
 `--check` is the same judgment with nothing touched: it prints the PR's state, where the primary checkout stands and
 whether the command would merge. The steps it composes, for a PR already merged or a landing done by hand, are still

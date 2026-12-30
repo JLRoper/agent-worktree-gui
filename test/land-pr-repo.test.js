@@ -132,9 +132,17 @@ test("the sibling landing reaches origin/main while the pre-flight is running", 
 // file first and by the run if these are ever raised past it.
 //
 // None of these bounds is a skip: a child that overruns one KILLS the test by name.
+//
+// RAISED FOR BUG 20 (queue rows 1626 and 1632), measured rather than guessed. A landing now cuts a tree of its own
+// (a shared clone, a checkout, the tag map read from the primary), so it carries about twenty more git spawns than it
+// did, and on a host this loaded one spawn is ONE TO TWO SECONDS, not the 100-300 ms the numbers below were sized on.
+// Measured 2026-12-30 with ten lanes in flight: one landing paid 175 s where it used to pay about 145, and twenty of
+// the file's cases were killed at the old 300 s bound - every one of them a "did not finish in 300000ms", never an
+// assertion. 420 s is above the measured loaded cost with room, and 540 s leaves a case with two landings inside the
+// runner's own 600 s ceiling (tools/test-changed.mjs).
 const BUILD_TIMEOUT_MS = 30_000; // one git command while a fixture is built (a whole 16-spawn fixture is 18-25 s)
-const RUN_TIMEOUT_MS = 300_000; // one landing against the stand-in gh - 2x the 145 s a loaded case actually needed
-const TEST_TIMEOUT_MS = 480_000; // one case: up to three child runs plus a fixture copy, under the runner's 600 s
+const RUN_TIMEOUT_MS = 420_000; // one landing against the stand-in gh, on a loaded host
+const TEST_TIMEOUT_MS = 540_000; // one case: up to three child runs plus a fixture copy, under the runner's 600 s
 const LANES = Number(process.env.LAND_PR_TEST_LANES || 10); // heavy tests in flight at once - measured best on this host
 
 // The heavy half runs in lanes: each test owns a copy of the fixture and drives real child processes, so the file's
@@ -854,6 +862,103 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
     assert.match(againText, /changelog --check reads current - 2 releases/);
     assert.equal(git(box.work, ["rev-parse", "HEAD"]), head, "the second run commits nothing");
     assert.equal(box.calls().filter((l) => l.startsWith("pr merge")).length, 1, "the second run merges nothing");
+
+    // HEAD, THE INDEX AND THE WORKTREE AGREE ON THE MERGED TIP AFTER BOTH RUNS (row 1635's instance of bug 20: a landing
+    // left the primary's index at its base while HEAD and the worktree were at main, so the checkout read as modified on
+    // the landing's own files and the NEXT landing was blocked by it). `git status --porcelain` is the whole of that
+    // claim: an index at another commit shows up there as staged changes, and -uno does not hide them.
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), git(box.work, ["rev-parse", "origin/main"]), "HEAD is the merged tip");
+    assert.equal(git(box.work, ["diff", "--cached", "--name-only"]), "", "the index is the merged tip's, not the base's");
+    assert.equal(git(box.work, ["status", "--porcelain"]), "", "and the worktree agrees with both");
+  } finally {
+    box.done();
+  }
+});
+
+test("a landing does not depend on the primary checkout: a dirty tracked file and a staged CHANGELOG.md block nothing and are left exactly as they were", { timeout: TEST_TIMEOUT_MS }, async () => {
+  // BUG 20 (queue rows 1626 and 1632), the two shapes measured in one night: three dirty tracked files another run had
+  // left, and a STAGED CHANGELOG.md left by an earlier lander that aborted. Both refused `npm run land:pr` outright, and
+  // both times the worker escaped by a hand REST merge - which is what left the merges untagged. Here the primary
+  // carries BOTH, and the landing must finish whole without touching either.
+  const box = await sandbox();
+  try {
+    const dirtyFile = path.join(box.work, "tools", "land.mjs");
+    writeFileSync(dirtyFile, readFileSync(dirtyFile, "utf8") + "\n// another run's edit, left uncommitted in the primary checkout\n", "utf8");
+    appendFileSync(path.join(box.work, "CHANGELOG.md"), "\nthe staged entry an earlier lander left behind and never committed\n");
+    git(box.work, ["add", "--", "CHANGELOG.md"]);
+
+    const statusBefore = git(box.work, ["status", "--porcelain"]);
+    const indexBefore = digest(path.join(box.work, ".git", "index"));
+    const changelogBefore = digest(path.join(box.work, "CHANGELOG.md"));
+    const landBefore = digest(dirtyFile);
+    const headBefore = git(box.work, ["rev-parse", "HEAD"]);
+    // The defect itself, read from git: the primary carries a staged entry and a modified tracked file, which is what
+    // the lander used to refuse.
+    assert.match(statusBefore, /^M {2}CHANGELOG\.md$/m, statusBefore);
+    assert.match(statusBefore, /^ M tools\/land\.mjs$/m, statusBefore);
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE LANDING IS WHOLE: merged, rendered, tagged and checked - the four steps the hand merge skipped.
+    assert.match(text, /land-pr: the primary checkout .* carries 2 tracked changes this landing did not stage \(CHANGELOG\.md; tools\/land\.mjs\)/);
+    assert.match(text, /the landing works in a tree of its own, so they do not block it and it does not touch them/);
+    assert.match(text, /land-pr: the post-merge half runs in a tree of the landing's own/);
+    assert.match(text, /land-pr: step the version and the changelog entry: done -/);
+    assert.match(text, /land-pr: step the changelog render: done - /);
+    assert.match(text, /land-pr: step the release tag move: done - v1\.1\.0 is an annotated tag/);
+    assert.match(text, /land-pr: step the changelog check: done - CHANGELOG\.md is current - 2 releases/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}, changelog --check reads current - 2 releases/);
+    assert.doesNotMatch(text, /refused - the primary checkout/, text);
+
+    // THE WORK IS ON THE REMOTE, which is where a landing is proved: origin/main carries the render and the number.
+    const remoteMain = git(path.join(box.dir, "origin.git"), ["rev-parse", "refs/heads/main"]);
+    assert.equal(git(path.join(box.dir, "origin.git"), ["log", "-1", "--format=%s", remoteMain]), "docs: render the changelog - 2 releases");
+    assert.match(git(path.join(box.dir, "origin.git"), ["show", `${remoteMain}:CHANGELOG.md`]), /## v1\.1\.0 /);
+    assert.equal(JSON.parse(git(path.join(box.dir, "origin.git"), ["show", `${remoteMain}:package.json`])).version, "1.1.0");
+
+    // AND THE PRIMARY IS EXACTLY AS IT WAS: same status, same index bytes, same two files, same tip. The landing was
+    // offered no fast-forward because its tree was in the way, and that is a note - never an owed step.
+    assert.equal(git(box.work, ["status", "--porcelain"]), statusBefore, "the primary's status is byte-for-byte what it was");
+    assert.equal(digest(path.join(box.work, ".git", "index")), indexBefore, "the index was not re-written");
+    assert.equal(digest(path.join(box.work, "CHANGELOG.md")), changelogBefore, "the staged file is untouched");
+    assert.equal(digest(dirtyFile), landBefore, "the dirty file is untouched");
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), headBefore, "the primary was left where it was");
+    assert.match(text, /was left alone - it carries 2 tracked changes this landing did not stage/);
+  } finally {
+    box.done();
+  }
+});
+
+test("a primary whose main carries one unpushed commit ahead of origin does not stop the landing, and needs no stranded branch", { timeout: TEST_TIMEOUT_MS }, async () => {
+  // THE THIRD SHAPE OF THE SAME DEFECT (row 1624, measured the same night): another lane's CHANGELOG render, committed
+  // on the primary's main and never pushed. The lander refused with "the primary checkout carries 1 commit main does not
+  // have", and the worker had to rescue the commits onto stranded/v3.72.0-render-<sha> branches before anything could
+  // land. A landing is decided by the branch, the pull request and the remote: local-only commits are the checkout's.
+  const box = await sandbox();
+  try {
+    writeFileSync(path.join(box.work, "CHANGELOG.md"), "# Changelog\n\nthe render another lane committed here and never pushed\n", "utf8");
+    git(box.work, ["commit", "-q", "-am", "docs: the render another lane left unpushed on the primary"]);
+    const localOnly = git(box.work, ["rev-parse", "HEAD"]);
+    const statusBefore = git(box.work, ["status", "--porcelain"]);
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE LINE NAMES THE COMMIT AND SAYS IT IS NOT THE LANDING'S PROBLEM.
+    assert.match(text, /land-pr: the primary checkout .* carries 1 commit main does not have \([0-9a-f]{7} docs: the render another lane left unpushed on the primary\)/);
+    assert.match(text, /the landing publishes its own tree and does not rewrite them/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}, changelog --check reads current - 2 releases/);
+    assert.doesNotMatch(text, /refused - the primary checkout/, text);
+
+    // THE LANDING IS ON THE REMOTE AND THE LOCAL-ONLY COMMIT IS EXACTLY WHERE IT WAS.
+    assert.match(git(path.join(box.dir, "origin.git"), ["show", "refs/heads/main:CHANGELOG.md"]), /## v1\.1\.0 /);
+    assert.equal(git(box.work, ["rev-parse", "HEAD"]), localOnly, "the unpushed commit was not rewritten, moved or dropped");
+    assert.equal(git(box.work, ["status", "--porcelain"]), statusBefore, "the primary's status is what it was");
+    // AND NO RESCUE WAS NEEDED: a stranded branch is what the old refusal forced a worker to make.
+    assert.equal(git(box.work, ["branch", "--list", "stranded/*"]), "", "no stranded branch had to be cut");
   } finally {
     box.done();
   }
@@ -986,7 +1091,7 @@ test("a render that fails after the merge is reported as merged with the failing
     // ONE line names the failing step, what it said and what is left - and no line calls the landing failed.
     const named = text.split("\n").filter((l) => l.includes("land-pr: step the changelog render: FAILED"));
     assert.equal(named.length, 1, text);
-    assert.match(named[0], /^land-pr: step the changelog render: FAILED - the stand-in render cannot read the tag ledger; left to do: run npm run land in /);
+    assert.match(named[0], /^land-pr: step the changelog render: FAILED - the stand-in render cannot read the tag ledger; left to do: run npm run land:pr again - it renders in a tree of its own at the merged tip, so no checkout has to be clean for it/);
     assert.match(text, /land-pr: merged, but 2 steps are still to do - PR #7 is MERGED at [0-9a-f]{7}: the changelog render/);
     assert.doesNotMatch(text, /^land-pr: failed|landing failed/im, text);
     // No stack, and no echo of the source line that threw: the frames are what made a good landing unreadable.
@@ -1066,7 +1171,7 @@ test("--check reads a freshly landed tree as done: the render the landing just p
     // The state every landing leaves: merged, fast-forwarded, rendered. It must read finished, with no render
     // demanded and no number told to move - the two lines that made a good landing look unfinished.
     assert.match(text, /the changelog is current - 2 releases/);
-    assert.match(text, /done - PR #7 is MERGED at [0-9a-f]{7}, the checkout carries it and the changelog is current; nothing is left to land/);
+    assert.match(text, /done - PR #7 is MERGED at [0-9a-f]{7}, origin\/main carries it and the changelog is current; nothing is left to land/);
     assert.doesNotMatch(text, /the render is owed|must move|not current|would proceed/, text);
 
     // The judge wrote nothing and merged nothing: the tip, the file and the call log are the landing's.
@@ -1101,7 +1206,7 @@ test("--check fails a landed PR whose render is really missing, and names the re
   }
 });
 
-test("the primary checkout's own untracked artifacts do not stop the render, and the commit is still one file", { timeout: TEST_TIMEOUT_MS }, async () => {
+test("the primary checkout's own untracked artifacts are not part of the landing, and the render's commit is still one file", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await sandbox();
   try {
     writeFileSync(path.join(box.work, "config.7330.json"), "{}\n", "utf8");
@@ -1109,10 +1214,13 @@ test("the primary checkout's own untracked artifacts do not stop the render, and
     const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
-    assert.match(text, /2 untracked files left alone/);
+    // AN UNTRACKED FILE IS NOT A TRACKED CHANGE, so the primary is still offered the fast-forward - and the landing's
+    // own tree never carried the artifacts at all, which is what "not part of the landing" means (bug 20).
+    assert.match(text, /fast-forwarded [0-9a-f]{7} -> [0-9a-f]{7}/);
     assert.match(text, /changelog --check reads current - 2 releases/);
     assert.deepEqual(git(box.work, ["show", "--name-only", "--format=", "HEAD"]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
     assert.equal(readFileSync(path.join(box.work, "config.7330.json"), "utf8"), "{}\n", "the stray file is not touched");
+    assert.equal(readFileSync(path.join(box.work, "local-note.md"), "utf8"), "another run's artifact\n", "and neither is the other");
   } finally {
     box.done();
   }
@@ -1825,6 +1933,18 @@ test("a base that will not hold still refuses before the merge, and nothing is l
   const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { preflightAdvance: true, preflightAdvanceEveryTime: true });
   try {
     const before = git(box.work, ["rev-parse", "main"]);
+    // THE ABORT ARM OF BUG 20 (queue rows 1626 and 1632): the primary carries a dirty tracked file AND a staged entry
+    // while a landing that needs a quiet base refuses. Both must be exactly as this run found them afterwards - the
+    // lander stages its own work in a tree of its own, and its exit hook puts the index back if anything moved.
+    appendFileSync(path.join(box.work, "tools", "land.mjs"), "\n// another run's edit, left uncommitted in the primary checkout\n");
+    appendFileSync(path.join(box.work, "CHANGELOG.md"), "\nthe staged entry an earlier lander left behind and never committed\n");
+    git(box.work, ["add", "--", "CHANGELOG.md"]);
+    const statusBefore = git(box.work, ["status", "--porcelain"]);
+    const indexBefore = digest(path.join(box.work, ".git", "index"));
+    const changelogBefore = digest(path.join(box.work, "CHANGELOG.md"));
+    assert.match(statusBefore, /^M {2}CHANGELOG\.md$/m);
+    assert.match(statusBefore, /^ M tools\/land\.mjs$/m);
+
     const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
@@ -1838,6 +1958,13 @@ test("a base that will not hold still refuses before the merge, and nothing is l
     assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "not one merge was attempted");
     assert.equal(git(box.work, ["rev-parse", "main"]), before, "the primary checkout never moved");
     assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "OPEN", "the pull request was never merged");
+
+    // AND THE INDEX IS EXACTLY AS THIS RUN FOUND IT, which is the promise the two refused landings of 2026-12-30 did
+    // not keep: the next landing cannot be blocked by this one.
+    assert.equal(git(box.work, ["status", "--porcelain"]), statusBefore, "the primary's status is byte-for-byte what it was");
+    assert.equal(digest(path.join(box.work, ".git", "index")), indexBefore, "the index was not re-written");
+    assert.equal(digest(path.join(box.work, "CHANGELOG.md")), changelogBefore, "the staged file is untouched");
+    assert.doesNotMatch(text, /put back to the bytes this run found/, "the guard found nothing to put back, because nothing moved it");
   } finally {
     box.done();
   }
