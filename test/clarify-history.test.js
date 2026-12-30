@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { ClarifyHistory, CLARIFY_HISTORY_KEEP, clarifyHistoryEntry, clarifyItems, closedWhyFor, collapseItems, collapseKey, outstandingOf } from "../lib/clarify-history.js";
+import { ClarifyHistory, CLARIFY_HISTORY_KEEP, clarifyHistoryEntry, clarifyItems, closedWhyFor, collapseItems, collapseKey, outstandingOf, readerReplies } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
 import { Jobs } from "../lib/jobs.js";
 import "../public/core/clarify-history.js";
@@ -413,7 +413,8 @@ test("a card closed unanswered stays closed unanswered however many turns its th
     { id: "job-later", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 40)), prompt: "and the docs pair too", origin: { kind: "held-reply", by: "reader" } },
   ];
   const jobOf = (id) => turns.find((t) => t.id === id) || null;
-  const [item] = clarifyItems([closed]);
+  const replies = readerReplies(turns);
+  const [item] = clarifyItems([closed], { replies });
   assert.equal(item.state, "closed", "two later turns do not answer a card the store closed");
   assert.equal(Core.stateOf(item), "closed");
   assert.equal(item.answer, "", "no answer text is adopted");
@@ -426,9 +427,41 @@ test("a card closed unanswered stays closed unanswered however many turns its th
   const store = new ClarifyHistory({});
   store.ask({ key: closed.key, jobId: closed.jobId, thread: closed.thread, agent: closed.agent, question: closed.question, askedAt: closed.askedAt });
   store.closed(closed.key, { why: "closed unanswered", at: closed.closedAt });
-  const [read] = store.items({ jobOf, settled: () => true }).items;
-  assert.equal(read.state, "closed", "and the job list changes nothing about a closed row");
+  const [read] = store.items({ replies, jobOf, settled: () => true }).items;
+  assert.equal(read.state, "closed", "and the job list changes nothing about a closed row: the turns arrived after the close");
   assert.equal(read.answer, "");
+  // THE ARRIVAL TIME IS THE WHOLE RULE. Both turns above started AFTER this row closed (closed 00:20, turns 00:25 and
+  // 00:40), so neither can be the prose answer the card never got. ONE MINUTE EARLIER is the other side of it:
+});
+
+test("a card still OPEN when the reader replied in prose pairs with that turn, as before", () => {
+  // The other half of the arrival rule: the reader answered on the thread WITHOUT pressing the card, while the card was
+  // still up, and the card closed afterwards unanswered. That turn IS the answer, and the row says so and opens it.
+  const closed = entry(
+    1,
+    { question: "push the tag?", agent: "hot-9", thread: "thread-9" },
+    { status: "closed", closedWhy: "the turn ended", closedAt: iso(Date.UTC(2026, 0, 1, 0, 30)) },
+  );
+  const prose = readerReplies([
+    { id: "job-prose", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 25)), prompt: "yes, push it", origin: { kind: "assistant-reply", by: "reader" } },
+  ]);
+  const [item] = clarifyItems([closed], { replies: prose });
+  assert.equal(item.state, "replied", "a reply that arrived while the card was open answers it");
+  assert.equal(Core.replyText(item), "yes, push it");
+  assert.equal(item.jobId, "job-prose", "and the press lands on that turn");
+  assert.equal(outstandingOf([item]), 0);
+  // THE EDGE IS THE CLOSE ITSELF. A turn that starts at (or after) the moment the row closed found the card gone.
+  const atClose = readerReplies([
+    { id: "job-just-after", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 30)), prompt: "one more thing", origin: { kind: "assistant-reply", by: "reader" } },
+  ]);
+  const [edge] = clarifyItems([{ ...closed }], { replies: atClose });
+  assert.equal(edge.state, "closed", "a turn at the close is a turn the card was not open for");
+  assert.equal(edge.answer, "");
+  // An assistant's own reply turn is never the reader's answer, whatever its time.
+  const machine = readerReplies([
+    { id: "job-tool", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 25)), prompt: "the agent's own line", origin: { kind: "assistant-reply", by: "assistant" } },
+  ]);
+  assert.equal(clarifyItems([{ ...closed }], { replies: machine })[0].state, "closed");
 });
 
 test("the measured bug shape: a queued message that is a new question about another row never becomes the card's answer", () => {

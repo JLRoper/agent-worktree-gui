@@ -71,7 +71,7 @@
 // `clarify.request` into `j.question`. A queued re-ask is not a second mechanism either - it is the reply box's
 // hold, carrying the same stored quote.
 
-import { CLARIFY_HEAD_DEFAULT, CLARIFY_HEAD_MAX, clarifyItems, collapseKey, fourDirectionsOf, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
+import { CLARIFY_HEAD_DEFAULT, CLARIFY_HEAD_MAX, clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
 import { isLiveJobStatus } from "../lib/live-status.js";
 
 /** The read the popup makes, and the prefix the mount table in server.js matches on. */
@@ -199,7 +199,7 @@ export function createClarifyHistoryRoutes({
       return jobsAll.find((j) => String(j?.id || "") === wanted) || null;
     };
     const settledTurn = (j) => !isLiveJobStatus(String(j?.status || ""));
-    const items = clarifyItems(all);
+    const items = clarifyItems(all, { replies: readerReplies(jobsAll) });
     const item = items.find((i) => i.group === collapseKey(entry)) || null;
     // The question is still a MISS when nothing can answer it. That is the SAME resolution the popup reads
     // (lib/clarify-history.js `resolveCard`), so a row the popup draws closed is one this route will re-ask: an open
@@ -392,11 +392,11 @@ export function createClarifyHistoryRoutes({
     const params = url?.searchParams || new URL(req.url || "/", "http://127.0.0.1").searchParams;
     const raw = Number(params.get("limit"));
     const limit = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : null;
-    // THE JOB LIST THE READ IS CHECKED AGAINST, and the only thing it is read for. An answer is never inferred from a
-    // turn here: a card reads answered because the store recorded an answer (and a reply row because the store recorded
-    // the turn the answer landed on), however many turns its thread has since grown. `jobOf`/`settled` decide one
-    // question only - whether an OPEN row is still parked on a turn the panel holds.
+    // THE JOB LIST THE READ IS CHECKED AGAINST. `jobOf`/`settled` decide whether an OPEN row is still parked on a turn
+    // the panel holds, and the reader's own reply turns answer a card only while it was still OPEN when they arrived
+    // (`withReplyEvidence`). A turn that arrived after the row closed is not an answer to it, however near it in time.
     const jobsAll = typeof jobs.list === "function" ? jobs.list() : [];
+    const replies = readerReplies(jobsAll);
     // One resolver for both surfaces: an open history row is unanswered
     // only while a turn the panel holds is parked on that same prompt. A row whose turn is gone, over, or asking
     // something else is a leftover and reads closed with the reason, so the popup never offers a card nobody can
@@ -426,7 +426,7 @@ export function createClarifyHistoryRoutes({
     // for `head` alone gets the head and the item total, and no card lists it did not ask for.
     const head = headOf(params);
     if (params.get("cards") || head) {
-      const cards = store.cards({ jobOf, settled });
+      const cards = store.cards({ replies, jobOf, settled });
       const body = {
         open: cards.open.map(rename),
         unplaced: cards.unplaced.map(rename),
@@ -437,14 +437,14 @@ export function createClarifyHistoryRoutes({
         at: cards.at,
       };
       if (head) {
-        const warm = store.head({ count: head, jobOf, settled });
+        const warm = store.head({ count: head, replies, jobOf, settled });
         body.head = warm.head.map(rename);
         body.total = warm.total;
       }
       sendJson(res, 200, body);
       return true;
     }
-    const out = store.items({ limit, jobOf, settled });
+    const out = store.items({ limit, replies, jobOf, settled });
     const entries = store.list({ limit }).entries;
     // A PAGED READ DOES NOT CARRY THE UNPLACED LEFTOVERS. `unplaced` is one object per old row whose turn is gone, over
     // or asking something else, so a 50 row page that also ships every leftover is the whole store again by the back
