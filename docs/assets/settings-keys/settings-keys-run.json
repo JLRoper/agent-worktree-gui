@@ -1,0 +1,51 @@
+{
+  "base": "http://127.0.0.1:56077",
+  "at": "2026-12-30T05:38:19.110Z",
+  "checks": 19,
+  "failures": 0,
+  "drawn": {
+    "rows": 104,
+    "sections": [
+      {
+        "key": "assistant",
+        "title": "The assistant float",
+        "count": "20 keys",
+        "rows": 20
+      },
+      {
+        "key": "board",
+        "title": "The board",
+        "count": "54 keys",
+        "rows": 54
+      },
+      {
+        "key": "search",
+        "title": "Search",
+        "count": "11 keys",
+        "rows": 11
+      },
+      {
+        "key": "settings",
+        "title": "Settings",
+        "count": "6 keys",
+        "rows": 6
+      },
+      {
+        "key": "console",
+        "title": "The console",
+        "count": "13 keys",
+        "rows": 13
+      }
+    ],
+    "pending": [
+      "Ctrl+P",
+      "Ctrl+Shift+P"
+    ],
+    "countLine": "104 chords in 5 areas"
+  },
+  "search": {
+    "count": "1",
+    "shown": true,
+    "visible": 1
+  }
+}

@@ -528,6 +528,17 @@ function settingsRowText(row) {
   return parts.join(" ").toLowerCase();
 }
 
+// Settings > Keys paints its own rows: the tab is grouped two levels deep (a section per area), and the flat walk
+// below sees a panel's direct children, so it would read one child and hide the tab whole. The table and its painter
+// are public/settings-keys.js's (queue row 1607); this is the one door, and a page whose module has not loaded falls
+// back to the flat walk rather than counting a tab nothing painted.
+function paintKeysSearch(query, matched) {
+  const mod = typeof globalThis !== "undefined" ? globalThis.wtSettingsKeys : null;
+  if (mod && typeof mod.paintSettingsKeysSearch === "function") return mod.paintSettingsKeysSearch(query, matched);
+  const panel = document.querySelector('#settings [data-settings-group="keys"]');
+  return panel ? paintSettingsRows([...panel.children], query, matched) : 0;
+}
+
 // One flat stretch of a panel: a row answers or it does not, and a preview strip (or a preset row) belongs to the
 // row above it. Extracted so a panel with its own grouping can hand its rows through the same rule.
 function paintSettingsRows(nodes, query, matched) {
@@ -592,7 +603,9 @@ function paintSettingsSearch({ scope = "window" } = {}) {
           ? paintPermissionsSearch(query, matched)
           : panel.dataset.settingsGroup === "bundles"
             ? paintBundlesSearch(query, matched)
-            : paintSettingsRows([...panel.children], query, matched);
+            : panel.dataset.settingsGroup === "keys"
+              ? paintKeysSearch(query, matched)
+              : paintSettingsRows([...panel.children], query, matched);
     counts.set(panel.dataset.settingsGroup, hits);
   }
   paintSettingsTabCounts(counts, query);

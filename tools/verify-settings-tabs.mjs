@@ -10,7 +10,7 @@
 // two groups could never be compared without scrolling.
 //
 // WHAT IS DRIVEN, on a sandbox panel of this checkout in a real Chromium:
-//   * fourteen tabs, one per `data-settings-group` key, in the markup's own order, with role=tablist/tab/tabpanel,
+//   * fifteen tabs, one per `data-settings-group` key, in the markup's own order, with role=tablist/tab/tabpanel,
 //     aria-controls/aria-labelledby, exactly one aria-selected, one roving tabindex=0 and exactly one panel drawn
 //   * a press selects a tab and shows only its panel, and remembers it under wtgui.settingsTab
 //   * ArrowLeft/ArrowRight (wrapping), Home/End move AND select, Enter/Space select, and the focus follows
@@ -34,8 +34,8 @@ import { startPanel } from "./panel-testkit.mjs";
 const WIDE = { width: 1400, height: 900 };
 const TAB_KEY = "wtgui.settingsTab";
 const RECT_KEY = "wtgui.settingsRect";
-const KEYS = ["general", "prompt", "display", "cards", "board", "repo", "turnover", "data", "gateway", "skills", "updates", "permissions", "pipeline", "bundles"];
-const LABELS = ["General", "Prompt", "Display", "Cards", "Board", "Repo", "Turnover", "Data", "Gateway", "Skills", "Updates", "Permissions", "Pipeline", "Bundles"];
+const KEYS = ["general", "prompt", "display", "cards", "board", "keys", "repo", "turnover", "data", "gateway", "skills", "updates", "permissions", "pipeline", "bundles"];
+const LABELS = ["General", "Prompt", "Display", "Cards", "Board", "Keys", "Repo", "Turnover", "Data", "Gateway", "Skills", "Updates", "Permissions", "Pipeline", "Bundles"];
 const MIN = { w: 320, h: 240 };
 const EDGE = 8;
 
@@ -175,15 +175,15 @@ async function main() {
         // ---- A. one tab per key, in the markup's order ---------------------------------------------------------
         const boot = await read(page);
         check(boot.stripRole === "tablist", "the strip is a tablist", boot.stripRole);
-        check(boot.tabCount === 14, "fourteen tabs, one per group", `${boot.tabCount} tabs`);
-        check(boot.panelCount === 14, "fourteen panels", `${boot.panelCount} panels`);
-        check(JSON.stringify(boot.tabKeys) === JSON.stringify(KEYS), "the tabs are the fourteen keys, in markup order", boot.tabKeys.join(","));
+        check(boot.tabCount === 15, "fifteen tabs, one per group", `${boot.tabCount} tabs`);
+        check(boot.panelCount === 15, "fifteen panels", `${boot.panelCount} panels`);
+        check(JSON.stringify(boot.tabKeys) === JSON.stringify(KEYS), "the tabs are the fifteen keys, in markup order", boot.tabKeys.join(","));
         check(JSON.stringify(boot.panelKeys) === JSON.stringify(KEYS), "and the panels are in the same order", boot.panelKeys.join(","));
         check(JSON.stringify(boot.labels) === JSON.stringify(LABELS), "each tab carries its group's label", boot.labels.join(" / "));
-        check(boot.roles.length === 14 && boot.roles.every((r) => r === "tab"), "every tab has role=tab");
-        check(boot.panelCount === 14 && boot.panelRoles.every((r) => r === "tabpanel"), "every panel has role=tabpanel");
-        check(boot.tabCount === 14 && boot.controls.every((c, i) => c === `settings-panel-${boot.tabKeys[i]}`), "aria-controls ties each tab to its own panel");
-        check(boot.panelCount === 14 && boot.panelLabelled.every((l, i) => l === `settings-tab-${boot.panelKeys[i]}`), "and aria-labelledby names each panel by its tab");
+        check(boot.roles.length === 15 && boot.roles.every((r) => r === "tab"), "every tab has role=tab");
+        check(boot.panelCount === 15 && boot.panelRoles.every((r) => r === "tabpanel"), "every panel has role=tabpanel");
+        check(boot.tabCount === 15 && boot.controls.every((c, i) => c === `settings-panel-${boot.tabKeys[i]}`), "aria-controls ties each tab to its own panel");
+        check(boot.panelCount === 15 && boot.panelLabelled.every((l, i) => l === `settings-tab-${boot.panelKeys[i]}`), "and aria-labelledby names each panel by its tab");
         check(boot.stored === null, "a first visit writes no tab key just by loading", String(boot.stored));
         if (!boot.tabCount) {
           // 0.63.0's Settings is the seven folding groups: there is no strip to measure. Say so once and stop,
@@ -277,14 +277,21 @@ async function main() {
         await page.keyboard.type("approval window");
         await page.waitForTimeout(200);
         const revealed = await read(page);
-        check(selectedKey(revealed) === "gateway", "a match on a tab the reader is not on REVEALS that tab", selectedKey(revealed));
-        check(JSON.stringify(revealed.shown) === JSON.stringify(["gateway"]), "and that tab's panel is the one drawn", revealed.shown.join(","));
-        check(revealed.counts.display === "0" && revealed.counts.gateway === "1", "each tab carries its own match count", `display ${revealed.counts.display}, gateway ${revealed.counts.gateway}`);
-        check(revealed.badgesShown.display && revealed.badgesShown.gateway, "the badges are on every tab while the query is on");
-        check(revealed.ariaLabels.gateway === "Gateway — 1 match", "and the count is in the tab's accessible name", String(revealed.ariaLabels.gateway));
+        // The FIRST tab that answers is the one revealed, and since Settings > Keys joined the strip that is Keys:
+        // the tab documents the row that writes the approval window, so it answers the query with one row and sits
+        // before Gateway. The rule is unchanged; only the tab that answers it first moved.
+        check(selectedKey(revealed) === "keys", "a match on a tab the reader is not on REVEALS that tab", selectedKey(revealed));
+        check(JSON.stringify(revealed.shown) === JSON.stringify(["keys"]), "and that tab's panel is the one drawn", revealed.shown.join(","));
+        check(revealed.counts.display === "0" && revealed.counts.keys === "1" && revealed.counts.gateway === "1", "each tab carries its own match count", `display ${revealed.counts.display}, keys ${revealed.counts.keys}, gateway ${revealed.counts.gateway}`);
+        check(revealed.badgesShown.display && revealed.badgesShown.keys && revealed.badgesShown.gateway, "the badges are on every tab while the query is on");
+        // The page composes the name as `label - N matches`, with the separator its own paint writes; the code point is
+        // spelled out here so this file stays ASCII, which the repo's own dash rule asks of every source file.
+        check(revealed.ariaLabels.keys === `Keys ${String.fromCharCode(8212)} 1 match`, "and the count is in the tab's accessible name", String(revealed.ariaLabels.keys));
         check(revealed.stored === "display", "the search did not write its reveal as the reader's tab", String(revealed.stored));
-        const approvalShown = await page.evaluate(() => document.getElementById("approval-row").getClientRects().length > 0);
-        check(approvalShown, "the matching row is on screen, not behind a badge");
+        // The grouped Keys tab carries its own painter, so the rows it does not answer vanish rather than being
+        // counted on the badge behind a wall of unmatched keys.
+        const keysShown = await page.evaluate(() => [...document.querySelectorAll("#settings-keys-host .keys-row")].filter((r) => r.getClientRects().length > 0).length);
+        check(keysShown === 1, "the matching rows are on screen, not behind a badge", `${keysShown} key rows drawn`);
 
         // A word several groups share: every count is real, and they add up to the rows actually left on screen.
         await page.fill("#settings-search", "browser");
@@ -394,8 +401,8 @@ async function main() {
         await page.click('[data-settings-tab="updates"]');
         await page.waitForTimeout(200);
         const narrow = await read(page);
-        check(narrow.tabStyle && narrow.tabStyle.boxes.length === 14 && JSON.stringify(narrow.labels) === JSON.stringify(LABELS),
-          "all fourteen labels are still on the strip at 640px", narrow.labels.join(" / "));
+        check(narrow.tabStyle && narrow.tabStyle.boxes.length === 15 && JSON.stringify(narrow.labels) === JSON.stringify(LABELS),
+          "all fifteen labels are still on the strip at 640px", narrow.labels.join(" / "));
         check(narrow.tabStyle && narrow.tabStyle.clipped.length === 0, "and none of them is clipped at 640px",
           narrow.tabStyle ? narrow.tabStyle.clipped.join(",") || "none clipped" : "no tab");
         check(narrow.tabStyle && narrow.tabStyle.rows >= 2, "the strip wraps to more than one row rather than scrolling",
