@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.74.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.74.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1515 releases from v0.1.0 (2026-10-20) to v3.74.1 (2026-12-30), 4280 commits listed between the tags. The landing's own version bump
+1516 releases from v0.1.0 (2026-10-20) to v3.74.2 (2026-12-30), 4285 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.74.2 — 2026-12-30 · 5 commits
+
+[`d7b7f8d`](https://github.com/JLRoper/agent-worktree-gui/commit/d7b7f8d00fe6bb53d11098e8497ce14b090dd206) · [compare v3.74.1...v3.74.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.74.1...v3.74.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1515 releases ([`4efe90d`](https://github.com/JLRoper/agent-worktree-gui/commit/4efe90dd11f560df497d2131762fe16cbe0534ea))
+- test: the attachment-spawn child-start bound is priced from the eleven git children it waits on, not guessed at 20 s (row 1637) ([`ed06595`](https://github.com/JLRoper/agent-worktree-gui/commit/ed06595802d287158f17e80ba278ecce5ef79417))
+- docs: the attachment-spawn child start, measured - 11 git children, 5.5 s idle and 35 s loaded (row 1637) ([`f9592fa`](https://github.com/JLRoper/agent-worktree-gui/commit/f9592fafac3fdff1cbd5c82dba18cb1dffd7847d))
+- docs: the attachment-spawn page carries the gate's own reading - 20/20 in 77.6 s, with the floor engaged (row 1637) ([`89b9818`](https://github.com/JLRoper/agent-worktree-gui/commit/89b9818508944201386ce11b0340cafb1c6c3d08))
+- docs: the attachment-spawn page names 3.74.2, the release this landing writes (row 1637) ([`ddb2d2a`](https://github.com/JLRoper/agent-worktree-gui/commit/ddb2d2a929fb2ca14bd55eea3e2cfaf66a3a0e32))
 
 ## v3.74.1 — 2026-12-30 · 3 commits
 
