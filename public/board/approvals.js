@@ -150,6 +150,10 @@ function permissionBoxHtml({
   note = "",
   titles = null,
   extra = "",
+  // Should the plain reading of `command` be drawn (core/command-summary.js)? True for every card whose command is a
+  // COMMAND. False for a card whose line is a sentence the summary would misread as a program - the fresh-base card
+  // is one, and `1 harmless step: before` under a base question is exactly the sentence row 1684 removed.
+  commandSummary = true,
   // Can this panel send an answer for this request at all? False for a turn with no run, a record with no
   // permitted choice, and a request the gateway has proved it no longer holds: the box then draws the note
   // instead of choices, because a button that can only be refused is worse than no button.
@@ -182,7 +186,7 @@ function permissionBoxHtml({
   // The plain reading of the command, ABOVE it and never instead of it: `wtCommandSummary` (core/command-summary.js)
   // splits the line into steps and names the effects a reader is deciding about. A module that is absent (an old
   // page served with a new app.js) draws no block at all, which is exactly what the card did before it existed.
-  const summary = globalThis.wtCommandSummary?.html ? globalThis.wtCommandSummary.html(command, { root, esc }) : "";
+  const summary = commandSummary && globalThis.wtCommandSummary?.html ? globalThis.wtCommandSummary.html(command, { root, esc }) : "";
   return `<div class="turn-approval${closed ? " is-expired" : ""}${sending ? " is-sending" : ""}" ${forAttr}>
     <div class="ta-head mono">${closed ? esc(closedHead) : head}</div>
     ${summary}
@@ -649,11 +653,92 @@ function applyRunApproval(job) {
 const DECIDED_TTL_MS = 90_000;
 const DECIDED_SHOWN = 3; // the last three, as before: a receipt list is not a log
 
+// A FRESH-BASE ASK IS A QUESTION ABOUT A BASE, NOT A WRITE (queue row 1684). It is drawn by the branch below no
+// longer: that box heads every question it does not recognise with the push guard's sentence ("a push from this
+// worktree: <project> is local-only"), and this record grants nothing and writes nothing to a remote - it asks which
+// commit a new tree should start from, because the checkout and its upstream disagree. Read under the guard's head,
+// a base question looked like a stash about to happen in the reader's own checkout, and the reader said so.
+//
+// WHAT CARRIES ITS FACTS. The record's `description` is "<why>. There are N commit(s) to take and M of the checkout's
+// own[, with K uncommitted file(s)]. <label>, <label>, or <label>." (server.js requestFreshBase), so its FIRST
+// SENTENCE is the comparison's own finding. That sentence is quoted, never re-derived here, and the choices are the
+// record's own `allowed`, so the card cannot describe an answer the record does not offer.
+const FRESH_BASE_LINE = {
+  "stash-ff": "moves the checkout's uncommitted files into a git stash, fast-forwards main, then cuts",
+  "cut-from-remote": "leaves the checkout and its files exactly as they are, and cuts from the remote's main",
+  cancel: "cuts nothing - the row goes back to the queue as it was",
+};
+
+// The finding, off the record's own description: everything before the sentence server.js appends about counts.
+function freshBaseFinding(r) {
+  const said = String(r.description || "").trim();
+  if (!said) return "";
+  const cut = said.indexOf(". There are ");
+  return (cut > 0 ? said.slice(0, cut) : said).trim();
+}
+
+// A base question nobody answered is not a denied write: nothing was going to be written.
+const FRESH_BASE_CLOSED_HEAD = "⚠ no answer inside the panel's window - no base was chosen and nothing was cut";
+
+// The card a base question deserves: its own head and its own body, naming the checkout and the base it is compared
+// with, what an answer does, and what no answer of any kind does. The command summary is switched off - this card has
+// no command, and one was being derived from the sentence ("1 harmless step: before").
+function freshBaseBoxHtml(r) {
+  const deadline = Number(r.deadline) || 0;
+  const windowMs = (Number(r.timeoutSeconds) || 0) * 1000;
+  const closed = Boolean(deadline) && deadline - Date.now() <= 0;
+  const project = String(r.project || "").trim() || "this project";
+  const base = String(r.branch || "").trim() || "main";
+  const remote = String(r.remote || "").trim();
+  const upstream = remote ? `${remote}/${base}` : base;
+  const checkout = String(r.worktree || "").trim() || "(the project's checkout)";
+  const finding = freshBaseFinding(r);
+  const offered = (Array.isArray(r.allowed) && r.allowed.length ? r.allowed : ["stash-ff", "cut-from-remote", "cancel"]).map(String);
+  const body = [
+    `checkout  ${checkout}`,
+    `base      ${base}, compared with ${upstream}`,
+    ...(finding ? [`why       ${finding}`] : []),
+    "",
+    `this card picks the commit the new tree starts from. it writes nothing to ${upstream} and touches no`,
+    "branch, file or stash until you answer.",
+  ].join("\n");
+  const lines = offered
+    .filter((c) => FRESH_BASE_LINE[c])
+    .map((c) => `<div data-rw-fresh-line="${esc(c)}">${esc(c)} - ${esc(FRESH_BASE_LINE[c])}</div>`)
+    .join("");
+  return permissionBoxHtml({
+    id: r.id,
+    requestId: dockRequestId(r),
+    forAttr: `data-remote-write="${esc(r.id)}" data-rw-tree="${esc(r.worktree || "")}" data-ask-id="${esc(dockRequestId(r))}"`,
+    // THE HEAD THE RECORD BUILT: lib/jobs.js `freshBaseAskTitle` - "<project>: main is not fresh - choose the base the
+    // new tree starts from". A record from a panel that predates it has no title, so the head falls back to the same
+    // sentence rather than to a kind word this card is not.
+    head: `⚠ waiting on you - ${esc(r.title || `${project}: main is not fresh - choose the base the new tree starts from`)}`,
+    // The body sentence, in the fact box the reader already reads: no command text, no derived step summary.
+    command: body,
+    commandSummary: false,
+    root: r.worktree || "",
+    choices: offered,
+    // ONE LINE PER ANSWER: the tooltip says what the button does, and the note under the box says it again in a full
+    // sentence. The three choices are the record's, and their ACTIONS are untouched.
+    titles: Object.fromEntries(offered.filter((c) => FRESH_BASE_LINE[c]).map((c) => [c, `${c}: ${FRESH_BASE_LINE[c]}`])),
+    note: lines ? `<div class="ta-note mono" data-rw-fresh-lines>${lines}</div>` : "",
+    deadline,
+    windowMs,
+    closed,
+    closedHead: FRESH_BASE_CLOSED_HEAD,
+    closedNote:
+      '<div class="ta-note mono">the panel stopped waiting and chose nothing: the checkout is exactly as it was, and no tree was cut</div>',
+  });
+}
+
 // One parked write. The head names the tree, because a reader answering three of these needs to know WHICH tree is
 // asking; the command line is what will actually run.
 function remoteWriteBoxHtml(r) {
   // An ask whose asker is gone is its own state: no Allow once, no Deny, one Dismiss.
   if (askIsOrphaned(r)) return orphanedAskHtml(r, "write");
+  // A BASE QUESTION IS NOT A WRITE, and it is not drawn as one (row 1684).
+  if (r.kind === "fresh-base") return freshBaseBoxHtml(r);
   const deadline = Number(r.deadline) || 0;
   const windowMs = (Number(r.timeoutSeconds) || 0) * 1000;
   const closed = Boolean(deadline) && deadline - Date.now() <= 0;
@@ -718,11 +803,13 @@ function remoteWriteDecidedHtml(d) {
       ? "initiative move"
       : d.kind === "turnover"
         ? "turnover branch"
-        : d.kind === "wave"
-          ? "wave change"
-          : d.kind === "approval"
-            ? "approval"
-            : "remote write";
+        : d.kind === "fresh-base"
+          ? "fresh-base choice"
+          : d.kind === "wave"
+            ? "wave change"
+            : d.kind === "approval"
+              ? "approval"
+              : "remote write";
   const note = d.note ? `<div class="rw-note mono" data-rw-note>⚠ ${esc(d.note)}</div>` : "";
   return `<div class="rw-record mono${denied ? " is-deny" : ""}" data-rw-record="${esc(id)}" data-rw-tree="${esc(d.worktree || "")}" data-rw-branch="${esc(d.branch || "")}" title="${esc(d.why || "remote write")} — click to go to the agent this write was about">
     <span class="rw-record-text">${denied ? "✕" : "✓"} ${what} ${esc(verb)}${d.command ? `: ${esc(String(d.command).slice(0, 140))}` : ""}</span>
