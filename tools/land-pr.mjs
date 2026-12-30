@@ -510,6 +510,20 @@ export function conflictDetail({ paths = [], readIn = null, readError = null } =
   return `the conflict is over ${list.join(", ")} - ${where} - and ${settle}`;
 }
 
+// THE SAME SENTENCE AT EVERY PLACE A CONFLICT REFUSES (bug 20, requirement 2; queue row 1632). The first plan and the
+// re-plan taken after a base move both used to stop on GitHub's field alone, so a refusal that is genuinely needed
+// named neither the file nor the tree that read it. Measured on PR #1736: the re-align's refusal read "PR #1736 is
+// CONFLICTING against main (mergeable CONFLICTING) ... rebase it onto main" with no path, and this clone's own merge
+// of the base and the re-aligned branch was clean - the ordinary shape in the seconds after a force-push.
+function withConflictDetail(plan, { root, baseRef, tipCommit, read = null }) {
+  if (!plan || plan.action !== "refuse" || (plan.code !== "conflicting" && plan.code !== "dirty")) return plan;
+  const at = read || conflictedPaths({ root, base: baseRef, tip: tipCommit });
+  return {
+    ...plan,
+    why: `${plan.why}; ${conflictDetail({ paths: at.ok ? at.paths : [], readIn: root, readError: at.ok ? null : at.why })}`,
+  };
+}
+
 // ---------- the moved base (queue row 1596, bug #9) ----------
 //
 // THE MERGED TREE CANNOT BE PROVED AGAINST `mergeCommit^1` ON A MOVED BASE. A rebase merge re-creates the branch's
@@ -2019,10 +2033,7 @@ function main(argv) {
       // THE REFUSAL NAMES THE FILE AND THE CHECKOUT THAT READ IT (bug 20, requirement 2; queue row 1632). A refusal
       // over nothing a reader can see - the shape that stopped PR #1705 - is a stop nobody can act on, so the paths
       // git's own merge named and the tree it read them in are appended to the sentence that refuses.
-      plan = {
-        ...plan,
-        why: `${plan.why}; ${conflictDetail({ paths, readIn: root, readError: read.ok ? null : read.why })}`,
-      };
+      plan = withConflictDetail(plan, { root, baseRef, tipCommit, read });
     }
   }
 
@@ -2598,6 +2609,10 @@ function main(argv) {
         /* the merge below names its own reason */
       }
       plan = landPrPlan({ pr, base, method: opt.method });
+      // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
+      // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
+      // merge of the new base and the re-aligned branch was clean.
+      plan = withConflictDetail(plan, { root, baseRef, tipCommit });
       if (plan.action === "refuse") return { ok: false, error: plan.why };
       return { ok: true };
     };
