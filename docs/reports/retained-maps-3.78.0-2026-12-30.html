@@ -76,7 +76,7 @@
   </tbody>
 </table>
 <p>The row's own numbers were read from the live panel, not from the row's prose: <code>memoKeys 511</code> of <code>memoCap 512</code>,
-by kind <code>board 271, env 236</code> plus four globals. 604 rows need 1,208 path keys. The cache could hold 41 percent of the
+by kind <code>board 271, env 236</code> plus four globals. 604 rows need 1,208 path keys. The cache could hold 42 percent of the
 store it serves, and spent the rest of the pass re-reading the other 59 percent.</p>
 
 <h2>2. The live panel at 3.78.0</h2>
@@ -171,8 +171,8 @@ invented.</p>
   <tbody>
     <tr><td><code>npm run test:changed</code></td><td class="num good">18 files, exit 0, 33.7 s</td></tr>
     <tr><td><code>npm run verify:row-chips</code></td><td class="num good">178 checks, 0 failed</td></tr>
-    <tr><td><code>test/activity-bounds.test.js</code></td><td class="num good">14 tests, 0 failed</td></tr>
-    <tr><td><code>test/memory-watch.test.js</code></td><td class="num good">11 tests, 0 failed</td></tr>
+    <tr><td><code>test/activity-bounds.test.js</code></td><td class="num good">16 tests, 0 failed</td></tr>
+    <tr><td><code>test/memory-watch.test.js</code></td><td class="num good">9 tests, 0 failed</td></tr>
     <tr><td><code>node tools/absolute-paths.mjs</code></td><td class="num good">clean, none new</td></tr>
   </tbody>
 </table>
@@ -196,7 +196,7 @@ the largest is chosen by bytes and not by entries, and that an unmeasurable figu
   the "1 failed over 121 files" row 1679 is hunting.</li>
   <li><b>What the heap climb is.</b> These maps are 2.5 percent of the heap. Whatever takes 246 MB to 1,390 MB is churn, not
   retention: each build allocates a 1.7 MB frame plus 3.9 MB of prints plus per-project blobs, and the live panel reported 52,642
-  snapshot generations in its first hour. That is the next row's subject, not this one's.</li>
+  snapshot generations in its first 67 minutes. That is the next row's subject, not this one's.</li>
 </ul>
 
 <footer>
