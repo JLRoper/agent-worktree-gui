@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.77.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.77.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1533 releases from v0.1.0 (2026-10-20) to v3.77.4 (2026-12-30), 4337 commits listed between the tags. The landing's own version bump
+1534 releases from v0.1.0 (2026-10-20) to v3.77.5 (2026-12-30), 4342 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.77.5 — 2026-12-30 · 5 commits
+
+[`d705def`](https://github.com/JLRoper/agent-worktree-gui/commit/d705def96520cb3770a5c5cd4a0e4cbce50229bf) · [compare v3.77.4...v3.77.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.4...v3.77.5)
+
+### Added
+
+- feat: the todos pass yields inside its own loop and the first paint decorates itself (row 1655) ([`472ecd7`](https://github.com/JLRoper/agent-worktree-gui/commit/472ecd72a32921159a666e78909844a336d5dc3e))
+
+### Docs & tests
+
+- docs: render the changelog - 1533 releases ([`505e85a`](https://github.com/JLRoper/agent-worktree-gui/commit/505e85a38670c1138f5d470600be45adda1333b2))
+- docs: the todos pass and the write's turn, measured in two arms (row 1655) ([`f944994`](https://github.com/JLRoper/agent-worktree-gui/commit/f94499427c9db40a0db50c75a912cdbbf206eadb))
+- docs: name the landing version in the todos report (row 1655) ([`2fd0125`](https://github.com/JLRoper/agent-worktree-gui/commit/2fd0125cf5e766962078334caccaeb736e46739f))
+- test: the index fixtures name paths the absolute-path gate can read (row 1655) ([`5eed4b0`](https://github.com/JLRoper/agent-worktree-gui/commit/5eed4b09bef06979414292741d8b353210de3061))
 
 ## v3.77.4 — 2026-12-30 · 6 commits
 
