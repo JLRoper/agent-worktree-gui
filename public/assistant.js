@@ -11914,6 +11914,9 @@
   // WHAT THIS IS, in the reader's four decisions:
   //
   //   * a stop is every text box that took focus - input, textarea, contenteditable - most recent first, deduped;
+  //   * a stop is a box the READER typed in, and only that (queue row 1624): a box drawn inside a turn whose head
+  //     carries an origin chip - the assistant's own turn, a steer, a clarify's question, a watch, a queued reply -
+  //     never enters the ledger at all, so the hundred stops are the reader's own inputs;
   //   * repeated Ctrl+P walks one stop FURTHER BACK through that ledger WITHOUT reordering it, and the box the walk
   //     stops on becomes the head, so two boxes toggle on one press each way and a third is one press further;
   //   * Ctrl+Shift+P walks forward toward the head, and both ends wrap;
@@ -11993,7 +11996,31 @@
     return el.tagName === "TEXTAREA" ? "textarea" : "box";
   }
 
-  /** The stop a box is: its stable key, the thread whose card drew it, and the assistant that thread belongs to. */
+  // WHO DREW THE BOX (queue row 1624). THE WALK IS THE READER'S RECENT INPUTS, and a turn the assistant, a wake, a
+  // watch, a question or another seat started is not one of them: the reader reported Ctrl+P landing on boxes inside
+  // worker-agent turns, which he never typed in. A turn's head says where it came from in one place - the purple chip
+  // it draws - and that chip carries the origin as DATA (`data-origin-kind`, written by public/turns.js `originHtml`
+  // from `turn.origin.kind`), so the page answers "whose turn is this box in" from the DOM the chip is already drawn
+  // in and never from the words the chip happens to say. `data-origin` on the head is read FIRST, so an origin
+  // stamped on the head itself wins if the turn surface ever puts one there.
+  //
+  // A BOX OUTSIDE EVERY TURN answers "" and stays a stop: a card's composer, the board's prompt field, the
+  // assistant's own panels. A turn with no origin record draws no chip and answers "" too - an absent record is not
+  // evidence against the reader, and the ledger must not stop walking the boxes it has always walked because a turn
+  // predates the record.
+  function turnOriginOf(box) {
+    const turn = box && box.closest ? box.closest(".turn") : null;
+    if (!turn) return "";
+    const head = turn.querySelector("[data-turn-head]") || turn.querySelector(".turn-head") || null;
+    if (!head) return "";
+    const own = String(head.getAttribute("data-origin") || "").trim();
+    if (own) return own;
+    const chip = head.querySelector(".turn-origin[data-origin-kind]");
+    return chip ? String(chip.getAttribute("data-origin-kind") || "").trim() : "";
+  }
+
+  /** The stop a box is: its stable key, the thread whose card drew it, the assistant that thread belongs to, and whose
+   *  turn (if any) draws it - the origin the ledger filters on. */
   function stopOf(box) {
     if (!box || !focusHistory) return null;
     const card = box.closest?.(".job[data-thread]") || null;
@@ -12001,7 +12028,7 @@
     const role = boxRole(box);
     const key = focusHistory.stopKey({ id: box.id || "", thread, role });
     if (!key) return null;
-    return { key, thread, role, assistant: thread ? assistantIdOfThread(thread) || "" : "" };
+    return { key, thread, role, assistant: thread ? assistantIdOfThread(thread) || "" : "", origin: turnOriginOf(box) };
   }
 
   /** Does this node have a box on screen? A node inside `display: none` has no client rects at all. */
@@ -12155,12 +12182,39 @@
   }
 
   /**
+   * Take the boxes the reader did not type in OUT of the ledger (queue row 1624), and write the rest back.
+   *
+   * THE LEDGER ALREADY IN THIS BROWSER IS THE POINT. Refusing a non-human box at record time keeps the ledger clean
+   * from now on, but stops recorded before that rule are still stored, and skipping them during the walk would leave
+   * them holding places in the hundred - which is the half the reader asked for ("keep it out of the ledger, not
+   * merely skipped"). So a press (and every real focus, which is when this page has a fresh DOM to ask) re-resolves
+   * each stop and drops the ones whose box now sits inside a turn the reader did not start.
+   *
+   * A STOP THAT DOES NOT RESOLVE IS KEPT, and that is deliberate: a card under a folded project, a float that is
+   * closed, a turn that is paged off the card all draw no box right now, and "not on the page this second" is not
+   * "not the reader's". Only a box the page DOES draw, inside a turn with a non-human origin, leaves.
+   */
+  function pruneFocusLedger() {
+    if (!focusHistory || !focusStops.length) return;
+    const kept = focusStops.filter((entry) => {
+      if (!focusHistory.isHumanOrigin(entry.origin)) return false;
+      const box = boxForStop(entry);
+      return !box || focusHistory.isHumanOrigin(turnOriginOf(box));
+    });
+    if (kept.length === focusStops.length) return;
+    focusStops = focusHistory.write(focusStorage(), kept);
+    walkAt = Math.min(walkAt, Math.max(0, focusStops.length - 1));
+  }
+
+  /**
    * One press: the next stop that RESOLVES and can be landed on, one step further back (`dir` 1) or forward toward
    * the head (`dir` -1). The cursor moves only when a box was really focused, so a press that lands nowhere does not
    * lose the walk's place - and the order of the ledger is never touched here.
    */
   function walkFocus(dir) {
-    if (!focusHistory || !focusStops.length) return false;
+    if (!focusHistory) return false;
+    pruneFocusLedger();
+    if (!focusStops.length) return false;
     let at = walkAt;
     for (let tries = 0; tries < focusStops.length; tries += 1) {
       const step = focusHistory.walk(focusStops, at, dir, (entry) => Boolean(boxForStop(entry)));
@@ -12174,8 +12228,11 @@
     return false;
   }
 
-  // EVERY BOX THAT TAKES FOCUS IS A STOP, except the one a landing is focusing. Capture phase, so a handler that
-  // stops focusin on its way up cannot hide a stop from the ledger.
+  // EVERY BOX THAT TAKES FOCUS IS A STOP, except the one a landing is focusing - and except a box that lives inside a
+  // turn the reader did not start (queue row 1624): the turn head's chip names its origin, `stopOf` carries it, and a
+  // non-human origin never enters the ledger, so no press of Ctrl+P can land in a worker turn's own box and the
+  // hundred stops stay the reader's. Capture phase, so a handler that stops focusin on its way up cannot hide a stop
+  // from the ledger.
   document.addEventListener(
     "focusin",
     (e) => {
@@ -12183,11 +12240,13 @@
       const box = textBoxOf(e.target);
       if (!box) return;
       const stop = stopOf(box);
-      if (!stop) return;
+      if (!stop || !focusHistory.isHumanOrigin(stop.origin)) return;
       if (landingKey && stop.key === landingKey) {
         landingKey = "";
         return;
       }
+      // A fresh focus is the moment this page can afford to ask which of the stored stops have BECOME a turn's box.
+      pruneFocusLedger();
       focusStops = focusHistory.write(focusStorage(), focusHistory.record(focusStops, stop));
       walkAt = 0;
     },

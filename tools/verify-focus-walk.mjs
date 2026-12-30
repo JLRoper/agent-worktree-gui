@@ -22,6 +22,11 @@
 //      contenteditable the walk focused and never on the card around it, it is the sheet's ring at the reader's own
 //      flash time (`--flash-ring`), it is taken back once that time is up, and a reduced-motion reader gets the ring
 //      still instead of the fade.
+//   6. the walk only visits boxes a PERSON typed in (queue row 1624): a text box drawn INSIDE a turn whose head
+//      wears an origin chip - the assistant's own turn, a wake, a watch, a question, another seat - never enters the
+//      ledger, not even when the reader puts the caret in it; the card's own composer in that same thread still
+//      records; a ledger seeded with such a stop (the reader's browser, before this fix) loses it on the press
+//      rather than merely stepping over it; and after a repaint every human box is still reachable.
 //
 // AND THE HALF THAT IS ABOUT THE BOX, NOT THE LEDGER: a box the walk lands on may not be on screen. A folded card is
 // opened through the card's own book before it takes the caret; a float that was closed is reopened; a box that
@@ -58,9 +63,14 @@ const shot = (name) => path.join(outDir, name.replace(/\.png$/, "-1440x900.png")
 // ---- the store -----------------------------------------------------------------------------------------------
 // Three AGENT threads on the board (#jobs draws a conversation with no worktree as an unattached agent card) and two
 // ASSISTANT threads that only the float draws. Every card carries a reply box, which is the box the walk is about.
+//
+// A FOURTH AGENT THREAD IS THE READER'S SCREENSHOT (queue row 1624): one turn the ASSISTANT started - a real origin
+// record, so its head wears the purple "assistant" chip - parked on a question binding, so its body draws the typed
+// answer box (a real textarea inside the turn, the box Ctrl+P used to land in). Its composer is still the reader's.
 const A = "fx-agent-1";
 const B = "fx-agent-2";
 const C = "fx-agent-3";
+const D = "fx-agent-4";
 const P1 = "fx-panel-1";
 const P2 = "fx-panel-2";
 const utc = (h, m, s = 0) => new Date(Date.UTC(2026, 11, 30, h, m, s)).toISOString();
@@ -85,6 +95,17 @@ const TURNS = [
   turnAt(C, 1, "agent three: read the ledger", "agent three is done"),
   turnAt(P1, 1, "assistant one: what is waiting", "assistant one is done"),
   turnAt(P2, 1, "assistant two: what is waiting", "assistant two is done"),
+  // THE TURN THE READER DID NOT TYPE (queue row 1624). `origin.kind` is what the head's chip is drawn from, so this
+  // card renders exactly like the reader's screenshot: "turn 1 · waiting" followed by the purple "assistant" chip.
+  // `question` with no `questionDone` on a waiting turn is what draws the turn-question block - and with it the
+  // typed answer box the walk is not allowed to visit.
+  {
+    ...turnAt(D, 1, "the assistant started this turn: finish the landing", "not finished - parked on a question"),
+    status: "waiting",
+    endedAt: null,
+    origin: { kind: "assistant-spawn", project: "agent-worktree-gui" },
+    question: { question: "Which tree should this land in?", requestId: "fx-q-1", choices: [], multiSelect: false },
+  },
 ];
 const logsDir = path.join(dir, "logs");
 mkdirSync(logsDir, { recursive: true });
@@ -116,7 +137,7 @@ if (!pw) {
 
 const panel = await startPanel({ root: tree, dir, keep });
 const v = createVerifier();
-const record = { tree, viewport: "1440x900", fixture: { agents: [A, B, C], assistants: [P1, P2] }, presses: [], screenshots: [] };
+const record = { tree, viewport: "1440x900", fixture: { agents: [A, B, C, D], assistants: [P1, P2] }, presses: [], screenshots: [] };
 
 // What the page's own ledger holds, most recent first - the page's write of public/core/focus-history.js's records.
 const ledger = (page) =>
@@ -144,6 +165,53 @@ const boxOf = (page) =>
       visible: Boolean(rect && rect.width > 0 && rect.height > 0),
       collapsedCard: Boolean(card && card.classList.contains("collapsed")),
     };
+  });
+
+// Whose turn the caret's box is in, as the PAGE reads it (queue row 1624): the turn it sits inside, and the origin
+// the head's own chip carries. `inTurn` with a non-empty `origin` is the box the walk must never visit.
+const caretTurn = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    const turn = el && el.closest ? el.closest(".turn") : null;
+    const head = turn ? turn.querySelector(".turn-head") : null;
+    const chip = head ? head.querySelector(".turn-origin[data-origin-kind]") : null;
+    const card = el && el.closest ? el.closest(".job[data-thread]") : null;
+    return {
+      inTurn: Boolean(turn),
+      origin: chip ? String(chip.getAttribute("data-origin-kind") || "") : "",
+      chip: chip ? String(chip.textContent || "").trim() : "",
+      thread: card ? String(card.dataset.thread || "") : "",
+      id: el ? el.id || "" : "",
+      tag: el ? el.tagName : "",
+    };
+  });
+
+// The key the PAGE records for the caret's box - the same address public/assistant.js's stopOf builds, spelled out
+// here so a landing can be compared with the ledger's own keys.
+const caretKey = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el) return "";
+    if (el.id) return `id:${el.id}`;
+    const card = el.closest ? el.closest(".job[data-thread]") : null;
+    if (!card) return "";
+    const thread = String(card.dataset.thread || "");
+    const data = el.dataset || {};
+    const cls = el.classList || { contains: () => false };
+    const role = cls.contains("reply-box") || data.reply
+      ? "reply"
+      : cls.contains("tq-other")
+        ? "question-other"
+        : data.asDraft
+          ? "draft"
+          : data.asQtext
+            ? "qtext"
+            : data.asPadbox
+              ? "pad"
+              : el.tagName === "TEXTAREA"
+                ? "textarea"
+                : "box";
+    return thread ? `thread:${thread}:${role}` : "";
   });
 
 // A wait that does not abort the run: a press that lands where a step was expected is a FAILED check with the box it
@@ -230,9 +298,11 @@ const durationMs = (raw) => {
   return /ms\s*$/.test(String(raw).trim()) ? Math.round(n) : Math.round(n * 1000);
 };
 
-// The class is taken back on a timer: wait for the caret's box to lose it and report how long that took.
-const waitFlashGone = async (page, timeout) => {
-  const started = Date.now();
+// The class is taken back on a timer: wait for the caret's box to lose it and report how long that took, MEASURED FROM
+// WHEN THE CLASS WAS SEEN rather than from when this wait began. The full-page capture taken between the two costs
+// three to eight hundred milliseconds on a busy board, and a wait that started after it reported a shorter flash than
+// the page's own timer had left to run - the check then failed on the capture's duration, not on the flash.
+const waitFlashGone = async (page, timeout, started = Date.now()) => {
   try {
     await page.waitForFunction(
       () => {
@@ -324,6 +394,7 @@ try {
       // (the reader's --flash-ring, then taken back).
       const ring = await flashRingMs(page);
       const flash = await flashOf(page);
+      const flashSeenAt = Date.now();
       record.flash = { ring, ...flash };
       v.ok("the box the walk landed on wears the flash class", flash.onSelf === true && flash.thread === A, JSON.stringify(flash));
       v.ok(
@@ -338,7 +409,7 @@ try {
       );
       // MID-FLASH, by construction: the class is on the box and the ring is fading as this capture is taken.
       await shoot("02b-flash-on-the-landed-box.png");
-      const gone = await waitFlashGone(page, ring + 3000);
+      const gone = await waitFlashGone(page, ring + 3000, flashSeenAt);
       record.flash.goneMs = gone.ms;
       v.ok(
         "the class is taken back after the flash time, so the next landing starts from a clean box",
@@ -549,6 +620,185 @@ try {
         calm.flash.animation === "none" && /rgb\(163, 113, 247\)/.test(calm.flash.boxShadow),
         JSON.stringify({ animation: calm.flash.animation, boxShadow: calm.flash.boxShadow }),
       );
+
+      // ---- 8. the walk only visits boxes a PERSON typed in (queue row 1624) -----------------------------------
+      // The reader's screenshot: a worker-agent console whose turn starts with a purple chip, and Ctrl+P walking a
+      // box inside it. The fixture's fourth card IS that console - one turn the ASSISTANT started, parked on a
+      // question, so its body draws a real typed-answer box inside the turn.
+      const turnBoxSel = `#jobs .job[data-thread="${D}"] .turn .turn-question .tq-other`;
+      const ownBoxSel = `#jobs .job[data-thread="${D}"] .reply .reply-box`;
+      const dCard = await page.evaluate(
+        ({ thread, boxSel, ownSel }) => {
+          const card = document.querySelector(`#jobs .job[data-thread="${thread}"]`);
+          const head = card ? card.querySelector(".turn .turn-head") : null;
+          const chip = head ? head.querySelector(".turn-origin[data-origin-kind]") : null;
+          const box = card ? card.querySelector(".turn .turn-question .tq-other") : null;
+          const own = card ? card.querySelector(".reply .reply-box") : null;
+          return {
+            card: Boolean(card),
+            chip: chip ? String(chip.textContent || "").trim() : "",
+            chipKind: chip ? String(chip.getAttribute("data-origin-kind") || "") : "",
+            turnBox: Boolean(document.querySelector(boxSel)),
+            turnBoxInTurn: Boolean(box && box.closest(".turn")),
+            composer: Boolean(document.querySelector(ownSel)),
+            composerOutOfTurn: Boolean(own && !own.closest(".turn")),
+          };
+        },
+        { thread: D, boxSel: turnBoxSel, ownSel: ownBoxSel },
+      );
+      record.nonHumanCard = dCard;
+      v.ok(
+        "premise - the fourth card draws the assistant's own turn with the purple origin chip the reader marked",
+        dCard.card === true && dCard.chipKind === "assistant-spawn" && dCard.chip === "assistant",
+        JSON.stringify(dCard),
+      );
+      v.ok(
+        "premise - that turn's body draws a real text box, and the card's composer sits outside every turn",
+        dCard.turnBox === true && dCard.turnBoxInTurn === true && dCard.composer === true && dCard.composerOutOfTurn === true,
+        JSON.stringify(dCard),
+      );
+      // The capture is the reader's own view: the Settings panel the chord section opened is closed, and the fourth
+      // card is scrolled to where it can be seen with its chip and its turn's box.
+      await page.click("#btn-settings-close").catch(() => {});
+      await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        if (el) el.scrollIntoView({ block: "center" });
+      }, turnBoxSel);
+      await page.waitForTimeout(250);
+      await shoot("07-non-human-turn-with-its-chip.png");
+
+      // A SETUP PRESS the reader also makes - the caret in the turn's own box. Under the defect this is a new stop, and
+      // the next press walks to it.
+      const ledgerBeforeTurnBox = await ledger(page);
+      await page.click(turnBoxSel);
+      await page.keyboard.type("a note in the assistant's turn");
+      const ledgerAfterTurnBox = await ledger(page);
+      const inTurnNow = await caretTurn(page);
+      await shoot("07b-caret-in-the-turns-box-ledger-unmoved.png");
+      record.nonHumanBox = { before: ledgerBeforeTurnBox, after: ledgerAfterTurnBox, caret: inTurnNow };
+      v.ok("the premise is real: the caret is in a box that lives INSIDE the non-human turn", inTurnNow.inTurn === true && inTurnNow.origin === "assistant-spawn", JSON.stringify(inTurnNow));
+      v.ok(
+        "a box inside a non-human turn never enters the ledger - the caret is in it and the ledger did not move",
+        Array.isArray(ledgerAfterTurnBox) && JSON.stringify(ledgerAfterTurnBox) === JSON.stringify(ledgerBeforeTurnBox) && !ledgerAfterTurnBox.some((k) => k.includes("question-other")),
+        JSON.stringify({ before: ledgerBeforeTurnBox, after: ledgerAfterTurnBox }),
+      );
+
+      // THE READER'S OWN BOX IN THE SAME THREAD still records: the rule is about a turn the assistant started, not
+      // about a thread the assistant works in.
+      await page.click(ownBoxSel);
+      await page.keyboard.type("my own input");
+      const ledgerOwn = await ledger(page);
+      v.ok("the composer of that same thread still records as a stop", Array.isArray(ledgerOwn) && ledgerOwn[0] === `thread:${D}:reply`, JSON.stringify(ledgerOwn.slice(0, 3)));
+      v.ok("and the turn's box is still nowhere in the ledger", Array.isArray(ledgerOwn) && !ledgerOwn.some((k) => k.includes("question-other")), JSON.stringify(ledgerOwn));
+
+      // A THREAD WHOSE TURNS ARE ALL NON-HUMAN LEAVES THE WALK ON THE READER'S OWN INPUTS. Eight presses: every one
+      // lands in a box, none of them inside a turn, and the reader's own boxes are among them.
+      const humanWalk = [];
+      for (let i = 0; i < 8; i += 1) {
+        await page.keyboard.press("Control+p");
+        await page.waitForTimeout(120);
+        humanWalk.push({ key: await caretKey(page), ...(await caretTurn(page)) });
+      }
+      record.humanWalk = humanWalk;
+      v.ok(
+        "every press lands in a box the reader can type in, and none of them is inside a turn",
+        humanWalk.every((w) => w.key && w.inTurn === false),
+        JSON.stringify(humanWalk.map((w) => ({ key: w.key, inTurn: w.inTurn, origin: w.origin }))),
+      );
+      v.ok("and the reader's own box in that very thread is one of the stops the walk lands on", humanWalk.some((w) => w.key === `thread:${D}:reply`), JSON.stringify(humanWalk.map((w) => w.key)));
+
+      // A LEDGER FROM BEFORE THE FIX. Every browser that used Ctrl+P holds stops for boxes inside turns; one seeded
+      // stop names this turn's box, and the first press has to take it OUT of the stored ledger rather than step
+      // over it - "keep it out of the ledger" is the reader's own wording.
+      const legacy = await withPage(
+        async ({ page: page4 }) => {
+          await page4.goto(panel.base, { waitUntil: "domcontentloaded" });
+          await page4.waitForSelector("#agents .project-head h2", { timeout: 45000, state: "attached" });
+          await page4.click("#agents .project-head h2");
+          await page4.waitForSelector(`#jobs .job[data-thread="${D}"] .turn-question .tq-other`, { timeout: 20000 });
+          const seeded = await ledger(page4);
+          await page4.keyboard.press("Control+p");
+          const at = await land(page4, { reply: true, thread: D }, 4000);
+          const after = await ledger(page4);
+          const caret = await caretTurn(page4);
+          return { seeded, missed: at.missed, box: at.box, after, caret };
+        },
+        {
+          initScript: `try { localStorage.setItem("wtgui.focusWalk", ${JSON.stringify(
+            JSON.stringify([
+              { key: `thread:${D}:question-other`, thread: D, assistant: "", role: "question-other", origin: "" },
+              { key: `thread:${D}:reply`, thread: D, assistant: "", role: "reply", origin: "" },
+            ]),
+          )}); } catch (e) {}`,
+        },
+      );
+      record.legacy = legacy;
+      v.ok("premise - the page reads a ledger seeded with a stop inside a non-human turn", Array.isArray(legacy.seeded) && legacy.seeded[0] === `thread:${D}:question-other`, JSON.stringify(legacy.seeded));
+      v.ok(
+        "Ctrl+P does not land in that turn's box - it takes the reader's own box behind it",
+        legacy.missed === false && legacy.box.thread === D && legacy.box.reply === true && legacy.caret.inTurn === false,
+        JSON.stringify({ box: legacy.box, caret: legacy.caret }),
+      );
+      v.ok(
+        "and the turn's stop is OUT of the stored ledger, not merely skipped during the walk",
+        Array.isArray(legacy.after) && !legacy.after.includes(`thread:${D}:question-other`) && legacy.after.includes(`thread:${D}:reply`),
+        JSON.stringify(legacy.after),
+      );
+
+      // ---- 9. after a repaint every human box is still reachable ------------------------------------------------
+      // The board rebuilds its cards on every poll and every event, and a turn head - with its chip - is rebuilt with
+      // them: if the origin read depended on a node the rebuild replaces, the rule would hold only until the next
+      // repaint. Fire the page's own repaint, prove the cards really were rebuilt (a NEW element for the same
+      // thread), and then walk to every box the ledger holds.
+      await page.evaluate(() => {
+        window.__fwCard = document.querySelector(`#jobs .job[data-thread="fx-agent-4"]`);
+        window.__fwHead = document.querySelector(`#jobs .job[data-thread="fx-agent-4"] .turn .turn-head`);
+        // The page's own repaint of the unattached list, forced past the identical-content shortcut a quiet poll takes:
+        // this is the wholesale rebuild every `jobs` event with a moved signature runs, and it replaces the cards.
+        state.jobsListSig = "";
+        if (typeof renderJobs === "function") renderJobs();
+      });
+      await page.waitForTimeout(900);
+      const rebuilt = await page.evaluate(() => {
+        const card = document.querySelector(`#jobs .job[data-thread="fx-agent-4"]`);
+        const head = document.querySelector(`#jobs .job[data-thread="fx-agent-4"] .turn .turn-head`);
+        const chip = head ? head.querySelector(".turn-origin[data-origin-kind]") : null;
+        return {
+          present: Boolean(card),
+          cardRebuilt: Boolean(card && window.__fwCard && card !== window.__fwCard),
+          headRebuilt: Boolean(head && window.__fwHead && head !== window.__fwHead),
+          chip: chip ? String(chip.getAttribute("data-origin-kind") || "") : "",
+        };
+      });
+      v.ok(
+        "premise - the card and its turn head were rebuilt, and the origin chip came back with the rebuilt head",
+        rebuilt.present === true && rebuilt.cardRebuilt === true && rebuilt.headRebuilt === true && rebuilt.chip === "assistant-spawn",
+        JSON.stringify(rebuilt),
+      );
+      // THE BOXES THIS IS ABOUT: every human box the card surface draws - the four agents' composers, the board's
+      // prompt, and the two assistants' boxes in the float. A search field inside a panel the reader closed is a stop
+      // the walk steps over by design (it has no layout), and it is not one of the boxes this row moved.
+      const ledgerNow = await ledger(page);
+      const onSurface = [`thread:${A}:reply`, `thread:${B}:reply`, `thread:${C}:reply`, `thread:${D}:reply`, "id:job-prompt", `thread:${P1}:reply`, `thread:${P2}:reply`];
+      const targets = onSurface.filter((k) => Array.isArray(ledgerNow) && ledgerNow.includes(k));
+      const reached = {};
+      const sawInTurn = [];
+      for (const want of targets) {
+        for (let i = 0; i < 14 && !reached[want]; i += 1) {
+          await page.keyboard.press("Control+p");
+          await page.waitForTimeout(110);
+          const at = { key: await caretKey(page), ...(await caretTurn(page)) };
+          if (at.inTurn) sawInTurn.push(at);
+          if (at.key === want) reached[want] = i + 1;
+        }
+      }
+      record.repaint = { rebuilt, ledger: ledgerNow, targets, reached, sawInTurn };
+      v.ok(
+        "after the repaint every human box on the card surface is still reachable, and no press lands inside a turn",
+        targets.length >= 6 && Object.keys(reached).length === targets.length && sawInTurn.length === 0 && !ledgerNow.some((k) => k.includes("question-other")),
+        JSON.stringify({ ledger: ledgerNow, targets, reached, sawInTurn }),
+      );
+      await shoot("08-after-a-repaint-the-human-boxes-still-walk.png");
 
       v.ok("no page error was raised by the run", errors.length === 0, errors.slice(0, 3).join(" | "));
       return { drawn };
