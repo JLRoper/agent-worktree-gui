@@ -64,12 +64,19 @@
 //
 //   AFTER THE MERGE (default when the PR reads MERGED)
 //     (a) the pull request reads MERGED and names its merge commit;
-//     (b) every touched file's blob at the MERGE COMMIT is identical to the blob at the TESTED commit (the throwaway
-//         rebase), compared as blob shas - `git rev-parse <ref>:<path>` - never as a diff summary. The right-hand side
-//         is the merge commit's own tree, never the moving origin/main tip, so a render that lands afterwards cannot
-//         redden an older landing; and the paths the landing writes itself (CHANGELOG.md, package.json's version line)
-//         are EXCLUDED BY NAME and written into the receipt's `excluded` array with their reason and both blobs
-//         (queue row 1573 - a branch's copy of those two can never be the copy the merge keeps);
+//     (b) every touched file's blob at the MERGE COMMIT is identical to the blob the PRE-FLIGHT VERIFIED, compared as
+//         blob shas - `git rev-parse <ref>:<path>` - never as a diff summary. The left-hand blob is carried in the
+//         receipt as CONTENT (content-addressed), never as a remembered commit: a linear-history landing rebases, so
+//         the tested commit has a new sha or does not exist in this clone at all, and a proof that reads it back by
+//         sha reds work that is intact (bug 21, PR #1705). When the blobs differ because a PARALLEL LANDING touched
+//         the same file, the PR's own change is proved present by applying its diff onto the merge parent (a
+//         three-way apply); that is a resolution, it reads green, and the receipt NAMES the file and the landing. A
+//         change the merge really dropped is RED, and the sentence names the file and the landing too. A parallel
+//         landing that touched OTHER files changes none of the PR's blobs and is not a failure at all. The right-hand
+//         side is the merge commit's own tree, never the moving origin/main tip, so a render that lands afterwards
+//         cannot redden an older landing; and the paths the landing writes itself (CHANGELOG.md, package.json's
+//         version line) are EXCLUDED BY NAME and written into the receipt's `excluded` array with their reason and
+//         both blobs (queue row 1573 - a branch's copy of those two can never be the copy the merge keeps);
 //     (d) every touched page under docs/reports is judged by tools/report-landing-version.mjs itself, scoped to the
 //         pages this PR touched;
 //     (c) the tests are the pre-flight's, reused when the merge carries the tested tree; a re-run at main happens
@@ -862,7 +869,12 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
     if (f && (f.ok || f.excluded)) continue;
     const want = f && f.tip ? `blob ${SHORT(f.tip)}` : "no blob (the change deleted it)";
     const got = f && f.merge ? `blob ${SHORT(f.merge)}` : "no blob (absent at the merge)";
-    said("blob", f && f.path, `${f && f.path} is ${got}${at}, not the ${want}${from}`);
+    // A RED THAT A PARALLEL LANDING EXPLAINS NAMES THAT LANDING (bug 21, queue row 1631): "the blob differs" alone
+    // cannot tell a sibling landing from content this landing lost, and a reader who has to work that out by hand is
+    // the habit the receipt exists to remove. The file and the landing are both in the sentence.
+    const landing = Array.isArray(f && f.parallel) && f.parallel[0] ? f.parallel[0] : null;
+    const who = landing ? `; ${landingLabel(landing)} landed the same file in between, and this landing's own change to it is not what the merge carries` : "";
+    said("blob", f && f.path, `${f && f.path} is ${got}${at}, not the ${want}${from}${who}`);
   }
   for (const t of tests) {
     if (t && t.ok) continue;
@@ -885,6 +897,9 @@ export function landingVerdict({ pr = null, files = [], tests = [], reports = nu
       files: files.length,
       files_ok: files.filter((f) => f && f.ok).length,
       files_excluded: files.filter((f) => f && f.excluded).length,
+      // A GREEN THAT NEEDED THE PARALLEL PROOF IS COUNTED (bug 21): a reader of the receipt can see, without reading a
+      // single file row, how many comparisons whole-file equality could not answer and the three-way apply proved.
+      files_resolved: files.filter((f) => f && f.resolved).length,
       tests: tests.length,
       tests_ok: tests.filter((t) => t && t.ok).length,
       // A GREEN THAT RODE THE FALLBACK IS COUNTED (queue row 1585): a reader of the receipt can see, without reading a
@@ -963,6 +978,140 @@ export function testBlobs(repo, ref, files = []) {
   const out = {};
   for (const rel of files.filter(isTestFile)) out[rel] = blobAt(repo, ref, rel);
   return out;
+}
+
+// ---------- the verified content, content-addressed (bug 21, queue row 1631) ----------
+//
+// THE BUG. Two landings run minutes apart; the second rebases onto a base the first just moved. A linear-history
+// repository MUST rewrite the branch's shas there, so the commit the pre-flight tested either has a new sha (the
+// rebased tip) or no longer exists at all (the pre-flight's rebase is never pushed, so a fresh clone never had it and
+// git is free to collect it). A post proof that reads the tested commit's blobs back BY SHA then reads nothing, and
+// reds work that is intact. Measured on PR #1705 (merge 37648fc4): `public/assistant.js is blob 5b79313 at the merge
+// commit ..., not the blob d9dd80d the tested commit bf07113 carries`, while the work was on main and the receipt's
+// own test phase was green. The difference was PR #1704's landing into the same two files.
+//
+// THE FIX IS THE COMPARISON, NOT THE VERDICT. A BLOB sha IS content: the same bytes are the same sha in every clone
+// and every phase, and no base can move it. The pre-flight records the blob of EVERY touched file it verified, and the
+// post proof compares the merge commit's blob against that recorded blob - never against a remembered commit. When
+// the blobs differ and a parallel landing touched the same file, the PR's OWN change is proved present by applying its
+// diff onto the merge parent (a three-way apply); equal to the merge's blob is a resolution, not a drop. Different is
+// still RED, and the sentence names the file AND the landing. A parallel landing that touched other files changes
+// none of the PR's blobs and is not a failure at all.
+
+/** `path -> blob|null` for every touched file at `ref`; absence is a value, recorded as null. */
+export function verifiedBlobs(repo, ref, files = []) {
+  const out = {};
+  for (const rel of files) out[rel] = blobAt(repo, ref, rel);
+  return out;
+}
+
+/** git's answer as BYTES, for the two calls whose input/output is content rather than a line of text. */
+function gitBytes(repo, args, { timeout = 60000, input = null } = {}) {
+  const got = spawnSync("git", ["-C", repo, ...args], {
+    input,
+    timeout,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  return got && !got.error && got.status === 0 ? got.stdout : null;
+}
+
+const isBlobSha = (text) => /^[0-9a-f]{40,64}$/i.test(String(text || ""));
+
+/**
+ * THE BRANCH TIP THE PRE-FLIGHT TESTED, RESOLVED (bug 21). `tested` is a sha the receipt remembers; a rebase makes it
+ * a commit that either has a new sha or is gone entirely. What survives a rebase is not the sha but the BRANCH: the
+ * commits a merge INTRODUCED - `rev-list <merge> --not <merge>^1` - are exactly the replayed branch's commits, or
+ * the branch's own commits when the landing kept a merge commit. So the tested content's home is resolved by
+ * ancestry, not by guessing a sha: the branch tip the record now names when the merge introduces it, else the head
+ * of what the merge introduced. `own` is every commit the merge introduced except the merge itself, which is what
+ * lets the receipt tell this landing's files from a parallel landing's.
+ */
+export function resolveTestedCommit({ repo, tested = null, mergeCommit = null, tip = null } = {}) {
+  if (!mergeCommit || !gitOk(repo, ["rev-parse", "--verify", "--quiet", `${mergeCommit}^{commit}`])) return { sha: null, how: null, own: [], introduced: [] };
+  const introduced = lines(git(repo, ["rev-list", mergeCommit, "--not", `${mergeCommit}^1`]));
+  const all = new Set(introduced);
+  const own = introduced.filter((sha) => sha !== mergeCommit);
+  if (tip && all.has(tip)) return { sha: tip, how: "the branch tip the pull request record names, a commit this merge introduced", own, introduced };
+  const head = own.length ? own[0] : all.has(mergeCommit) ? mergeCommit : null;
+  return head
+    ? { sha: head, how: "the head of the commits this merge introduced, which is the replayed branch (or the landing itself when it squashed or replayed one commit)", own, introduced }
+    : { sha: null, how: null, own: [], introduced: [] };
+}
+
+/** The PR number a landing's subject names, when it names one. */
+export function prFromSubject(subject) {
+  const text = String(subject || "");
+  const m = /^Merge pull request #(\d+)/i.exec(text) || /\(pull request #(\d+)\)\s*$/i.exec(text) || /^pull request #(\d+)/i.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
+/** A landing, as a sentence names it: its PR number when it has one, always its sha and subject. */
+export function landingLabel(one) {
+  if (!one) return "";
+  const who = one.pr ? `PR #${one.pr} (${SHORT(one.sha)})` : `commit ${SHORT(one.sha)}`;
+  return one.subject ? `${who} ("${String(one.subject).slice(0, 80)}")` : who;
+}
+
+/**
+ * THE COMMITS THAT TOUCHED `rel` AND ARE NOT THIS LANDING'S (bug 21). On a linear-history repository the parallel
+ * landing is on the merge's first-parent chain; on a merge-commit repository it is the merge's parent's own history.
+ * Commits already part of the tested content (ancestors of `forkBase`) are the base, not a landing, and the PR's own
+ * replayed commits are skipped by `own`. Newest first, capped, so the proof stays seconds of git reads.
+ */
+export function landingsTouching({ repo, rel, mergeCommit = null, forkBase = null, own = [] } = {}) {
+  const history = mergeCommit ? lines(git(repo, ["rev-list", "--max-count=20", mergeCommit, "--", rel])) : [];
+  const ownSet = new Set((own || []).filter(Boolean));
+  const found = [];
+  for (const sha of history) {
+    if (sha === mergeCommit || ownSet.has(sha)) continue;
+    // AN ANCESTOR OF THE FORK BASE IS THE TESTED CONTENT, not a landing that arrived in between.
+    if (forkBase && gitOk(repo, ["merge-base", "--is-ancestor", sha, forkBase])) continue;
+    const subject = git(repo, ["log", "-1", "--format=%s", sha]) || "";
+    found.push({ sha, subject, pr: prFromSubject(subject) });
+    if (found.length >= 3) break;
+  }
+  return found;
+}
+
+const binaryish = (buffer) => Buffer.isBuffer(buffer) && buffer.subarray(0, 8000).includes(0);
+
+/**
+ * THE PR'S OWN CHANGE, PROVED PRESENT (bug 21). Whole-file blob equality can only hold when nothing else touched the
+ * file, so a parallel landing that did touch it manufactures a difference that is not a loss. This applies the PR's
+ * own diff - the blob it verified, against the blob at the fork base - onto the merge's parent, exactly the three-way
+ * merge git itself would make, and answers the blob sha of the result. Equal to the merge commit's blob: the change
+ * is present byte for byte and the rest of the difference is the other landing's. Not equal (or a conflict): the
+ * lander really did drop or change the PR's content.
+ */
+export function applyPrChange({ repo, baseBlob = null, prBlob = null, mainBlob = null } = {}) {
+  // A DELETION IS PROVED BY ABSENCE: the change removes the path, so the merge carrying it is the merge lacking it.
+  if (prBlob == null) return { ok: mainBlob == null, sha: null, how: "the change deletes the file, so its presence is the path being absent" };
+  if (baseBlob == null || mainBlob == null) {
+    return { ok: false, sha: null, how: "the file has no three-way base - it was added on one side only - so the change cannot be applied" };
+  }
+  const current = gitBytes(repo, ["cat-file", "-p", mainBlob]);
+  const base = gitBytes(repo, ["cat-file", "-p", baseBlob]);
+  const other = gitBytes(repo, ["cat-file", "-p", prBlob]);
+  if (!current || !base || !other) return { ok: false, sha: null, how: "a blob could not be read" };
+  if (binaryish(current) || binaryish(other)) return { ok: false, sha: null, how: "the file is binary, so a byte-for-byte three-way apply cannot be compared" };
+  const box = mkdtempSync(path.join(os.tmpdir(), "wag-verify-landing-apply-"));
+  try {
+    writeFileSync(path.join(box, "current"), current);
+    writeFileSync(path.join(box, "base"), base);
+    writeFileSync(path.join(box, "other"), other);
+    // `git merge-file -p current base other` takes the change base -> other and applies it to current, which is the
+    // question this proof asks: main's version before this landing, the PR's version, the fork point.
+    const merged = gitBytes(repo, ["merge-file", "-p", "--quiet", path.join(box, "current"), path.join(box, "base"), path.join(box, "other")], { timeout: 30000 });
+    if (!merged) return { ok: false, sha: null, how: "the PR's change conflicts when applied onto the merge parent, so it cannot be proved present" };
+    const sha = gitBytes(repo, ["hash-object", "-t", "blob", "--stdin"], { input: merged });
+    const id = sha ? String(sha).trim() : "";
+    return isBlobSha(id)
+      ? { ok: true, sha: id, how: "a three-way apply of the PR's change onto the merge parent" }
+      : { ok: false, sha: null, how: "the applied content could not be hashed" };
+  } finally {
+    rmSync(box, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
 }
 
 /** A stable key over the base, the tested tree and the touched test blobs: the same content is a free re-check. */
@@ -1868,6 +2017,8 @@ export function verifyLanding({
   let testedSha = null;
   let testedTree = null;
   let testedFrom = null;
+  let verified = {};
+  let verifiedParent = null;
   let testsRan = 0;
   let testsReused = 0;
   let runReason = null;
@@ -1908,6 +2059,12 @@ export function verifyLanding({
           const linked = depsLine(rebased.deps);
           if (linked) say(`landing-receipt: ${linked}`);
           depsLinked = rebased.deps && rebased.deps.linked && rebased.deps.linked.length ? rebased.deps.linked : null;
+          // THE BLOBS THIS RUN VERIFIED, RECORDED AS CONTENT (bug 21): every touched file at the tested commit, so the
+          // post proof compares the merge against bytes rather than re-reading a commit a rebase can rewrite or a gc
+          // can collect. `verified_parent` is the commit the PR's diff is taken against - the patch a same-file
+          // parallel landing is proved with, without re-deriving the base from a moved ref.
+          verified = verifiedBlobs(root, testedSha, record.files);
+          verifiedParent = testedSha ? git(root, ["rev-parse", "--verify", "--quiet", `${testedSha}^`]) : null;
           const blobs = testBlobs(root, testedSha, testFiles);
           const reuse = testFiles.length ? reusableTests({ previous, blobs, testedTree }) : null;
           if (reuse) {
@@ -1945,26 +2102,72 @@ export function verifyLanding({
   // claim - a receipt that left a path out has to say so in a field a reader can grep.
   const files = [];
   const excluded = [];
+  const parallel = [];
   let comparand = null;
   let comparandFrom = null;
+  let comparandExists = false;
+  let verifiedFrom = null;
+  let verifiedMap = {};
+  let testedResolved = { sha: null, how: null, own: [], introduced: [] };
   if (mode === "post" && record.merged && record.mergeCommit) {
     const picked = comparandFor({ testedSha, previous, tip });
     comparand = picked.sha;
     comparandFrom = picked.from;
+    // A REMEMBERED SHA IS NOT EVIDENCE UNTIL IT IS READ (bug 21): the pre-flight's rebase is never pushed, so a clone
+    // may not carry it, and a rebase rewrites it. `comparandExists` says whether the commit can be read HERE, and the
+    // blobs below are what the proof actually uses.
+    comparandExists = Boolean(comparand && gitOk(root, ["rev-parse", "--verify", "--quiet", `${comparand}^{commit}`]));
+    // THE BLOBS THE PRE-FLIGHT VERIFIED, CARRIED IN THE RECEIPT (bug 21). Content-addressed: the same bytes are the
+    // same sha in every clone, every phase, and after any rebase or gc. Every touched path must be in the recorded
+    // map (an absent path is recorded as null) or the older, commit-based read is used.
+    const recorded = previous && previous.verified_blobs && typeof previous.verified_blobs === "object" ? previous.verified_blobs : null;
+    const holds = Boolean(recorded && record.files.every((rel) => Object.prototype.hasOwnProperty.call(recorded, rel)));
+    verifiedFrom = holds ? "the blobs an earlier receipt verified" : comparandExists ? "the tested commit's blobs, re-read" : "none";
+    verifiedMap = holds ? recorded : comparandExists ? verifiedBlobs(root, comparand, record.files) : {};
+    // THE BRANCH TIP THE PRE-FLIGHT TESTED, RESOLVED (bug 21): the commits this merge introduced are the replayed
+    // branch, so the tested content's home is found by ancestry rather than by a sha a rebase has rewritten. Never
+    // used as the comparand itself - a replayed commit sits on the MOVED base, so its blobs already carry the
+    // parallel landing - but it says where the tested diff now lives and which commits are this landing's own.
+    testedResolved = resolveTestedCommit({ repo: root, tested: comparand, mergeCommit: record.mergeCommit, tip });
+    // THE FORK POINT THE PR'S DIFF IS TAKEN AGAINST: the tested commit's own ancestry, never the rebased one's.
+    const testedRef = comparandExists ? comparand : testedResolved.sha || tip || null;
+    const forkBase = testedRef ? git(root, ["merge-base", testedRef, `${record.mergeCommit}^1`]) : null;
+    // THE COMMITS THIS LANDING BROUGHT, never named as a parallel landing: everything the merge introduced but the
+    // merge commit itself (which is skipped by name in `landingsTouching`).
+    const own = testedResolved.own || [];
     for (const rel of record.files) {
       const merged = blobAt(root, record.mergeCommit, rel);
       const owned = landingOwnedWhy(rel);
+      const want = holds ? (Object.prototype.hasOwnProperty.call(recorded, rel) ? recorded[rel] : null) : comparandExists ? blobAt(root, comparand, rel) : null;
       if (owned) {
-        const tested = comparand ? blobAt(root, comparand, rel) : null;
-        files.push(fileVerdict({ path: rel, tip: tested, main: merged, excluded: owned }));
-        excluded.push({ path: rel, why: owned, tip: tested, merge: merged });
+        files.push(fileVerdict({ path: rel, tip: want, main: merged, excluded: owned }));
+        excluded.push({ path: rel, why: owned, tip: want, merge: merged });
         continue;
       }
-      if (!comparand) {
+      if (!holds && !comparandExists) {
         files.push({ path: rel, tip: null, merge: merged, ok: false, why: "no tested commit and no branch tip to compare with" });
         continue;
       }
-      files.push(fileVerdict({ path: rel, tip: blobAt(root, comparand, rel), main: merged }));
+      if (want === merged) {
+        files.push(fileVerdict({ path: rel, tip: want, main: merged }));
+        continue;
+      }
+      // THE SAME FILE, A PARALLEL LANDING (bug 21). Whole-file equality can only hold when nothing else touched the
+      // file. The PR's own change is proved present by applying its diff onto the merge parent; the landing that
+      // touched the same file is named, so the answer is never a bare RED.
+      const proof = applyPrChange({
+        repo: root,
+        baseBlob: forkBase ? blobAt(root, forkBase, rel) : null,
+        prBlob: want,
+        mainBlob: blobAt(root, `${record.mergeCommit}^1`, rel),
+      });
+      const landings = landingsTouching({ repo: root, rel, mergeCommit: record.mergeCommit, forkBase, own });
+      const verdict = fileVerdict({ path: rel, tip: want, main: merged });
+      // A RESOLUTION IS GREEN (bug 21): the PR's own change is present byte for byte, and the file's remaining
+      // difference is the parallel landing's. A proof that fails is RED, and the landing is named in the sentence.
+      if (proof.ok && proof.sha === merged) files.push({ ...verdict, ok: true, resolved: { how: proof.how, base: forkBase }, parallel: landings });
+      else files.push({ ...verdict, ok: false, proof: { how: proof.how }, parallel: landings });
+      if (landings.length) parallel.push({ path: rel, landings });
     }
   }
 
@@ -2052,10 +2255,26 @@ export function verifyLanding({
       ref: record.mergeCommit || null,
       tip: comparand || null,
       tip_from: comparandFrom || null,
+      // WHETHER THE TESTED COMMIT COULD BE READ IN THIS CLONE (bug 21): the pre-flight's rebase is never pushed, so a
+      // clone may not carry it. The blobs below are the evidence; this says whether the commit still is.
+      tip_exists: comparandExists,
+      verified: verifiedFrom,
+      // THE COMMIT THE TESTED DIFF NOW LIVES IN, found by patch-id on the merge's ancestry: a rebase rewrites the sha,
+      // and this is the rebased commit that carries the same diff. Null when no commit carries it.
+      tested_resolved: testedResolved.sha || null,
+      tested_resolved_from: testedResolved.how || null,
       excluded: excluded.map((one) => one.path),
-      why: "read at the merge commit's own tree, so a render or a version write that lands after it cannot redden this receipt; the paths the landing writes itself are excluded by name and listed below",
+      why: "read at the merge commit's own tree, so a render or a version write that lands after it cannot redden this receipt; the paths the landing writes itself are excluded by name and listed below; the left-hand side is the BLOB the pre-flight verified, which no rebase and no gc can move",
     },
     excluded,
+    // THE CONTENT THE PRE-FLIGHT VERIFIED (bug 21), keyed by path with null for an absent file: a blob sha is the
+    // bytes themselves, so a later run compares against it in any clone, after any rebase, without the tested commit.
+    verified_blobs: mode === "pre" ? verified : verifiedMap,
+    verified_from: mode === "pre" ? "the blobs this pre-flight verified" : verifiedFrom,
+    verified_parent: verifiedParent || (previous && previous.verified_parent) || null,
+    // THE FILES A PARALLEL LANDING ALSO TOUCHED (bug 21), each with the landing named: present for a file the
+    // three-way apply proved and for one it could not, so a RED is never a bare RED and a GREEN says what it resolved.
+    parallel,
     base: `${remote}/${base}`,
     base_commit: baseCommit,
     main_commit: mainCommit,
@@ -2129,16 +2348,20 @@ export function receiptLines(result, { max = 12 } = {}) {
     : (r.files || []).filter((f) => f && f.excluded).map((f) => ({ path: f.path, why: f.excluded, tip: f.tip, merge: f.merge || f.main }));
   const compared = Math.max(0, Number(r.counts.files || 0) - exclusions.length);
   const exWord = `${exclusions.length} path${exclusions.length === 1 ? "" : "s"} the landing writes itself`;
+  const resolvedCount = Number(r.counts.files_resolved || 0);
+  const resolvedWord = `${resolvedCount} file${resolvedCount === 1 ? "" : "s"} resolved over a parallel landing`;
   const filesPart =
     r.phase === "pre"
       ? "nothing to compare with main yet (the merge is what carries the files)"
       : compared === 0 && exclusions.length
         ? `no touched file is content to compare - all ${exclusions.length} are the landing's own`
-        : `${r.counts.files_ok}/${compared} files identical${exclusions.length ? `, ${exWord} excluded by name` : ""}`;
+        : `${r.counts.files_ok}/${compared} files identical${resolvedCount ? ` (${resolvedWord})` : ""}${exclusions.length ? `, ${exWord} excluded by name` : ""}`;
   lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green${Number(r.counts.tests_fallback || 0) > 0 ? ` (${r.counts.tests_fallback} on the FALLBACK runner)` : ""}`);
   const rows = [];
   for (const f of r.files) {
-    const verdict = f.excluded ? "EXCLUDED (the landing writes it)" : f.ok ? "ok" : "RED";
+    // A FILE PROVED BY THE THREE-WAY APPLY SAYS SO IN THE TABLE (bug 21): `ok` alone would hide that whole-file
+    // equality could not answer it and a parallel landing shares the file.
+    const verdict = f.excluded ? "EXCLUDED (the landing writes it)" : f.resolved ? "ok (resolved over a parallel landing)" : f.ok ? "ok" : "RED";
     const merged = f.merge || f.main || null;
     rows.push(`  file  ${f.path}  tested ${f.tip ? SHORT(f.tip) : "-"}  merge ${merged ? SHORT(merged) : "-"}  ${verdict}`);
   }
@@ -2165,6 +2388,16 @@ export function receiptLines(result, { max = 12 } = {}) {
   for (const row of rows.slice(0, max)) lines.push(row);
   if (rows.length > max) lines.push(`  ... and ${rows.length - max} more row${rows.length - max === 1 ? "" : "s"} in the receipt`);
   for (const one of exclusions) lines.push(`landing-receipt: excluded - ${one.path}: ${one.why}`);
+  // THE FILE A PARALLEL LANDING SHARES, NAMED (bug 21): the file and the landing, and - when the three-way apply
+  // proved the PR's own change - that it is present. Never left for the reader to infer from two blob shas.
+  for (const f of (r.files || []).filter((one) => one && Array.isArray(one.parallel) && one.parallel.length)) {
+    const label = f.parallel.map(landingLabel).join(", ");
+    lines.push(
+      f.resolved
+        ? `landing-receipt: parallel - ${f.path}: ${label} landed the same file; the PR's own change to it is present (${f.resolved.how})`
+        : `landing-receipt: parallel - ${f.path}: ${label} landed the same file, and the merge does not carry the PR's own change to it`,
+    );
+  }
   if (r.run_reason) lines.push(`landing-receipt: tests ${r.test_reused ? `${r.test_reused} reused` : r.test_runs ? `${r.test_runs} file(s) run` : "not run"} - ${r.run_reason}`);
   // THE GLOB THE RECEIPT FOLLOWED, quoted with its script (queue row 1588): a reader has to see the script's own text,
   // the files its glob expanded to, and how many were covered - the runner's name alone cannot show that a file the
@@ -2208,7 +2441,7 @@ export function receiptLines(result, { max = 12 } = {}) {
             ? `the content main will contain is proved: ${r.counts.tests}/${r.counts.tests} touched tests pass on the rebase of the branch onto ${SHORT(r.base_commit)}`
             : `the merge is on main, every compared touched blob matches the tested commit${
                 exclusions.length ? `, and ${exclusions.length} path${exclusions.length === 1 ? "" : "s"} the landing writes itself ${exclusions.length === 1 ? "was" : "were"} excluded by name (${exclusions.map((one) => one.path).join(", ")})` : ""
-              }${pageWord}`
+              }${resolvedCount ? `, and ${resolvedWord}` : ""}${pageWord}`
         }`
       : `landing-receipt: RED - this landing is not proved; the queue will refuse the row's done until a green post-merge receipt exists`,
   );
@@ -2289,13 +2522,17 @@ const USAGE = [
   "      no process. A test file is a",
   "      .<test|spec>.<js|mjs|cjs|jsx|ts|tsx|mts|cts> file, a test-*.<ext> script, or any script under test/ or tests/.",
   "    the post-merge proof (the default once the PR reads MERGED) is cheap git reads: the PR reads MERGED with its",
-  "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the TESTED commit's (the files the",
-  "      landing writes itself, CHANGELOG.md and package.json's version line, are excluded by name and listed in the",
-  "      receipt's `excluded` array), and every",
+  "      merge commit, every touched file's blob at that MERGE COMMIT is identical to the blob the PRE-FLIGHT",
+  "      VERIFIED (carried in the receipt as content, so a rebase that rewrote the tested commit's sha - or a clone",
+  "      that never had it - cannot red the landing), and every",
   "      touched page under docs/reports declares the release that carries it",
-  "      (tools/report-landing-version.mjs owns that rule; it is called, never re-implemented). The pre-flight's",
-  "      test counts are reused; the tests run again only when the merge does not carry the tested tree, and the",
-  "      receipt says which and why.",
+  "      (tools/report-landing-version.mjs owns that rule; it is called, never re-implemented). A file whose blob",
+  "      differs because a PARALLEL LANDING touched the same file is proved by applying the PR's own change onto the",
+  "      merge parent: green when the change is present, and the receipt names the file and the landing either way. A",
+  "      parallel landing on OTHER files is not a failure. The paths the landing writes itself (CHANGELOG.md and",
+  "      package.json's version line) are excluded by name and listed in the receipt's `excluded` array. The",
+  "      pre-flight's test counts are reused; the tests run again only when the merge does not carry the tested tree,",
+  "      and the receipt says which and why.",
   "  WHERE THE PULL REQUEST IS READ FROM - one of three places:",
   "    gh (the default) reads GitHub through the gh CLI; it must be installed and authenticated.",
   "    Bitbucket (--pr-source bitbucket, or the automatic fallback when gh cannot read the number and a token is",
