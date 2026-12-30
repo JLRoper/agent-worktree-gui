@@ -1626,8 +1626,17 @@ export function rebaseOnto({ repo, tip, baseRef, timeoutS = 120 } = {}) {
     { encoding: "utf8", timeout: timeoutS * 1000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
   );
   if (res.status !== 0) {
+    // WHICH FILE THE REBASE STOPPED ON (bug 20, requirement 2; queue row 1632). git prints "CONFLICT (content): Merge
+    // conflict in <path>" - and the sentence this returns used to keep the last two stderr lines, which are the advice
+    // footer, so a refusal a person had to act on named a commit and no file. The unmerged paths are read from the
+    // stopped tree, which is the authority whatever git's own output looks like, and the tree is named in the red so
+    // the conflict can be looked at rather than guessed at.
+    const unmerged = (git(made.dir, ["diff", "--name-only", "--diff-filter=U"]) || "")
+      .split("\n")
+      .map((at) => at.trim())
+      .filter(Boolean);
     const said = String(res.stderr || res.stdout || "").trim().split("\n").filter(Boolean).slice(-2).join(" | ") || "git rebase failed";
-    return { ok: false, dir: made.dir, box: made.box, conflict: true, error: said };
+    return { ok: false, dir: made.dir, box: made.box, conflict: true, paths: unmerged, error: said };
   }
   return {
     ok: true,
@@ -2036,8 +2045,14 @@ export function verifyLanding({
       const rebased = rebaseOnto({ repo: root, tip, baseRef, timeoutS: Math.max(60, Math.min(timeoutS, budgetS)) });
       try {
         if (!rebased.ok) {
+          // THE RED NAMES THE FILE, NOT ONLY THE COMMIT (bug 20, requirement 2; queue row 1632). "Could not apply
+          // d166017 ... feat: the capability..." is a stop a person cannot act on without opening the tree; the
+          // unmerged paths from the stopped rebase and the tree they are in are the part that makes it actionable.
+          const over = Array.isArray(rebased.paths) ? rebased.paths : [];
           redsEarly.push(
-            `the branch does not rebase cleanly onto ${remote}/${base} - ${rebased.error}. That content is what main would contain, so it cannot be proved, and land:pr's rebase merge would refuse it too - rebase the branch and run this again`,
+            `the branch does not rebase cleanly onto ${remote}/${base}${over.length ? ` over ${over.join(", ")}` : ""} - ${rebased.error}. ` +
+              (over.length ? `The conflict is in ${over.length === 1 ? over[0] : "those files"} as the throwaway rebase tree ${rebased.dir} carries it. ` : "") +
+              `That content is what main would contain, so it cannot be proved, and land:pr's rebase merge would refuse it too - rebase the branch and run this again`,
           );
         } else {
           testedSha = rebased.sha;
