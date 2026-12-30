@@ -2,6 +2,10 @@
 // wire shape and the ORDER the refusals are decided in; the store owns the records.
 //
 //   GET  /api/clarify/history?limit=50   -> { entries, items, total, attempts, outstanding, kept, cap }
+//   GET  /api/clarify/history?cards=1    -> { open, unplaced, reasked, outstanding, at }
+//   GET  /api/clarify/history?cards=1&head=50
+//                                        -> { open, unplaced, reasked, outstanding, at, head, total }
+//   GET  /api/clarify/history?head=50    -> { head, total, at-ish } (the card lists, without `cards`, are still sent)
 //   POST /api/clarify/reask              { seq }            -> { ok, thread, job, reask, text }
 //                                                              or, while the thread is turning, the queue receipt
 //                                                              { ok, queued, thread, text, running, reask }
@@ -67,7 +71,7 @@
 // `clarify.request` into `j.question`. A queued re-ask is not a second mechanism either - it is the reply box's
 // hold, carrying the same stored quote.
 
-import { clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
+import { CLARIFY_HEAD_DEFAULT, CLARIFY_HEAD_MAX, clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
 import { isLiveJobStatus } from "../lib/live-status.js";
 
 /** The read the popup makes, and the prefix the mount table in server.js matches on. */
@@ -90,6 +94,18 @@ const ageOf = (iso, now = Date.now()) => {
   if (ms < 24 * 60 * min) return `${Math.round(ms / (60 * min))}h ago`;
   return `${Math.round(ms / (24 * 60 * min))}d ago`;
 };
+
+/**
+ * How many rows the warm head carries, from the request. Absent (`?head` not sent) is 0 - the read is not asked for.
+ * `?head` with no number, or a number that is not positive, is the page the popup draws; a number above the ceiling
+ * is clamped rather than refused, because the caller is asking for "the newest rows" and a bound is this route's job.
+ */
+function headOf(params) {
+  if (!params.has("head")) return 0;
+  const raw = Math.floor(Number(params.get("head")) || 0);
+  const want = raw > 0 ? raw : CLARIFY_HEAD_DEFAULT;
+  return Math.max(1, Math.min(want, CLARIFY_HEAD_MAX));
+}
 
 export function createClarifyHistoryRoutes({
   jobs,
@@ -401,9 +417,16 @@ export function createClarifyHistoryRoutes({
     };
     // `cards=1`: the console's own read, kept fresh on a tick while the popup is closed. Two short lists from the
     // same derivation the popup draws, so a card in one is a card in the other.
-    if (params.get("cards")) {
+    //
+    // `head=N` is THE WARM HEAD and rides the same request: the newest N rows as the light summary the popup's list
+    // draws (lib/clarify-history.js `head`), so the button's count tick also keeps the rows an open paints from. It
+    // is NOT the page read: no `entries`, no `attempts`, no card bodies, and no `unplaced` - a head that carried them
+    // would be the store by the back door, which is the defect the page's own bound exists to stop. A read that asks
+    // for `head` alone gets the head and the item total, and no card lists it did not ask for.
+    const head = headOf(params);
+    if (params.get("cards") || head) {
       const cards = store.cards({ replies, jobOf, settled });
-      sendJson(res, 200, {
+      const body = {
         open: cards.open.map(rename),
         unplaced: cards.unplaced.map(rename),
         // The store's re-ask records: the console folds a card with one of these to a single line, and the same
@@ -411,7 +434,13 @@ export function createClarifyHistoryRoutes({
         reasked: cards.reasked || [],
         outstanding: cards.outstanding,
         at: cards.at,
-      });
+      };
+      if (head) {
+        const warm = store.head({ count: head, replies, jobOf, settled });
+        body.head = warm.head.map(rename);
+        body.total = warm.total;
+      }
+      sendJson(res, 200, body);
       return true;
     }
     const out = store.items({ limit, replies, jobOf, settled });

@@ -215,6 +215,7 @@
     "verify:tier-fold": "node tools/verify-tier-fold-agree.mjs",
     "verify:turn-peek": "node tools/verify-turn-peek.mjs",
     "verify:clarify-history": "node tools/verify-clarify-history.mjs",
+    "verify:clarify-head": "node tools/verify-clarify-head.mjs",
     "verify:clarify-hotkey": "node tools/verify-clarify-hotkey.mjs",
     "verify:clarify-links": "node tools/verify-clarify-links.mjs",
     "verify:clarify-late-answer": "node tools/verify-clarify-late-answer.mjs",
