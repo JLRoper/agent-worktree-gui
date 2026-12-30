@@ -25,13 +25,26 @@
 // HOW THE LIVE AGENTS ARE MADE. The page's own job list is the evidence the control reads, so the harness replaces
 // the job list every /api/state answer carries with the seeded records (the same technique tools/verify-hot-mark.mjs
 // uses). Nothing is fabricated in the page: the records are the shape lib/jobs.js writes, the page applies them
-// through its own applyJobSnapshot path, and it paints from its own clock.
+// through its own job-list path, and it paints from its own clock.
+//
+// THE FIXTURE INSTALLS ON BOTH JOB-LIST DOORS, and that is not optional. A full snapshot replaces the store
+// (applyJobSnapshot); the poll's delta merges by id and NEVER retracts (applySnapshotDelta), so a job seeded once
+// survived every later seed. The parked scenario read a board that still carried the working agent from the step
+// before, the control stayed drawn - correctly, there was still an agent working - and the check called the product
+// wrong. The delta wrapper clears the store first, so the seeded list is the whole board at every read.
+//
+// A KNOWN-RED BASELINE. A check listed in tools/known-red/verify-active-button-toggle.json (--known-red names another)
+// is a red that exists on a clean origin/main and is not this change's fault. It is printed as INHERITED, named, and
+// does not fail the run; any check NOT in that file is printed as a NEW RED and does fail, by name. An entry that
+// starts passing is printed as STALE and fails, because a baseline that outlives its red would hide the next
+// regression under the same name. The file is empty while the gate is green on base: an entry belongs there only for
+// a red proved on a `git archive` of origin/main and filed as its own row, never for one this change caused.
 //
 // The screenshots are taken at 1440x900, the size the brief names: `active-button-1-off.png` is the header with the
 // switch off and one agent working, `active-button-2-on.png` the same page with it on (bolt and count), and
 // `active-button-3-off-again.png` after the switch goes back off under the same working agent. Each names the
 // 1440x900 size in its own file name.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
@@ -45,15 +58,54 @@ const opt = (name, dflt = null) => {
 };
 const SHOT_DIR = opt("--shots", process.env.PANEL_SHOT_DIR || path.join(HERE, "..", ".shots"));
 const TREE = path.resolve(opt("--root", path.resolve(HERE, "..")));
+const KNOWN_RED_PATH = path.resolve(opt("--known-red", path.join(HERE, "known-red", "verify-active-button-toggle.json")));
+const KNOWN_RED_LABEL = path.basename(path.dirname(KNOWN_RED_PATH)) === "known-red"
+  ? `tools/known-red/${path.basename(KNOWN_RED_PATH)}`
+  : KNOWN_RED_PATH;
+
+// THE NAMED BASELINE, read before any check runs. A missing file means nothing is known red (every failure is new); a
+// file that does not parse throws, because a gate that shrugs at a broken baseline reports a standing red as new and a
+// new one as standing. Entries match a check by its printed NAME, which is the same string a reader greps.
+function readKnownRed(file) {
+  let raw;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return new Map();
+    throw error;
+  }
+  const parsed = JSON.parse(raw);
+  const entries = Array.isArray(parsed) ? parsed : parsed.knownRed;
+  if (!Array.isArray(entries)) throw new Error(`${file}: no knownRed array`);
+  const out = new Map();
+  for (const entry of entries) {
+    if (!entry || typeof entry.check !== "string" || !entry.check.trim()) throw new Error(`${file}: an entry has no check name`);
+    out.set(entry.check, String(entry.reason || "no reason recorded"));
+  }
+  return out;
+}
+const KNOWN_RED = readKnownRed(KNOWN_RED_PATH);
 
 let checks = 0;
 let failures = 0;
+const newReds = [];
+const inheritedReds = [];
+const staleKnown = [];
 const ok = (name, cond, extra = "") => {
   checks += 1;
-  if (cond) console.log(`PASS  ${name}${extra ? `: ${extra}` : ""}`);
-  else {
+  if (cond) {
+    console.log(`PASS  ${name}${extra ? `: ${extra}` : ""}`);
+    if (KNOWN_RED.has(name)) staleKnown.push(name);
+  } else {
     failures += 1;
     console.log(`FAIL  ${name}${extra ? ` - ${extra}` : ""}`);
+    if (KNOWN_RED.has(name)) {
+      inheritedReds.push(name);
+      console.log(`      INHERITED  known red, not this change's: ${KNOWN_RED.get(name)}`);
+    } else {
+      newReds.push(name);
+      console.log(`      NEW RED  not in ${KNOWN_RED_LABEL}`);
+    }
   }
 };
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), got === want ? String(got) : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
@@ -109,8 +161,10 @@ const result = await (async () => {
   try {
     return await withBrowser(
       async ({ page, pageErrors, consoleErrors }) => {
-        // The fixture, in the one place the page takes a job list: the poll's applySnapshot and a stream snapshot both
-        // land in applyJobSnapshot, so wrapping it once covers both and the list can be moved under the page.
+        // The fixture, in the TWO places the page takes a job list. A full snapshot replaces the store; a delta
+        // merges by id and never retracts. Wrapping only the full-snapshot door left every earlier seed in the store,
+        // so the list could never shrink and a scenario that seeded the parked agent alone still had the working one
+        // in it. The delta wrapper clears the store first, making the fixture the whole board at every read.
         await page.addInitScript(() => {
           window.__activeFixture = { list: [] };
           const wrap = () => {
@@ -121,6 +175,15 @@ const result = await (async () => {
             };
             wrapped.__fixture = true;
             window.applyJobSnapshot = wrapped;
+            if (typeof applySnapshotDelta === "function" && !applySnapshotDelta.__fixture) {
+              const originalDelta = applySnapshotDelta;
+              const delta = function (data) {
+                state.jobs.clear();
+                return originalDelta({ ...data, jobs: window.__activeFixture.list.map((j) => ({ ...j })) });
+              };
+              delta.__fixture = true;
+              window.applySnapshotDelta = delta;
+            }
             return true;
           };
           const tick = setInterval(() => {
@@ -262,7 +325,9 @@ const result = await (async () => {
         section("every agent parked: the control is away even with the switch on");
         await seed([PARKED]);
         s = await mark();
-        ok("the parked run is not counted by this control: a parked turn is not working", s.hidden === true && s.drawn === false, JSON.stringify({ hidden: s.hidden, drawn: s.drawn }));
+        // TWO FACTS READ SEPARATELY: the count is the agents WORKING (public/core/hot-mark.js excludes a parked turn
+        // and any turn carrying an open ask), and the control exists only while that count is above zero.
+        ok("the parked run is not counted: the badge holds no working agent", s.badgeHidden === true && s.badge === "0", JSON.stringify({ badge: s.badge, badgeHidden: s.badgeHidden }));
         ok("and the Active control is absent: nothing is working", s.hidden === true && s.drawn === false, JSON.stringify({ hidden: s.hidden, drawn: s.drawn }));
 
         // ---- 5. one press still lands ---------------------------------------------------------------------------
@@ -270,15 +335,37 @@ const result = await (async () => {
         await seed([WORKING]);
         s = await mark();
         eq("the working agent is back on the badge", s.badge, "1");
+        // THE UNATTACHED CARD OPENS ONLY BY THE READER'S OWN PRESS (row 993). A homeless agent is drawn in the
+        // Unattached agents card, which ships folded, and a gesture that would open it keeps it folded, brings it into
+        // view and flashes it green instead. So the press is proved in the two states the product actually has.
         await page.locator("#btn-hot").click();
         await page.waitForTimeout(400);
         s = await mark();
         eq("the label steps into the rotation", s.label, "⚡ Active 1/1");
+        const pointed = await page.evaluate(() => ({
+          jumped: [...document.querySelectorAll(".job.jump")].map((el) => el.dataset.thread),
+          flash: document.getElementById("agents")?.classList.contains("flash") || false,
+          folded: document.getElementById("agents")?.classList.contains("fixed-collapsed") ?? null,
+        }));
+        ok(
+          "with the card folded the press points at it: the card flashes and is not opened",
+          pointed.folded === true && pointed.flash === true && !pointed.jumped.includes("active-one"),
+          JSON.stringify(pointed),
+        );
+        // The reader opens the card - that press is theirs alone - and the same control then lands on the card and
+        // flashes it, which is the click-through the settings row promises.
+        await page.click('[data-toggle-fixed="agents"]');
+        await page.waitForTimeout(400);
+        const open = await page.evaluate(() => document.getElementById("agents")?.classList.contains("fixed-collapsed") ?? null);
+        eq("the reader's own press opens the Unattached agents card", open, false);
+        await page.locator("#btn-hot").click();
+        await page.waitForTimeout(400);
+        s = await mark();
         const landed = await page.evaluate(() => ({
           jumped: [...document.querySelectorAll(".job.jump")].map((el) => el.dataset.thread),
           banner: document.querySelector(".banner")?.textContent || "",
         }));
-        ok("the agent's card is flashed", landed.jumped.includes("active-one"), JSON.stringify(landed.jumped));
+        ok("the agent's card is flashed once the card is open", landed.jumped.includes("active-one"), JSON.stringify(landed.jumped));
         ok("the banner names the agent and says Active", /Active agents: 1 agent is working - landing on the renamed control/.test(landed.banner), landed.banner.slice(0, 140));
         await shot("active-button-4-press-1440x900.png");
 
@@ -326,7 +413,7 @@ const result = await (async () => {
         ok("the page raised no error", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 200));
         ok("the console logged no error", consoleErrors.length === 0, consoleErrors.join(" | ").slice(0, 200));
 
-        return { notes: "green", checks, failures };
+        return { notes: "green", checks, failures, newRed: newReds.length, inherited: inheritedReds.length, stale: staleKnown.length };
       },
       { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
     );
@@ -353,9 +440,27 @@ if (SHOT_DIR) {
     ],
     checks,
     failures,
+    newRed: newReds.length,
+    inherited: inheritedReds.length,
+    knownRed: KNOWN_RED_LABEL,
     at: new Date().toISOString(),
   };
   writeFileSync(path.join(shots, "run.json"), JSON.stringify(shotsRun, null, 1));
 }
+// THE VERDICT SPLITS THE FAILURES. A red a reader cannot tell from the standing set is a gate nobody can use; a
+// known-red entry that starts passing is reported stale rather than left to hide a later regression under its name.
 console.log(`\n${checks - failures} of ${checks} checks passed${SHOT_DIR ? `; shots in ${shots}` : ""}`);
-process.exit(failures ? 1 : 0);
+console.log(
+  `new red: ${newReds.length}${newReds.length ? ` (${newReds.join("; ")})` : ""} · inherited (known red): ${inheritedReds.length}` +
+    `${inheritedReds.length ? ` (${inheritedReds.join("; ")})` : ""} · baseline ${KNOWN_RED_LABEL}`,
+);
+if (staleKnown.length) {
+  console.log(`stale known-red entries: ${staleKnown.length} (${staleKnown.join("; ")}) - each passes now; remove its entry from ${KNOWN_RED_LABEL}`);
+}
+console.log(
+  newReds.length || staleKnown.length
+    ? `verify:active-button-toggle - FAILS on ${newReds.length} new red${newReds.length === 1 ? "" : "s"}` +
+        `${staleKnown.length ? ` and ${staleKnown.length} stale known-red entr${staleKnown.length === 1 ? "y" : "ies"}` : ""}`
+    : `verify:active-button-toggle - CLEAN for new reds: ${inheritedReds.length} inherited known red${inheritedReds.length === 1 ? "" : "s"}`,
+);
+process.exit(newReds.length || staleKnown.length ? 1 : 0);

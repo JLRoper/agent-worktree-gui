@@ -1,0 +1,5 @@
+{
+  "gate": "verify:active-button-toggle",
+  "why": "A check named here is a red that exists on a clean origin/main and is not the change under test's fault. tools/verify-active-button-toggle.mjs prints it as INHERITED and does not fail the run; every failure NOT named here is printed as a NEW RED and fails, by name. An entry that starts passing is printed as STALE and fails too, so the file cannot outlive the red it describes. Add an entry only for a red proved on a `git archive` of origin/main and filed as its own row - never to silence a regression this change caused.",
+  "knownRed": []
+}
