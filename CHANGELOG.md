@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.75.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1518 releases from v0.1.0 (2026-10-20) to v3.75.1 (2026-12-30), 4292 commits listed between the tags. The landing's own version bump
+1519 releases from v0.1.0 (2026-10-20) to v3.75.2 (2026-12-30), 4294 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.75.2 — 2026-12-30 · 2 commits
+
+[`7807bed`](https://github.com/JLRoper/agent-worktree-gui/commit/7807bed0ca81b490e15e13779bc36eb61712e787) · [compare v3.75.1...v3.75.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.1...v3.75.2)
+
+### Fixed
+
+- fix: the archived card's transcript is open by default, so the verifier proves both directions and reads the archived turn back (row 1627) ([`51c726f`](https://github.com/JLRoper/agent-worktree-gui/commit/51c726ffd3aa2f660f293fc92664cf63bd43dc0d))
+
+### Docs & tests
+
+- docs: render the changelog - 1518 releases ([`ae10bcb`](https://github.com/JLRoper/agent-worktree-gui/commit/ae10bcb6f4d12fa9d4855019afba83bc28054323))
 
 ## v3.75.1 — 2026-12-30 · 2 commits
 
