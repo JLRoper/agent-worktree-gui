@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.75.9">
+<title>Row 1639 - the search's wait, and what the panel's reads ship</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1639 - the search's wait was a timeout, and the panel's own reads are what it waits behind</h1>
+<p class="sub">agent-worktree-gui 3.75.9. Measured on 2026-12-30 against <code>origin/main</code> <code>d5ee4e18</code> (3.75.8) and this branch <code>e6729bbd</code>, on the reader's own panel at <code>127.0.0.1:7331</code> (the served build, for the payload arithmetic) and on two sandbox boots of a frozen copy of the live state, for the timings. The brief's own numbers came from row 1639 and row 1649; every figure below is either measured in this row or attributed to the row that measured it.</p>
+
+<div class="cards">
+  <div class="card"><b>-246,953 B</b><span>GET /api/jobs on the reader's payload: 2,585,965 to 2,339,012 (-9.5%)</span></div>
+  <div class="card"><b>-35.7%</b><span>the console `lines` field it carried: 703,978 to 452,878 B</span></div>
+  <div class="card"><b>8,000 to 20,000 ms</b><span>the search box's bound, against a cold arm recorded at 8,464 ms</span></div>
+  <div class="card"><b>0 drawn fields lost</b><span>the console tail, `lastLine` and `lastEvent` all still ship</span></div>
+</div>
+
+<h2>The verdict</h2>
+<p>The reader's failure was a <strong>timeout, not a miss</strong>. The assistant's turn box declared "the panel server did not answer within 8s" for a query with hits, and the box's ceiling was 8,000 ms while the route measured 8,464 ms cold with the page's own parameters (<code>q=turn&amp;scope=all&amp;limit=30</code>, row 1639). Two things were wrong and both are fixed here, but they are <em>different</em> things:</p>
+<ul>
+  <li><strong>The box promised a bound the panel could not keep.</strong> The fetch's ceiling is now <code>SEARCH_TIMEOUT_MS = 20000</code> - more than twice the worst cold arm this row can cite - and the popover draws the wait it is in, in the reader's own units, after a third of a second (<code>searching... 4s of a 20s wait</code>). A timeout now names the bound it used and the press that retries instead of guessing that the panel is restarting.</li>
+  <li><strong>The jobs read shipped a console tail nothing draws.</strong> <code>GET /api/jobs</code> carried 2,585,965 bytes in 128 cards, 703,978 of them the per-card console array (2,834 lines), and the page's only reader of that route keeps <code>{thread, startedAt, status}</code>. It now pages the tail: the open set always ships its whole 60-line tail, a settled card ships 8, and <code>?lines=&lt;n&gt;</code> raises the page.</li>
+</ul>
+<div class="note warnbox">
+<p><strong>What did not change, said plainly:</strong> the search's own cost was never the seconds. On the frozen fixture a cold search answers in <span class="warn">8.7 ms</span> (base) and <span class="warn">9.2 ms</span> (this branch) over a corpus of 199 matches, and the served panel answers the same query in 6 to 9 ms warm. The 8,464 ms is a <em>held loop</em>: the panel assembling and writing a multi-megabyte board on the same event loop the search shares. That construction is row 1655's subject and this row's files do not own it (<code>lib/snapshot-cache.js</code>, <code>lib/activity.js</code> are named as not-this-row). What this row does is stop the box from declaring a failure it cannot justify, and remove 247 KB from what the loop must write when it is held.</p>
+</div>
+
+<h2>The payload cut, on the reader's own bytes</h2>
+<p>This arm is arithmetic on the payload the served panel answered at 19:11Z, not a run: the projection this branch ships, applied to the same bytes and re-serialised. It is what lets the table name the reader's width - 128 cards, 6 of them open - which no sandbox reaches.</p>
+<table>
+<thead><tr><th>read</th><th class="n">before</th><th class="n">after</th><th class="n">delta</th><th>what was cut</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/jobs</code></td><td class="n">2,585,965 B</td><td class="n">2,339,012 B</td><td class="n ok">-246,953 B (-9.5%)</td><td>the archive's console tail: 2,834 lines / 703,978 B to 1,307 lines / 452,878 B (-35.7%)</td></tr>
+<tr><td><code>GET /api/state</code></td><td class="n">5,584,838 B</td><td class="n">5,542,402 B</td><td class="n ok">-42,436 B (-0.8%)</td><td>six job-card fields no script under <code>public/</code> reads (30,754 B) beside the paged tail (state keeps 40 lines, the console draws them)</td></tr>
+</tbody>
+</table>
+<p>Where the rest of the jobs read goes, so the next cut has its numbers: <code>toolTimings</code> 511,365 B (24.9%), <code>completion</code> 280,789 B (13.7%), <code>treeList</code> 226,947 B, <code>lines</code> 452,878 B after the cut, <code>prompt</code> 62,255 B, <code>turnLatency</code> 50,933 B. The state read's 5.5 MB is <code>projects</code> (3,926,965 B of store rows: <code>collisions</code> 711,429 B, <code>description</code> 216,072 B, <code>todo</code> 172,912 B, <code>parentLine</code> 172,015 B), which is the store's own board and not this row's files.</p>
+
+<h2>The page's job cards still bring what the page draws</h2>
+<p>A missing field is a regression even when the bytes look better, so the cut was made against what is <em>drawn</em>, and the two fields a surface reads are asserted present:</p>
+<table>
+<thead><tr><th>field</th><th>drawn by</th><th>after this row</th></tr></thead>
+<tbody>
+<tr><td><code>lines</code> (40 on the board pane)</td><td>the console's fallback for a turn this tab never watched (<code>public/board/console-buffers.js</code> <code>jobLines</code>)</td><td class="ok">kept at 40 on <code>/api/state</code>; paged only on <code>/api/jobs</code>, which no page reader draws</td></tr>
+<tr><td><code>lastLine</code></td><td>the queue row's requeue reason (<code>lib/assistant/queue-read.js</code>)</td><td class="ok">kept</td></tr>
+<tr><td><code>lastEvent</code></td><td>the standing rule a manager is told to follow (row 1636)</td><td class="ok">kept</td></tr>
+<tr><td><code>prompt</code>, <code>stats</code>, <code>turnLatency</code>, <code>steerable</code>, <code>artifacts</code></td><td>the card's head, its cadence hover and its chips</td><td class="ok">kept</td></tr>
+<tr><td><code>answerSalvage</code>, <code>projectPath</code>, <code>clarifyUnavailable</code>, <code>reapHeld</code>, <code>streamReset</code>, <code>resolvedWithoutStream</code></td><td>nothing under <code>public/</code>: a property read of each name answers zero files</td><td class="bad">dropped from the polled pane</td></tr>
+</tbody>
+</table>
+<p>The page gate drives the real board: <code>npm run verify:row-chips</code> answers <strong>178 checks, 0 failed</strong> on this branch, twice in a row, with "no page error was raised while driving the board: 0".</p>
+
+<h2>The two boots: bytes and milliseconds, cold and warm</h2>
+<p>One frozen copy of the reader's state (sha256 <code>e88ee32db753c41d</code>, 80 persisted job cards of which 6 are live, 2,956 console lines, 50 cached projects), handed to both arms; each arm is its own panel on its own port, scans frozen, the assistant's tick an hour away. <strong>Cold</strong> for <code>/api/jobs</code> is a read on a cache key the panel has never held (<code>?_=n</code>), so all five run the handler; for <code>/api/state</code> and the search it is the first read that answered a full body in that process, and the count is printed rather than inflated. <strong>Warm</strong> is five reads with the caches holding. The per-sample list is below the medians so the spread is visible.</p>
+<table>
+<thead><tr><th>read</th><th class="n">n</th><th>base d5ee4e18</th><th>this branch</th><th class="n">bytes</th><th class="n">delta</th></tr></thead>
+<tbody>
+<tr><td><code>/api/jobs</code> cold</td><td class="n">5</td><td>med 27.1 / max 41.3 ms</td><td>med 25.6 / max 38.9 ms</td><td class="n">1,526,756 to 1,376,453</td><td class="n ok">-150,303 B (-9.8%)</td></tr>
+<tr><td><code>/api/jobs</code> warm</td><td class="n">5</td><td>med 26.8 / max 37.9 ms</td><td>med 24.7 / max 33.7 ms</td><td class="n">same</td><td class="n muted">cache hit both arms</td></tr>
+<tr><td><code>/api/state</code> cold</td><td class="n">1</td><td>24.6 ms</td><td>25.1 ms</td><td class="n">1,010,530 to 983,493</td><td class="n ok">-27,037 B (-2.7%)</td></tr>
+<tr><td><code>/api/state</code> warm</td><td class="n">5</td><td>med 20.9 ms</td><td>med 20.0 ms</td><td class="n">same</td><td class="n muted">held text both arms</td></tr>
+<tr><td><code>/api/assistant/search</code> cold</td><td class="n">1</td><td>8.7 ms</td><td>9.2 ms</td><td class="n">11,357</td><td class="n muted">matched 199, displayed 30</td></tr>
+<tr><td>search warm, <code>limit=30</code></td><td class="n">5</td><td>med 6.8 ms</td><td>med 7.7 ms</td><td class="n">11,357</td><td class="n muted">did not move</td></tr>
+<tr><td>search warm, <code>limit=10</code> (the page's own)</td><td class="n">5</td><td>med 6.9 ms</td><td>med 9.3 ms</td><td class="n">3,805</td><td class="n muted">did not move</td></tr>
+<tr><td>search with a board read in flight</td><td class="n">3</td><td>6.5 / 6.2 / 6.5 ms</td><td>9.6 / 10.0 / 6.7 ms</td><td class="n">3,805</td><td class="n muted">board read 19 to 22 ms on both arms</td></tr>
+</tbody>
+</table>
+<p class="muted">Every sample, in order: jobs cold base 41.3, 26.7, 28.4, 26.3, 27.1 and this branch 38.9, 25.3, 25.6, 23.6, 26.3; jobs warm base 37.9, 26.8, 25.4, 26.8, 25.1 and this branch 24.4, 33.7, 24.4, 24.7, 24.7; state warm base 22.4, 18.8, 20.9, 22.0, 20.0 and this branch 20.1, 20.8, 19.9, 19.8, 20.0.</p>
+<div class="note">
+<p><strong>The milliseconds did not move, and the win is the bytes.</strong> A 1.5 MB body on this host serialises in single-digit milliseconds and crosses a loopback socket in tens, so removing 150,303 of 1,526,756 bytes is not visible in a sample that also carries the panel's own work. The row this cut serves is a <em>loop</em> row, and the numbers for it are the bytes, measured twice: here on a frozen fixture, and above on the reader's payload.</p>
+</div>
+<p>For the reader's width, the served panel at 19:11Z: <code>/api/jobs</code> 2,646,381 B in 46 to 89 ms warm; <code>/api/state</code> 5,501,741 B in 101 to 141 ms when its text is held, and 1,219 ms on the read that had to build it. The search behind them answered in 6 to 9 ms. Those are the numbers a held loop multiplies, and they are why the box now states its bound instead of promising eight seconds.</p>
+
+<h2>The bound, and where the number comes from</h2>
+<table>
+<thead><tr><th></th><th class="n">before</th><th class="n">after</th><th>why</th></tr></thead>
+<tbody>
+<tr><td>the fetch's ceiling</td><td class="n">8,000 ms fixed</td><td class="n">20,000 ms, named</td><td>more than twice the cold arm recorded at 8,464 ms; still bounded, so a dead panel ends the wait rather than hanging the box</td></tr>
+<tr><td>the wait itself</td><td class="n">nothing drawn</td><td class="n">a line, after 300 ms, once a tick</td><td><code>searching... 4s of a 20s wait</code> from <code>public/core/search-popover.js</code> <code>waitText</code>; a warm answer never flashes it</td></tr>
+<tr><td>a timeout's words</td><td class="n">"it may be restarting"</td><td class="n">"no answer in 20s - the panel is still answering its own board reads; press Enter to ask again"</td><td>the measured cause is a busy loop, not a bounce; any other failure keeps the route's own words</td></tr>
+</tbody>
+</table>
+<p>The bound is pinned by a test, not a comment: <code>test/assistant-search-bound.test.js</code> asserts the constant clears the recorded cold arm by two, that the fetch uses it, that the <code>8,000</code> it replaced is not back, that the wait line counts against the same bound and is stopped on every exit, and that the timeout sentence names the bound and the retry.</p>
+
+<h2>What I ran, and what it answered</h2>
+<table>
+<thead><tr><th>command</th><th>answer</th></tr></thead>
+<tbody>
+<tr><td><code>node --test test/jobs-read-lines-page.test.js</code></td><td class="ok">7 pass - the open set's full tail, the archive's page, <code>?lines=</code>, the 400s, and the same cards paged and unpaged</td></tr>
+<tr><td><code>node --test test/assistant-search-bound.test.js</code></td><td class="ok">5 pass - the bound, the fetch, the wait line, the timeout sentence</td></tr>
+<tr><td><code>node --test test/snapshot-summary-shape.test.js</code></td><td class="ok">2 pass - the pane drops the six unread fields, keeps <code>lastLine</code>, <code>lastEvent</code> and <code>prompt</code>, and carries <code>lineCount</code></td></tr>
+<tr><td>the named readers of the touched surfaces: <code>search-popover</code>, <code>assistant-search</code>, <code>assistant-search-merge</code>, <code>turn-search</code>, <code>assistant-search-items</code>, <code>jobs-read-tree-list</code>, <code>jobs-read-seeded-boot</code>, <code>snapshot-parts</code>, <code>job-settle-state-agreement</code>, <code>console-memory-bounds</code></td><td class="ok">0 fail (one pin in <code>search-popover.test.js</code> counted reads of the popover global where its claim is the two mounts; widened to count mounts, and it now also proves the module is read twice)</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed (three runs; one earlier run reported 1 failure that did not reproduce in the three after it and was not captured by name)</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td class="ok">PASS - all six readings: absolute-paths clean, the css split as its pin and its origin, version-tags (1 failure at HEAD, 1 at the base, none of them this change's), session-cost, stale-pins, report-versions</td></tr>
+<tr><td><code>npm run test:changed -- --list</code></td><td class="warn">the honest set is 414 files, 47 to 80 minutes - past the twenty-minute ceiling - so the focused set was run by name and the narrowing is stated here rather than claimed as a full gate</td></tr>
+</tbody>
+</table>
+
+<h2>What this row did not cut, and whose it is</h2>
+<ul>
+<li><strong><code>toolTimings</code> (511,365 B) and <code>completion</code> (280,789 B) on <code>/api/jobs</code>.</strong> Both are read by nothing under <code>public/</code> (the board's own pane already drops them, row 1300), so they are the next 30 percent of this read. They were left because the brief names the console tail and because paging them wants the same test shape this row added - a later row can take them with it.</li>
+<li><strong><code>projects</code> on <code>/api/state</code> (3,926,965 B).</strong> It is the store's rows, built by <code>lib/store.js</code> and decorated in <code>server.js</code>; the fields that dominate it (<code>collisions</code>, <code>description</code>, <code>todo</code>, <code>parentLine</code>) are each DRAWN by the board's own popups and strips, so a cut there is a per-row fetch route rather than a projection. Row 1655 owns the construction side next.</li>
+<li><strong>The Hot Agent search's own fixed 8,000 ms</strong> (<code>public/assistant.js</code>, the second bar over the same popover). The reader's failure was the turn box, and the second route has its own store and its own cost; it is named here so the next row does not have to rediscover it.</li>
+</ul>
+
+<footer>
+<p>Row 1639, agent-worktree-gui 3.75.9. Evidence: <code>tools/measure-read-payloads.mjs</code> (both arms, the frozen fixture, cold and warm) and the arithmetic arm on the served panel's payload. Files touched: <code>lib/jobs.js</code> (the summary's page), <code>routes/jobs.js</code> (the read's page and the 400s), <code>server.js</code> (<code>boardJob</code>), <code>public/assistant.js</code> (the bound and the wait), <code>public/core/search-popover.js</code> (<code>waitText</code>), with tests <code>test/jobs-read-lines-page.test.js</code>, <code>test/assistant-search-bound.test.js</code>, <code>test/snapshot-summary-shape.test.js</code>, <code>test/search-popover.test.js</code>. Never touched: <code>lib/snapshot-cache.js</code>, <code>lib/activity.js</code>, <code>tools/measure-snapshot-phases.mjs</code>.</p>
+</footer>
+
+</main>
+</body>
+</html>
