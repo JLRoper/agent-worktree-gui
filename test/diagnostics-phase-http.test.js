@@ -16,6 +16,49 @@ test("the real panel exposes bounded synchronous phase diagnostics", async (t) =
   assert.ok(body.syncPhases.recent.length <= 20);
 });
 
+// WHAT THE RETAINED MAP IS CALLED, AND WHAT SHAPE ITS VALUES TAKE (row 1687). The names moved in 3.75.5: row 1641
+// (d02ecfbf) replaced entry COUNTS with BYTES, so `activity.memoKeys` (how many keys) became `activity.memo` (how many
+// bytes those keys hold) and the three `activity.touchedSessions` / `activity.touchedCalls` / `activity.touchedPaths`
+// counts became the one `activity.touched` byte figure. This test kept asserting the old names, so it read as a panel
+// defect on main: no key called `activity.memoKeys` has been served since that release, and nothing else noticed
+// because no other test reads the served map.
+//
+// TWO SHAPES ARE VALID ANSWERS, so the assertion is the union of them and never one branch of it. A set or a small map
+// the server keeps reports a flat number of BYTES. A structure the panel holds to a BOUND may report
+// `{ bytes, count, cap }` instead - lib/memory-watch.js normalises both, and the entries that carry a cap
+// (memoCapFor(), TOUCHED_MAX_SESSIONS, TOUCHED_MAX_CALLS) are the ones that can answer this way - because "5.0 MB"
+// without "against a bound of 606" cannot say whether the bound holds. Asserting a number therefore rejects the
+// bounded shape, and asserting an object rejects the flat one that is served today: either half alone is the same
+// drift that got this test red in the first place.
+const RETAINED_NAMES = [
+  "activity.memo",
+  "activity.touched",
+  "jobs.store",
+  "checkedAnswers",
+  "pendingChecked",
+  "jobStatusSeen",
+  "jobTreeMisses",
+  "heldFailureLogged",
+  "collisionRegisteredCache",
+  "clientRowPrints",
+];
+// The two entries with a cap the panel can state, so the two that can answer in the bounded shape.
+const BOUNDED_RETAINED = new Set(["activity.memo", "activity.touched"]);
+
+function assertRetainedEntry(name, value) {
+  if (typeof value === "number") {
+    assert.ok(Number.isFinite(value), `retained["${name}"] is a byte count`);
+    return;
+  }
+  const shape = value === null ? "null" : typeof value;
+  assert.equal(shape, "object", `retained["${name}"] is a byte count or { bytes, count, cap }, not ${shape}`);
+  assert.ok(Number.isFinite(value.bytes), `retained["${name}"].bytes is a byte count`);
+  assert.ok(Number.isFinite(value.count), `retained["${name}"].count is how many entries those bytes hold`);
+  if (BOUNDED_RETAINED.has(name)) {
+    assert.ok(Number.isFinite(value.cap), `retained["${name}"].cap is the bound its count is held to`);
+  }
+}
+
 test("the real panel reports the heap split and the sizes of what it retains", async (t) => {
   const panel = await startPanel();
   t.after(() => panel.stop());
@@ -27,13 +70,10 @@ test("the real panel reports the heap split and the sizes of what it retains", a
   assert.ok(body.memory.heapUsedMB > 0, "a live panel has a used heap");
 
   // The retained structures the memory work touched are countable, so the next climb is visible before it OOMs.
-  assert.equal(typeof body.retained["activity.memoKeys"], "number");
-  assert.equal(typeof body.retained["activity.touchedSessions"], "number");
-  assert.equal(typeof body.retained.jobStatusSeen, "number");
-  assert.equal(typeof body.retained.jobTreeMisses, "number");
-  assert.equal(typeof body.retained.heldFailureLogged, "number");
-  assert.equal(typeof body.retained.collisionRegisteredCache, "number");
-  assert.equal(typeof body.retained.checkedAnswers, "number");
+  assert.ok(body.retained && typeof body.retained === "object", "the panel serves a retained map");
+  for (const name of RETAINED_NAMES) assert.ok(name in body.retained, `the panel reports retained["${name}"]`);
+  // Every entry it serves, not only the named ones: the next structure added is held to the same two shapes.
+  for (const [name, value] of Object.entries(body.retained)) assertRetainedEntry(name, value);
 
   // The activity cache stats carry their documented caps, and the sentinel is wired but not tripped.
   assert.equal(typeof body.activityCaches.memoKeys, "number");
