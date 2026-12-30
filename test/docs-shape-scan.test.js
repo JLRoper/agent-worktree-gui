@@ -211,3 +211,130 @@ test("a nested JSON record under docs/reports that does not parse is still judge
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+/**
+ * THE GATE'S DELTA, WHICH IS THE WHOLE POINT OF THE BASELINE (row 1669). A hit
+ * the baseline explains is INHERITED and says so; a hit it does not explain is
+ * NEW, and one new hit reads as one - not as the standing set plus one. The
+ * case that matters most is the third test here: a page whose line already
+ * carries two standing hits, with a third added to the same line, still reports
+ * one new hit, because the pool gives one entry per hit and never shields an
+ * extra one behind a neighbouring entry.
+ */
+async function writeBaselineFixture(dir, entries) {
+  await writeFile(
+    path.join(dir, "baseline.json"),
+    `${JSON.stringify({ version: 1, note: "fixture", entries }, null, 2)}\n`,
+    "utf8",
+  );
+}
+
+const DIGITS_REASON = "a measured epoch stamp in a frozen report page: the evidence the page exists to carry";
+
+test("a hit the baseline explains is reported as inherited, and the gate passes", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-inherited-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    await mkdir(reports, { recursive: true });
+    const wide = longDigits("1798", "560110487");
+    await writeFile(path.join(reports, "page.html"), `<p>failed by 1 ms: <code>${wide}</code> against <code>${wide}</code></p>\n`, "utf8");
+    await writeBaselineFixture(dir, [
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+    ]);
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--check", "--baseline", "baseline.json", "--inherited"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, "two standing hits are not a failure");
+    assert.match(run.stdout, /docs\/reports\/page\.html  address 0  digit-run 2  credential 0  justified 2 \(inherited\)  new 0/);
+    assert.match(run.stdout, /  inherited line 1  digit-run  13 digits  col \d+  a measured epoch stamp/);
+    assert.match(run.stdout, /2 hits in 1 file are inherited from baseline\.json - nothing fails the gate/);
+    assert.doesNotMatch(run.stdout, /  line 1  digit-run/, "an inherited hit is never printed as a new one");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("one added hit is reported as exactly one new hit, with the inherited ones named", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-delta-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    await mkdir(reports, { recursive: true });
+    const wide = longDigits("1798", "560110487");
+    await writeFile(path.join(reports, "page.html"), `<p><code>${wide}</code> against <code>${wide}</code></p>\n`, "utf8");
+    await writeBaselineFixture(dir, [
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+    ]);
+    // The landing's own change: one more page, one more naked run.
+    await writeFile(path.join(reports, "new.html"), `<p>stamp ${wide}</p>\n`, "utf8");
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--check", "--baseline", "baseline.json"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1, "the new hit fails the gate");
+    assert.match(run.stdout, /docs\/reports\/new\.html  address 0  digit-run 1  credential 0  justified 0  new 1/);
+    assert.match(run.stdout, /docs\/reports\/page\.html  address 0  digit-run 2  credential 0  justified 2 \(inherited\)  new 0/);
+    assert.match(run.stdout, /2 hits in 1 file are inherited from baseline\.json - they were on the base before this tree, and only the 1 new hit above fails the gate/);
+    // The standing file is named as inherited on its own count line, and the run
+    // that is red prints the reason for them only when they share a file with a
+    // new hit (the case the next test pins) or when --inherited asks for it.
+    assert.doesNotMatch(run.stdout, /  inherited line/, "no reason lines for a file with nothing new");
+    const newLines = run.stdout.split("\n").filter((line) => /^ {2}line \d+ {2}digit-run/.test(line));
+    assert.equal(newLines.length, 1, "exactly one new hit is detailed");
+    assert.match(newLines[0], /^ {2}line 1 {2}digit-run/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a hit added to a line the baseline already covers is still new", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-same-line-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    await mkdir(reports, { recursive: true });
+    const wide = longDigits("1798", "560110487");
+    const narrow = longDigits("1798", "560110489");
+    await writeFile(path.join(reports, "page.html"), `<p><code>${wide}</code> <code>${wide}</code> <code>${narrow}</code></p>\n`, "utf8");
+    await writeBaselineFixture(dir, [
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+    ]);
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--check", "--baseline", "baseline.json"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1, "the third run on a covered line has no entry of its own");
+    assert.match(run.stdout, /justified 2 \(inherited\)  new 1/, "two entries justify two hits, not three");
+    assert.equal(run.stdout.split("\n").filter((line) => /^ {2}line \d+ {2}digit-run/.test(line)).length, 1);
+    // A mixed file is the one place the two kinds sit side by side, so the reason
+    // for each inherited hit is printed beside the new one.
+    assert.equal(run.stdout.split("\n").filter((line) => /^ {2}inherited line 1 {2}digit-run/.test(line)).length, 2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a baseline entry whose line no longer holds its shape is reported stale and does not fail the gate", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-stale-"));
+  try {
+    const reports = path.join(dir, "docs", "reports");
+    await mkdir(reports, { recursive: true });
+    const wide = longDigits("1798", "560110487");
+    await writeFile(path.join(reports, "page.html"), `<p>no stamp on this line</p>\n<p>${wide}</p>\n`, "utf8");
+    await writeBaselineFixture(dir, [
+      { path: "docs/reports/page.html", line: 1, shape: "digits", reason: DIGITS_REASON },
+      { path: "docs/reports/page.html", line: 2, shape: "digits", reason: DIGITS_REASON },
+    ]);
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--check", "--baseline", "baseline.json"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, "a stale entry is a pruning note, not a red gate");
+    assert.match(run.stdout, /stale baseline entries \(1\): the line no longer holds that shape\n  docs\/reports\/page\.html:1  digits/);
+    assert.match(run.stdout, /0 new, 1 stale/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
