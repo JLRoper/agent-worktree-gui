@@ -437,22 +437,22 @@ body.addbar-top .agents-block > .add-agent-form { order: -1; margin-top: 0; marg
 .approval-dock.dock-bl { left: 16px; bottom: 16px; right: auto; top: auto; }
 .approval-dock.dock-tr { right: 16px; top: 16px; bottom: auto; left: auto; }
 .approval-dock.dock-tl { left: 16px; top: 16px; right: auto; bottom: auto; }
-/* THE ROOM A CARD KEEPS FOR IT. The dock is pinned OVER the board, so whatever it hangs above is covered - and the
-   reader reported exactly that: the reply box he was typing in, its Send button and the card's token footer sat
-   under the dock, which was asking him to type. The panel's answer is a measurement, not a guess. public/board/
-   approvals.js writes TWO things on <html>: `data-dock-open` (is the dock on screen at all) and `--dock-h`, the
-   dock's measured height in px - kept current by a ResizeObserver, so a fold, an unfold or a card arriving all move
-   it. A card's composer area then reserves that height on the side the dock is on: a bottom corner pads the BOTTOM
-   of `.reply` (the typing row, the button strip, the token footer - the whole composer sits that far above the edge
-   the dock hangs from), a top corner pads its TOP. 24px is the dock's own 16px inset plus an 8px gap, so the typing
-   row keeps its distance instead of touching the dock's edge. Nothing is reserved while the dock is hidden or
-   absent: `data-dock-open` is the one switch, so the composer is its own height again the moment the dock folds
-   away... and the reserve follows a FOLD too (a folded dock is a head, 36px, not nothing), which is why the height
-   is measured rather than read from a constant. */
-html[data-dock-open="1"][data-dock-corner="br"] .job-body > .reply,
-html[data-dock-open="1"][data-dock-corner="bl"] .job-body > .reply { padding-bottom: calc(var(--dock-h, 0px) + 24px); }
-html[data-dock-open="1"][data-dock-corner="tr"] .job-body > .reply,
-html[data-dock-open="1"][data-dock-corner="tl"] .job-body > .reply { padding-top: calc(var(--dock-h, 0px) + 24px); }
+/* THE ROOM THE DOCK NEEDS, AND WHERE IT IS KEPT (row 1673). The dock is pinned OVER the board, and the composer the
+   reader is typing in must never be the thing under it. The first cut of this reserved the dock's height in EVERY
+   card's composer (`.job-body > .reply`), and that drew a tall blank band inside cards the dock was nowhere near: a
+   card in the middle of a long board grew by the dock's whole height and showed the card's own background under its
+   token footer - no border, no placeholder, no control (the reader's screenshot, queue row 1673, ~348px at the dock
+   height on his screen). Measured: with the dock open the band was `--dock-h + 24px + 18px`, with it closed 18px.
+   A card may never carry room it does not need, so the reserve lives at the PAGE's foot instead - the one place every
+   card can be scrolled clear of - and the composer keeps only its `scroll-margin`, which is what makes a box the
+   reader focuses or scrolls to land above the dock. public/board/approvals.js still writes `--dock-h` and
+   `data-dock-open`; 24px is the dock's own 16px inset plus an 8px gap, and the 40px / 14px are `main`'s own base
+   padding, kept so the page's normal margin does not change. Nothing is reserved while the dock is hidden or absent:
+   `data-dock-open` is the one switch. */
+html[data-dock-open="1"][data-dock-corner="br"] main,
+html[data-dock-open="1"][data-dock-corner="bl"] main { padding-bottom: calc(var(--dock-h, 0px) + 64px); }
+html[data-dock-open="1"][data-dock-corner="tr"] main,
+html[data-dock-open="1"][data-dock-corner="tl"] main { padding-top: calc(var(--dock-h, 0px) + 38px); }
 /* And the same room is left by a SCROLL: focusing a box that sits below the window scrolls it into view, and a plain
    scrollIntoView would leave it flush against the dock's edge. `scroll-margin` is the one property that tells that
    scroll to keep its distance, so the composer the reader lands on is never the one under the dock. */
