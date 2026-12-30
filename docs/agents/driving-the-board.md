@@ -26,7 +26,12 @@ request happen once, on the turnover branch. What that request then does belongs
 (`lib/landing-policy.js`): `self-merge` opens it and lands it with the repository's own
 `npm run land:pr` where its package.json has one, else by the authenticated REST merge as the
 signed-in user, and either way reads back MERGED and proves the touched files on origin/main;
-`pr-only` opens it and parks the row on the reviewer with the request and its head sha.
+`pr-only` opens it and parks the row on the reviewer with the request and its head sha;
+`sefl-promote` opens it and stops: a reviewer merges it to master and a manager promotes the
+green Jenkins Promote Que job for the branch, carried by a CM, and no agent does either, so the
+row parks on `WAITING ON THE PROMOTE` with the CM and the job named. The shipped default stays
+`pr-only`, and the shipped repo table is untouched, so a git.sefl.com project answers pr-only
+until its own row names the promote.
 
 ## The nouns
 

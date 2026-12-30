@@ -1888,19 +1888,23 @@ async function saveProjectGate(name) {
 // after the project -> remote repository -> shipped-default walk, so a project that never stated a mode shows the one
 // its repository gives it, with the tooltip saying where that came from. NOTHING HERE RUNS ANYTHING: the record is what
 // the prompt composer reads, and the bar only writes it.
-const LANDING_FALLBACK_MODES = ["pr-only", "self-merge"];
+const LANDING_FALLBACK_MODES = ["pr-only", "self-merge", "sefl-promote"];
 const LANDING_FALLBACK_MODE = "pr-only";
 const LANDING_FALLBACK_LABELS = {
   "pr-only": "PR only - open it and stop",
   "self-merge": "self-merge - land it yourself",
+  "sefl-promote": "SEFL - Promote Que",
 };
 const LANDING_FALLBACK_SENTENCES = {
   "pr-only": "open the pull request and stop; the row then parks on the reviewer with the PR and head sha",
   "self-merge": "open the pull request and land it with `npm run land:pr`, read back MERGED, and prove the touched files on origin/main",
+  "sefl-promote":
+    "open the pull request and stop; a reviewer merges it to master; a manager promotes the green Jenkins Promote Que job for this branch, carried by a CM; no agent merges to master and no agent promotes",
 };
 const LANDING_FALLBACK_NOTES = {
   "pr-only": "the row stays open until the PR reads MERGED",
   "self-merge": "a row closes only when the PR reads MERGED and origin/main carries the tree",
+  "sefl-promote": "the row parks on WAITING ON THE PROMOTE, CM and Promote Que job named",
 };
 
 function landingModes() {

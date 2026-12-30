@@ -1,4 +1,5 @@
-// A project's LANDING POLICY: pr-only by default, self-merge where the repository is the reader's own.
+// A project's LANDING POLICY: pr-only by default, self-merge where the repository is the reader's own, and
+// sefl-promote where a SEFL reviewer merges and a manager runs the Promote Que job, neither of which an agent does.
 //
 // What is pinned here, each one a way the feature can look right and be wrong:
 //
@@ -6,8 +7,9 @@
 //      the one below it, and absence reading as not recorded rather than as permission to merge;
 //   2. the SAVE: a mode is accepted, an empty value clears the project's own key (so the repository decides again),
 //      and a word nobody knows is refused with the list;
-//   3. the PARAGRAPH: a turnover container is told the park sentence under pr-only and the land sentence under
-//      self-merge, because a row that merges on nobody's word is what this feature exists to stop;
+//   3. the PARAGRAPH: a turnover container is told the park sentence under pr-only, the land sentence under
+//      self-merge, and the promote sentence under sefl-promote, because a row that merges on nobody's word is what
+//      this feature exists to stop;
 //   4. the ROUTE: 200/400/403/404/405, and the read answers the mode IN FORCE and where it came from;
 //   5. the CHIP: drawn beside the gate's, saying the resolved mode and the source, and its bar posting the one select.
 import assert from "node:assert/strict";
@@ -21,6 +23,7 @@ import {
   DEFAULT_LANDING_MODE,
   LANDING_MODE_INFO,
   LANDING_MODES,
+  LANDING_REPO_DEFAULTS,
   landingChipLabel,
   landingChipTitle,
   landingFrom,
@@ -42,7 +45,7 @@ const esc = (s) =>
 // ---- 1: the walk ------------------------------------------------------------------------------------------------
 test("the shipped default is pr-only, and absence is not a mode", () => {
   assert.equal(DEFAULT_LANDING_MODE, "pr-only");
-  assert.deepEqual(LANDING_MODES, ["pr-only", "self-merge"]);
+  assert.deepEqual(LANDING_MODES, ["pr-only", "self-merge", "sefl-promote"]);
   // Junk is not a value: a number, an array, an unknown word and an absent key all read as "not recorded".
   for (const junk of [undefined, null, "", "merge", 3, true, ["self-merge"], { mode: "sometimes" }]) {
     assert.equal(landingModeOrNull(junk), null, `${JSON.stringify(junk)} is not a mode`);
@@ -194,6 +197,72 @@ test("a self-merge project with no land:pr script is told the REST merge, and no
   assert.match(park, /landing policy is PR-ONLY/);
   assert.match(park, /parks on the reviewer with the PR and head sha/);
   assert.doesNotMatch(park, /land:pr|authenticated REST merge/);
+});
+
+// ---- 2c: the third mode, sefl-promote ---------------------------------------------------------------------------
+// A SEFL repository moves its master twice: a reviewer merges the PR, and a manager promotes the green Promote Que job
+// for the branch, carried by a CM. Neither half is an agent's to make, so the mode parks the row on the PROMOTE rather
+// than on the reviewer. It is NOT shipped to any project: the repo table is untouched, so a git.sefl.com project still
+// answers pr-only until the reader names the mode on its own row.
+test("sefl-promote: the chip, the save and the paragraph park on the promote, and the shipped answer stays pr-only", () => {
+  const info = LANDING_MODE_INFO["sefl-promote"];
+  assert.ok(LANDING_MODES.includes("sefl-promote"), "the mode is in the list the page, the bar and the route read");
+  assert.equal(info.label, "SEFL - Promote Que");
+  assert.equal(info.short, "sefl-promote");
+  assert.equal(
+    info.sentence,
+    "open the pull request and stop; a reviewer merges it to master; a manager promotes the green Jenkins Promote Que job for this branch, carried by a CM; no agent merges to master and no agent promotes",
+  );
+  assert.equal(info.note, "the row parks on WAITING ON THE PROMOTE, CM and Promote Que job named");
+  // Every mode the list offers states all four fields: a bar drawing one with no words is the hole this test closes.
+  for (const mode of LANDING_MODES) {
+    for (const field of ["label", "short", "sentence", "note"]) {
+      assert.ok(String(LANDING_MODE_INFO[mode]?.[field] || "").trim(), `${mode} states a ${field}`);
+    }
+  }
+
+  // The save takes it, and a typo is refused with the list rather than saved as the default on a record that looks saved.
+  assert.deepEqual(validateLanding("sefl-promote"), { mode: "sefl-promote" });
+  assert.deepEqual(validateLanding({ mode: "sefl-promote" }), { mode: "sefl-promote" });
+  for (const typo of ["sefl-promot", "seflpromote", "promote", "self-promote"]) {
+    assert.match(validateLanding(typo).error, /pr-only, self-merge, sefl-promote/, `${typo} is refused with the list`);
+  }
+  // The stored form and the config row keep it.
+  assert.deepEqual(landingFrom({ landing: "sefl-promote" }), { mode: "sefl-promote" });
+  assert.deepEqual(projectLandingRow({ name: "menu" }, "menu", "sefl-promote"), { name: "menu", landing: { mode: "sefl-promote" } });
+
+  // The chip: the short word on the pill, and the tooltip quoting the sentence and the park note.
+  assert.equal(landingChipLabel("sefl-promote"), "landing: sefl-promote");
+  const title = landingChipTitle({ name: "menu", landingMode: "sefl-promote", landingSource: "project", landingRepo: "git.sefl.com/IT" });
+  assert.match(title, /^menu lands its turnover containers by sefl-promote - set on the project's own row\./);
+  assert.ok(title.includes(info.sentence), "the tooltip quotes the sentence the composer uses");
+  assert.ok(title.includes(info.note), "and the note names what the row parks on");
+  assert.doesNotMatch(title, /land it yourself/, "nothing on this mode says an agent lands it");
+
+  // THE SHIPPED ANSWER IS UNTOUCHED: no repo row and no project row is still pr-only, for both SEFL sections.
+  assert.equal(DEFAULT_LANDING_MODE, "pr-only");
+  assert.equal(LANDING_REPO_DEFAULTS["git.sefl.com/IT"], "pr-only");
+  assert.equal(LANDING_REPO_DEFAULTS["git.sefl.com/SA"], "pr-only");
+  const sefl = resolveLanding({ project: { name: "menu", remoteUrl: "ssh://git.sefl.com:7999/IT/menu.git" }, gate: {} });
+  assert.equal(sefl.repo, "git.sefl.com/IT");
+  assert.equal(sefl.mode, "pr-only");
+  assert.equal(sefl.source, "repo");
+  assert.equal(sefl.repoDefault, true, "a project with no row answers the shipped repository value");
+  // A project that names it is the only way onto the mode, and the overridden repository answer is still reported.
+  const named = resolveLanding({ project: { name: "menu", remoteUrl: "ssh://git.sefl.com:7999/IT/menu.git", landing: "sefl-promote" }, gate: {} });
+  assert.equal(named.mode, "sefl-promote");
+  assert.equal(named.source, "project");
+  assert.equal(named.repoMode, "pr-only");
+
+  // The composed LANDING paragraph carries the promote sentence and the park note, and never a word about landing it.
+  const base = { kind: "turnover", parent: "main", turnoverBranch: "feature/turnover", branch: "feature/turnover", policy: "allow" };
+  const line = branchLandingLine({ ...base, landing: "sefl-promote" });
+  assert.ok(line.includes(`This project's landing policy is SEFL-PROMOTE: ${info.sentence} - ${info.note}.`), "the paragraph quotes the entry");
+  assert.doesNotMatch(line, /land it yourself/);
+  assert.doesNotMatch(line, /read back MERGED|authenticated REST merge|land:pr/);
+  assert.doesNotMatch(line, /parks on the reviewer/);
+  // A typo page-side or hand-written is the shipped default, never a fourth state a worker has to guess at.
+  assert.match(branchLandingLine({ ...base, landing: "sefl-promot" }), /landing policy is PR-ONLY/);
 });
 
 // ---- 3: the route's contract, with a recorder instead of a socket ------------------------------------------------
@@ -423,6 +492,19 @@ test("the chip says the resolved mode beside the gate's, and its bar writes the 
     assert.equal((bar.match(/<option /g) || []).length, LANDING_MODES.length, "one option per mode, and no more");
     assert.match(bar, /<option value="pr-only" selected/);
     assert.match(bar, /in force: open the pull request and stop/);
+  }
+  // The third mode draws on the same bar and pill from the page's own table, which is what a page that has not read
+  // the route yet offers: every mode, its label, its sentence and the note naming what the row parks on.
+  {
+    const { api, state } = uiHarness({ records: { sefl: { landingMode: "sefl-promote", landingSource: "project" } } });
+    state.bars.set("sefl", ["landing"]);
+    const bar = api.landingBarHtml("sefl");
+    assert.equal((bar.match(/<option /g) || []).length, LANDING_MODES.length, "one option per mode, the third included");
+    assert.match(bar, /<option value="sefl-promote" selected/);
+    assert.match(bar, /SEFL - Promote Que/);
+    assert.match(bar, /in force: open the pull request and stop; a reviewer merges it to master/);
+    assert.match(bar, /the row parks on WAITING ON THE PROMOTE/);
+    assert.match(api.landingChipHtml("sefl"), />landing: sefl-promote</);
   }
   // Opening the bar reads the route and takes its vocabulary and its answer.
   {
