@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>verify:active-button-toggle - the three reds on origin/main, and the gate that can now read a new one</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 32px 20px 64px; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1d2330; background: #f6f7f9; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-top: 10px; border-top: 1px solid #d9dde5; }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p, li { margin: 8px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; }
+  code { background: #e9ecf1; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #11161f; color: #d7dde8; padding: 14px 16px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+  .meta { color: #5a6474; font-size: 14px; margin: 0 0 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid #d3d8e0; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eceff4; }
+  .red { color: #a52828; font-weight: 600; }
+  .green { color: #1f7a3f; font-weight: 600; }
+  .note { background: #fff8e6; border-left: 4px solid #d9a53a; padding: 10px 14px; margin: 14px 0; }
+  .cite { color: #5a6474; font-size: 13px; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>verify:active-button-toggle - the three reds on origin/main, and the gate that can now read a new one</h1>
+  <p class="meta">
+    Repository <code>agent-worktree-gui</code>. Measured against <code>origin/main</code> at <code>7213e00f</code>
+    (<code>package.json</code> 3.77.1) on 2026-12-30, plus the harness revision this landing carries. The same run
+    was first taken on <code>50744ecc</code> (3.77.0) and printed the same three lines and the same counts.
+    This page is frozen at the base it measured; a later main is a new report.
+  </p>
+
+  <div class="note">
+    <strong>Short version.</strong> The gate was reported as 3 red out of 34 "on every branch". It was not the product:
+    all three checks were wrong about it. Two of them wrapped only one of the panel's two job-list doors, so their
+    fixture could never remove an agent and the "every agent parked" scenario was reading a board that still had a
+    working agent on it. The third asked for a card flash from a card that opens only by the reader's own press, so the
+    flash could never appear. The harness now installs on both doors, proves the press in the folded and the open state,
+    and carries a named known-red baseline so a standing red can never be mistaken for a new one: on base it is
+    36 of 36 with 0 new and 0 inherited.
+  </div>
+
+  <h2>1. What the gate said on a clean origin/main, before this change</h2>
+  <p>
+    The run was the committed harness against a <code>git archive</code> of <code>origin/main</code> 7213e00f, extracted
+    to a scratch directory (no worktree, no checkout touched):
+    <code>node tools/verify-active-button-toggle.mjs --root &lt;archive of origin/main&gt;</code>.
+    It printed <strong class="red">31 of 34 checks passed</strong> and these three lines, quoted verbatim:
+  </p>
+  <pre>FAIL  the parked run is not counted by this control: a parked turn is not working - {"hidden":false,"drawn":true}
+FAIL  and the Active control is absent: nothing is working - {"hidden":false,"drawn":true}
+FAIL  the agent's card is flashed - []</pre>
+  <p>What each one asserted, in its own words:</p>
+  <table>
+    <tr><th>Check</th><th>The assertion</th></tr>
+    <tr>
+      <td><code>the parked run is not counted by this control: a parked turn is not working</code></td>
+      <td>With one seeded agent in status <code>waiting_for_approval</code> and no other job, the Active control is
+        hidden and not drawn, because a parked turn is waiting on the reader and is not "working".</td>
+    </tr>
+    <tr>
+      <td><code>and the Active control is absent: nothing is working</code></td>
+      <td>The same read again, as a second fact: nothing is working, so the control must be absent.</td>
+    </tr>
+    <tr>
+      <td><code>the agent's card is flashed</code></td>
+      <td>After one press on the Active control, the working agent's card carries the flash class
+        (<code>.job.jump</code> on <code>[data-thread="active-one"]</code>).</td>
+    </tr>
+  </table>
+
+  <h2>2. The verdict for each: the check was wrong, the product is right</h2>
+
+  <h3>2a. The parked pair - the check's fixture, not the check's claim</h3>
+  <p>
+    The product's rule is exactly what the check claimed. <code>public/core/hot-mark.js:36</code> lists the statuses an
+    agent is working in (<code>running</code>, <code>starting</code>, <code>waiting</code>, <code>queued</code>) and
+    <code>public/core/hot-mark.js:49-55</code> also refuses any turn carrying an open approval or question, so a parked
+    turn is not in the list. <code>public/core/active-button.js:67-69</code> draws the control only when the switch is
+    on AND that list is non-empty. A parked-only board should hide it, and it does.
+  </p>
+  <p>
+    What was wrong was the harness's way of seeding. The page takes a job list on two doors: <code>applyJobSnapshot</code>
+    replaces the whole store (<code>public/settings.js:395-408</code>), while the poll's delta frame merges by id and
+    never retracts (<code>public/settings.js:687</code>, reached from <code>applySnapshot</code> at
+    <code>public/settings.js:566</code> when <code>data.delta</code> is set). The harness wrapped only the first door, so
+    once a working agent had been seeded it stayed in <code>state.jobs</code> for the rest of the run. By the time the
+    parked step seeded its single record, the board held both agents:
+  </p>
+  <pre>state.jobs = ["parked-one:waiting_for_approval", "active-one:running"]
+hotAgents() = ["active-one"]
+button hidden: false, drawn: true</pre>
+  <p>
+    The control was drawn because it correctly said an agent was working. The check read that as "the parked run is
+    counted", which is the opposite of what happened. A probe with the delta door wrapped too, and the fixture replacing
+    the store on every read, gave <code>hidden: true</code>, <code>badge: "0"</code>, <code>hotAgents(): []</code> for
+    the same parked record: the product was right all along. So this pair was the <strong>check's fixture</strong>
+    against a correct product, and the repair is in the harness, not in the panel.
+  </p>
+
+  <h3>2b. The flash - a check for a card the product deliberately does not open</h3>
+  <p>
+    The seeded agent is homeless (<code>ownerPath: null</code>), so its card lives in the Unattached agents card. That
+    card opens only by the reader's own press: <code>public/board/spawn.js:738-750</code> keeps it folded, points at it
+    and returns before any card class is applied. "Pointing" is the green flash on the section
+    (<code>public/app.js:4534-4540</code>, <code>public/app.js:4563-4570</code>), not <code>.job.jump</code> on a card.
+    With the card folded, the flash the check asked for was impossible by design, and the check never opened the card.
+    The measured press agrees:
+  </p>
+  <pre>press with the card folded: jumped [], agents section flash true, still folded
+press after the reader opens it: jumped ["active-one"], banner "Active agents: 1 agent is working - landing on the renamed control"</pre>
+  <p>
+    That fold rule is row 993's documented behaviour, not a regression. So this check was also <strong>wrong</strong>,
+    and the product <strong>right</strong>; the repair is to prove the folded leg and then prove the flash on an open
+    card, which is what the settings row promises when there is a card to land on.
+  </p>
+
+  <h2>3. What changed in the harness</h2>
+  <ul>
+    <li>
+      <strong>The fixture installs on both job-list doors</strong> (<code>tools/verify-active-button-toggle.mjs:165-190</code>).
+      The delta wrapper clears <code>state.jobs</code> and hands the seeded list to the original delta apply, so the
+      fixture is the whole board at every read and a seed can remove an agent.
+    </li>
+    <li>
+      <strong>The parked pair asserts two separate facts</strong> (<code>tools/verify-active-button-toggle.mjs:325-332</code>):
+      the badge holds no working agent (<code>badgeHidden: true</code>, text "0"), and the control is absent. The two
+      used to read one fact twice.
+    </li>
+    <li>
+      <strong>The press is proved in both states</strong> (<code>tools/verify-active-button-toggle.mjs:337-366</code>):
+      folded, it points at the card, which flashes green and stays folded; the reader's own press opens the card, and the
+      same control press then sets <code>.job.jump</code> on the card and names the agent in the banner.
+    </li>
+    <li>
+      <strong>A named known-red baseline</strong> (<code>tools/verify-active-button-toggle.mjs:66-110</code> reads it,
+      <code>tools/known-red/verify-active-button-toggle.json</code> holds it). It is empty in this landing, because base
+      is green after the repairs.
+    </li>
+  </ul>
+  <p>
+    The check count moves from 34 to 36 because the parked pair now reads two facts and the press is proved in two
+    states. No product file changed; this landing is the harness and its baseline only.
+  </p>
+
+  <h2>4. The new reading: a standing red can no longer pass silently, and a new one cannot hide</h2>
+  <p>
+    Each failure is now classified by name against the baseline file:
+  </p>
+  <table>
+    <tr><th>Printed</th><th>Meaning</th><th>Exit</th></tr>
+    <tr><td><code>INHERITED  known red, not this change's</code></td><td>The check's name is in the baseline; it is red on a clean base, was proved there, and is reported by name with its reason.</td><td>0</td></tr>
+    <tr><td><code>NEW RED  not in tools/known-red/verify-active-button-toggle.json</code></td><td>The check is not in the baseline, so it is this tree's red and the gate fails on it, by name.</td><td>1</td></tr>
+    <tr><td><code>stale known-red entries</code></td><td>A baseline entry whose check passes now. It is named and fails the run, so the file cannot outlive its red and hide a later regression under the same name.</td><td>1</td></tr>
+  </table>
+  <p>
+    The baseline is a file, not a constant, so a future standing red can be recorded with its reason and its row without
+    editing the gate: <code>tools/known-red/verify-active-button-toggle.json</code>. Its own <code>why</code> field says
+    an entry belongs there only for a red proved on a <code>git archive</code> of <code>origin/main</code> and filed as
+    its own row, never to silence one this change caused. <code>--known-red &lt;path&gt;</code> points the proof at
+    another file.
+  </p>
+
+  <h2>5. The proofs, with counts</h2>
+  <table>
+    <tr><th>Run</th><th>What it proves</th><th>Counts</th><th>Verdict</th></tr>
+    <tr>
+      <td>Before, origin/main 7213e00f archive</td>
+      <td>The three reds are on base, not on a branch (identical on 50744ecc)</td>
+      <td>31 of 34</td>
+      <td class="red">3 FAIL, the three names above</td>
+    </tr>
+    <tr>
+      <td>After, the same archive, fixed harness</td>
+      <td>The three checks were the fault; the product was not touched</td>
+      <td>36 of 36, 0 new, 0 inherited</td>
+      <td class="green">green on base</td>
+    </tr>
+    <tr>
+      <td>A branch copy with one deliberate page failure</td>
+      <td>The gate reports exactly one new red and names it</td>
+      <td>35 of 36, new red 1, inherited 0</td>
+      <td class="red">FAILS on 1 new red</td>
+    </tr>
+    <tr>
+      <td>The same run with that name in a scratch baseline</td>
+      <td>A standing red is reported as inherited, still named, and does not fail the run</td>
+      <td>35 of 36, new red 0, inherited 1</td>
+      <td class="green">CLEAN for new reds</td>
+    </tr>
+    <tr>
+      <td>An entry that now passes</td>
+      <td>The baseline cannot outlive its red</td>
+      <td>36 of 36, new red 0, stale 1</td>
+      <td class="red">FAILS on 1 stale entry</td>
+    </tr>
+  </table>
+  <p>The deliberate-failure and inherited readings, quoted from the runs:</p>
+  <pre>FAIL  and still calls itself the Hot Agent search - got "Pen search (Ctrl+Shift+Q)", want "Hot Agent search (Ctrl+Shift+Q)"
+      NEW RED  not in tools/known-red/verify-active-button-toggle.json
+35 of 36 checks passed
+new red: 1 (and still calls itself the Hot Agent search) · inherited (known red): 0
+verify:active-button-toggle - FAILS on 1 new red</pre>
+  <pre>FAIL  and still calls itself the Hot Agent search - got "Pen search (Ctrl+Shift+Q)", want "Hot Agent search (Ctrl+Shift+Q)"
+      INHERITED  known red, not this change's: proof: the deliberate pen aria-label failure, filed for this run only
+35 of 36 checks passed
+new red: 0 · inherited (known red): 1 (and still calls itself the Hot Agent search)
+verify:active-button-toggle - CLEAN for new reds: 1 inherited known red</pre>
+  <p>
+    The deliberate failure was one attribute on the served tree only: <code>#ha-search-open</code>'s
+    <code>aria-label</code> in <code>public/index.html:154</code> changed from "Hot Agent search (Ctrl+Shift+Q)" to
+    "Pen search (Ctrl+Shift+Q)". Exactly one check reads that label, which is why the delta is one. The scratch
+    baseline used for the inherited leg is not in the repository.
+  </p>
+
+  <h2>6. What this report does not claim</h2>
+  <ul>
+    <li>No product behaviour was changed. The three repairs are in the harness, and the product files cited above are the evidence that the product already did what a reader wants.</li>
+    <li>The three checks are not carried in the baseline: they are fixed. The baseline file is empty in this landing, which is what makes a red on base impossible to confuse with a new one.</li>
+    <li>The gate still proves only the header's Active control and the settings row that draws it, at 1440x900. It does not measure the rest of the board.</li>
+    <li>The base number can move between this measurement and the merge; this page names 3.77.1 at 7213e00f, the base it measured, and the landing's own field names the release that carries it. The three reds and the 36-of-36 reading are identical on 50744ecc (3.77.0).</li>
+  </ul>
+</main>
+</body>
+</html>
