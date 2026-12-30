@@ -115,7 +115,7 @@ try {
         });
 
         const tab = `[data-settings-tab="turnover"]`;
-        check(state.tabCount === 14, `the strip has fourteen tabs at ${label}`, `${state.tabCount} found`);
+        check(state.tabCount === 15, `the strip has fifteen tabs at ${label}`, `${state.tabCount} found`);
         check(JSON.stringify(state.selected) === JSON.stringify(["turnover"]), `the Turnover tab is the one selected at ${label}`, state.selected.join(","));
         check(JSON.stringify(state.drawn) === JSON.stringify(["turnover"]), `only the Turnover panel is drawn at ${label}`, state.drawn.join(","));
         check(Boolean(state.text), `the Turnover panel renders at ${label}`, state.text ? `${state.text.length} chars` : "absent");

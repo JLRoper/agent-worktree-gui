@@ -123,10 +123,10 @@ test("each block follows the heading row that names it, and no block is a tab", 
   for (const id of ["settings-glossary-index", "settings-glossary-kinds", "settings-glossary-chips", "settings-glossary-board-chip"]) {
     assert.doesNotMatch(block(id), /data-settings-tab|role="tab"/, `${id} adds no tab`);
   }
-  // The strip lost the Human tab with its button and gained Settings > Turnover: fourteen tabs and fourteen panels,
-  // the glossary inside three of them.
-  assert.equal(html.split('data-settings-tab="').length - 1, 14, "fourteen tabs");
-  assert.equal(html.split('role="tabpanel"').length - 1, 14, "fourteen panels");
+  // The strip lost the Human tab with its button and gained Settings > Turnover: fifteen tabs and fifteen panels
+  // since Settings > Keys joined them (row 1607), the glossary inside three of them.
+  assert.equal(html.split('data-settings-tab="').length - 1, 15, "fifteen tabs");
+  assert.equal(html.split('role="tabpanel"').length - 1, 15, "fifteen panels");
 });
 
 test("the three tab titles name the blocks they now carry", () => {

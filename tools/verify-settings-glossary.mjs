@@ -15,7 +15,7 @@
 //      the lift's route, that a lifted tree reads T because it behaves as a turnover tree, and what a lift does NOT change;
 //   3. no block overflows its own box horizontally at either width, and its prose is at least 12 px - a block that
 //      clips a route is a block a reader cannot follow;
-//   4. the strip still switches: every one of the fourteen tabs selects, exactly one panel is drawn, and the
+//   4. the strip still switches: every one of the fifteen tabs selects, exactly one panel is drawn, and the
 //      glossary's own tab comes back after a walk of the whole strip.
 //
 // RED PROOF. Run it against a `git archive` export of the parent commit and it fails on the first block, so a green
@@ -152,7 +152,7 @@ try {
 
     // 4: the strip still switches, and comes back to the glossary's own tab.
     const count = await page.locator('[data-settings-tab]').count();
-    check(count === 14, `the strip still has fourteen tabs at ${label}`, `${count} found`);
+    check(count === 15, `the strip still has fifteen tabs at ${label}`, `${count} found`);
     let switched = true;
     for (const key of KEYS) {
       await page.click(`[data-settings-tab="${key}"]`);

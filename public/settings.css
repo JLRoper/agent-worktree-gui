@@ -467,3 +467,30 @@
 .settings-flow li::marker { color: var(--dimmer); font: 11px var(--mono); }
 .settings-flow strong { color: var(--text); font-weight: 600; }
 [data-settings-group="turnover"] code { font: 10.5px var(--mono); color: var(--text); background: #0f141b; border: 1px solid #232c38; border-radius: 3px; padding: 0 3px; }
+
+/* ---- Settings > Keys: every hotkey the panel binds ------------------------------------------------------------
+   The tab is a table to read, and the window is 340 px wide, so a line is a two-column GRID rather than three
+   columns of prose: the chord in the mono face down the left, what it does and where it applies stacked on the
+   right. The chord column is fixed and its text wraps on the spaces a chord uses around "/" (Up / Down / Home), so
+   even the six-key row stays inside the column instead of shoving the sentence off the right edge. A row that is
+   marked as landing in this release carries one chip under its sentence. */
+.keys-intro { margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: var(--dimmer); }
+.keys-host { margin-top: 4px; }
+.keys-group { margin-top: 14px; }
+.keys-group:first-child { margin-top: 6px; }
+.keys-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 3px; border-bottom: 1px solid #232c38; }
+.keys-group-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text); }
+.keys-group-count { flex: none; font-size: 10.5px; color: var(--dimmer); }
+.keys-group-note { margin: 4px 0 2px; font-size: 10.5px; line-height: 1.45; color: #46505f; }
+.settings-row.keys-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: start; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1b222c; }
+.settings-row.keys-row:last-child { border-bottom: 0; }
+.keys-chord { font-family: var(--mono); font-size: 11px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.keys-says { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.keys-does { font-size: 12px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.keys-where { font-size: 10.5px; line-height: 1.4; color: var(--dimmer); overflow-wrap: anywhere; }
+.keys-pending { align-self: flex-start; margin-top: 2px; padding: 1px 5px; font: 9.5px var(--mono); letter-spacing: .03em; color: #e8c07a; border: 1px solid #5a4520; border-radius: 999px; background: #241d10; }
+/* The search's own hidden state must beat this tab's grid: `.settings-row.keys-row` sets `display: grid` at the same
+   weight as the window's `.settings-group .search-hidden { display: none }` and sits later in the sheet, so the row
+   rule would otherwise keep every filtered-out key on screen and the tab's match count would disagree with the rows
+   the reader can see. One rule, one job: a key row the query did not match takes no room. */
+.keys-group .keys-row.search-hidden { display: none; }
