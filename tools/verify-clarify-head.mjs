@@ -13,10 +13,11 @@
 //      light head, so pressing the button draws rows on that same call; the page read the open starts is held
 //      unresolved for the whole check and the list is already full.
 //   2. A CARD ASKED WHILE THE LIST IS OPEN RAISES THE BADGE AND THE HEAD LINE, AND INSERTS NOTHING. The tick that
-//      carries it is the same one that counts it, the popup head reads "1 new since you opened", and the drawn rows
+//      carries it is the same one that counts it, the popup head reads "1 new - include", and the drawn rows
 //      are the same rows in the same order - the new card is not among them.
 //   3. CLOSING AND REOPENING SHOWS IT. A tick while the popup is closed warms the head with the new card; the next
-//      open paints it as a row, and the "new since you opened" line is gone.
+//      open paints it as a row, and the "new - include" line is gone (and the include press inserts it, pinned in
+//      test/clarify-popup-warm.test.js).
 //   4. A ROW RESOLVED ELSEWHERE IS TAGGED, NOT REMOVED. A card answered on its own turn keeps its row, its place and
 //      the count, and wears "answered since you opened".
 //   5. AN ANSWER FROM A FROZEN ROW STILL LANDS, IN PLACE. A press on a row's choice answers through the one answer
@@ -259,7 +260,7 @@ async function main() {
   const pageReadsInFlight = h.calls.filter((c) => /[?&]limit=/.test(c.url)).length;
   ok("the open paints rows from memory before the page read resolves", paintedAtOnce === CLARIFY_HEAD_DEFAULT && pageReadsInFlight === 1, `${paintedAtOnce} rows drawn while ${pageReadsInFlight} page read is unresolved`);
   ok("the painted rows are the warmed head, newest first", JSON.stringify(h.drawnSeqs().slice(0, 3)) === JSON.stringify([400, 399, 398]), h.drawnSeqs().slice(0, 3).join(","));
-  ok("the head has no 'new since you opened' line yet", h.nodes.fresh.hidden === true && h.nodes.fresh.textContent === "", JSON.stringify(h.nodes.fresh.textContent));
+  ok("the head has no include line yet", h.nodes.fresh.hidden === true && h.nodes.fresh.textContent === "", JSON.stringify(h.nodes.fresh.textContent));
 
   // ---- 2. a card asked while the list is open: badge and head line, no insertion ----------------------------------
   const before = { rows: h.rows(), seqs: h.drawnSeqs(), pending: h.state("clarifyPendingCount()") };
@@ -280,7 +281,7 @@ async function main() {
   await h.ctx.clarifyHistoryRefreshCount();
   const after = { rows: h.rows(), seqs: h.drawnSeqs(), pending: h.state("clarifyPendingCount()") };
   ok("a card asked while the list is open raises the header badge", after.pending === before.pending + 1, `${before.pending} to ${after.pending} waiting`);
-  ok("and the popup head says how many arrived", h.nodes.fresh.hidden === false && /^1 new since you opened$/.test(h.nodes.fresh.textContent), JSON.stringify(h.nodes.fresh.textContent));
+  ok("and the popup head says how many arrived", h.nodes.fresh.hidden === false && /^1 new - include$/.test(h.nodes.fresh.textContent), JSON.stringify(h.nodes.fresh.textContent));
   ok("the list did not move: same rows, same order", after.rows === before.rows && JSON.stringify(after.seqs) === JSON.stringify(before.seqs), `${after.rows} rows, first ${after.seqs[0]}`);
   ok("the new card is NOT a row while the list is open", !after.seqs.includes(401), `seqs ${after.seqs.slice(0, 3).join(",")} ... ${after.seqs.slice(-1)}`);
 
@@ -320,7 +321,7 @@ async function main() {
   h.ctx.clarifyHistoryOpen();
   const reopened = { rows: h.rows(), seqs: h.drawnSeqs() };
   ok("closing and reopening shows the card that was counted", reopened.seqs.includes(401), `seq ${reopened.seqs[0]} first, ${reopened.rows} rows`);
-  ok("and the 'new since you opened' line is gone", h.nodes.fresh.hidden === true && h.nodes.fresh.textContent === "", JSON.stringify(h.nodes.fresh.textContent));
+  ok("and the include line is gone", h.nodes.fresh.hidden === true && h.nodes.fresh.textContent === "", JSON.stringify(h.nodes.fresh.textContent));
   const openSeq = reopened.seqs.indexOf(401);
   ok("the reopened list is the store's order, newest first", openSeq === 0, `the new card is row ${openSeq + 1}`);
 
