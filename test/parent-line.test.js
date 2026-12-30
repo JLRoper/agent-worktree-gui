@@ -280,8 +280,10 @@ test("the server stamps the line on every row from one read of the cut book, and
   assert.match(snapshot, /jobs\.loadParents\(\)/, "the cut book is read once, through the store's own loader");
   assert.match(snapshot, /parentLineForRow\(project, row, book\)/, "the snapshot stamps every row from that one read");
   assert.match(snapshot, /delete row\.parentLine;/, "the project's own checkout has no parent to name");
-  // It is applied to every snapshot, beside the kind overlay it shares its book with.
-  assert.match(server, /withInitiatives\(withParentLines\(withTreeKinds\(snap\)\)\)/, "the overlay is in the snapshot chain");
+  // It is applied to every snapshot, beside the kind overlay it shares its book with - and since queue row 1641 the
+  // chain is an ordered list of steps rather than a nested call, so the pin reads the ORDER: kinds, then the parent
+  // line, then the initiatives. A pin on the old expression would be a pass over text no file carries.
+  assert.match(server, /\["tree kinds", withTreeKinds\],\s*\["parent lines", withParentLines\],\s*\["initiatives", withInitiatives\],/, "the overlay is in the snapshot chain, in that order");
   // Two places drop the field, and both are the same helper's answer: the snapshot's overlay and a row frame, because a
   // frame REPLACES the page's row and a line stamped only into the snapshot would blink off on the next scan.
   assert.equal((server.match(/delete (?:row|out)\.parentLine;/g) || []).length, 2, "the line is dropped where the helper answers null");

@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { BASELINE_MARK, createStateSequence, rowFingerprint, snapshotBaseline, snapshotDelta, snapshotRowPrints } from "../lib/snapshot-delta.js";
+import { createSyncTiming } from "../lib/sync-timing.js";
 
 const source = readFileSync(new URL("../server.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const START = source.indexOf("let lastPushed = null;");
@@ -49,6 +50,11 @@ const BINDINGS = [
   "stateSequence",
   "logger",
   "log",
+  // NO TAB ATTACHED IS A CORE PASS, NOT A BUILD (queue row 1641): the write with nobody listening runs the decorators
+  // onto the store's own rows and assembles no pane, so the block names the core half and the timing wrapper it is
+  // measured through. Without these two the slice cannot be driven at all - they are the panel's own calls.
+  "snapshotCore",
+  "syncTiming",
 ];
 
 // A snapshot big enough that a one-pane delta is genuinely smaller than the full text - the fallback rule the push
@@ -79,7 +85,7 @@ const snapOf = (scans) => ({
 function harness(clientsOf = []) {
   const clients = new Set(clientsOf);
   const step = { snap: snapOf(1), text: JSON.stringify(snapOf(1)) };
-  const calls = { builds: 0, stringifies: 0, dropped: 0, frames: [], debug: [], deltas: [] };
+  const calls = { builds: 0, cores: 0, stringifies: 0, dropped: 0, frames: [], debug: [], deltas: [] };
   const api = new Function(
     ...BINDINGS,
     `${PUSH_BLOCK}\nreturn { broadcastSnapshot, streamSnapshotFrameFor, held: () => lastPushed };`,
@@ -107,6 +113,8 @@ function harness(clientsOf = []) {
     createStateSequence(),
     { debug: (line) => calls.debug.push(line), warn() {}, info() {}, error() {} },
     () => {},
+    () => { calls.cores += 1; return step.snap; },
+    createSyncTiming(),
   );
   return { api, calls, clients, step };
 }
@@ -279,7 +287,12 @@ test("the push lands in one turn, as the write path always did: the frame is wri
 test("with no tab attached the board object is still built, and nothing is stringified", async () => {
   const h = harness([]);
   await h.api.broadcastSnapshot();
-  assert.equal(h.calls.builds, 1, "the decorators run onto the store's rows - the board frame reads them");
+  // THE DECORATORS STILL RUN, THE PANES DO NOT (queue row 1641). What the first paint needs is the per-row overlay on
+  // the store's OWN row objects - todos, initiatives, collisions, the owner, the round - which is the core pass. The
+  // job cards, approvals, assistant state, hosts, tree list and spawn block are the other half of the payload, and no
+  // frame carries them to a tab that does not exist: the next read or attach builds the whole board through the cache.
+  assert.equal(h.calls.cores, 1, "the decorators run onto the store's rows - the board frame reads them");
+  assert.equal(h.calls.builds, 0, "and the panes are never assembled for nobody");
   assert.equal(h.calls.stringifies, 0, "but the megabytes are never written for nobody");
   assert.equal(h.calls.frames.length, 0);
 });

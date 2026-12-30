@@ -249,7 +249,9 @@ test("an approval past its deadline is shown as expired, not answerable", async 
 // ---- the wiring: one list for the snapshot and for the endpoint ---------------------------------------------
 test("the snapshot and GET /api/approvals serve the merged list, not the transport's queue alone", () => {
   const server = readFileSync(new URL("../server.js", import.meta.url), "utf8");
-  assert.ok(server.includes("approvals: approvalFeed({ approvals, jobs })"), "the snapshot carries the merged list");
+  // The snapshot's pane is filled by `snapshotPanes` since queue row 1641 split the build in two, so the pin reads the
+  // assignment that carries the code now rather than the object literal it used to sit in.
+  assert.ok(server.includes("snap.approvals = approvalFeed({ approvals, jobs })"), "the snapshot carries the merged list");
   assert.ok(server.includes('pending: approvalFeed({ approvals, jobs })'), "GET /api/approvals carries it too");
   assert.equal(server.includes("approvals: approvals.list()"), false, "the old transport-only snapshot line is gone");
   assert.equal(server.includes('pending: approvals.list()'), false, "the old transport-only endpoint line is gone");
