@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.75.2">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The landed unattached card's three debts - agent-worktree-gui 3.75.2</title>
+<style>
+  :root{--bg:#0f1115;--surface:#161a21;--line:#262c36;--text:#dfe4ec;--dim:#96a0b0;--accent:#7fb2ff;--warn:#f0c674;--bad:#ff9c94;--ok:#8fd6a0;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+  main{max-width:1060px;margin:0 auto;padding:40px 22px 80px}
+  h1{font-size:26px;line-height:1.25;margin:0 0 6px}
+  h2{font-size:19px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--accent)}
+  p,li{color:var(--text)}
+  .sub{color:var(--dim);margin:0 0 22px}
+  code,.mono{font-family:var(--mono);font-size:13px}
+  code{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  pre{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;font:12.5px/1.55 var(--mono);margin:10px 0}
+  .cite{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0 8px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .card b{display:block;font-size:22px;letter-spacing:-.02em;margin-bottom:2px}
+  .card span{color:var(--dim);font-size:13px}
+  table{border-collapse:collapse;width:100%;margin:12px 0 6px;font-size:13.5px}
+  th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+  .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+  .callout{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:16px 0}
+  .callout.warn{border-left-color:var(--warn)}
+  footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>The landed unattached card's three debts: a tag that cannot exist, a transcript read after the archive, and the verifier's own reading</h1>
+<p class="sub">Queue row 1627, agent-worktree-gui. Measured at <code>origin/main</code> <code>ae10bcb6</code> (package.json 3.75.1) on 2026-12-30, in the turnover tree <code>20261230_1028_ASSISTANT-3_unattachedDebts</code>. The three debts were filed by row 1620's own worker when its work landed as PR #1702 (<code>592dd341</code>, release 3.69.0). This page is frozen at the version it measured; a later main is a new page.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">40 / 0</b><span>the verifier's checks and failures after this change (was 32 / 1)</span></div>
+  <div class="card"><b class="warn">0</b><span>tags written: the release anchor was already right, and the merge commit is not a bump</span></div>
+  <div class="card"><b class="ok">1</b><span>archived agent's turn read back through <code>/api/turn/&lt;jobId&gt;:&lt;lid&gt;</code>, quoted below</span></div>
+  <div class="card"><b>2 d</b><span>the archive window, unchanged, and the stranded rule unchanged with it</span></div>
+</div>
+
+<h2>1. The tag: recorded, not written, and why</h2>
+<p>The row asks for "the landing tag" on <code>592dd341</code>. The honest answer is that no tag belongs there, and the repository's own tool says so in one line. The rule this panel runs on is stated in <span class="cite">docs/versioning.md:12</span>: an annotated <code>v&lt;version&gt;</code> tag sits "at the commit on <code>main</code> that first declared it", and <span class="cite">docs/versioning.md:75</span> adds that <code>tools/release-tag.mjs</code> "reads the number from the ref's tree and the commit from the same walk the gate judges, refuses to anchor a number that walk does not show being declared".</p>
+
+<table>
+  <tr><th>reading</th><th>command</th><th>answer</th></tr>
+  <tr>
+    <td>nothing points at the merge commit</td>
+    <td><code>git tag --points-at 592dd341</code></td>
+    <td>empty</td>
+  </tr>
+  <tr>
+    <td>the release number is already anchored, one commit earlier</td>
+    <td><code>git for-each-ref refs/tags/v3.69.0</code></td>
+    <td><span class="mono">tag tag object ef9b29ff -&gt; commit 65adb21d, tagger Jake Roper, subject v3.69.0</span></td>
+  </tr>
+  <tr>
+    <td>that commit is the one whose patch wrote the number</td>
+    <td><code>git show --stat 65adb21d</code></td>
+    <td><span class="mono">chore: 3.69.0 - the version this landing carries / package.json | 2 +- / 1 file changed</span></td>
+  </tr>
+  <tr>
+    <td>the merge commit's parent IS that bump, and the merge writes no number</td>
+    <td><code>git log -1 --format=%P 592dd341</code> and <code>git diff --stat 65adb21d 592dd341 -- package.json CHANGELOG.md</code></td>
+    <td><span class="mono">65adb21d</span>, and an empty diff: 592dd341 inherits 3.69.0, it does not declare it</td>
+  </tr>
+  <tr>
+    <td>the anchor tool, asked directly</td>
+    <td><code>node tools/release-tag.mjs --ref 592dd341 --dry-run</code></td>
+    <td><span class="mono ok">tag: v3.69.0 is already at 65adb21d3f on origin - the commit that first declared it</span>, exit 0</td>
+  </tr>
+  <tr>
+    <td>the gate that would redden on a wrong anchor</td>
+    <td><code>npm run verify:version-tags</code></td>
+    <td><span class="mono ok">PASS</span> - "every bump carries an annotated tag at its own commit on origin"</td>
+  </tr>
+</table>
+
+<p>So the two writes the row imagined are both wrong, and each for a reason the repository already enforces:</p>
+<ul>
+  <li><b>Re-point <code>v3.69.0</code> at <code>592dd341</code>.</b> That strips the annotated tag off <code>65adb21d</code>, the commit whose own patch writes <code>3.69.0</code> into <code>package.json</code> - the exact finding <span class="cite">tools/verify-version-tags.mjs</span> fails on ("a version bump has no annotated tag at its commit"). It would also rewrite a published tag for a number that already shipped.</li>
+  <li><b>Cut a second tag for the merge</b> (<code>v3.69.0-something</code>, or a fresh patch number). The tag grammar is <code>v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code>; a suffix names nothing <code>tools/changelog.mjs</code> renders a section for, and a fresh number would be a release no <code>package.json</code> in the history ever declared - the gate's "it names a version <code>package.json</code> never held" refusal, aimed at a fabricated record instead of a missing one.</li>
+</ul>
+
+<div class="callout">
+<p><b>The release record is not missing this landing.</b> <code>CHANGELOG.md</code> renders the work under the release whose commit range contains it: line 184 lists <span class="mono">feat: the unattached card groups released agents and archives them by age (row 1620) (#1702) (592dd34)</span> inside the <span class="mono">compare v3.69.0...v3.70.0</span> section (<span class="cite">CHANGELOG.md:180</span>, section head at <span class="cite">CHANGELOG.md:177</span>). That is the range the merge commit falls in - 3.69.0's bump and its tag had already landed when the hand REST merge put <code>592dd341</code> on top - so the changelog credits the landing to 3.70.0, which is true, rather than to a release that shipped without it.</p>
+<p><b>And the receipt the row also asked for exists and is green.</b> <code>pr-1702-jlroper-agent-worktree-gui.json</code> under the panel's state directory reads <span class="mono ok">ok: true</span>, phase <code>post</code>, state <code>MERGED</code>, merge commit <code>592dd341f7280c824a3acc871d879adb776eed62</code>, 11 files proved, one test file (<code>test/unattached-archive.test.js</code>) 12 pass 0 fail, no reds. Nothing was owed there either; the row's own note ("put the landing tag on it and a receipt") was written before that receipt was read.</p>
+</div>
+
+<h2>2. The archived card's turn, read after the archive fired</h2>
+<p>The row's second debt came off this verifier's one red check, which reported that "pressing the archived card's turn head does not unfold its transcript inside <code>#agents</code> (<code>pre.job.out</code> absent, the turn stays folded)". The reading is right; the inference was not. The archived card's transcript is <b>drawn</b> with no press at all, because the fixture's turn carries no <code>origin</code> - which is the reader's own send - and <span class="cite">public/core/turn-fold.js:81</span> opens exactly that turn (<code>isOpen</code>: an entry the reader made wins, else the newest turn is open only when <code>ownTurn</code>, <span class="cite">public/core/turn-fold.js:72</span>). The press therefore <b>closed</b> it, and the check then asked a closed turn for its console.</p>
+
+<p>Measured on the unmodified page, with the sandbox's store (a 3-day-old released agent stamped <code>archivedAt</code> by <span class="cite">lib/jobs.js:8750</span> <code>sweepUnattachedArchive</code> before the page opens):</p>
+<pre>BEFORE the press: {"card":true,"outs":1,"heads":[{"key":"unatt-archived","cls":"turn-head mono dimmer"}],"folded":["turn"],"openState":[]}
+AFTER  the press: {"card":true,"outs":0,"folded":["turn folded"],"openState":[["unatt-archived",false]]}</pre>
+<p><code>outs: 1</code> and an empty fold book is the open default; the press writes <code>false</code> into the book and the console goes. No page defect, no click-routing defect: the assertion had the default backwards.</p>
+
+<h3>The read the archive must never break, quoted</h3>
+<p>An archived card is off the list until the reader presses "show archived", so its turn is exactly the one somebody resolves a handle for later. The verifier now reads it through the route an assistant uses (<span class="cite">routes/turn-read.js:34</span>, <code>GET /api/turn/&lt;jobId&gt;:&lt;lid&gt;</code>) after the archive has fired, and prints the answer. This is the run's own line, from <code>node tools/verify-unattached.mjs</code>:</p>
+<pre>/api/turn/unatt-archived:1 answered {"handle":"unatt-archived:1","status":"done",
+  "archivedAt":"2026-12-30T15:40:04.346Z",
+  "lines":["archived line the transcript this archive must never drop",
+           "archived line and the answer it ended on"]}</pre>
+<p><code>archivedAt</code> is stamped on the record, the read is a 200 naming the scoped handle it was asked for, both of the record's lines come back byte for byte, and the answer's <code>turn</code> still reads <code>done</code> with the store's own <code>endedAt</code>: the archive is a stamp on the summary, and the read is untouched by it.</p>
+<p>The unit suite gets the same case, so a future change to the read cannot quietly start filtering archived records: <span class="cite">test/turn-read.test.js:147</span>, "an ARCHIVED agent's turn still reads back line for line, and the answer says nothing about the archive" (<code>node --test test/turn-read.test.js</code> reads 21 pass, 0 fail).</p>
+
+<h2>3. The verifier's own reading, before and after</h2>
+<p><code>node tools/verify-unattached.mjs</code> on this tree, before any change:</p>
+<pre>FAIL  the archived agent's transcript still OPENS  (no console | {"card":true,"turns":1,"heads":1,
+      "folded":[true],"outs":0,...})
+
+32 check(s), 1 failure(s)</pre>
+<p>After the change, with the same page untouched:</p>
+<pre>PASS  the archived card's transcript is DRAWN after the archive fired, with no press
+PASS  pressing its turn head CLOSES the transcript
+PASS  and pressing it again OPENS it, printing the record's own line
+PASS  the archived turn READS BACK through /api/turn/&lt;jobId&gt;:&lt;lid&gt;  (200 /api/turn/unatt-archived:1)
+PASS  and the answer names the scoped handle it was asked for  (unatt-archived:1)
+PASS  the read's own line is the record's, byte for byte
+PASS  the answer still describes the turn as the store holds it - the archive rewrote nothing
+PASS  the released card's turn head opens and closes the same transcript
+PASS  the open card's turn head opens and closes the same transcript
+
+40 check(s), 0 failure(s)</pre>
+<p>Nine checks were added and one wrong assertion removed, which is the net eight. Two of the nine are the row's own ask that "the same click still works on a released and an open card": each of those cards now draws its transcript, closes it on the press and reopens it, so the archived card's behaviour is the shared one and not a path of its own.</p>
+
+<h3>What the verifier refuses, and what it does not</h3>
+<ul>
+  <li><b>It does not refuse anything on the page side any more</b>, because the one refusal was the assertion. The fix is in the assertion plus the proofs around it; <code>public/app.js</code>, <code>public/board/conversation.js</code> and <code>public/core/turn-fold.js</code> are untouched by this landing.</li>
+  <li><b>The rows it already held still hold</b>: the 3-day-old released agent leaves the list, yesterday's stays in the collapsed <code>released</code> group, the interrupted agent of any age stays in the open group, and the card whose tree exists is never released or archived - all still measured off the painted DOM.</li>
+</ul>
+
+<h2>4. What did not change</h2>
+<table>
+  <tr><th>rule</th><th>where it lives</th><th>state</th></tr>
+  <tr><td>the archive window is two days by default, settable to 1</td><td><span class="cite">lib/jobs.js:271</span> <code>ARCHIVE_DAYS_DEFAULT = 2</code>, read by <span class="cite">lib/jobs.js:8742</span> <code>archiveDays()</code></td><td>unchanged - not touched by this diff</td></tr>
+  <tr><td>a released agent leaves the card only once its last turn ended longer ago than that window</td><td><span class="cite">lib/jobs.js:8783</span> (<code>releasedAt</code>) and the <code>overdue</code> test in the same sweep</td><td>unchanged</td></tr>
+  <tr><td>a stranded turn is never archived by age</td><td><span class="cite">lib/jobs.js:8735</span> (rule 3), <code>turnUnfinished</code> at <span class="cite">lib/jobs.js:8781</span></td><td>unchanged</td></tr>
+  <tr><td>a tree that exists claims its card whatever the age, and only a cut tree can be released</td><td><span class="cite">lib/jobs.js:8729</span> and <span class="cite">lib/jobs.js:8733</span> (rules 1 and 2)</td><td>unchanged</td></tr>
+</table>
+<p>Declared plainly: <code>git diff --stat origin/main -- lib/jobs.js lib/job-trees.js public/app.js public/board/conversation.js public/core/turn-fold.js routes/turn-read.js lib/turn-read.js</code> is empty for this branch. The landing writes the verifier, one test case, this page and the version line, and nothing else.</p>
+
+<footer>
+  Queue row 1627, in the turnover tree <code>20261230_1028_ASSISTANT-3_unattachedDebts</code>. Files: <code>tools/verify-unattached.mjs</code>, <code>test/turn-read.test.js</code>, <code>docs/reports/unattached-card-debts-3.75.2-2026-12-30.html</code>. Line numbers are this tree's state at <code>origin/main</code> <code>ae10bcb6</code>. The tag decision's evidence is reproducible with <code>git tag --points-at 592dd341</code>, <code>git for-each-ref refs/tags/v3.69.0</code> and <code>node tools/release-tag.mjs --ref 592dd341 --dry-run</code>; the archive proof with <code>node tools/verify-unattached.mjs</code>.
+</footer>
+</main>
+</body>
+</html>
