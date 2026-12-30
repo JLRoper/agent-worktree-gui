@@ -3,7 +3,7 @@
 // command run from a WORKTREE (the way a landing agent runs it) merges through a stand-in gh, fast-forwards the
 // PRIMARY checkout, renders there through land.mjs, and ends on `changelog --check` naming the count.
 //
-// This is the REPOSITORY half of the gate: the 16 cases that need a real repository, a linked worktree, a stand-in
+// This is the REPOSITORY half of the gate: the cases that need a real repository, a linked worktree, a stand-in
 // gh and a landing. The decisions themselves (parseArgs, readPullRequest, landPrPlan, the tree proof, the fold) are
 // pure and live in test/land-pr.test.js, which finishes in about a second; node --test runs each FILE in its own
 // process and in parallel, so that file and this one overlap instead of queueing - that is the whole point.
@@ -13,7 +13,7 @@
 // The fix is one command that does both, and the refusals are the part that has to happen FIRST: a merge that
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +21,7 @@ import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { conflictedPaths, primaryCheckout, rederivedAlignNeed } from "../tools/land-pr.mjs";
+import { inheritedLanding } from "../tools/verify-version-tags.mjs";
 import { readTakeover } from "../tools/land-version.mjs";
 import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
@@ -2211,4 +2212,143 @@ test("--check judges the committed changelog, not a staged copy in the primary c
     box.done();
   }
 });
+});
+
+// ---------- the version-tags gate: the merge base, not main's tip (row 1685) ----------
+//
+// A branch is cut from main; a parallel landing then moves a tag, or lands a version the branch does not carry,
+// before this branch is read. Compared with main's TIP, that landing's tag reads as a finding THIS change added -
+// measured twice on 2026-12-30 (v3.77.3 and v3.78.0), both times on a branch that had touched no tag. The gate now
+// reads the MERGE BASE and main's post-base range: a release main gained after the cut is INHERITED, with the landing
+// named, and fails nothing. What the branch itself did is still strict - a tag re-pointed onto its own commit, or a
+// tag it deleted, fails and names the tag and the commit.
+
+// The measured shape in a throwaway repository: main lands 1.1.0 after `work` is cut at 1.0.0, and `lane` holds the
+// release's pre-landing copy with the tag on it (the state the parallel landing left while the other branch's run was
+// live). `pending` is the branch's own 1.2.0, above main, so it is PENDING and not a finding of its own.
+function tagFixture(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-tagbase-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  git(dir, "init", "-q", "-b", "main");
+  configureRepo(dir);
+  const write = (version) =>
+    writeFileSync(path.join(dir, "package.json"), `{\n  "name": "tag-fixture",\n  "version": "${version}"\n}\n`, "utf8");
+  const commit = (version, message) => {
+    write(version);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", message);
+    return git(dir, "rev-parse", "HEAD");
+  };
+  const base = commit("1.0.0", "chore: 1.0.0 - the version this landing carries");
+  git(dir, "tag", "-a", "v1.0.0", base, "-m", "v1.0.0");
+  git(dir, "checkout", "-q", "-b", "work");
+  const pending = commit("1.2.0", "chore: 1.2.0 - the version this landing carries");
+  git(dir, "checkout", "-q", "main");
+  const landed = commit("1.1.0", "chore: 1.1.0 - the version this landing carries");
+  git(dir, "tag", "-a", "v1.1.0", landed, "-m", "v1.1.0");
+  git(dir, "checkout", "-q", "-b", "lane", base);
+  const lane = commit("1.1.0", "chore: 1.1.0 - the version this landing carries");
+  return { dir, base, pending, landed, lane };
+}
+
+function gateRun(dir, args) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "verify-version-tags.mjs"), ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, ...GIT_TEST_ENV },
+    windowsHide: true,
+    timeout: 120000,
+  });
+  return { code: r.status, out: r.stdout || "", err: r.stderr || "" };
+}
+
+test("a tag another landing moved after the cut reads INHERITED, named, and fails nothing", (t) => {
+  const { dir, landed, lane } = tagFixture(t);
+  // The lane's pre-landing copy, re-created with the landing's tree at a new sha: what a rebase landing produces.
+  git(dir, "tag", "-f", "-a", "v1.1.0", lane, "-m", "v1.1.0");
+
+  const r = gateRun(dir, ["--ref", "work", "--main", "main", "--offline", "--json"]);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.findings, [], "another landing's tag move is not this change's finding");
+  assert.equal(out.inherited.length, 1, JSON.stringify(out.inherited));
+  assert.equal(out.inherited[0].version, "1.1.0");
+  assert.equal(out.inherited[0].inherited.reason, "version-landed-after-base");
+  assert.equal(out.inherited[0].inherited.landing.sha, landed, "the landing that released the number is named");
+  assert.equal(out.mergeBase.commit, git(dir, "merge-base", "work", "main"), "the base that was compared is the merge base");
+
+  const human = gateRun(dir, ["--ref", "work", "--main", "main", "--offline"]);
+  assert.equal(human.code, 0, `${human.out}${human.err}`);
+  assert.match(human.out, new RegExp(`inherited\\s+v1\\.1\\.0 names ${lane.slice(0, 10)}`), human.out);
+  assert.match(human.out, new RegExp(`landed on main at ${landed.slice(0, 10)} \\(chore: 1\\.1\\.0`), human.out);
+  assert.match(human.out, /INHERITED from that landing, not this change's finding/);
+  assert.doesNotMatch(human.out, /off-main\s+v1\.1\.0/, "the shape that refused row 1685's landings");
+  assert.match(human.out, /PASS/, human.out);
+
+  // The move completed: the tag is on the landing, main's own commit, and the same release is still not a finding.
+  git(dir, "tag", "-f", "-a", "v1.1.0", landed, "-m", "v1.1.0");
+  const moved = gateRun(dir, ["--ref", "work", "--main", "main", "--offline", "--json"]);
+  assert.equal(moved.code, 0, `${moved.out}${moved.err}`);
+  const after = JSON.parse(moved.out);
+  assert.deepEqual(after.findings, []);
+  assert.equal(after.inheritedHeld.filter((h) => h.version === "1.1.0").length, 1, JSON.stringify(after.inheritedHeld));
+});
+
+test("a scratch branch that re-points a tag still reads exactly one new finding, naming tag and commit", (t) => {
+  const { dir, base, pending } = tagFixture(t);
+  git(dir, "checkout", "-q", "work");
+  git(dir, "tag", "-f", "-a", "v1.0.0", pending, "-m", "v1.0.0");
+
+  const r = gateRun(dir, ["--ref", "work", "--main", "main", "--offline", "--json"]);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  const out = JSON.parse(r.out);
+  assert.equal(out.findings.length, 1, JSON.stringify(out.findings));
+  assert.equal(out.findings[0].kind, "wrong-commit");
+  assert.equal(out.findings[0].version, "1.0.0");
+  assert.deepEqual(out.inherited, [], "a tag on this branch's own commit is not inherited");
+  assert.match(
+    out.findings[0].message,
+    new RegExp(`v1\\.0\\.0 points at ${pending.slice(0, 10)} on this checkout, but 1\\.0\\.0 first appeared at ${base.slice(0, 10)}`),
+    out.findings[0].message,
+  );
+
+  // A deletion is the same refusal: the number is in the branch's walk and no tag names it.
+  git(dir, "tag", "-d", "v1.0.0");
+  const deleted = gateRun(dir, ["--ref", "work", "--main", "main", "--offline", "--json"]);
+  assert.equal(deleted.code, 1, `${deleted.out}${deleted.err}`);
+  const gone = JSON.parse(deleted.out);
+  assert.equal(gone.findings.length, 1, JSON.stringify(gone.findings));
+  assert.equal(gone.findings[0].kind, "missing");
+  assert.equal(gone.findings[0].version, "1.0.0");
+});
+
+test("a clean main checkout is the control: no inherited entry, the same strict reading", (t) => {
+  const { dir, landed } = tagFixture(t);
+  git(dir, "tag", "-f", "-a", "v1.1.0", landed, "-m", "v1.1.0");
+  git(dir, "checkout", "-q", "main");
+
+  const r = gateRun(dir, ["--ref", "main", "--main", "main", "--offline", "--json"]);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.findings, []);
+  assert.deepEqual(out.inherited, [], "main's tip is its own merge base, so nothing is inherited there");
+  assert.deepEqual(out.inheritedHeld, []);
+});
+
+test("inheritedLanding reads the post-base range and nothing wider", () => {
+  const base = "a".repeat(40);
+  const landed = "b".repeat(40);
+  const branch = "c".repeat(40);
+  const ctx = {
+    mergeBase: base,
+    postBase: new Set([landed]),
+    gained: new Map([["1.1.0", { sha: landed, subject: "chore: 1.1.0" }]]),
+    subjects: new Map([[landed, "chore: 1.1.0"]]),
+    refVersions: new Set(["1.0.0"]),
+  };
+  assert.equal(inheritedLanding({ version: "1.1.0", tagCommit: branch }, ctx).reason, "version-landed-after-base");
+  assert.equal(inheritedLanding({ version: "1.1.0", tagCommit: landed }, ctx).reason, "tag-commit-after-base");
+  assert.equal(inheritedLanding({ version: "1.0.0", tagCommit: branch }, ctx), null, "a number this ref carries is strict");
+  assert.equal(inheritedLanding({ version: "1.2.0", tagCommit: branch }, ctx), null, "a number main never gained is strict");
+  assert.equal(inheritedLanding({ version: "1.1.0", tagCommit: branch }, { ...ctx, mergeBase: null }), null, "no base, nothing inherited");
 });

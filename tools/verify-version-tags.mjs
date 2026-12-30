@@ -36,6 +36,18 @@
 // bumped past a number holds that lower one as a finding, and a caller that measured no main exempts nothing. Pending
 // bumps are printed by name and carried in the JSON as `pending`.
 //
+// A TAG ANOTHER LANDING MOVED IS INHERITED, NOT THIS CHANGE'S FINDING. A branch is cut from main; a parallel landing
+// then moves a tag, or lands a version the branch does not carry, before this branch is read. Compared against
+// origin/main's TIP, that landing's tag reads as a finding this change added - measured twice on 2026-12-30 (v3.77.3
+// and v3.78.0), and both times the branch had touched no tag. The same release read PASS at the tip because the tip
+// contains the landing; only the comparison against the branch point was wrong, and the next worker to land would
+// have been blamed for it. So every finding is compared with the MERGE BASE of this ref and main, never with main's
+// tip: a version main gained after the merge base, or a tag now on a commit main gained after it, belongs to the
+// landing that gained it. Those are printed as INHERITED with that landing's commit and subject, carried in the JSON
+// as `inherited`, and fail nothing. What this branch actually did is still judged strictly: a tag on this branch's own
+// commit (not in main's post-base range), a tag this branch deleted (the number is in its walk and no tag names it),
+// a lightweight tag, and a pin that named the inherited shape all still fail, naming the tag and the commit.
+//
 // Six findings, five of them failures and one a warning:
 //   missing       package.json's history first declared <version> at <sha>, and origin carries no v<version> tag.
 //                 A tag that exists only in this checkout is named in the message: it was never pushed. The ONE shape
@@ -91,7 +103,8 @@
 //
 //   node tools/verify-version-tags.mjs                 check HEAD
 //   node tools/verify-version-tags.mjs --ref <ref>     check another ref (a tag, a commit, origin/main)
-//   node tools/verify-version-tags.mjs --main <ref>    the release branch a tag must be an ancestor of (main)
+//   node tools/verify-version-tags.mjs --main <ref>    the release branch a tag must be an ancestor of (origin/main
+//                                                      when the checkout carries it, otherwise main)
 //   node tools/verify-version-tags.mjs --json          one JSON object on stdout
 //   node tools/verify-version-tags.mjs --limit <n>     how many findings to print (default 40; 0 = all)
 //   node tools/verify-version-tags.mjs --pins <file>   read a different pin file (a fixture's own; a missing one
@@ -109,7 +122,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { branchesHolding, commitsPresent, offMainTags, parseVersionTag, readReleaseHistory, readVersionsAtCommits, repoRoot } from "./release-history.mjs";
+import { branchesHolding, commitsPresent, firstAppearances, offMainTags, parseVersionHistory, parseVersionTag, readReleaseHistory, readVersionsAtCommits, repoRoot } from "./release-history.mjs";
 
 // ---------- the anchor: the commit that carries the release ----------
 //
@@ -173,6 +186,126 @@ function versionAbove(a, b) {
   if (x.length !== 3 || y.length !== 3) return false;
   if (x.some(Number.isNaN) || y.some(Number.isNaN)) return false;
   return x[0] > y[0] || (x[0] === y[0] && (x[1] > y[1] || (x[1] === y[1] && x[2] > y[2])));
+}
+
+// ---------- the merge base: the branch point, never main's tip ----------
+//
+// The gate that runs before a landing compares a branch with origin/main. Main's tip contains every landing that
+// happened after the branch was cut, so judging a tag against the tip turns the NEXT landing's tag into this
+// branch's finding - twice on 2026-12-30. The two reads below give the comparison the only base that is about this
+// branch: the merge base, and what main gained after it. Both are local refs (--offline reads no network) and both
+// are bounded: the commit range is `mergeBase..main`, which is empty when the branch is at main's tip.
+export function readMergeBase(root, ref, mainRef) {
+  try {
+    const sha = execFileSync("git", ["merge-base", ref, mainRef], {
+      cwd: repoRoot(root),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 60000,
+    }).trim();
+    return /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+  } catch {
+    return null; // no common history: the caller keeps the strict rule rather than guessing at a base
+  }
+}
+
+// What main gained after the merge base, oldest first, and the version each commit's patch DECLARED there. A
+// commit's TREE is not a declaration: every commit between two bumps carries the old number, so reading trees would
+// report the merge base's own version as "gained" (measured here: 3.79.3, declared before the base, was read from a
+// docs commit in the range). The patch walk records the version a commit WROTE, which is the landing's declaration;
+// the merge base's number is filtered out for the same reason - a commit that rewrites package.json without moving
+// the number declared nothing. `gained` maps a version to the first commit in the range that wrote it: the landing
+// that released it, which is the name an inherited finding carries.
+export function readPostBase(root, mergeBase, mainCommit) {
+  if (!mergeBase || !mainCommit) return null;
+  let raw;
+  try {
+    raw = execFileSync("git", ["log", "--format=%H%x1f%s", `${mergeBase}..${mainCommit}`], {
+      cwd: repoRoot(root),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 120000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
+  const commits = raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [sha = "", subject = ""] = line.split("\x1f");
+      return { sha: sha.trim(), subject: subject.trim() };
+    })
+    .filter((c) => /^[0-9a-f]{40,64}$/.test(c.sha))
+    .reverse(); // git prints newest first; the earliest commit in the range is the declaration
+  const baseVersion = readVersionsAtCommits(root, [mergeBase]).get(mergeBase) || null;
+  let patch;
+  try {
+    patch = execFileSync(
+      "git",
+      ["log", "-p", "--format=%x1e%H%x1f%ad%x1f%s", "--date=short", `${mergeBase}..${mainCommit}`, "--", "package.json"],
+      { cwd: repoRoot(root), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120000, maxBuffer: 64 * 1024 * 1024 },
+    );
+  } catch {
+    patch = "";
+  }
+  const transitions = baseVersion ? parseVersionHistory(patch).filter((t) => t.version !== baseVersion) : [];
+  const gained = new Map();
+  for (const t of firstAppearances(transitions)) gained.set(t.version, { sha: t.sha, subject: t.subject });
+  return {
+    commit: mergeBase,
+    commits,
+    set: new Set(commits.map((c) => c.sha)),
+    subjects: new Map(commits.map((c) => [c.sha, c.subject])),
+    gained,
+  };
+}
+
+// Is this finding another landing's tag move? Two shapes, both measured from the merge base and never from main's
+// tip, and nothing wider:
+//
+//   tag-commit-after-base   the tag names a commit main gained after the merge base. A repair or a release moved it
+//                           there; a tag on this branch's own commit is not in that range and keeps the strict rule.
+//   version-landed-after-base  the number is one main gained after the merge base and this ref never carried, so the
+//                           tag (or a lane's pre-landing copy of it) belongs to the landing that released the number.
+//
+// `ctx` is the measured base: { mergeBase, postBase (Set), gained (Map version -> {sha, subject}), subjects,
+// refVersions (Set) }. A missing base returns null, so a caller that could not read one inherits nothing.
+export function inheritedLanding({ version, tagCommit = null } = {}, ctx = {}) {
+  if (!ctx || !ctx.mergeBase || !ctx.postBase) return null;
+  const number = String(version == null ? "" : version);
+  if (!/^\d+\.\d+\.\d+$/.test(number)) return null;
+  const commit = tagCommit ? String(tagCommit) : "";
+  const gained = ctx.gained && ctx.gained.get(number) ? ctx.gained.get(number) : null;
+  const landing =
+    gained ||
+    (commit ? { sha: commit, subject: (ctx.subjects && ctx.subjects.get(commit)) || "" } : null);
+  if (commit && ctx.postBase.has(commit)) {
+    return { reason: "tag-commit-after-base", mergeBase: ctx.mergeBase, landing };
+  }
+  if (gained && ctx.refVersions && !ctx.refVersions.has(number)) {
+    return { reason: "version-landed-after-base", mergeBase: ctx.mergeBase, landing: gained };
+  }
+  return null;
+}
+
+// The sentence an inherited finding is printed with. It names the tag, where the tag points, and the landing that
+// moved it: a reader must be able to see that the finding belongs to another landing without running git.
+export function inheritedLine(entry, mainRef = "main") {
+  const at = String(entry.tagCommit || entry.sha || entry.commit || "").slice(0, 10);
+  const landing = entry.inherited && entry.inherited.landing ? entry.inherited.landing : null;
+  const landed =
+    landing && landing.sha
+      ? `${String(landing.sha).slice(0, 10)}${landing.subject ? ` (${landing.subject})` : ""}`
+      : at;
+  const base = entry.inherited && entry.inherited.mergeBase ? String(entry.inherited.mergeBase).slice(0, 10) : "";
+  const held = entry.branches && entry.branches.length ? `, held by ${entry.branches.join(", ")}` : "";
+  return (
+    `v${entry.version} names ${at}${held} - the release landed on ${mainRef} at ${landed}, a commit ${mainRef} gained ` +
+    `after this branch's merge base${base ? ` (${base})` : ""}; INHERITED from that landing, not this change's finding`
+  );
 }
 
 // The gate's logic, separated from git and from the terminal so a test can drive every kind of finding
@@ -608,7 +741,7 @@ export function readPinsAtRef(root, ref, file = PINS_FILE) {
 }
 
 function parseArgs(argv) {
-  const opt = { ref: "HEAD", main: "main", json: false, limit: 40, pins: PINS_FILE, pinsGiven: false, pinsFrom: null, offline: false };
+  const opt = { ref: "HEAD", main: null, json: false, limit: 40, pins: PINS_FILE, pinsGiven: false, pinsFrom: null, offline: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--ref") opt.ref = String(argv[(i += 1)] || "HEAD");
@@ -643,6 +776,24 @@ export function repairHint(f) {
   return null;
 }
 
+// The release branch. `origin/main` when the checkout has it: a landing gate compares a branch against what the
+// REMOTE publishes, and a worktree's local `main` can sit several landings behind it - measured on this host while
+// row 1685 was being fixed, local main read 3.79.6 and origin/main 3.80.0, and the two readings of one run judged
+// different release branches. A checkout with no origin/main (a fixture, an offline clone) keeps `main`.
+function resolveMainRef(root, given) {
+  if (given) return given;
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "--quiet", "origin/main^{commit}"], {
+      cwd: repoRoot(root),
+      stdio: ["ignore", "ignore", "ignore"],
+      timeout: 20000,
+    });
+    return "origin/main";
+  } catch {
+    return "main";
+  }
+}
+
 function main(argv) {
   let opt;
   try {
@@ -653,6 +804,8 @@ function main(argv) {
   }
   if (opt.help) {
     console.log("node tools/verify-version-tags.mjs [--ref <ref>] [--main <ref>] [--json] [--limit <n>] [--pins <file>] [--pins-from <ref>] [--offline]");
+    console.log("  --main defaults to origin/main when the checkout carries it, otherwise main: a landing is judged against");
+    console.log("  what the remote publishes, not against a local main branch that may be several landings behind it.");
     console.log("  fails when a version bump in package.json's history has no annotated tag at its commit on origin,");
     console.log("  when a tag points at another commit, or when a number goes backwards - unless that exact finding is");
     console.log(`  pinned as class: allowed in ${PINS_FILE}, which is printed with its reason and does not fail. A pin of`);
@@ -663,7 +816,7 @@ function main(argv) {
 
   const root = repoRoot(process.cwd());
   let history;
-  const mainRef = opt.main || "main";
+  const mainRef = resolveMainRef(root, opt.main);
   try {
     history = readReleaseHistory({ root, ref: opt.ref, mainRef });
   } catch (e) {
@@ -753,8 +906,41 @@ function main(argv) {
     .map((t) => ({ ...t, declares: declaredAt.get(t.commit) === t.version }));
 
   const refusedOffMain = offMain.filter((t) => !t.release && t.branches && t.branches.length && orphanTags.some((o) => o.name === t.name));
-  const findings = checkReleaseTags({ ...history, versions: anchored, orphanTags, offMain, main: base, tip: tipVersion });
-  const held = orphanTags.filter((t) => t.declares === true && !refusedOffMain.some((o) => o.name === t.name));
+  // THE MERGE BASE, NOT MAIN'S TIP (row 1685). A branch is cut from main and a parallel landing moves a tag after
+  // the cut; compared against main's TIP that landing's tag reads as this change's finding, and was measured twice on
+  // 2026-12-30. The gate reads the branch point once and what main gained after it, and every finding about those
+  // releases is INHERITED with the landing named, never counted as a failure. A tag on this branch's own commit is
+  // not in main's post-base range and keeps the strict rule; a tag this branch deleted is a missing anchor, which has
+  // no tag commit to inherit.
+  const mergeBase = readMergeBase(root, history.commit, history.main.commit);
+  const postBase = mergeBase ? readPostBase(root, mergeBase, history.main.commit) : null;
+  const inheritance = {
+    mergeBase,
+    postBase: postBase ? postBase.set : null,
+    gained: postBase ? postBase.gained : null,
+    subjects: postBase ? postBase.subjects : null,
+    refVersions: new Set(versions.map((v) => v.version)),
+  };
+  const computedFindings = checkReleaseTags({ ...history, versions: anchored, orphanTags, offMain, main: base, tip: tipVersion });
+  const findings = [];
+  const inherited = [];
+  for (const f of computedFindings) {
+    const tagCommit = f.kind === "wrong-commit" ? f.tagCommit : f.kind === "missing" ? null : f.sha;
+    const moved = inheritedLanding({ version: f.version, tagCommit }, inheritance);
+    if (moved) inherited.push({ ...f, inherited: moved });
+    else findings.push(f);
+  }
+  const heldRaw = orphanTags.filter((t) => t.declares === true && !refusedOffMain.some((o) => o.name === t.name));
+  const held = [];
+  const inheritedHeld = [];
+  for (const t of heldRaw) {
+    const moved = inheritedLanding({ version: t.version, tagCommit: t.commit }, inheritance);
+    if (moved) {
+      inheritedHeld.push({ name: t.name, version: t.version, commit: t.commit, branches: t.branches, inherited: moved });
+    } else {
+      held.push(t);
+    }
+  }
   const first = versions[0];
   const last = versions[versions.length - 1];
 
@@ -802,6 +988,29 @@ function main(argv) {
       // anchors it yet. `findings` does not report it, so it is named here - a pass that stopped reading it would
       // otherwise read exactly like a clean history, and a reader could not see what the gate had exempted.
       pending: pending.map((v) => ({ name: `v${v.version}`, version: v.version, sha: v.sha })),
+      // Another landing's move, measured from the MERGE BASE and never from main's tip: these are printed with the
+      // landing named and are NOT findings, so the landing gate never refuses a branch for a tag it did not move.
+      // `all` below excludes them for the same reason; a branch's own tag on its own commit is not in the post-base
+      // range and stays in `findings`.
+      inherited: inherited.map((f) => ({
+        kind: f.kind,
+        version: f.version,
+        sha: f.sha,
+        tagCommit: f.tagCommit || null,
+        branches: f.branches || [],
+        message: f.message,
+        inherited: f.inherited,
+      })),
+      inheritedHeld: inheritedHeld.map((t) => ({
+        name: t.name,
+        version: t.version,
+        commit: t.commit,
+        branches: t.branches || [],
+        inherited: t.inherited,
+      })),
+      mergeBase: mergeBase
+        ? { commit: mergeBase, commits: postBase ? postBase.commits.length : 0, releases: postBase ? postBase.gained.size : 0 }
+        : null,
       // `findings` is what FAILS; `all` is every finding computed, pinned or not, by identity. The landing gate
       // reads the two refs' `all` sets to tell a defect this change introduced from one main already carries.
       findings: live,
@@ -832,6 +1041,9 @@ function main(argv) {
       : opt.offline
         ? "(read from this checkout: --offline, origin was not read)"
         : "(read from this checkout: no origin remote)";
+  // The count every inherited block below shares: findings about another landing's tag move, and the held tags that
+  // are that same release. Both are named, neither is a failure.
+  const inheritedAll = inherited.length + inheritedHeld.length;
   console.log(
     `version-tags: ${versions.length} version bump${versions.length === 1 ? "" : "s"} in package.json's history` +
       (first ? ` (v${first.version} .. v${last.version})` : "") +
@@ -839,7 +1051,10 @@ function main(argv) {
       (landed.length ? `or at the commit ${history.main.ref} carries for them ` : "") +
       sourceLine +
       `, against ${history.main.ref} at ${String(history.main.commit).slice(0, 10)}` +
-      (pending.length ? `, and ${pending.length} naming the number this ref is landing (no tag yet, pending: named below)` : ""),
+      (pending.length ? `, and ${pending.length} naming the number this ref is landing (no tag yet, pending: named below)` : "") +
+      (inheritedAll
+        ? `, and ${inheritedAll} tag move${inheritedAll === 1 ? "" : "s"} inherited from landings that reached ${history.main.ref} after this branch's merge base (named below)`
+        : ""),
   );
   if (landed.length) {
     const shown = landed.slice(0, 6).map((v) => `${"v"}${v.version}@${String(v.tag.commit).slice(0, 8)}`).join(", ");
@@ -862,6 +1077,25 @@ function main(argv) {
         (pending.length > 6 ? `, and ${pending.length - 6} more` : "") +
         " - PENDING, not missing: package.json at this ref's tip declares it, and the landing writes v<number> on the " +
         `commit ${history.main.ref} carries after the merge`,
+    );
+  }
+  // A tag a landing moved after this branch was cut is another landing's claim, not this change's defect: named with
+  // the landing that moved it, and never counted in `fails`. This is the shape the tip-based comparison used to
+  // report as the branch's own (row 1685).
+  if (mergeBase && inheritedAll) {
+    console.log(
+      `  ${inheritedAll} version-tag finding${inheritedAll === 1 ? "" : "s"} ${inheritedAll === 1 ? "is" : "are"} ` +
+        `INHERITED from landings that reached ${history.main.ref} after this branch's merge base ` +
+        `(${String(mergeBase).slice(0, 10)}) - a tag that moved between the base and the tip belongs to the landing ` +
+        "that moved it, not to this change:",
+    );
+    for (const f of inherited) console.log(`  ${"inherited".padEnd(12)} ${inheritedLine(f, history.main.ref)}`);
+    for (const t of inheritedHeld) console.log(`  ${"inherited".padEnd(12)} ${inheritedLine(t, history.main.ref)}`);
+  }
+  if (!mergeBase) {
+    console.log(
+      `  the merge base of ${opt.ref} and ${history.main.ref} could not be read - no tag move is treated as inherited, ` +
+        "so every finding below is judged strictly against this ref's own history",
     );
   }
   if (refusedOffMain.length) {
@@ -977,6 +1211,12 @@ function main(argv) {
     console.log(
       `  ${pinned.length} historical finding${pinned.length === 1 ? "" : "s"} ${pinned.length === 1 ? "is" : "are"} allowed by name in ${pinsLabel} and printed above - ` +
         "nothing unpinned remains, and a pin that stops naming a finding (or whose tag lands on main) will fail this gate",
+    );
+  }
+  if (inheritedAll) {
+    console.log(
+      `  ${inheritedAll} tag move${inheritedAll === 1 ? "" : "s"} ${inheritedAll === 1 ? "is" : "are"} INHERITED from landings that reached ` +
+        `${history.main.ref} after this branch's merge base and ${inheritedAll === 1 ? "is" : "are"} named above - not this change's, and not counted`,
     );
   }
   console.log("PASS");
