@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.67.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.68.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1502 releases from v0.1.0 (2026-10-20) to v3.67.4 (2026-12-30), 4247 commits listed between the tags. The landing's own version bump
+1503 releases from v0.1.0 (2026-10-20) to v3.68.0 (2026-12-30), 4249 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.68.0 — 2026-12-30 · 2 commits
+
+[`45ee9dd`](https://github.com/JLRoper/agent-worktree-gui/commit/45ee9dd3b1534396fdce7d8c3f44c6aa146ed8fe) · [compare v3.67.4...v3.68.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.4...v3.68.0)
+
+### Added
+
+- feat: the task queue opens warm - a head of the open rows plus the newest 30 done, painted from the jobs frame (row 1615) ([`0a226d5`](https://github.com/JLRoper/agent-worktree-gui/commit/0a226d59467a9cd87b98c2e1cd09a6fcc9407b06))
+
+### Docs & tests
+
+- docs: render the changelog - 1502 releases ([`97a4636`](https://github.com/JLRoper/agent-worktree-gui/commit/97a463608ac3020f221d7e3eb780d1b4a16d30e1))
 
 ## v3.67.4 — 2026-12-30 · 2 commits
 
