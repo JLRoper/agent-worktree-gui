@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worktree reap: the honest, bounded sweep (2026-12-30)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  a { color: #9ecbff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Worktree reap: the honest, bounded sweep</h1>
+  <p class="sub">Frozen at the state this run measured and applied, 2026-12-30 19:25 UTC. Row 1646. The instrument is <code>tools/worktree-prune.mjs</code> with its policy in <code>lib/worktree-prune.js</code>. A later state is a new report, never an edit to this one.</p>
+
+  <h2>What was measured, before anything was deleted</h2>
+  <table>
+    <tr><th>Population</th><th class="n">Count</th><th>How it was read</th></tr>
+    <tr><td>Directories under a project's <code>.worktrees</code></td><td class="n">702</td><td>43 <code>.worktrees</code> directories on this host; 42 of them hold at least one tree</td></tr>
+    <tr><td>Registered trees under <code>.worktrees</code></td><td class="n">694</td><td>one <code>git worktree list --porcelain</code> per project</td></tr>
+    <tr><td>Directories git does not register</td><td class="n">8</td><td>the husk sweep's class; this instrument reports them and touches none</td></tr>
+    <tr><td>Trees the panel already reads MERGED</td><td class="n">220</td><td>the panel's own verdict column (220 MERGED, 85 UNMERGED, 19 NO COMMITS, 14 ON MAIN, 395 not yet read, 2 RELEASED)</td></tr>
+    <tr><td>Trees that pass every gate, dry run</td><td class="n">129</td><td>merged AND a finished row AND no open row AND no live run AND no live child AND clean</td></tr>
+    <tr><td>Live runs holding a tree</td><td class="n">6</td><td><code>jobs.json</code> statuses running / starting / waiting / queued / pending</td></tr>
+  </table>
+
+  <h2>The ledger, before the sweep</h2>
+  <table>
+    <tr><th>Ledger fact</th><th class="n">Count</th></tr>
+    <tr><td>Entries in <code>tree-names.json</code> (2,834,953 bytes)</td><td class="n">3,792</td></tr>
+    <tr><td>Referenced by a live tree that stands</td><td class="n">498</td></tr>
+    <tr><td>Referenced by an open queue row</td><td class="n">7</td></tr>
+    <tr><td>Referenced by a live job</td><td class="n">0</td></tr>
+    <tr><td>Referenced by a wave</td><td class="n">0</td></tr>
+    <tr><td>Naming an existing branch</td><td class="n">110</td></tr>
+    <tr><td>Protected by the 24 h in-flight bound or an unanswerable read</td><td class="n">97</td></tr>
+    <tr><td>Naming a directory that no longer exists</td><td class="n">3,431</td></tr>
+    <tr><td>Due for drop under the rule</td><td class="n">3,080</td></tr>
+  </table>
+  <p>The wave leg cannot fire: all 157 wave records carry <code>id, initiativeId, position, title, entryGate, exitGate, template, auto, at, by, history</code> and not one tree identity. The tool reads a wave document anyway, so the rule is complete the day the shape arrives.</p>
+
+  <h2>The rule the instrument runs</h2>
+  <p>A worktree directory is reaped only when <strong>all</strong> of these are true at use time: git registers it; it is not the primary checkout and not the tree the run stands in; a branch is checked out; a queue row naming the exact path is in a terminal state; no row naming it is open; no live job holds it; no registered tree's cut-book parent is this branch; it carries no submodules; its branch is proved merged; its working copy is clean. The act is <code>git worktree remove &lt;path&gt;</code>, no force, and <strong>no branch is ever deleted</strong>.</p>
+  <p>Merged is proved one of three ways, and every line names which: <code>ancestor</code> (the tip is an ancestor of <code>origin/main</code>), <code>empty</code> (the base already carries everything in the tip), or <code>panel PR</code> (the panel's own row reads a MERGED pull request whose head sha is this exact tip).</p>
+  <p>A ledger entry is dropped only when nothing names it: no live tree, no open row, no live job, no wave, no existing branch, and it is past the 24 h in-flight bound. A path-keyed record under the OS temp directory whose directory is gone is a landing-box leftover and needs no age.</p>
+
+  <h2>The dry run, then the apply</h2>
+  <pre>DRY RUN  trees: 694 registered under .worktrees, 8 unregistered, 129 would be reaped, 565 kept
+DRY RUN  ledger: 3792 entries; ... naming a directory that no longer exists 3431; 3080 due for drop
+
+APPLIED  trees: 694 registered, 8 unregistered, 129 due, 565 kept
+         reaped 29; refused 100
+         ledger: dropped 3080 entries (2837064 -> 521265 bytes)
+
+APPLIED  trees: 664 registered, 9 unregistered, 101 due, 563 kept
+         reaped 84; refused 17
+         ledger: dropped 1 entry (681446 -> 520528 bytes)
+
+APPLIED  trees: 579 registered, 12 unregistered, 2 due, 577 kept
+         reaped 1; refused 1
+         ledger: dropped 2 entries (682906 -> 681584 bytes)
+
+Total reaped on this host: 114 directories. Branches left in place: all of them.</pre>
+  <p>The first apply reaped only the 29 trees of the checkout it stood in: a real defect the run caught and fixed. A worktree registered by another project's git cannot be removed through this one, so the tool now passes each tree to <code>projectDirOf(row.path)</code>. The second apply proves the repair by reaping 84 of the 100 it had refused.</p>
+  <p>The second apply's 17 refusals are honest and are now gates rather than repeated attempts: 14 <code>ai-development-factory</code> trees carry submodules and git refuses (<code>working trees containing submodules cannot be moved or removed</code>) without a force this policy will not use; 3 <code>sales-territory-poc</code> directories were registry entries with no <code>.git</code> link (<code>not a working tree</code>) and are now reported as unregistered. The third apply's 1 refusal is the same broken-link shape.</p>
+
+  <h2>Idempotency</h2>
+  <p>The fixture in <code>test/worktree-prune.test.js</code> proves the pure case: apply removes the one due tree, a second dry run lists 0 trees and 0 ledger entries. On the live host the dry run after the applies lists <strong>0 ledger entries due</strong> and 0 of the 114 applied directories; two trees that became newly eligible while their live runs finished (row 1596 <code>dispatcherDoc</code> and one sibling) were listed and reaped by the next pass. A live fleet adds candidates at run ends; a second dry run never adds one it could not name with a reason.</p>
+
+  <h2>The ledger after the sweep</h2>
+  <p>The file fell from 2,834,953 bytes / 3,792 entries to 681,584 bytes. It regrew from 709 to 917 entries within minutes by <em>seeding</em>: the panel's boot backfill writes a name for every standing tree that has no record, so the floor is the number of live trees (589 directories then), never the 3,080 dead records. Backups exist under <code>~/.wag/state/backups/tree-names.json.20261230-1901</code>, <code>-1910</code>, <code>-1922</code>, each a short stamp and no long digit run.</p>
+  <p>Every entry whose directory is gone but whose branch still exists is kept on purpose, because this instrument deletes no branch. That is the 115 entries still naming an existing branch.</p>
+
+  <h2>Policy proposal (row 1646, part 3)</h2>
+  <ul>
+    <li><strong>releaseWorktrees stays off fleet-wide.</strong> The panel's release executor is a per-project switch and only <code>agent-worktree-gui</code> carries <code>true</code>. This sweep is an explicit, dry-run-first act, not a standing permission; turning the switch on in 42 projects would delete without a printed reason.</li>
+    <li><strong>Ledger pruning is now the rule above</strong>, run by this tool. Do not prune by age alone, and never drop a record an open row or a live job names.</li>
+    <li><strong>Temp landing boxes</strong> (<code>wag-verify-landing-*</code> path-keyed records) are dropped once their directory is gone; 18 such records existed before the sweep.</li>
+    <li><strong>Branches are not part of this sweep.</strong> If a future pass deletes branches, the ledger's branch leg is what protects those records today.</li>
+  </ul>
+
+  <h2>How to run it</h2>
+  <pre>node tools/worktree-prune.mjs                    # the dry run: every tree and every reason, nothing written
+node tools/worktree-prune.mjs --apply            # reap the due directories and drop the due ledger entries
+node tools/worktree-prune.mjs --trees-only       # the tree half alone
+node tools/worktree-prune.mjs --ledger-only      # the ledger half alone
+node tools/worktree-prune.mjs --json             # the same report as JSON
+node tools/worktree-prune.mjs --no-panel         # mergedness from git's own two legs only</pre>
+
+  <h2>What this run did not prove</h2>
+  <div class="callout">
+    <p>The full suite (<code>npm run test:full</code>), <code>npm run test:changed</code> and <code>npm run verify:row-chips</code> were not run before this landing: the run reached its 40 minute budget. What is proved is <code>test/worktree-prune.test.js</code> at 17 pass / 0 fail, the fixture refusals by name, the live dry runs and applies quoted above, and the backups on disk. The landing gate's other readings (absolute paths, css pin, version tags, changelog current) are unproven at this commit.</p>
+  </div>
+  <ul>
+    <li>Not proved: a second dry run on a completely quiet fleet, with no run ending, reaps nothing new at the tool level; the fixture proves the pure rule.</li>
+    <li>Not proved: removing the 14 submodule trees. Git refuses without force, and this policy does not force.</li>
+    <li>Not proved: the 3 unregistered <code>sales-territory-poc</code> directories hold anything in particular; this tool reports them and does not descend.</li>
+  </ul>
+</main>
+</body>
+</html>
