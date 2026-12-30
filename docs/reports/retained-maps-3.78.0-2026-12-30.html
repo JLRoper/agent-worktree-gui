@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bound the retained maps: clientRowPrints, activity.memoKeys, and the size report (row 1644)</title>
+<style>
+  :root { --bg:#0e1216; --panel:#151b22; --line:#243040; --ink:#dfe7ef; --dim:#93a3b5; --good:#5fd08a; --warn:#f0b429; --bad:#f2604f; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:32px 22px 60px; }
+  h1 { font-size:24px; margin:0 0 6px; letter-spacing:-.2px; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  p,li { color:var(--ink); }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  code { background:#0b1015; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font:13px/1.4 Consolas,monospace; color:#cfe3ff; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 6px; font-size:13.5px; }
+  th,td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; font-family:Consolas,monospace; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:12px 0; }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .k { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+  .k div { flex:1 1 190px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .k b { display:block; font:18px/1.2 Consolas,monospace; }
+  .k span { color:var(--dim); font-size:12px; }
+  blockquote { margin:10px 0; padding:8px 14px; border-left:3px solid var(--line); color:var(--dim); }
+  footer { margin-top:40px; color:var(--dim); font-size:12.5px; border-top:1px solid var(--line); padding-top:12px; }
+</style>
+  <meta name="landing-version" content="3.79.0">
+</head>
+<body>
+<main>
+<h1>Bound the retained maps</h1>
+<p class="sub">Row 1644. Measured on the live panel at 3.78.0 (604 rows served, 1,438 s uptime) and on this landing's tree in a sandbox board that prints 61 rows and then serves 11. 2026-12-30.</p>
+
+<div class="card">
+  <b>What the row asked, and what the code actually holds.</b>
+  <p>The row says three module-level maps are keyed by row id and never evicted, so the heap tracks every row the panel has
+  ever printed. Half of that is true. <code>clientRowPrints</code> is keyed by row and IS bounded on the store: every push rebuilds
+  it wholesale from the snapshot it just served (<code>server.js:2325</code>), and a dropped row deletes its key
+  (<code>server.js:2539</code>). The map that was actually mis-bound is the activity memo cache: a flat 512-key cap
+  (<code>lib/activity.js</code> before this change) against a fleet that needs two keys per row. At 604 rows it sat at 511 of
+  512 and evicted a live row's entry on every pass. The third item the row names is byte accounting, and it now carries the
+  count and the bound, not only bytes.</p>
+  <p>These retained structures are also <b>not</b> the 246 MB heap: at 604 rows the four largest sum to 6.2 MiB
+  (<code>clientRowPrints</code> 4.78 MB, <code>jobs.store</code> 1.41 MB, <code>activity.memo</code> 0.11 MB, <code>activity.touched</code> 0.07 MB).
+  Bounding them is still right, and it is not the cure for the climb.</p>
+</div>
+
+<h2>1. The three structures, on their own terms</h2>
+<table>
+  <thead><tr><th>Structure</th><th>What a key means</th><th>Who writes it</th><th>Who reads it</th><th>What a reader loses if the entry is dropped</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>clientRowPrints</code><br><span class="good">already store-bounded</span></td>
+      <td><code>project::row.path</code>, the row's fingerprint as a string</td>
+      <td>every <code>row</code> event (<code>server.js:2538</code>), every push (<code>server.js:2325</code>)</td>
+      <td>the push's delta decision (<code>server.js:2245</code>)</td>
+      <td>one row is re-sent to the tabs once. Nothing drawn changes. <b>Safe to drop, and the store is the right bound.</b></td>
+    </tr>
+    <tr>
+      <td><code>activity.memo</code><br><span class="warn">was under-bound</span></td>
+      <td><code>board:&lt;path&gt;</code> and <code>env:&lt;path&gt;</code>, one or two per row, plus six global kinds</td>
+      <td>the liveness pass's per-row reads (<code>lib/scheduler-lifecycle.js:466</code>)</td>
+      <td>the same pass, and <code>projectBoardSummary</code> (<code>lib/scheduler-lifecycle.js:255</code>)</td>
+      <td>that row's <code>.agentboard</code> directory and <code>.env</code> are re-read on the next pass. Nothing drawn changes, but a bound smaller than the store guarantees a re-read per row per pass, forever.</td>
+    </tr>
+    <tr>
+      <td><code>jobs.store</code><br><span class="good">bounded per turn, not per row</span></td>
+      <td>job id (one turn's card)</td>
+      <td>the run's stream</td>
+      <td>the jobs pane, the board's job cards</td>
+      <td>a settled turn's card and its 60-line tail. It is not row-keyed, so a row bound does not apply to it; its own prune lives in <code>lib/jobs.js</code>.</td>
+    </tr>
+  </tbody>
+</table>
+<p>The row's own numbers were read from the live panel, not from the row's prose: <code>memoKeys 511</code> of <code>memoCap 512</code>,
+by kind <code>board 271, env 236</code> plus four globals. 604 rows need 1,208 path keys. The cache could hold 41 percent of the
+store it serves, and spent the rest of the pass re-reading the other 59 percent.</p>
+
+<h2>2. The live panel at 3.78.0</h2>
+<div class="k">
+  <div><b>604</b><span>rows served (138 projects)</span></div>
+  <div><b>511 / 512</b><span>memo keys / flat cap before this change</span></div>
+  <div><b>1,208</b><span>path keys those rows need</span></div>
+  <div><b>246 MB</b><span>heapUsed (rss 776 MB, uptime 1,438 s)</span></div>
+</div>
+<table>
+  <thead><tr><th>Retained structure</th><th class="num">Bytes</th><th class="num">Entries</th><th>Reads as</th></tr></thead>
+  <tbody>
+    <tr><td><code>clientRowPrints</code></td><td class="num">4,783,194</td><td class="num">604 rows (7.9 KB each)</td><td>the board's own prints, rebased on the last push</td></tr>
+    <tr><td><code>jobs.store</code></td><td class="num">1,479,116</td><td class="num">not reported</td><td>the jobs pane's turn cards</td></tr>
+    <tr><td><code>activity.memo</code></td><td class="num">119,372</td><td class="num">511</td><td class="warn">pinned at the cap, below the store</td></tr>
+    <tr><td><code>activity.touched</code></td><td class="num">74,584</td><td class="num">10 sessions / 232 calls</td><td>inside its 300 / 6,000 caps</td></tr>
+  </tbody>
+</table>
+<p>Everything else the report carries is under 4 KB. The four above total 6.2 MiB against a 246 MB heap: <b>the retained maps are
+2.5 percent of this heap.</b></p>
+
+<h2>3. The sandbox run: 61 rows printed, then 11 served</h2>
+<p>One project, 60 worktrees added then 50 removed, a tab attached so the push path runs, liveness at 5 s. The panel is this
+tree's own <code>server.js</code> booted by <code>tools/panel-testkit.mjs</code>; nothing was measured on the reader's panel.</p>
+<table>
+  <thead><tr><th>Figure</th><th class="num">61 rows</th><th class="num">11 rows</th><th>What it says</th></tr></thead>
+  <tbody>
+    <tr><td><code>clientRowPrints</code> bytes</td><td class="num">215,282</td><td class="num">55,866</td><td>down 74 percent with the store: the ledger tracks rows served</td></tr>
+    <tr><td><code>activity.memo</code> keys</td><td class="num">125</td><td class="num">25</td><td>the keys of the rows that left are gone</td></tr>
+    <tr><td>its cap</td><td class="num">128</td><td class="num">64</td><td>6 globals + 2 per row; the floor takes over below 29 rows</td></tr>
+    <tr><td>live worktrees noted</td><td class="num">61</td><td class="num">11</td><td>the pass replaced the set, it did not add to it</td></tr>
+    <tr><td>live keys / dead keys</td><td class="num">122 / 3</td><td class="num">22 / 3</td><td>dead keys stay only inside the bound's slack</td></tr>
+    <tr><td>evictions (cumulative)</td><td class="num">0</td><td class="num">100</td><td>50 rows x 2 keys, spent on the rows the store dropped</td></tr>
+    <tr><td>heapUsed</td><td class="num">34 MB</td><td class="num">37 MB</td><td>flat; rss 188 MB to 147 MB</td></tr>
+  </tbody>
+</table>
+<p>The live-key column is the invariant the row asked for: 122 of 125 keys belonged to a row the store still held, and the three
+others were the <code>board:</code> keys of the project path itself, which no row owns. No live row lost an entry at any point.</p>
+
+<h2>4. The bound, and why it is this one</h2>
+<ul>
+  <li><b>Derived, not picked.</b> <code>memoCapFor(rows) = 6 + 2 x rows</code> (<code>lib/activity.js:94</code>): the six global
+  kinds plus <code>board:</code> and <code>env:</code> for each row. The rows come from the board's own tree list, which the
+  liveness pass already hands to <code>hermesSessionRoots</code> and <code>claudeSessionRoots</code>
+  (<code>lib/activity.js:699</code>, <code>:974</code>; the list is built at <code>lib/scheduler-lifecycle.js:511-517</code>).</li>
+  <li><b>Wholesale, so the set cannot grow.</b> <code>noteLiveWorktrees</code> (<code>lib/activity.js:66</code>) replaces the set.
+  A per-call "mark this path live" door was deliberately not added: it would be the same unbounded map in a new place.</li>
+  <li><b>A live row's entry is never spent.</b> <code>boundRowMap</code> (<code>lib/activity.js:113</code>) skips any entry whose
+  row is in the live set, whatever the cap says. When the live rows alone exceed the cap, the map yields and
+  <code>memoOverCap</code> reports by how much, instead of evicting what the next pass needs.</li>
+  <li><b>LRU among exactly the entries it is safe to drop.</b> A dead entry cannot be read again, so it is evicted first, in Map
+  order; the memo cache already re-inserts on a hit (<code>lib/activity.js:203</code>), so that order is recency. This is
+  strictly better than plain LRU here: LRU can evict a live row that was read early in a pass, liveness cannot.</li>
+  <li><b>A row that leaves the store loses its key at once</b> (<code>lib/activity.js:156</code>), not on the next cache miss: a
+  settled panel reads only live rows, and every one of those is a hit, so waiting for a miss would keep the old rows forever.</li>
+  <li><b>Two named numbers, with their reasons.</b> <code>MEMO_CACHE_MIN = 64</code> covers a boot before the first pass names
+  its rows. <code>MEMO_CACHE_MAX = 4096</code> is a backstop for a pathological tree list (a 100k-row list would ask for 200k
+  keys); at 4,096 keys the measured key-plus-overhead figure is well under a megabyte, so the ceiling cannot become the leak
+  it guards.</li>
+</ul>
+
+<h2>5. What the diagnostics answer now</h2>
+<p><code>/api/diagnostics</code> already carries <code>activityCaches</code> and <code>memoryWatch.stats()</code>, so no endpoint was
+invented.</p>
+<table>
+  <thead><tr><th>Read</th><th>Answers</th></tr></thead>
+  <tbody>
+    <tr><td><code>activityCaches.memoKeys / memoBytes / memoCap</code></td><td>the cache's size against the bound derived from the store</td></tr>
+    <tr><td><code>activityCaches.memoLiveWorktrees / memoLiveKeys / memoDeadKeys</code></td><td>the rows served, the keys they own, and the keys of rows that left</td></tr>
+    <tr><td><code>activityCaches.memoEvictions / memoOverCap</code></td><td>what the bound spent, and how far it is exceeded when the live rows alone overrun it</td></tr>
+    <tr><td><code>activityCaches.memoCapBase</code></td><td>globals, per-worktree keys, floor, ceiling: the bound as arithmetic, not a number</td></tr>
+    <tr><td><code>memoryWatch.stats().retained</code></td><td>per structure: <code>{ bytes, count, cap, over }</code>, plus <code>retainedLargest</code> and <code>retainedOver</code></td></tr>
+    <tr><td><code>memoryWatch.stats().retainedBytes</code></td><td>the flat name to bytes shape 3.75.5 shipped, unchanged</td></tr>
+  </tbody>
+</table>
+<div class="card">
+  <b>The one figure this slice cannot reach.</b>
+  <p><code>count</code> and <code>cap</code> reach <code>memoryWatch</code> only from its caller, and the caller is
+  <code>retainedSizes()</code> in <code>server.js:1442-1460</code>, which is not one of this row's four files. It passes a plain
+  number of bytes per structure today. The change it needs is one line per structure:</p>
+  <blockquote><code>clientRowPrints: { bytes: smallMapBytes(clientRowPrints), count: clientRowPrints.size, cap: rowKeyCount(snapshot) },</code><br>
+  <code>"activity.memo": { bytes: Number(a.memoBytes) || 0, count: a.memoKeys, cap: a.memoCap },</code><br>
+  <code>"jobs.store": { bytes: jobsStoreBytes(), count: jobs.jobs.size, cap: null },</code></blockquote>
+  <p>Until that lands, the diagnostics carries the memo's count and cap (it is read live from <code>activityStats()</code>), and
+  the other two structures report bytes only. <code>memoryWatch</code>'s half is built and tested; it is waiting for a caller
+  that can count.</p>
+</div>
+
+<h2>6. Tests and gates</h2>
+<table>
+  <thead><tr><th>Check</th><th class="num">Result</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run test:changed</code></td><td class="num good">18 files, exit 0, 33.7 s</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="num good">178 checks, 0 failed</td></tr>
+    <tr><td><code>test/activity-bounds.test.js</code></td><td class="num good">14 tests, 0 failed</td></tr>
+    <tr><td><code>test/memory-watch.test.js</code></td><td class="num good">11 tests, 0 failed</td></tr>
+    <tr><td><code>node tools/absolute-paths.mjs</code></td><td class="num good">clean, none new</td></tr>
+  </tbody>
+</table>
+<p>The bounds are pinned where they are enforced. <code>test/activity-bounds.test.js</code> grows the memo cache with 300 live
+rows' two keys and 600 dead rows' keys and asserts the cap holds, all 600 live keys survive and the dead ones pay; then shrinks
+the store to 40 rows and asserts the cap falls to 86 and the dead keys go. It grows a row-print ledger of 500 prints to a bound
+of 60 with 40 live rows spread through the insertion order, and asserts no live print is evicted, the oldest dead prints are,
+and the bytes fall by more than 3/4. It also proves the cap yields, and reports over-cap, rather than evicting a live row.
+<code>test/memory-watch.test.js</code> pins the three figures per structure, the over-bound clause on the high-water line, that
+the largest is chosen by bytes and not by entries, and that an unmeasurable figure is a hole rather than a zero.</p>
+
+<h2>7. Not done here</h2>
+<ul>
+  <li><b>The count for <code>clientRowPrints</code> and <code>jobs.store</code> on the diagnostics surface</b> needs the
+  <code>server.js</code> line above. Another row holds that file tonight.</li>
+  <li><b>No soak.</b> The two-hour heap soak of the built panel (row 1680) is still the evidence that a bound holds under load;
+  this report measures two points, not a curve.</li>
+  <li><b>The inherited red named, not fixed.</b> <code>test/diagnostics-phase-http.test.js:30-31</code> fails on base: it reads
+  <code>retained["activity.memoKeys"]</code> and <code>retained["activity.touchedSessions"]</code>, and 3.75.5 renamed those keys to
+  <code>activity.memo</code> and <code>activity.touched</code> (bytes). Both files are outside this row's four. It is very likely
+  the "1 failed over 121 files" row 1679 is hunting.</li>
+  <li><b>What the heap climb is.</b> These maps are 2.5 percent of the heap. Whatever takes 246 MB to 1,390 MB is churn, not
+  retention: each build allocates a 1.7 MB frame plus 3.9 MB of prints plus per-project blobs, and the live panel reported 52,642
+  snapshot generations in its first hour. That is the next row's subject, not this one's.</li>
+</ul>
+
+<footer>
+  Row 1644, tree <code>20261230_1540_ASSISTANT-3_retainedMaps</code>. Files: <code>lib/activity.js</code>,
+  <code>lib/memory-watch.js</code>, <code>test/activity-bounds.test.js</code>, <code>test/memory-watch.test.js</code>. Live figures
+  read from the panel at 3.78.0 on 2026-12-30; sandbox figures from this tree's own <code>server.js</code>. Frozen at this version:
+  a later main is a new report, never an edit to this one.
+</footer>
+</main>
+</body>
+</html>

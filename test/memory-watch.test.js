@@ -36,6 +36,74 @@ test("crossing the high-water mark warns exactly once and names the largest reta
   assert.equal(watch.stats().heapUsed, 150 * MB);
 });
 
+// ---- the entry count and the bound (queue row 1644) --------------------------------------------------------------
+//
+// BYTES ALONE CANNOT SAY A BOUND HOLDS. A map can be 5 MB because it is a fleet of 600 rows, or 5 MB because it has
+// kept every row the process ever printed; the figure that separates them is the entry count against the bound the
+// map is held to. These pin the three figures the diagnostics now carry per structure: bytes, entries and cap.
+
+test("a retained structure reports its entries against its bound, and an over-bound map is named on the warning", () => {
+  const lines = [];
+  const watch = createMemoryWatch({
+    thresholdBytes: 100 * MB,
+    memory: () => ({ heapUsed: 150 * MB, heapTotal: 200 * MB, rss: 300 * MB, external: 4 * MB, arrayBuffers: 3 * MB }),
+    retained: () => ({
+      // 5.0 MB of prints for 619 rows against a bound of 618 rows: one row over, and the line says so.
+      clientRowPrints: { bytes: 4.8 * MB, count: 619, cap: 618 },
+      // The panel's own path cache: 512 keys against its derived 606, inside the bound.
+      "activity.memo": { bytes: 119868, count: 512, cap: 606 },
+      // The 3.75.5 shape, a plain number of bytes: no count is claimed for it.
+      "jobs.store": 2166972,
+    }),
+    heapSpaces: () => [],
+    warn: (line) => lines.push(line),
+  });
+  assert.equal(watch.check(), true);
+  assert.match(lines[0], /clientRowPrints 4\.8 MB, 619 entries \(1 over the 618 bound\)/);
+  assert.doesNotMatch(lines[0], /NaN|activity\.memo/, "the line names the biggest by bytes and claims nothing else");
+
+  const stats = watch.stats();
+  assert.deepEqual(stats.retained.clientRowPrints, { bytes: 4.8 * MB, count: 619, cap: 618, over: 1 });
+  assert.deepEqual(stats.retained["activity.memo"], { bytes: 119868, count: 512, cap: 606, over: 0 });
+  assert.deepEqual(stats.retained["jobs.store"], { bytes: 2166972, count: null, cap: null, over: 0 });
+  // The flat name -> bytes shape 3.75.5 shipped still answers, so an older reader of /api/diagnostics keeps working.
+  assert.equal(stats.retainedBytes["jobs.store"], 2166972);
+  assert.equal(stats.retainedBytes.clientRowPrints, 4.8 * MB);
+  assert.equal(stats.retainedLargest.name, "clientRowPrints");
+  assert.deepEqual(stats.retainedOver, [{ name: "clientRowPrints", over: 1, cap: 618 }]);
+});
+
+test("a map inside its bound reads as holding, and the largest is chosen by bytes rather than by entries", () => {
+  const watch = createMemoryWatch({
+    retained: () => ({
+      many: { bytes: 1024, count: 900, cap: 900 },
+      few: { bytes: 40 * MB, count: 2, cap: 4 },
+    }),
+  });
+  const stats = watch.stats();
+  assert.deepEqual(stats.retained.many, { bytes: 1024, count: 900, cap: 900, over: 0 }, "900 of 900 is inside the bound");
+  assert.equal(stats.retainedLargest.name, "few", "40 MB of two entries outranks 900 tiny ones");
+  assert.deepEqual(stats.retainedOver, [], "nothing is over its bound");
+});
+
+test("a figure the caller could not measure is a hole in the report, never a zero", () => {
+  const watch = createMemoryWatch({
+    retained: () => ({
+      broken: { bytes: "not a number", count: 5 },
+      zero: 0,
+      negative: -4,
+      unmeasured: { count: 7 },
+      good: { bytes: 2048 },
+    }),
+  });
+  const stats = watch.stats();
+  assert.deepEqual(Object.keys(stats.retained), ["good"], "only the measured structure is reported");
+  assert.deepEqual(stats.retained.good, { bytes: 2048, count: null, cap: null, over: 0 });
+  assert.equal(stats.retained.broken, undefined);
+  assert.equal(stats.retainedBytes.zero, undefined);
+  assert.equal(stats.retainedLargest.bytes, 2048);
+});
+
 test("the memory line carries every field process.memoryUsage reports, plus the heaviest heap space", () => {
   const watch = createMemoryWatch({
     thresholdBytes: HIGH_WATER_BYTES,
