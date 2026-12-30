@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.74.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.75.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1516 releases from v0.1.0 (2026-10-20) to v3.74.2 (2026-12-30), 4285 commits listed between the tags. The landing's own version bump
+1517 releases from v0.1.0 (2026-10-20) to v3.75.0 (2026-12-30), 4290 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.75.0 — 2026-12-30 · 5 commits
+
+[`4297b27`](https://github.com/JLRoper/agent-worktree-gui/commit/4297b2713bc16310390a03df5e79a1360ba70026) · [compare v3.74.2...v3.75.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.74.2...v3.75.0)
+
+### Added
+
+- feat: a re-attached run's card is rebuilt from the gateway's own event list, and the clocks are split (row 1636) ([`63e3425`](https://github.com/JLRoper/agent-worktree-gui/commit/63e3425a6e38789e52e1576286bed9c387fd147d))
+
+### Docs & tests
+
+- docs: render the changelog - 1516 releases ([`b312a05`](https://github.com/JLRoper/agent-worktree-gui/commit/b312a058e82de8a2974c6f8a596ff978ecb1756b))
+- docs: the bounced run card, measured and repaired - the evidence page for row 1636 ([`5df5859`](https://github.com/JLRoper/agent-worktree-gui/commit/5df5859280aafeb09cfba730fdf02e02999a070b))
+- test: the bounce cases name no drive-letter path, and the report names the release that carries it ([`50b2ea1`](https://github.com/JLRoper/agent-worktree-gui/commit/50b2ea15c07a48de3a212f43bcf5e7ec7a901f0e))
+- docs: the report records what actually ran - 161 targeted tests, the 230-file gate it could not afford, and the page gate's 178 checks ([`c2c1cf5`](https://github.com/JLRoper/agent-worktree-gui/commit/c2c1cf59f7f3e97f5c0233e03b52efd733cce64f))
 
 ## v3.74.2 — 2026-12-30 · 5 commits
 
