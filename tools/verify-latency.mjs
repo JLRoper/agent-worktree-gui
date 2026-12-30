@@ -77,6 +77,7 @@ const NO_BROWSER = flag("no-browser");
 // record a block. `--no-probe` is for a run that must not touch the panel at all; on the reader's panel the door is
 // refused by name (the panel was not booted with holdProbe) and the canary is not attempted.
 const PROBE = !flag("no-probe");
+const PROBE_PHASE = "hold-finder probe";
 const PROFILE = flag("profile");
 const PROFILE_OUT = opt("profile-out", "");
 // THREE ARMS AS THE BASELINE TOOK THEM (row 1661): the same panel read again at different uptimes, so an arm's numbers
@@ -404,11 +405,17 @@ async function readArm({ label, base, headers, handle, cold = true, bootFirst = 
   const seen = new Map();
   // THE HOLDS THE ARM SAW (row 1661). The finder's ring is bounded like the phase ring, so it is accrued after every
   // diagnostics read: a hold that scrolled out between two samples is still counted, and every one is kept with its
-  // own line, phase, coverage and classification.
+  // own line, phase, coverage and classification. Only holds that BEGAN inside this arm are kept - the ring outlives
+  // an arm, and re-reading the previous one as this arm's own would report the same hold three times over three arms.
   const holdsSeen = new Map();
+  const armStartedAtMs = Date.parse(startedAt);
   const accrue = (d) => {
     for (const e of d?.sync?.recent || []) seen.set(`${e.phase}|${e.at}`, e);
-    for (const h of d?.holds?.recent || []) holdsSeen.set(`${h.startedAt}|${h.ms}`, h);
+    for (const h of d?.holds?.recent || []) {
+      const beganAt = Date.parse(h.startedAt);
+      if (Number.isFinite(beganAt) && beganAt < armStartedAtMs) continue;
+      holdsSeen.set(`${h.startedAt}|${h.ms}`, h);
+    }
   };
   accrue(startDiag);
   // The ring holds 20 entries from BEFORE the arm; only the ones the arm added are the arm's own phases.
@@ -530,17 +537,29 @@ async function probeArm({ base, headers }) {
       return { status: 0, body: null, text: String((err && err.message) || err) };
     }
   };
-  const phased = await post({ ms: 600, phase: "hold-finder probe" });
+  const phased = await post({ ms: 600, phase: PROBE_PHASE });
   const phasedHold =
-    (phased.body?.recent || []).find((h) => h.phase === "hold-finder probe" || (h.covering || []).some((c) => c.phase === "hold-finder probe")) || null;
+    (phased.body?.recent || []).find((h) => h.phase === PROBE_PHASE || (h.covering || []).some((c) => c.phase === PROBE_PHASE)) || null;
   const bare = await post({ ms: 600 });
   const bareHold = (bare.body?.recent || []).filter((h) => !h.named).pop() || null;
+  const phasedCovering = (phasedHold?.covering || []).find((c) => c.phase === PROBE_PHASE) || null;
   const out = {
     ran: true,
-    phased: { status: phased.status, named: Boolean(phasedHold?.named), phase: phasedHold?.phase ?? null, ms: phasedHold?.ms ?? null, coveragePct: phasedHold?.coveragePct ?? null, line: phasedHold?.line ?? null },
+    phased: {
+      status: phased.status,
+      named: Boolean(phasedHold?.named),
+      phase: phasedHold?.phase ?? null,
+      // The phase the probe named, whether it was open at the hold's first instant or covered most of it from inside.
+      covering: Boolean(phasedCovering),
+      ms: phasedHold?.ms ?? null,
+      coveragePct: phasedHold?.coveragePct ?? null,
+      line: phasedHold?.line ?? null,
+    },
     bare: { status: bare.status, named: Boolean(bareHold?.named), finding: Boolean(bareHold?.finding), ms: bareHold?.ms ?? null, line: bareHold?.line ?? null },
   };
-  out.ok = out.phased.named && out.phased.phase === "hold-finder probe" && !out.bare.named && out.bare.finding;
+  // A hold that began before the probe's phase opened is named by its COVERAGE, not by `phase`, and that is still the
+  // finder naming it: the tick's due instant is up to one sampling interval before the block began.
+  out.ok = out.phased.named && (out.phased.phase === PROBE_PHASE || out.phased.covering) && !out.bare.named && out.bare.finding;
   return out;
 }
 
@@ -1113,7 +1132,7 @@ try {
         const probe = await probeArm({ base: panel.base, headers });
         payload.probe = probe;
         say(`\n== the finder's canary (600 ms inside a named phase, then 600 ms with nothing wrapped)`);
-        say(`   phased   ${probe.phased.status} ${probe.phased.named ? `named ${probe.phased.phase} at ${probe.phased.ms} ms, ${probe.phased.coveragePct}% covered` : "NOT NAMED - the finder cannot see a phase it was given"}`);
+        say(`   phased   ${probe.phased.status} ${probe.phased.named ? `named ${probe.phased.phase || PROBE_PHASE} at ${probe.phased.ms} ms, ${probe.phased.coveragePct}% of the hold covered` : "NOT NAMED - the finder cannot see a phase it was given"}`);
         say(`   bare     ${probe.bare.status} ${probe.bare.finding && !probe.bare.named ? `a finding at ${probe.bare.ms} ms, no phase` : "NOT A FINDING - the finder cannot see an unnamed hold"}`);
         say(`   canary   ${probe.ok ? "PASS - the finder records a hold it was handed and names the phase when there is one" : "FAIL - the gate below is not worth reading"}`);
         if (!probe.ok) process.exitCode = 1;
