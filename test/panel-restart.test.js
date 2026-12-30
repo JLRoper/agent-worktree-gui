@@ -16,7 +16,7 @@
 // would reach (the pid in `netstat` and `/api/health`), not about the text of a function.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
@@ -32,13 +32,15 @@ import {
   stopPid,
   waitForPidGone,
 } from "../lib/port-holder.js";
-import { boot, freePort, readSource, stopBootedPanels, stopSandboxPanelProcesses, waitFor } from "../tools/panel-testkit.mjs";
+import { boot, freePort, ownerPid, readSource, stopBootedPanels, stopSandboxPanelProcesses, waitFor } from "../tools/panel-testkit.mjs";
 import exitNotice from "../lib/exit-notice.cjs";
 import panelLog from "../lib/panel-log.cjs";
+import panelHandover from "../lib/panel-handover.cjs";
 import restartHelper from "../lib/panel-restart.cjs";
 
 const { createExitBook } = exitNotice;
 const { launchSupervisor } = panelLog;
+const { writeHandover } = panelHandover;
 const { patientReads, releaseForReplacement } = restartHelper;
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
@@ -308,7 +310,7 @@ test("stopping a sandbox panel stops the replacement's supervisor too, so nothin
     await helper.exited;
     replacement = pidIn(helper.pidFile);
     const lockOwner = path.join(panel.dir, "logs", ".server-log-lock", "owner");
-    const supervisorPid = Number(readFileSync(lockOwner, "utf8").trim());
+    const supervisorPid = ownerPid(lockOwner);
     assert.ok(supervisorPid > 0 && supervisorPid !== replacement, "the supervisor is the log lock owner");
     assert.equal(pidAlive(supervisorPid), true, "the supervisor is running beside the replacement");
     assert.equal(pidAlive(replacement), true, "the replacement is serving the sandbox port");
@@ -324,6 +326,258 @@ test("stopping a sandbox panel stops the replacement's supervisor too, so nothin
     await stopSandboxPanelProcesses(panel.dir);
     if (replacement) await stopPid(replacement);
     await panel.stop().catch(() => {});
+  }
+});
+
+// ---- the log lock across a restart (row 1645) -----------------------------------------------------------
+//
+// THE MEASURED FAILURE THIS SECTION IS FOR. On 2026-12-30 the live panel bounced at 15:33:39Z and the record ended
+// `failed`: "the replacement's supervisor did not start: panel log is still owned by another process: <the panel's
+// log lock, under the data directory's logs folder>". The outgoing supervisor was ALIVE - the outgoing panel had
+// exited with a code rather than cleanly, so the supervisor read the exit as a crash, kept the lock and respawned.
+// The successor's supervisor waited its whole 15 s timeout against a live owner and was then refused with a path.
+// The board was back (the respawn answered) while the record said the handover failed, and the successor never
+// served.
+//
+// Three facts have to hold, and each of these cases is one of them:
+//   * a live outgoing supervisor GIVES THE LOCK UP as part of the restart, so the successor takes it without
+//     waiting an owner out;
+//   * a lock whose owner is already dead is TAKEN OVER by the successor;
+//   * the successor writes its own lines from the moment it starts, and a process without the lock never rolls.
+
+const LOG_LOCK = (dir) => path.join(dir, "logs", ".server-log-lock", "owner");
+const logFiles = (dir) => {
+  try {
+    return readdirSync(path.join(dir, "logs")).filter((n) => /^server\.(out|err)\.log/.test(n)).sort();
+  } catch {
+    return [];
+  }
+};
+// Every log file the run left, active and archived: a supervisor's own start rolls the previous run's file away,
+// so a fact written by the outgoing supervisor is in the archive and not in the active file.
+const allLogs = (dir) => logFiles(dir).map((n) => readFileSync(path.join(dir, "logs", n), "utf8")).join("");
+// The wait a supervisor says it spent on the lock, from its own line. This is the number the handover cost.
+function lockWaitMs(text, supervisorPid) {
+  const m = String(text).match(new RegExp(`holding the log lock after (\\d+)ms[^\\n]*supervisor ${supervisorPid}`));
+  return m ? Number(m[1]) : null;
+}
+
+test("a restart whose lock is held by a live supervisor hands the lock over without waiting it out", { timeout: 150000 }, async () => {
+  const panel = await boot({ keep: true });
+  const dir = panel.dir;
+  const logs = path.join(dir, "logs");
+  let panel1 = 0;
+  let panel2 = 0;
+  let supervisor1 = 0;
+  let supervisor2 = 0;
+  try {
+    // ---- 1. one bounce, so a LIVE supervisor owns the log lock beside a panel that serves the port ----
+    const h1 = runHelper({ parentPid: panel.pid, port: panel.port, dir, graceful: true });
+    assert.equal(await h1.exited, 0, `the first bounce landed\n${h1.out()}`);
+    panel1 = pidIn(h1.pidFile);
+    supervisor1 = ownerPid(LOG_LOCK(dir));
+    assert.ok(supervisor1 > 0 && supervisor1 !== panel1, "after the first bounce the log lock belongs to the supervisor");
+    assert.equal(pidAlive(supervisor1), true, "and that supervisor is alive");
+    assert.equal((await fetch(`${panel.base}/api/health`)).ok, true, `pid ${panel1} serves the sandbox port`);
+
+    // ---- 2. the second bounce in the shape the live panel produced: `requested` written, and a panel that does
+    //         NOT exit cleanly, so the outgoing supervisor learns of the handover from the record alone ----
+    writeHandover(logs, {
+      id: "row1645-live",
+      state: "requested",
+      by: "panel",
+      pid: panel1,
+      helper: null,
+      port: panel.port,
+      host: "127.0.0.1",
+      reason: "a panel restart (row1645-live) was queued and its replacement launched",
+    });
+    const startedAt = Date.now();
+    const h2 = runHelper({ parentPid: panel1, port: panel.port, dir, graceful: true });
+    const code = await h2.exited;
+    const bounceMs = Date.now() - startedAt;
+    panel2 = pidIn(h2.pidFile);
+    supervisor2 = ownerPid(LOG_LOCK(dir));
+    const log = allLogs(dir);
+    const rec = JSON.parse(readFileSync(path.join(logs, "restart-handover.json"), "utf8"));
+
+    assert.equal(code, 0, `the helper proved the handover (exit ${code}) in ${bounceMs}ms\n${h2.out()}\n${log}`);
+    assert.doesNotMatch(h2.out(), /still owned by/, "the successor was never refused the lock");
+    assert.equal(rec.state, "bound", `the handover record says bound: ${JSON.stringify(rec.history || [])}`);
+    assert.equal(rec.pid, panel2, "and names the panel that answered");
+    assert.equal(pidAlive(panel2), true, "the successor is running");
+    assert.deepEqual(await listenerPids(panel.port), [panel2], "the successor is the only listener on the port");
+
+    // ---- the lock: given up by the outgoing supervisor, taken by the successor's own ----
+    assert.notEqual(supervisor2, supervisor1, `the successor's supervisor owns the log lock, not the one it replaced (${supervisor1})`);
+    assert.equal(pidAlive(supervisor2), true, "and it is alive");
+    assert.match(log, /after asking for a replacement/, "the outgoing supervisor read the request and held the handover");
+    const waited = lockWaitMs(log, supervisor2);
+    assert.ok(waited !== null, `the successor's own line says how long it waited for the lock\n${log}`);
+    assert.ok(waited < 2000, `the successor took the lock without waiting a live owner out: waited ${waited}ms`);
+    // No orphan: the supervisor that was replaced proves the handover and leaves.
+    assert.equal(await waitFor(() => !pidAlive(supervisor1), { timeoutMs: 20000, what: "the outgoing supervisor to leave" }), true,
+      `the outgoing supervisor (pid ${supervisor1}) left once the successor was serving`);
+  } finally {
+    await stopSandboxPanelProcesses(dir);
+    for (const pid of [panel2, panel1]) if (pid) await stopPid(pid).catch(() => {});
+    await panel.stop().catch(() => {});
+  }
+});
+
+test("a restart takes the log lock over from an owner that is already dead", { timeout: 150000 }, async () => {
+  const panel = await boot({ keep: true });
+  const dir = panel.dir;
+  const logs = path.join(dir, "logs");
+  let panel1 = 0;
+  let panel2 = 0;
+  let supervisor1 = 0;
+  let supervisor2 = 0;
+  try {
+    const h1 = runHelper({ parentPid: panel.pid, port: panel.port, dir, graceful: true });
+    assert.equal(await h1.exited, 0, `the first bounce landed\n${h1.out()}`);
+    panel1 = pidIn(h1.pidFile);
+    supervisor1 = ownerPid(LOG_LOCK(dir));
+    assert.equal(pidAlive(supervisor1), true, "a live supervisor owns the lock");
+
+    // THE OWNER DIES HARD - a taskkill leaves no release behind - so the lock on disk outlives the process that
+    // wrote it. That is the state a machine left to itself finds after a crash, a reboot of the panel's tree, or a
+    // supervisor killed while holding a handover.
+    const killed = await stopPid(supervisor1);
+    assert.equal(killed.ok, true, `could not kill supervisor ${supervisor1}: ${killed.how}`);
+    assert.equal(await waitFor(() => !pidAlive(supervisor1), { timeoutMs: 10000, what: "the supervisor to be gone" }), true);
+    assert.equal(existsSync(LOG_LOCK(dir)), true, "the dead supervisor's lock is still there");
+    assert.equal(ownerPid(LOG_LOCK(dir)), supervisor1, "and it still names the pid that is gone");
+
+    const startedAt = Date.now();
+    // No `graceful`: nothing asked this panel to leave, and its supervisor is gone, so the helper takes the port.
+    const h2 = runHelper({ parentPid: panel1, port: panel.port, dir });
+    const code = await h2.exited;
+    const took = Date.now() - startedAt;
+    panel2 = pidIn(h2.pidFile);
+    supervisor2 = ownerPid(LOG_LOCK(dir));
+    const log = allLogs(dir);
+
+    assert.equal(code, 0, `the successor started (exit ${code}) in ${took}ms\n${h2.out()}\n${log}`);
+    assert.match(log, new RegExp(`took the log lock over from pid ${supervisor1}`), "the successor's own log names the dead owner it took the lock from");
+    assert.notEqual(supervisor2, supervisor1, "the lock now belongs to the successor's supervisor");
+    assert.equal(pidAlive(supervisor2), true);
+    assert.equal(pidAlive(panel2), true);
+    assert.deepEqual(await listenerPids(panel.port), [panel2], "the successor serves the port");
+    const rec = JSON.parse(readFileSync(path.join(logs, "restart-handover.json"), "utf8"));
+    assert.equal(rec.state, "bound", "the handover is proved, not left failed by a lock it could not take");
+    assert.equal(rec.pid, panel2);
+  } finally {
+    await stopSandboxPanelProcesses(dir);
+    for (const pid of [panel2, panel1, supervisor2]) if (pid) await stopPid(pid).catch(() => {});
+    await panel.stop().catch(() => {});
+  }
+});
+
+test("a successor that cannot own the lock still writes from the moment it starts, and rolls nothing", { timeout: 60000 }, async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-wait-"));
+  const logs = path.join(dir, "logs");
+  mkdirSync(logs, { recursive: true });
+  const script = path.join(dir, "fake-server.cjs");
+  writeFileSync(script, 'process.stdout.write("fake server up\\n"); setInterval(() => {}, 1000);\n');
+  const pidFile = path.join(logs, "server.pid");
+  const out = path.join(logs, "server.out.log");
+  const err = path.join(logs, "server.err.log");
+  const prevLock = process.env.PANEL_SUPERVISOR_LOCK_MS;
+  // A bounded wait, so the case costs a second and the deadline is the case's own input.
+  process.env.PANEL_SUPERVISOR_LOCK_MS = "1200";
+  let first = null;
+  let second = null;
+  try {
+    first = await launchSupervisor(script, pidFile, out, err);
+    const owner = first.supervisor.pid;
+    assert.equal(await waitFor(() => ownerPid(LOG_LOCK(dir)) === owner, { timeoutMs: 10000, what: "the first supervisor to own the lock" }), true);
+    assert.equal(await waitFor(() => /holding the log lock/.test(readFileSync(err, "utf8")), { timeoutMs: 10000, what: "the owner's own start line" }), true);
+
+    const archivesBefore = readdirSync(logs).filter((n) => /^server\.(out|err)\.log\.\d{8}T/.test(n)).sort();
+    const bytesBefore = readFileSync(err, "utf8");
+    const startedAt = Date.now();
+    let failure = null;
+    try {
+      second = await launchSupervisor(script, pidFile, out, err);
+    } catch (e) {
+      failure = e.message;
+    }
+    const waited = Date.now() - startedAt;
+    const activeAfter = readFileSync(err, "utf8");
+
+    assert.equal(second, null, "a live owner is never displaced: the second supervisor is refused");
+    assert.match(String(failure), new RegExp(`still owned by pid ${owner}`), "the refusal names the pid that holds the lock");
+    assert.ok(String(failure).includes(path.join(logs, ".server-log-lock")), "and the lock path, so a reader can look at it");
+    assert.ok(waited >= 1100, `the refusal comes at its own deadline, not before it (measured ${waited}ms)`);
+    // ONE WRITER PER FILE THAT MOVES: a waiter appends, and only the owner ever rolls, prunes or truncates.
+    assert.deepEqual(readdirSync(logs).filter((n) => /^server\.(out|err)\.log\.\d{8}T/.test(n)).sort(), archivesBefore,
+      "no archive appeared: a waiter never rolls the owner's files");
+    assert.ok(activeAfter.startsWith(bytesBefore), "the waiter appended, so the owner's bytes are still the prefix of the active file");
+    // AND ITS OWN LINE IS THERE WHILE IT WAITS - the moment it finds the lock held, before it owns anything. It
+    // names the owner AND itself, so the two pids in a stalled bounce are told apart.
+    assert.match(activeAfter, new RegExp(`supervisor \\d+ is waiting for the log lock at [^\\n]* - it is owned by pid ${owner} \\(started [^)]+\\)`),
+      "the successor said who it was waiting for, in the file, while it waited");
+    assert.match(activeAfter, new RegExp(`still owned by pid ${owner}[^\\n]* at [^\\n]* after 1s`), "the refusal is in the file, not only on a pipe");
+    assert.ok(activeAfter.indexOf("is waiting for the log lock") < activeAfter.indexOf("still owned by pid"), "it said it was waiting before it was refused");
+    assert.equal(ownerPid(LOG_LOCK(dir)), owner, "one owner throughout: the waiter never took the lock");
+  } finally {
+    if (prevLock === undefined) delete process.env.PANEL_SUPERVISOR_LOCK_MS;
+    else process.env.PANEL_SUPERVISOR_LOCK_MS = prevLock;
+    for (const s of [second, first]) {
+      if (!s) continue;
+      try { process.kill(s.pid); } catch { /* already gone */ }
+      try { if (s.supervisor.connected) s.supervisor.disconnect(); } catch { /* its own channel */ }
+    }
+    if (first) {
+      try { process.kill(first.supervisor.pid); } catch { /* already gone */ }
+      await waitFor(() => !pidAlive(first.supervisor.pid), { timeoutMs: 5000, what: "the first supervisor to leave" });
+    }
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* windows holds it a moment */ }
+  }
+});
+
+test("the outgoing supervisor gives the lock up the moment the panel announces a replacement", { timeout: 60000 }, async () => {
+  // The CLEAN restart's own path: the panel sends `{handover}` on the supervisor's IPC channel just before it exits,
+  // and the successor's supervisor is started by the helper while this one still has a child holding the log. The
+  // release has to happen on the ANNOUNCEMENT - waiting for the child to exit makes a successor wait on an owner
+  // that no longer needs the file, and (measured on 2026-12-30) a child that exits with a code never released it at
+  // all. The fake server announces and then stays alive, so "released" is a fact about the message and nothing else.
+  const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-announce-"));
+  const logs = path.join(dir, "logs");
+  mkdirSync(logs, { recursive: true });
+  const script = path.join(dir, "announcing-server.cjs");
+  writeFileSync(script, 'process.send({ handover: { id: "row1645-announce", pid: null, port: 0, host: null } });\nsetInterval(() => {}, 1000);\n');
+  const pidFile = path.join(logs, "server.pid");
+  const out = path.join(logs, "server.out.log");
+  const err = path.join(logs, "server.err.log");
+  const prevRespawn = process.env.PANEL_SUPERVISOR_RESPAWN;
+  process.env.PANEL_SUPERVISOR_RESPAWN = "off";
+  let launched = null;
+  try {
+    launched = await launchSupervisor(script, pidFile, out, err);
+    assert.equal(await waitFor(() => ownerPid(LOG_LOCK(dir)) === launched.supervisor.pid, { timeoutMs: 10000, what: "the supervisor to own the lock" }), true);
+    // The announcement arrives while the child is running: the lock goes now, not at the child's exit.
+    assert.equal(await waitFor(() => !existsSync(LOG_LOCK(dir)), { timeoutMs: 10000, what: "the lock to be released on the announcement" }), true,
+      "the outgoing supervisor released the log lock as part of the restart");
+    assert.equal(pidAlive(launched.pid), true, "and its own panel is still alive, so this was the announcement and not the exit");
+    assert.equal(pidAlive(launched.supervisor.pid), true, "the supervisor itself is still holding the watch");
+    const log = allLogs(dir);
+    assert.match(log, /announced a replacement \(restart row1645-announce\) - released the log lock for its successor/, "and it said so, naming the restart");
+    // A successor can take it at once: the same call the successor's supervisor makes, on the same directory.
+    const taken = await panelLog.acquire(logs, 1000);
+    assert.equal(taken.lock, path.join(logs, ".server-log-lock"), "the successor's acquisition owns the lock");
+    taken();
+  } finally {
+    if (prevRespawn === undefined) delete process.env.PANEL_SUPERVISOR_RESPAWN;
+    else process.env.PANEL_SUPERVISOR_RESPAWN = prevRespawn;
+    if (launched) {
+      try { process.kill(launched.pid); } catch { /* already gone */ }
+      try { process.kill(launched.supervisor.pid); } catch { /* already gone */ }
+      try { if (launched.supervisor.connected) launched.supervisor.disconnect(); } catch { /* its own channel */ }
+      await waitFor(() => !pidAlive(launched.supervisor.pid), { timeoutMs: 8000, what: "the supervisor to leave" });
+    }
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* windows holds it a moment */ }
   }
 });
 

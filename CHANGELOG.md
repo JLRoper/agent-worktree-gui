@@ -4,18 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.75.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1520 releases from v0.1.0 (2026-10-20) to v3.75.3 (2026-12-30), 4298 commits listed between the tags. The landing's own version bump
+1522 releases from v0.1.0 (2026-10-20) to v3.75.5 (2026-12-30), 4304 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.75.5 — 2026-12-30 · 4 commits
+
+[`a77668c`](https://github.com/JLRoper/agent-worktree-gui/commit/a77668c699be41ac5d8892401baabf801ab732c0) · [compare v3.75.4...v3.75.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.4...v3.75.5)
+
+### Added
+
+- feat: one coalesced snapshot build, chunked between its steps, and the heap reported in bytes (row 1641) ([`d02ecfb`](https://github.com/JLRoper/agent-worktree-gui/commit/d02ecfbfc0f4d6ddd21d5cc92011a0c8c0594dad))
+
+### Docs & tests
+
+- docs: render the changelog - 1521 releases ([`be443c2`](https://github.com/JLRoper/agent-worktree-gui/commit/be443c28722dabd7004d00087412dfc546475796))
+- docs: the snapshot report declares the release that carries it (row 1641) ([`3c318d4`](https://github.com/JLRoper/agent-worktree-gui/commit/3c318d4f30ed8ae9b6e4d0b3bf72e81b6aec7db2))
+- test: the parts fixture names no drive-letter path (row 1641) ([`f75ba8e`](https://github.com/JLRoper/agent-worktree-gui/commit/f75ba8e8607af1ef2db909584a77ef00142b037a))
+
+## v3.75.4 — 2026-12-30 · 2 commits
+
+[`74cf36d`](https://github.com/JLRoper/agent-worktree-gui/commit/74cf36d1d62529920899d034a801cf667814185b) · [compare v3.75.3...v3.75.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.3...v3.75.4)
+
+### Fixed
+
+- fix: a done= read is the open set plus the archive, and a short page says so in its own fields (row 1649) ([`588a10c`](https://github.com/JLRoper/agent-worktree-gui/commit/588a10c316b1de0027ccc4829a48c3268ccc2104))
+
+### Docs & tests
+
+- docs: render the changelog - 1520 releases ([`fca44ad`](https://github.com/JLRoper/agent-worktree-gui/commit/fca44ad292310ae3f911fe51abc27d00a109a149))
 
 ## v3.75.3 — 2026-12-30 · 4 commits
 
