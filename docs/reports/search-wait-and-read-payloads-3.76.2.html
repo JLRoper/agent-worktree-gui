@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<meta name="landing-version" content="3.75.9">
+<meta name="landing-version" content="3.76.2">
 <title>Row 1639 - the search's wait, and what the panel's reads ship</title>
 <style>
   :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
@@ -37,7 +37,7 @@
 <main>
 
 <h1>Row 1639 - the search's wait was a timeout, and the panel's own reads are what it waits behind</h1>
-<p class="sub">agent-worktree-gui 3.75.9. Measured on 2026-12-30 against <code>origin/main</code> <code>d5ee4e18</code> (3.75.8) and this branch <code>e6729bbd</code>, on the reader's own panel at <code>127.0.0.1:7331</code> (the served build, for the payload arithmetic) and on two sandbox boots of a frozen copy of the live state, for the timings. The brief's own numbers came from row 1639 and row 1649; every figure below is either measured in this row or attributed to the row that measured it.</p>
+<p class="sub">agent-worktree-gui 3.76.2. Measured on 2026-12-30 against <code>origin/main</code> <code>d5ee4e18</code> (3.75.8) and this branch (the work this page's release carries), on the reader's own panel at <code>127.0.0.1:7331</code> (the served build, for the payload arithmetic) and on two sandbox boots of a frozen copy of the live state, for the timings. The branch was rebased onto a moved main after the run, so the page names the BRANCH and the release rather than a branch commit a rebase would have re-created: the base it measured is the <code>d5ee4e18</code> above, and a later main is a new report, not an edit to this one. The brief's own numbers came from row 1639 and row 1649; every figure below is either measured in this row or attributed to the row that measured it.</p>
 
 <div class="cards">
   <div class="card"><b>-246,953 B</b><span>GET /api/jobs on the reader's payload: 2,585,965 to 2,339,012 (-9.5%)</span></div>
@@ -135,7 +135,7 @@
 </ul>
 
 <footer>
-<p>Row 1639, agent-worktree-gui 3.75.9. Evidence: <code>tools/measure-read-payloads.mjs</code> (both arms, the frozen fixture, cold and warm) and the arithmetic arm on the served panel's payload. Files touched: <code>lib/jobs.js</code> (the summary's page), <code>routes/jobs.js</code> (the read's page and the 400s), <code>server.js</code> (<code>boardJob</code>), <code>public/assistant.js</code> (the bound and the wait), <code>public/core/search-popover.js</code> (<code>waitText</code>), with tests <code>test/jobs-read-lines-page.test.js</code>, <code>test/assistant-search-bound.test.js</code>, <code>test/snapshot-summary-shape.test.js</code>, <code>test/search-popover.test.js</code>. Never touched: <code>lib/snapshot-cache.js</code>, <code>lib/activity.js</code>, <code>tools/measure-snapshot-phases.mjs</code>.</p>
+<p>Row 1639, agent-worktree-gui 3.76.2. Evidence: <code>tools/measure-read-payloads.mjs</code> (both arms, the frozen fixture, cold and warm) and the arithmetic arm on the served panel's payload. Files touched: <code>lib/jobs.js</code> (the summary's page), <code>routes/jobs.js</code> (the read's page and the 400s), <code>server.js</code> (<code>boardJob</code>), <code>public/assistant.js</code> (the bound and the wait), <code>public/core/search-popover.js</code> (<code>waitText</code>), with tests <code>test/jobs-read-lines-page.test.js</code>, <code>test/assistant-search-bound.test.js</code>, <code>test/snapshot-summary-shape.test.js</code>, <code>test/search-popover.test.js</code>. Never touched: <code>lib/snapshot-cache.js</code>, <code>lib/activity.js</code>, <code>tools/measure-snapshot-phases.mjs</code>.</p>
 </footer>
 
 </main>
