@@ -4,18 +4,54 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.80.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.81.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1548 releases from v0.1.0 (2026-10-20) to v3.80.0 (2026-12-30), 4386 commits listed between the tags. The landing's own version bump
+1551 releases from v0.1.0 (2026-10-20) to v3.81.1 (2026-12-30), 4392 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.81.1 — 2026-12-30 · 2 commits
+
+[`a188a1b`](https://github.com/JLRoper/agent-worktree-gui/commit/a188a1b773380c5b74c2d6bae8af455a7d406ce4) · [compare v3.81.0...v3.81.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.81.0...v3.81.1)
+
+### Fixed
+
+- fix: a landing's test pool has a hard cap and reports it (row 1647) ([`3ea8319`](https://github.com/JLRoper/agent-worktree-gui/commit/3ea831997246b2a8e5cf0de33307f2ff2cedf32b))
+
+### Docs & tests
+
+- docs: render the changelog - 1550 releases ([`4b24ea1`](https://github.com/JLRoper/agent-worktree-gui/commit/4b24ea1e76f013572479d3ed938f7c1b30abb76d))
+
+## v3.81.0 — 2026-12-30 · 2 commits
+
+[`e8e1e0e`](https://github.com/JLRoper/agent-worktree-gui/commit/e8e1e0eb78144aa2f4e42775567823237d577071) · [compare v3.80.1...v3.81.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.80.1...v3.81.0)
+
+### Added
+
+- feat(latency): --gate holds W17's three thresholds and exits on them (row 1686) ([`218bae9`](https://github.com/JLRoper/agent-worktree-gui/commit/218bae97ef65c725a1876542c404cff242629214))
+
+### Docs & tests
+
+- docs: render the changelog - 1549 releases ([`5c88735`](https://github.com/JLRoper/agent-worktree-gui/commit/5c8873569763901481213542a0632bb9195209d5))
+
+## v3.80.1 — 2026-12-30 · 2 commits
+
+[`baa7afd`](https://github.com/JLRoper/agent-worktree-gui/commit/baa7afdca29796e15f1f28e7eb1d0cae0338afc8) · [compare v3.80.0...v3.80.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.80.0...v3.80.1)
+
+### Fixed
+
+- fix(tools): the version-tags gate compares tags against the merge base, not main's tip (row 1685) ([`325e378`](https://github.com/JLRoper/agent-worktree-gui/commit/325e378e640626e22eaa29d7260b82c9cd0deeaa))
+
+### Docs & tests
+
+- docs: render the changelog - 1548 releases ([`4448cfa`](https://github.com/JLRoper/agent-worktree-gui/commit/4448cfa0c871a085df898c42cd7fae6b2b3c450b))
 
 ## v3.80.0 — 2026-12-30 · 7 commits
 

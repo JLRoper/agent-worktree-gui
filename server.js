@@ -1442,14 +1442,30 @@ function memoryReport() {
 
 // THE MEASUREMENT IS CACHED FOR FIVE SECONDS. /api/diagnostics is a read the header polls, and walking 120 job
 // records on every poll is work the readout must not cost; the one-shot high-water warning takes the same value.
+//
+// ONE SHAPE FOR A BOUNDED MAP (queue row 1689): `{ bytes, count, cap }`, the shape lib/memory-watch.js normalises and
+// the warning prints as "N entries, K over the M bound". Bytes alone cannot answer "is this map bounded, and how close
+// is it?" - a 4.8 MB ledger is a fleet of 600 rows on one board and a leaked ledger on another. The bounds are the
+// ones each structure is already held to, never a figure invented to make the report uniform:
+//   activity.memo     the cap derived from the rows the panel serves (lib/activity.js memoCapFor)
+//   activity.touched  the session cap the touched read is bounded by (TOUCHED_MAX_SESSIONS)
+//   clientRowPrints   the store's own rows - every row the board serves holds one print, and a frame rebases the
+//                     ledger wholesale, so the row count IS the bound
+//   jobs.store        has NO bound in memory and therefore keeps the flat byte figure: KEEP_JOBS caps the file it
+//                     persists (lib/jobs/persist.js), not the Map it holds, and a card is only removed by a reader's
+//                     clear or a restart. A cap here would be the fabricated field this report refuses.
 let retainedMemo = { at: 0, value: null };
 function retainedSizes() {
   const now = Date.now();
   if (retainedMemo.value && now - retainedMemo.at < 5000) return retainedMemo.value;
   const a = activityStats();
   const value = {
-    "activity.memo": Number(a.memoBytes) || 0,
-    "activity.touched": Number(a.touched?.bytes) || 0,
+    "activity.memo": { bytes: Number(a.memoBytes) || 0, count: Number(a.memoKeys) || 0, cap: Number(a.memoCap) || 0 },
+    "activity.touched": {
+      bytes: Number(a.touched?.bytes) || 0,
+      count: Number(a.touched?.sessions) || 0,
+      cap: Number(a.touched?.sessionCap) || 0,
+    },
     "jobs.store": jobsStoreBytes(),
     checkedAnswers: setBytes(checkedAnswers),
     pendingChecked: setBytes(pendingChecked),
@@ -1457,7 +1473,7 @@ function retainedSizes() {
     jobTreeMisses: smallMapBytes(jobTreeMisses),
     heldFailureLogged: smallMapBytes(heldFailureLogged),
     collisionRegisteredCache: smallMapBytes(collisionRegisteredCache),
-    clientRowPrints: smallMapBytes(clientRowPrints),
+    clientRowPrints: { bytes: smallMapBytes(clientRowPrints), count: clientRowPrints.size, cap: store.rows.size },
   };
   retainedMemo = { at: now, value };
   return value;
