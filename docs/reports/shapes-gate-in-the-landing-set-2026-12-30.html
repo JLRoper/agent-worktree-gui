@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.81.1">
+<title>The shapes check joins the landing gate set - row 1682</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The shapes check joins the landing gate set</h1>
+<p class="sub">Row 1682. The one check that catches a page whose structure drifted, now run by every landing, failing only on a hit the change adds. Measured on <code>origin/main</code> at <code>cfd7fc24</code>, the tree this page is frozen at.</p>
+
+<div class="cards">
+  <div class="card"><b>7</b><span>checks in the landing set, 8 readings</span></div>
+  <div class="card"><b>59</b><span>hits main already carries, all inherited and none of them failing</span></div>
+  <div class="card"><b>1</b><span>hit a change may add before the landing stops</span></div>
+  <div class="card"><b>0.43 s</b><span>the shapes gate's share of the set, on this landing's own run</span></div>
+</div>
+
+<h2>Why it had to be wired, not taught again</h2>
+<p><code>tools/docs-shape-scan.mjs</code> is the scanner that fails on an address written into a sentence, a naked run of eleven or more digits, or a credential assigned in a snippet. Those three shapes are not style: three of them in one file is enough for the provider's content filter to refuse the whole request that carries the file, which is how five merges in this repo died on an HTTP 403 before the scan existed.</p>
+<p>Row 1669 (PR #1737) gave the tool the answer that makes it usable on a tree that legitimately holds some hits: a hit recorded in <code>tools/docs-shape-baseline.json</code> is <em>justified</em>, printed as inherited, and does not fail the run; only a hit the baseline cannot explain fails it. What it did not do was put the scan on the landing path. So a branch could add a hit, land on a green gate, and meet the hit in a later red on main - in a run that had nothing to do with the page. Two other gates were found red on base that way by accident tonight (rows 1663 and 1669); this row is the runner for the third.</p>
+<div class="note">
+  <p>The gate is <code>shapesGate</code> in <code>tools/landing-gates.mjs:677</code>. <code>landingGates()</code> computes it last (<code>tools/landing-gates.mjs:853</code>), and <code>tools/test-changed.mjs:323</code> calls the set before it selects a single test file.</p>
+</div>
+
+<h2>How it decides: two readings, both the tool's own</h2>
+<p><strong>One, the tool's own delta, unchanged.</strong> The scan runs as the child the tool already is - <code>node tools/docs-shape-scan.mjs ... --check --quiet --json &lt;tmp&gt;</code> - over the change's own selection: the pages under <code>docs/</code> and <code>AGENTS.md</code> that this diff touches, committed or not. Nothing in the gate re-derives the three shapes. A second detector drifts, and the copy that drifts quiet is the one that lets a hit through.</p>
+<p><strong>Two, the base's own copy of the page.</strong> The baseline is keyed by path, line and shape, so a standing hit that MOVED - a paragraph added above it - reads there as a new hit, and a landing that only added a paragraph would be refused for the page's own record. Every hit the tool calls new is therefore compared with that file at the base ref (or with the path this change renamed it from) by shape, length and the masked line it sits on: a moved hit is recognised as the one main already carries, a renamed page keeps the hits it carried, and a genuinely added one is not recognised at all.</p>
+<p><strong>What it prints.</strong> A refusal names the page, the line, the column, the shape and its length, and the masked line beneath it, so the reader can find the value without the value travelling through a log, a commit message or a model's context. The inherited hits are counted in the summary and said again in a block of their own, so nobody reads main's debt as this branch's.</p>
+<pre>docs-shapes: REFUSED - 2 pages judged of 2 paths in this change, 1 hit this change adds; 2 inherited (2 carried by HEAD~1) and none of those fails
+  docs/reports/probe-new-hit.html:1  digit-run  12 digits  col 80
+    &lt;!DOCTYPE html&gt;... a receipt id of [masked] was written into a page ...
+  inherited  docs/reports/main-two-reds-2026-12-29.html:158 col 13  digit-run  carried by HEAD~1
+  inherited  docs/reports/main-two-reds-2026-12-29.html:158 col 48  digit-run  carried by HEAD~1</pre>
+<p class="muted">The transcript above is abridged where the masked window is long; the digits in it are not, because the gate never prints them.</p>
+
+<h2>The three proofs</h2>
+<p>Each probe is a real landing run in a scratch copy of <code>origin/main</code> (archived with <code>git archive</code>, never a worktree), with the gate imported from this branch and comparing against the commit before the change. The scratch trees are gone; the transcript is the evidence.</p>
+
+<h3>Proof A - no hit added, and the inherited ones are counted</h3>
+<p>A paragraph lands above the two epoch stamps on <code>docs/reports/main-two-reds-2026-12-29.html</code>: both hits move down one line, so the baseline's line keys no longer match and the base's own copy has to answer for them.</p>
+<pre>ok true | docs-shapes: green - 1 page judged of 1 path in this change, 0 new hits, 2 inherited (2 carried by HEAD~1)
+  inherited: 2 hits in the change's pages were on the base before this change (2 carried by HEAD~1) and none of them fails this gate - node tools/docs-shape-scan.mjs --inherited prints each with its reason</pre>
+<p><span class="ok">Green</span>, with the inherited count printed and a line of its own saying none of them is the branch's.</p>
+
+<h3>Proof B - one hit added, and only that hit</h3>
+<p>The same moved page, plus one new page carrying a single twelve-digit run.</p>
+<pre>ok false | docs-shapes: REFUSED - 2 pages judged of 2 paths in this change, 1 hit this change adds; 2 inherited (2 carried by HEAD~1) and none of those fails
+  docs/reports/probe-new-hit.html:1  digit-run  12 digits  col 80
+    ... a receipt id of [masked] was written into a page ...
+  inherited  docs/reports/main-two-reds-2026-12-29.html:158 col 13  digit-run  carried by HEAD~1
+  inherited  docs/reports/main-two-reds-2026-12-29.html:158 col 48  digit-run  carried by HEAD~1</pre>
+<p><span class="bad">Red</span>, naming the page and the one hit this change adds, and listing the two inherited ones beneath it as inherited. Note what is not there: a second refusal line. The moved hits are not the branch's and the gate does not pretend they are.</p>
+
+<h3>Proof C - a clean landing on the base is never blocked by standing debt</h3>
+<p>A tools-only change on the archived base, touching no page at all: the 59 hits main already carries are not even scanned, because the selection is the change.</p>
+<pre>ok true | docs-shapes: green - no path in this change is under docs and AGENTS.md, so 0 pages were judged, 0 new hits, 0 inherited</pre>
+<p><span class="ok">Green</span>, and the same run on an unmodified base reads the same way, so no landing pays for the debt of the tree it lands on.</p>
+
+<h2>The cost, which is why it may sit in the set</h2>
+<p>The gate reads the pages the change touches, not the docs tree: the whole tree is about 2 s, and that price is paid only when the diff moves the detector or the baseline itself, where every page the rule newly catches is the subject. The set prints one timing line, last, with its total and each check's own wall clock:</p>
+<pre>landing gates: 34.8 s for seven checks, eight readings, on this tree - absolute-paths 2.21, css-split pin 0.01, css-split origin 0.70, version-tags 16.5, session-cost 1.76, stale-pins 4.10, report-versions 9.00, docs-shapes 0.43 (docs-shapes is the changed selection's pages only; the whole docs tree is the reading a detector or baseline change takes)</pre>
+<p>The shapes gate's own numbers, measured on this tree: <strong>0.43 s</strong> on the run above, which judged this page (one node child for the scan plus two git reads for the selection); 0.35 s and 0.37 s on runs where the change touched no page; 0.72 s on the first, cold run; and 0.83 s to 1.42 s in the scratch probes, where every base copy is a cold <code>git show</code> on this host's disk. The variance is Windows process startup, not the scan: the scan itself reads one to three pages. The other checks' numbers move with host load (version-tags ran at 16.5 s here and 18.3 s on the run before it), so read the total as this host's cost on a quiet tree and the shapes share as the number that matters.</p>
+
+<h2>What this does not do</h2>
+<ul>
+  <li><strong>It does not weaken the tool's rules.</strong> The three shapes, the credential word list and the generated-data exemption are the scanner's own and are read from it, not copied. A page a rule change newly catches is the whole tree's reading, because a detector or baseline edit widens the selection and says so on the summary.</li>
+  <li><strong>It does not rewrite a page.</strong> A refusal says what to change; it never touches the record a report exists for. If the hit is evidence, the answer is a baseline entry with the reason it stays, which is a deliberate edit with a name on it.</li>
+  <li><strong>It is not folded into another check.</strong> It has its own gate, its own summary line and its own place in the verdict, so a red names one subject.</li>
+  <li><strong>It is not the whole answer to a provider refusal.</strong> The scanner is a static reading of files; a request that dies on the filter for text in a file it does not scan is still somebody's red on main.</li>
+</ul>
+
+<h2>The test that holds the wiring</h2>
+<p><code>test/landing-gates.test.js</code> pins the three behaviours on fixtures that carry the real scanner, and the source pins that stop a later edit from deleting the wiring: the tool named once, the gate exported, its place in the printed order and the verdict, the changed selection, and the base comparison that takes an inherited hit out of the delta before it can refuse. The repo's own tree passes the set with the shapes gate in it, which is the claim that the wiring is not a red on the tree that carries it.</p>
+
+<p class="muted">This page is frozen at the tree it measured: <code>origin/main</code> at <code>cfd7fc24</code>. Its landing-version field is the one the landing rewrites to the release that carries the page; the prose names no release on purpose. A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>

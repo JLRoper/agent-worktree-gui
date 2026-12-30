@@ -36,7 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, staleSourcePinsGate, versionTagsGate } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, shapesGate, staleSourcePinsGate, versionTagsGate } from "../tools/landing-gates.mjs";
 import { measureSheetSet, pinText } from "../tools/verify-css-split.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
@@ -65,7 +65,7 @@ async function commit(repo, files) {
   git(repo, "commit", "-q", "-m", "fixture");
 }
 
-test("this repository's tree passes all five gates - the wiring is not a red on the tree that carries it", () => {
+test("this repository's tree passes all seven gates - the wiring is not a red on the tree that carries it", () => {
   const gates = landingGates({ root: ROOT });
   assert.equal(gates.absolutePaths.ok, true, gates.absolutePaths.lines.join("\n"));
   assert.match(gates.absolutePaths.summary, /^absolute-paths: clean - \d+ tracked files, \d+ paths in \d+ allowlisted files, none new$/, gates.absolutePaths.summary);
@@ -79,6 +79,10 @@ test("this repository's tree passes all five gates - the wiring is not a red on 
   // A machine with no Playwright is the one legitimate skip: the gate says so, and says why. A green run carries the
   // count it measured, so "green" here is never a line with no number behind it.
   assert.match(gates.sessionCost.summary, /^session-cost: (green - \d+\/\d+ checks held|SKIPPED - )/, gates.sessionCost.summary);
+  // THE SHAPES GATE IS IN THE SET (row 1682): this tree's standing 59 hits are baselined, so wiring it cannot be a red
+  // on the tree that carries it - and the summary says what it judged either way.
+  assert.equal(gates.shapes.ok, true, gates.shapes.lines.join("\n"));
+  assert.match(gates.shapes.summary, /^docs-shapes: (green - |SKIPPED - )/, gates.shapes.summary);
   assert.equal(gates.ok, true, gates.lines.join("\n"));
   // The pin's summary prints before the origin's, in the order verify:css-split itself prints its two halves, and the
   // session-cost gate prints last - the order the landing reads them in.
@@ -90,6 +94,12 @@ test("this repository's tree passes all five gates - the wiring is not a red on 
     gates.lines.indexOf(gates.sessionCost.summary) > gates.lines.indexOf(gates.versionTags.summary),
     `the session-cost gate is printed after the anchor gate\n${gates.lines.join("\n")}`,
   );
+  // THE SET'S TIMING LINE IS ITS LAST, AND IT CARRIES THE SHAPES GATE'S OWN SHARE (row 1682): the cost of a gate is the
+  // reason a worker disables it, so the number prints beside the total rather than living in a brief.
+  assert.equal(gates.lines[gates.lines.length - 1], gates.timing, "the timing line is the last thing the set prints");
+  assert.match(gates.timing, /^landing gates: [\d.]+ s for seven checks, eight readings, on this tree - /, gates.timing);
+  assert.match(gates.timing, /\bdocs-shapes \d+\.\d\d\b/, `the shapes gate's own seconds are named\n${gates.timing}`);
+  assert.equal(typeof gates.shapes.elapsed, "number", "every check is timed");
 });
 
 test("an absolute path with no ALLOW entry is refused, naming the file, the line and the exact entry to add", async (t) => {
@@ -262,12 +272,12 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
     "the landing gate takes both halves of the css split, by name",
   );
   assert.match(source, /export function cssPinGate\(\{ root, sheets = null \}\)/, "and composes the pin half into a gate of its own");
-  const compose = source.indexOf("const cssPin = cssPinGate({ root");
-  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions]");
+  const compose = source.indexOf("const cssPin = timed(() => cssPinGate({ root");
+  const list = source.indexOf("const gates = [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, shapes]");
   assert.ok(compose > 0 && list > compose, "the pin gate is computed and printed by landingGates()");
   assert.match(
     source,
-    /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok && stalePins\.ok && reportVersions\.ok/,
+    /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok && stalePins\.ok && reportVersions\.ok && shapes\.ok/,
     "and it refuses the landing",
   );
 
@@ -277,10 +287,10 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /const SESSION_COST_TOOL = "tools\/verify-session-cost\.mjs"/, "the session-cost tool is named once");
   assert.match(source, /export function sessionCostGate\(\{ root, run = runSessionCost \} = \{\}\)/, "and composed into a gate of its own");
   assert.match(source, /spawnSync\(process\.execPath, \[tool\], \{ cwd: root/, "which runs the tool in the tree being landed, not this checkout");
-  assert.match(source, /const sessionCost = sessionCostGate\(\{ root \}\)/, "landingGates() computes it");
+  assert.match(source, /const sessionCost = timed\(\(\) => sessionCostGate\(\{ root \}\)\)/, "landingGates() computes it");
   assert.match(
     source,
-    /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions\]\)/,
+    /for \(const gate of gates\)/,
     "and prints every gate's summary, notes and refusal in the order the checks run",
   );
 
@@ -292,8 +302,20 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /const STALE_PINS_TOOL = "tools\/stale-source-pins\.mjs"/, "the tool is named once");
   assert.match(source, /export function staleSourcePinsGate\(\{ root = ROOT, base = null/, "and composed into a gate of its own");
   assert.match(source, /const result = scan\(\{ root \}\)/, "which reads the tree being landed, not this checkout");
-  assert.match(source, /const stalePins = staleSourcePinsGate\(\{ root, base \}\)/, "landingGates() computes it");
+  assert.match(source, /const stalePins = timed\(\(\) => staleSourcePinsGate\(\{ root, base \}\)\)/, "landingGates() computes it");
   assert.match(source, /carried\(\{ root, base: baseRef, finding \}\)/, "and compares a finding with the base, so only what the change ADDS refuses");
+
+  // THE SHAPES CHECK (row 1682). It is the tool this repo already has, read over the change's own pages, so the wiring
+  // a later edit could delete is the same three places plus the one that makes it safe: the tool named once, the gate
+  // exported, its place in the printed order and the verdict - and the CHANGED SELECTION, because a gate that ran the
+  // whole docs tree on every landing is the 2 s one a hurried worker turns off.
+  assert.match(source, /const SHAPES_TOOL = "tools\/docs-shape-scan\.mjs"/, "the shapes tool is named once");
+  assert.match(source, /export function shapesGate\(\{ root = ROOT, base = null, scan = runShapeScan \} = \{\}\)/, "and composed into a gate of its own");
+  assert.match(source, /const shapes = timed\(\(\) => shapesGate\(\{ root, base \}\)\)/, "landingGates() computes it");
+  assert.match(source, /const targets = widened[\s\S]{0,120}selection\.paths\.filter\(inShapesScope\)/, "it reads the change's own selection, not the whole docs tree");
+  assert.match(source, /\[tool, \.\.\.targets, "--check", "--quiet", "--json", jsonPath\]/, "the delta is the tool's own --check, not a second detector");
+  assert.match(source, /takeFrom\(poolOf\(hit\.file\), key\)/, "and a hit the base already carried is taken out of the delta before it can refuse");
+  assert.match(source, /lines\.push\(timing\)/, "the set's timing line is printed with the gates");
 });
 
 test("the stale-pin gate refuses a pin whose subject names no binding, and never reads it as green", () => {
@@ -326,7 +348,7 @@ test("the stale-pin gate refuses a pin whose subject names no binding, and never
 test("test:changed runs both gates before it selects a test file, and the pre-push hook runs the same tool", async () => {
   const source = await readFile(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
   assert.match(source, /import \{ landingGates \} from "\.\/landing-gates\.mjs"/, "test:changed takes the one landing-gates module");
-  const call = source.indexOf("landingGates({ root })");
+  const call = source.indexOf("landingGates({ root, base })");
   const select = source.indexOf("selectTests({");
   assert.ok(call > 0, "test:changed calls the gates");
   assert.ok(select > 0, "test:changed selects a set");
@@ -537,4 +559,99 @@ test("the session-cost gate says SKIPPED on a tree that carries no queue card, a
   assert.ok(noSubject.skipped);
   assert.match(noSubject.summary, /^session-cost: SKIPPED - this tree carries no public\/board\/queue-row\.js/);
   assert.equal(runs, 0, "still no run: the subject test comes before the tool");
+});
+
+// ---------- the shapes gate: the runner for a page whose structure drifted (row 1682) ----------
+
+// THE RUNS ARE BUILT, NEVER WRITTEN (the tool's own rule): a fixture page has to carry the shape this gate hunts, and
+// this file must not carry one - so the digits are two halves joined at run time, and every assertion about the
+// refusal checks the run is MASKED rather than quoted.
+const DIGIT_RUN = ["123456", "789012"].join("");
+
+// A fixture that carries the real scanner, because the gate runs the tool as a child in the tree being landed: a
+// stand-in would prove the wiring and nothing about the shape it is meant to catch.
+async function shapesRepo(t, page) {
+  const repo = await fixture(t);
+  const tool = await readFile(path.join(ROOT, "tools", "docs-shape-scan.mjs"), "utf8");
+  await commit(repo, { "tools/docs-shape-scan.mjs": tool, ...page });
+  return repo;
+}
+
+test("a change that adds no shape hit is green, and the hits it inherited are counted and named as inherited", async (t) => {
+  const page = "docs/notes/record.html";
+  const repo = await shapesRepo(t, { [page]: `<p>the record was written at ${DIGIT_RUN}</p>\n` });
+  // A paragraph lands ABOVE the record: the standing hit moves down a line, which is exactly the edit the baseline's
+  // path#line#shape key cannot follow. The base's own copy of the page is what has to answer for it.
+  await commit(repo, { [page]: `<!-- a paragraph landed above the record -->\n<p>the record was written at ${DIGIT_RUN}</p>\n` });
+
+  const gate = shapesGate({ root: repo, base: "HEAD~1" });
+  assert.equal(gate.ok, true, gate.lines.join("\n"));
+  assert.match(gate.summary, /^docs-shapes: green - 1 page judged of 1 path in this change, 0 new hits, 1 inherited \(1 carried by HEAD~1\)$/, gate.summary);
+  const text = gate.lines.join("\n");
+  assert.match(text, /inherited: 1 hit in the change's pages were on the base before this change/, `the inherited count gets a line of its own\n${text}`);
+  assert.equal(gate.fresh, 0);
+  assert.equal(gate.inherited, 1);
+});
+
+test("a change that adds one hit is refused, naming that page, that line and the masked text, and only that hit", async (t) => {
+  const moved = "docs/notes/record.html";
+  const added = "docs/notes/added.html";
+  const repo = await shapesRepo(t, { [moved]: `<p>the record was written at ${DIGIT_RUN}</p>\n` });
+  await commit(repo, {
+    [moved]: `<!-- a paragraph landed above the record -->\n<p>the record was written at ${DIGIT_RUN}</p>\n`,
+    [added]: `<p>a receipt id of ${DIGIT_RUN} landed in a new page</p>\n`,
+  });
+
+  const gate = shapesGate({ root: repo, base: "HEAD~1" });
+  assert.equal(gate.ok, false, "a page this change adds a shape to must refuse the landing");
+  assert.match(gate.summary, /^docs-shapes: REFUSED - 2 pages judged of 2 paths in this change, 1 hit this change adds; 1 inherited \(1 carried by HEAD~1\) and none of those fails$/, gate.summary);
+  const text = gate.lines.join("\n");
+  // ONE new hit, named by page, line, shape and length - and the masked line beside it, never the run itself.
+  const fresh = gate.lines.filter((line) => /^ {2}docs\/notes\/[a-z]+\.html:\d+ {2}digit-run/.test(line));
+  assert.equal(fresh.length, 1, `exactly one hit is the refusal's subject\n${text}`);
+  assert.match(fresh[0], new RegExp(`^ {2}${added.replace(".", "\\.")}:1 {2}digit-run {2}12 digits {2}col \\d+$`), fresh[0]);
+  assert.match(text, /\[masked\]/, "the masked line is the text named, so the hit never travels");
+  assert.ok(!text.includes(DIGIT_RUN), "the gate must not print the hit it refuses");
+  // The inherited one is said to be inherited, in its own block - nobody should read it as this branch's.
+  assert.match(text, /^ {2}inherited {2}docs\/notes\/record\.html:2 col \d+ {2}digit-run {2}carried by HEAD~1$/m, text);
+});
+
+test("a page renamed by the change keeps the hits it carried: the path is new, the shape is not", async (t) => {
+  const repo = await shapesRepo(t, { "docs/notes/old.html": `<p>the record was written at ${DIGIT_RUN}</p>\n` });
+  git(repo, "mv", "docs/notes/old.html", "docs/notes/new.html");
+  git(repo, "commit", "-q", "-m", "rename the note");
+
+  // A rename alone adds no hit: the path is new, the shape is the one main already carried. A green run prints the
+  // count (the tool's own --inherited is where each line with its reason lives).
+  const green = shapesGate({ root: repo, base: "HEAD~1" });
+  assert.equal(green.ok, true, green.lines.join("\n"));
+  assert.match(green.summary, /^docs-shapes: green - 1 page judged of 2 paths in this change, 0 new hits, 1 inherited \(1 carried by HEAD~1\)$/, green.summary);
+  assert.equal(green.inherited, 1);
+  assert.equal(green.fresh, 0);
+
+  // ...and when the same change also adds a real hit, the inherited line says WHERE it came from, so nobody reads the
+  // renamed page's standing hit as this branch's.
+  await commit(repo, { "docs/notes/added.html": `<p>a receipt id of ${DIGIT_RUN} landed in a new page</p>\n` });
+  const red = shapesGate({ root: repo, base: "HEAD~2" });
+  assert.equal(red.ok, false, red.lines.join("\n"));
+  const text = red.lines.join("\n");
+  assert.match(text, /carried by HEAD~2 at docs\/notes\/old\.html, renamed here/, text);
+  assert.equal(red.fresh, 1, "the added page's hit is the one this change adds");
+});
+
+test("a tree with no scanner, and a tree with no diff to read, both says SKIPPED with the reason", async (t) => {
+  const bare = await fixture(t);
+  await commit(bare, { "docs/notes/plain.html": "<p>no scanner in this tree</p>\n" });
+  const missing = shapesGate({ root: bare, base: "HEAD" });
+  assert.equal(missing.ok, true, "a gate that cannot see its evidence does not refuse a landing it knows nothing about");
+  assert.ok(missing.skipped);
+  assert.match(missing.summary, /^docs-shapes: SKIPPED - this tree carries no tools\/docs-shape-scan\.mjs/);
+
+  // The scanner is here and the base is a ref this tree cannot resolve: the selection is unreadable, and a comparison
+  // nobody made is said, not passed.
+  const tool = await readFile(path.join(ROOT, "tools", "docs-shape-scan.mjs"), "utf8");
+  await commit(bare, { "tools/docs-shape-scan.mjs": tool });
+  const noBase = shapesGate({ root: bare, base: "no-such-ref" });
+  assert.equal(noBase.ok, true);
+  assert.match(noBase.summary, /^docs-shapes: SKIPPED - this tree has no readable diff against no-such-ref/);
 });

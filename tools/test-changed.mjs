@@ -299,24 +299,28 @@ if (!process.env.WTGUI_TEST_SKIP_REAP) {
   }
 }
 
-// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280, row 1474, row 1497, row 1506, row 1508). Five checks, six
-// readings, and none of them reads the diff: the selection rule cannot reach a subject that is the tree rather than one
-// changed file - a changed sheet is named by no test unless that test happens to spell its file name, a doc that adds a
-// path is named by none, a version anchor is named by none either, the queue card's cost row is drawn by a harness that
-// nothing selected, and a test pin left grepping a file a cut emptied is read by no test but its own. Left to the
-// selection, a receipt-less rule edit or an unrecorded absolute path was found by whichever later landing ran the gate by
-// hand - which is how row 1218's .deliver-pop edits stayed red on main, row 1273's two records stopped the next push, row
-// 1506's session-cost gate ran no check at all for weeks, and row 1507's six stale pins sat behind a cut. They run
-// here instead, whatever the diff selects, and they are the SAME checks a push meets: tools/absolute-paths.mjs is what
-// .githooks/pre-push runs on the commit; the css split is read as BOTH its halves, its PIN (the sheets on disk against
-// tools/css-split-pin.txt, the claim that nothing moved since it was written) and its ORIGIN (what
-// `verify:css-split --stream` reads, a rule edit with no ACCEPTED_EDITS receipt); the anchor gate is
-// tools/verify-version-tags.mjs read on both refs; the session-cost gate is tools/verify-session-cost.mjs, the queue
-// card's session row and tally drawn from the shipped renderer; and the stale-source-pin scan is
-// tools/stale-source-pins.mjs, every test/*.test.js tokenized and each source binding resolved to the files it reads. The
-// pin half takes the origin half's own measurement of the sheets, so the split is one scan of the files and two readings
-// of it. A red stops the run before a test file starts, because the fix belongs in the commit being made, not after it.
-const gates = landingGates({ root });
+// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280, row 1474, row 1497, row 1506, row 1508, row 1682). Seven
+// checks, eight readings, and none of them reads the TEST selection: the selection rule cannot reach a subject that is
+// the tree rather than one changed file - a changed sheet is named by no test unless that test happens to spell its
+// file name, a doc that adds a path is named by none, a version anchor is named by none either, the queue card's cost
+// row is drawn by a harness that nothing selected, a test pin left grepping a file a cut emptied is read by no test but
+// its own, and a page that drifts into a shape a provider's content filter refuses is read by no test at all. Left to
+// the selection, a receipt-less rule edit or an unrecorded absolute path was found by whichever later landing ran the
+// gate by hand - which is how row 1218's .deliver-pop edits stayed red on main, row 1273's two records stopped the next
+// push, row 1506's session-cost gate ran no check at all for weeks, row 1507's six stale pins sat behind a cut, and
+// row 1682's shapes gate let a page add a hit and meet it only in a later red on main. They run here instead, whatever
+// the diff selects, and they are the SAME checks a push meets: tools/absolute-paths.mjs is what .githooks/pre-push runs
+// on the commit; the css split is read as BOTH its halves, its PIN (the sheets on disk against tools/css-split-pin.txt,
+// the claim that nothing moved since it was written) and its ORIGIN (what `verify:css-split --stream` reads, a rule edit
+// with no ACCEPTED_EDITS receipt); the anchor gate is tools/verify-version-tags.mjs read on both refs; the session-cost
+// gate is tools/verify-session-cost.mjs, the queue card's session row and tally drawn from the shipped renderer; the
+// stale-source-pin scan is tools/stale-source-pins.mjs, every test/*.test.js tokenized and each source binding resolved
+// to the files it reads; and the shapes gate is tools/docs-shape-scan.mjs read over the change's own pages, refusing
+// only a hit this change adds. The pin half takes the origin half's own measurement of the sheets, so the split is one
+// scan of the files and two readings of it. A red stops the run before a test file starts, because the fix belongs in
+// the commit being made, not after it. The set's last line is its total wall clock beside each check's own number, so
+// the cost of a gate is read rather than guessed.
+const gates = landingGates({ root, base });
 console.log("test:changed - the landing gates, on this working tree:");
 for (const l of gates.lines) console.log(`  ${l}`);
 if (!gates.ok) {
@@ -327,9 +331,12 @@ if (!gates.ok) {
       "entry in tools/absolute-paths.allow; a version anchor needs its tag, or a class: allowed pin with a " +
       "written reason in tools/version-tags-pins.json, in the commit that makes the change - a pin of class: repair " +
       "is a failure, not a pass; a check the queue card's harness fails needs the page global named on it " +
-      "(node tools/verify-session-cost.mjs prints the failing check and the name to hand in); and a test pin whose " +
+      "(node tools/verify-session-cost.mjs prints the failing check and the name to hand in); a test pin whose " +
       "literal no file its binding reads carries needs the binding pointed at the file that carries the code now " +
-      "(node tools/stale-source-pins.mjs names the test, the line and the file that has it). No test file was run.",
+      "(node tools/stale-source-pins.mjs names the test, the line and the file that has it); and a page shape this " +
+      "change adds (the docs-shapes line names the page, the line and the masked text) needs the value rewritten so " +
+      "it stops matching, or an entry in tools/docs-shape-baseline.json with the reason it stays - a shape the base " +
+      "already carries never refuses here. No test file was run.",
   );
   process.exit(1);
 }
