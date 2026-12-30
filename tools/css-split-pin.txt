@@ -2,7 +2,14 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3887, split sheets 19, split rules 3796
+# sheets 21, rules 3891, split sheets 19, split rules 3800
+# re-pin: 3.70.0, row 1621 - the reply handle's chip. FOUR rules ADDED in console-turns.css and none edited or removed:
+# `.turn-head>.turn-reply` (the small return-arrow button on every console turn's head: transparent, borderless, 13px/1),
+# its `:hover` and `:active` colours, and `.turn-head>.btn-star,.turn-head>.chev,.turn-head>.turn-text{flex-shrink:0}`,
+# which exists so the chip's width comes out of the head's one flexible item (the request) instead of shrinking the pin
+# and the chevron proportionally - measured, the label moved 1.03px left without it. Every one arrived after the split,
+# so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin moves 3887 to 3891 rules and
+# the 19 split sheets hold 3796 to 3800. No other sheet moved
 # re-pin: row 1620 - the unattached card stops hoarding released agents. FOUR rules ADDED in board-table.css and none edited or removed: `.job-group` (the group's dashed rail), `.job-group > .job-group-head` (the fold line, drawn as a real button in grey rather than the pending group's amber), its `:hover` face, and `.job-group[data-folded="1"] > .job` (a folded group hides its cards and keeps them in the DOM, so a fold never throws away a console). Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin moves 3883 to 3887 rules and the 19 split sheets hold 3792 to 3796
 # re-pin: 3.67.2, row 1613 - the focus walk's landing flash. FOUR rules ADDED in feedback.css and none edited or removed: the `flash-focus-ring` keyframe's two stops (the clarify card's ring shape - `flash-clarify-ring`'s own from and to - named for the box it now draws on), the `.flash-focus` rule that runs it at `var(--flash-ring, 1300ms)`, and the `@media (prefers-reduced-motion:reduce)` rule that draws the same ring still. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin moves 3879 to 3883 rules and the 19 split sheets hold 3788 to 3792
 # re-pin: 3.67.1, row 1612 - the parked segment in the wave ledger is FULL HEIGHT. ONE rule EDITED in initiatives.css and none added or removed: `#as-initiatives .init-glyph .init-bar i.is-parked` takes `height: 100%` where row 1509 drew `height: 50%` (its `--tab-warn` background is unchanged). The reader dropped the half band on 2026-12-30 because it carried no second meaning - no full-height amber stands beside it, no other state draws a band, and the amber means parked alone - so the 1px separator now sits under the segment exactly as it does under every other channel. The rule arrived after the split with row 1386, so the ORIGIN half reads both faces as added since and ACCEPTED_EDITS needs no receipt; the pin's rule count stands still and only that one line moves
@@ -2128,7 +2135,11 @@
 |.turn-head:hover .chev|color:var(--text);
 |.turn-head:hover .turn-prompt-inline|color:#e6e9ef;
 |.turn-head:hover|color:var(--text);
+|.turn-head>.btn-star,.turn-head>.chev,.turn-head>.turn-text|flex-shrink:0;
 |.turn-head>.turn-origin|margin-left:1ch;
+|.turn-head>.turn-reply:active|color:#b79bff;
+|.turn-head>.turn-reply:hover|color:var(--text);
+|.turn-head>.turn-reply|flex:none;margin-left:1ch;padding:0 2px;border:0;background:none;font:13px/1 var(--mono);color:var(--dimmer);cursor:pointer;
 |.turn-head|display:flex;align-items:baseline;gap:0;
 |.turn-head|margin:8px 0 2px 18px;padding-top:6px;border-top:1px solid #1d222b;font-size:11px;letter-spacing:.04em;cursor:pointer;user-select:none;
 |.turn-origin.gateway-chip|color:#8fb8d8;background:#16222c;border-color:#24404f;

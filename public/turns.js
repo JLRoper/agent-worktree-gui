@@ -358,6 +358,44 @@ function gatewayProfileChipHtml(turn) {
   return ` <span class="turn-origin gateway-chip mono" data-gateway-profile="${esc(name)}"${base ? ` data-gateway-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
 }
 
+// ---- the reply handle's chip (queue row 1621) ---------------------------------------------------------------
+// Every console turn can be ANSWERED a few turns later without the reader copying its text by hand. The chip is the
+// return arrow the Clarify history already uses for "answered in a reply", in the turn's own head: a small glyph, not a
+// text button and not a label, and the LAST thing the head draws, so it appends at the right edge and moves nothing that
+// is already on the line (the request beside it is the head's one flexible item and absorbs the width).
+//
+// Pressing it writes `@turn <jobId>:<lid>` into that turn's own reply box at the caret (public/board/conversation.js owns
+// the press - the head is the click router's, and this file only draws). THE LID IS PINNED, never "the last turn": a live
+// turn keeps growing, so the handle names a POSITION, and the scoped form names the turn that position belongs to - a bare
+// lid is an ambiguous key that says nothing across a restart. A turn the page holds no drawn line for yet (a run that has
+// not said anything) has no position to pin, so it draws no chip until its first line lands.
+//
+// THE GLYPH CARRIES U+FE0E (the text-presentation selector). Chromium resolves U+21A9 to the EMOJI face by default, which
+// painted a bright blue rounded square in the middle of a dark monospace head - measured in this row's own gate. With the
+// selector the same character draws as the thin text arrow the Clarify history means by "answered in a reply".
+const REPLY_BOOKKEEPING = ["cmd", "init", "result"];
+function replyPinOf(turn) {
+  const lines = Array.isArray(turn && turn.lines) ? turn.lines : [];
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (!line || line.lid === undefined || line.lid === null || line.lid === "") continue;
+    const kind = String(line.kind || "raw");
+    if (kind === "think") continue;
+    const skip = typeof isBookkeeping === "function" ? isBookkeeping(line) : REPLY_BOOKKEEPING.includes(kind);
+    if (skip) continue;
+    return { jobId: String(turn.id || ""), lid: String(line.lid) };
+  }
+  return null;
+}
+
+function replyTurnChipHtml(turn) {
+  const pin = replyPinOf(turn);
+  if (!pin || !pin.jobId) return "";
+  const handle = `${pin.jobId}:${pin.lid}`;
+  return `<button type="button" class="turn-reply" data-reply-turn="${esc(handle)}" title="Reply to this turn" aria-label="Reply to this turn">\u21a9\ufe0e</button>`;
+}
+// ---- end the reply handle's chip ---------------------------------------------------------------------------
+
 function turnHead(turn, index, open, copy = "", inline = false) {
   // The number the reader counts down the thread. Not `turn.turn`: that counter is trimmed with the store and can
   // repeat (a restarted board showed two "turn 6" and two "turn 7" in one card), while `index` is the turn's place in
@@ -368,7 +406,7 @@ function turnHead(turn, index, open, copy = "", inline = false) {
   // The figures' words ride the state text, not the head: hovering the numbers says what they are, while hovering
   // the rest of the head still says collapse or expand. Empty for a turn with no usage, so nothing is added there.
   const tokensTitle = turnTokensTitle(turn);
-  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text"${tokensTitle ? ` title="${esc(tokensTitle)}"` : ""}>${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${gatewayProfileChipHtml(turn)}${inlinePrompt(turn, inline)}</div>`;
+  return `<div class="turn-head mono dimmer" data-turn-head="${esc(turn.id)}" data-toggle-turn="${esc(turnKey(turn, copy))}" title="${open ? "collapse" : "expand"} this turn"><button type="button" class="btn-star${pinned ? " on" : ""}" data-star-turn="${esc(turn.id)}" title="${pinned ? "unpin this turn" : "pin this turn above the paged turns"}">${pinned ? "\u2605" : "\u2606"}</button><span class="chev">${open ? "\u25be" : "\u25b8"}</span> <span class="turn-text"${tokensTitle ? ` title="${esc(tokensTitle)}"` : ""}>${esc(label)} · ${esc(state_)}</span>${originHtml(turn)}${sessionReplacedHtml(turn)}${gatewayProfileChipHtml(turn)}${inlinePrompt(turn, inline)}${replyTurnChipHtml(turn)}</div>`;
 }
 
 function inlinePrompt(turn, inline) {

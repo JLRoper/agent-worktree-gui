@@ -303,6 +303,10 @@ import { STATE_PATH, AUDIT_PATH, BOARD_PATH, createStateRoutes } from "./routes/
 // read, and the ten writes that settle, steer, answer and file a card) now live in one module, mounted from the
 // table. The store, the token, the assistant, the broadcast and the pointers all stay here and travel in.
 import { JOBS_PATH, createJobsRoutes } from "./routes/jobs.js";
+// The turn handle's one read (routes/turn-read.js, queue row 1621): GET /api/turn/<jobId>:<lid>, the route an assistant
+// calls to resolve an `@turn` handle the console's reply arrow wrote into its input. A read-only door: the store is this
+// file's, and the module owns the handle's grammar, the caps and every refusal.
+import { TURN_READ_PATH, createTurnReadRoutes } from "./routes/turn-read.js";
 // The ticket watch's one route: a door onto `assistant.wake` for the cron poller, which lives outside this process.
 import { createTicketWatchRoutes } from "./lib/ticket-watch.js";
 // The assistant reset: settle an unknown admission through the gateway, then drop this assistant's queued wakes and
@@ -4724,6 +4728,9 @@ const PREFIX_MOUNTS = [
   // and the tree and PR a reattach has to name come from the board's own rows, so all of them travel in beside the
   // transport helpers.
   { prefix: JOBS_PATH, handles: createJobsRoutes({ jobs, config, assistant, broadcast, jobsChanged: broadcastJobs, gonePointers, sendJson, readBody, authorised, resolveAttach: resolveAttachTarget, treeList: treeListForJobs }) },
+  // The turn handle's read (routes/turn-read.js). The store is this file's, so it travels in beside the transport
+  // helpers; the module owns the handle's grammar, the projection, the caps and the 404 that names what it looked for.
+  { prefix: TURN_READ_PATH, handles: createTurnReadRoutes({ jobs, config, sendJson, authorised }) },
   // The pipelines prefix (routes/pipelines.js), the third row lifted out of this file's own chain: the PDL catalogue
   // a task is put on, read through the ONE module the queue picker reads. Read-only; nothing here writes.
   { prefix: PIPELINES_PATH, handles: createPipelinesRoutes({ config, sendJson }) },

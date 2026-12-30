@@ -1671,3 +1671,141 @@ document.addEventListener("click", (e) => {
   cycleThinking(String(btn.dataset.thinkThread || ""), btn.closest(".job[data-thread]"));
 });
 
+// ---- the reply handle's press (queue row 1621) ------------------------------------------------------------------
+// THE CHIP. public/turns.js draws a small return arrow on every console turn's head (title "Reply to this turn"), and
+// the press writes a handle into THAT turn's own reply box at the caret:
+//
+//     @turn <jobId>:<lid> - "<the turn's first line, clipped>" ... "<its last line, clipped>"
+//
+// so a message the reader types a few turns later carries the turn it answers. The hint is decoration: it is read from
+// the panel's own read (`GET /api/turn/<handle>?stub=1`) at press time, so it quotes the TURN's first and last line even
+// when this page holds only a turn's tail (the board sends 40 lines), and a stub that cannot be read leaves the bare
+// - which is still the whole of what the read needs (lib/turn-read.js).
+//
+// THE PRESS IS TAKEN HERE, for the reason the brain control's is: a card is rebuilt on every change, so the listener is
+// delegated from the document and bound once, when this script loads. Two details are the mechanism, not polish:
+//   * `mousedown` is prevented, because a button press would move focus out of the reply box and collapse the caret the
+//     insertion point comes from. The reader clicks the arrow and keeps typing where he was.
+//   * `stopImmediatePropagation` on the click, because the head's OWN handler is the fold (public/board/click-router.js
+//     matches `[data-toggle-turn]` on any descendant) and it is registered on this same document AFTER this file. Without
+//     this line, pressing the arrow folds the turn it is asking about.
+function replyHandleText(handle, stub) {
+  const quote = (s) => `"${String(s || "").replace(/"/g, "'")}"`;
+  const first = stub && stub.first ? stub.first.text : "";
+  const last = stub && stub.last ? stub.last.text : "";
+  if (!first || !last) return `@turn ${handle}`;
+  return `@turn ${handle} - ${quote(first)} ... ${quote(last)}`;
+}
+
+/** The turn's own reply box: the visible copy when the same thread is drawn twice (the board and the float). */
+function replyBoxForThread(thread) {
+  if (!thread) return null;
+  const boxes = [...document.querySelectorAll(`.reply-box[data-reply="${CSS.escape(String(thread))}"]`)];
+  return boxes.find((box) => box.offsetParent !== null) || boxes[0] || null;
+}
+
+/** The turn a chip belongs to, from the card it was drawn in. */
+function replyHandleThreadOf(chip, jobId) {
+  const card = chip.closest(".job[data-thread]");
+  if (card && card.dataset.thread) return String(card.dataset.thread);
+  const job = state.jobs && state.jobs.get ? state.jobs.get(jobId) : null;
+  return job ? String(job.thread || job.id || "") : "";
+}
+
+/** What sits either side of the caret, so the handle is not welded to a word it is typed beside. */
+function replyCaretSides(box) {
+  const sel = window.getSelection ? window.getSelection() : null;
+  const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  const inside = Boolean(range && box.contains(range.startContainer));
+  if (!inside) return { inside: false, padBefore: "", padAfter: "" };
+  const before = range.startContainer.nodeType === 3 ? String(range.startContainer.textContent).slice(0, range.startOffset) : "";
+  const after = range.endContainer.nodeType === 3 ? String(range.endContainer.textContent).slice(range.endOffset) : "";
+  const prev = before.slice(-1);
+  const next = after.slice(0, 1);
+  return { inside: true, padBefore: prev && !/\s/.test(prev) ? " " : "", padAfter: next && !/\s/.test(next) ? " " : "" };
+}
+
+/** Insert the handle at the caret, through the composer's own writer (board/chip-edit.js), and touch the box so the
+ *  draft, the box's growth and the queued-reply state all see it. */
+function insertReplyHandle(box, text) {
+  const edit = window.WMApp && window.WMApp.board ? window.WMApp.board.chipEdit : null;
+  const sides = replyCaretSides(box);
+  if (!sides.inside) {
+    // No caret in this box: put one at the end, so the handle lands where the reader would have typed it and he can
+    // carry on from there. `preventScroll` keeps the page still (the card may be the float, or far down the board).
+    try {
+      box.focus({ preventScroll: true });
+    } catch {
+      box.focus();
+    }
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  } else {
+    try {
+      box.focus({ preventScroll: true });
+    } catch {
+      /* a box that cannot take focus keeps the caret it has */
+    }
+  }
+  const payload = `${sides.padBefore}${text}${sides.padAfter}`;
+  if (edit && typeof edit.insertTextAt === "function") edit.insertTextAt(box, payload);
+  else box.appendChild(document.createTextNode(payload));
+  if (edit && typeof edit.touchBox === "function") edit.touchBox(box);
+  else box.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** The turn's two boundary lines, clipped, from the route the handle names. Any failure answers null: a handle with no
+ *  hint is still the handle, and a hint is never worth failing a press over. */
+async function replyHandleStub(handle) {
+  try {
+    const res = await apiFetch(`/api/turn/${encodeURIComponent(handle)}?stub=1`, {}, { timeoutMs: 5000 });
+    if (!res || !res.ok) return null;
+    const body = await res.json();
+    return body && body.ok && body.stub ? body.stub : null;
+  } catch {
+    return null;
+  }
+}
+
+async function replyToTurnWithHandle(chip) {
+  const handle = String((chip && chip.dataset && chip.dataset.replyTurn) || "").trim();
+  if (!handle) return;
+  const jobId = handle.split(":")[0];
+  const thread = replyHandleThreadOf(chip, jobId);
+  const stub = await replyHandleStub(handle);
+  const box = replyBoxForThread(thread);
+  if (!box) {
+    if (typeof showNote === "function") showNote(`no reply box is open for ${thread || "that turn"} - open its card and press the arrow again`);
+    return;
+  }
+  insertReplyHandle(box, replyHandleText(handle, stub));
+}
+
+document.addEventListener(
+  "mousedown",
+  (e) => {
+    const chip = e.target && e.target.closest ? e.target.closest("[data-reply-turn]") : null;
+    if (chip) e.preventDefault();
+  },
+  true,
+);
+
+document.addEventListener("click", (e) => {
+  const chip = e.target && e.target.closest ? e.target.closest("[data-reply-turn]") : null;
+  if (!chip) return;
+  // A press that was the end of a drag-select is a selection, not a press (the rule the console's rows and the brain
+  // control both use).
+  const picked = document.getSelection ? document.getSelection() : null;
+  if (picked && !picked.isCollapsed && picked.containsNode && picked.containsNode(chip, true)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  void replyToTurnWithHandle(chip);
+});
+// ---- end the reply handle's press ------------------------------------------------------------------------------
+

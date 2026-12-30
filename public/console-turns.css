@@ -82,6 +82,24 @@
    the chip's own monospace face (every glyph there shares one advance). Drawn only when a chip is present, so a head
    that ends without one keeps no trailing gap. */
 .turn-head > .turn-origin { margin-left: 1ch; }
+/* THE REPLY HANDLE'S CHIP (queue row 1621). The return arrow the Clarify history uses for "answered in a reply", drawn
+   on every console turn's head so a turn can be answered a few turns later by its handle. It is a bare glyph, not a text
+   button and not a label: no box, no border, no background, one character wide plus its padding. It is the head's LAST
+   item, so it appends at the right edge and moves nothing already drawn (the request beside it is the head's one
+   flexible item and absorbs the width), and its 13px/1 type is smaller than the chevron's 18px box, so the head's
+   height cannot change. `user-select` is the head's already; the press itself is taken in public/board/conversation.js,
+   which prevents the mousedown so the reply box keeps the caret the insertion point comes from. */
+.turn-head > .turn-reply {
+  flex: none; margin-left: 1ch; padding: 0 2px; border: 0; background: none;
+  font: 13px/1 var(--mono); color: var(--dimmer); cursor: pointer;
+}
+.turn-head > .turn-reply:hover { color: var(--text); }
+.turn-head > .turn-reply:active { color: #b79bff; }
+/* THE HEAD'S FIXED ITEMS DO NOT SHRINK FOR IT. A flex row shares a shortfall across every shrinkable item, so without
+   this the chip's ~22px came proportionally out of the pin glyph and the chevron too - measured: the turn's label moved
+   1.03px left, which is exactly the "pushing things around" the chip must not do. The request beside them is the head's
+   one flexible item (`flex: 1 1 auto`, `min-width: 0`), so it absorbs the width alone and nothing before it moves. */
+.turn-head > .btn-star, .turn-head > .chev, .turn-head > .turn-text { flex-shrink: 0; }
 .turn-prompt-inline {
   flex: 1 1 auto; min-width: 0; margin-left: 10px;
   font: 12.5px/1.5 var(--ui); color: #c7d0db;
