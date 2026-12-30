@@ -182,9 +182,13 @@ test("the keyboard step moves the card's band and the popover's list, never the 
   assert.match(revealBody, /if \(keepList\) keepSearchRowVisible\(\)/, "a keyboard step keeps the current row in the list");
   assert.doesNotMatch(revealBody, /if \(keepList\)[^\n]*scrollIntoView/, "the removed defect: a keyboard step scrolling the transcript");
   assert.match(revealBody, /if \(pop && !keepList\) \{/, "the card reveal is guarded to Enter and a click");
+  // The region the pins below read: the press that DID find its turn (the happy path), from the band it measures to the
+  // list follow at the end. The early "the turn is not drawn" branch has a `pageY` of its own and is not this region.
+  // The end is the LAST follower: the early "the turn is not drawn" branch follows the list too, and the region these
+  // pins read is the happy path's, from the band it measures to the follow at the very end of the function.
   const movement = revealBody.slice(
-    revealBody.indexOf("const pageY = window.scrollY;"),
-    revealBody.indexOf("if (keepList) keepSearchRowVisible"),
+    revealBody.indexOf("const bandPop = keepList && popOpen ? pop : null;"),
+    revealBody.lastIndexOf("if (keepList) keepSearchRowVisible"),
   );
   // THE WORD, IN THE BAND. The placement is the module's arithmetic over the mark, not a `scrollIntoView`, and the
   // band is measured from the popover's own bottom edge while the list is up (the keyboard's case).
