@@ -179,6 +179,11 @@ window.WMApp.queueRow = function queueRow(deps) {
       maxId = Math.max(maxId, Number(t.id) || 0);
     }
     queueSeen.set(String(id), { ids, maxId });
+    // EVERY PAINT REPORTS HERE, AND BEFORE IT WRITES THE PANE. That is what makes this the one place this cut hears
+    // a paint, and so the place a miss's sentence is retired by the paint that draws its row (queue row 1700): a
+    // sentence deleted in this call is not written into the HTML the paint is about to set, so it leaves the screen
+    // WITH the row rather than on the next successful open.
+    queueSettleMiss(String(id), Array.isArray(rows) ? rows : []);
   };
   // THE VIEW'S OWN SIGNATURE, for the backstop read: the file's stamp, the counts and every row's id:state. A backstop
   // read that answers the same signature is the same picture, and repainting it would close the disclosure a reader has
@@ -200,8 +205,10 @@ window.WMApp.queueRow = function queueRow(deps) {
   //   a guess would send the reader to the wrong list. No owner, or two, is null - the words stay plain.
   //
   //   WHERE IS THE ROW (`queueOpenTask`) is answered at PRESS time, when the reader follows the anchor. A row can be
-  //   in the queue and outside the window the pane draws, or the queue can be one this tab never read; both are
-  //   fixed here, with ONE read and no loop.
+  //   in the queue and outside the window the pane draws, held by the cache and not yet painted, closed and older
+  //   than this pane's page, or in no row of the queue at all - and each of those is a DIFFERENT answer, proved
+  //   before it is said (see the block under `ensureTaskIndex`). The press pages to the row in one step when it can,
+  //   and one read is made only when this tab has no queue to page. That block is the rule; this line is the map.
   //
   // The attribution is warmed by ONE list read of every queue (`GET /api/assistant/queue` with no id). It is what
   // fills each assistant's cache too, so a press on a fresh page usually has its row already; the read is throttled
@@ -276,38 +283,192 @@ window.WMApp.queueRow = function queueRow(deps) {
     taskIndex.inflight = read;
     return read;
   }
-  // Follow a `#405` into its row: widen the window if the row is known but not drawn, ONE read if the queue is not
-  // in this tab (or does not have the id), then centre the row in the pane's scroller and pulse it. True when the
-  // row was found and flashed.
-  async function queueOpenTask(own, taskId) {
-    const id = String(taskId ?? "").trim();
-    if (!id || !isAssistant(own)) return false;
-    const find = () => hostFor(own, "queue")?.querySelector(`.as-task[data-as-qrow="${CSS.escape(id)}"]`) || null;
-    // A row the window leaves out is still in the cache. The window counts newest first, so the target's own
-    // position in that order (plus one) is the smallest window that draws it - no wider than it has to be.
-    const reveal = () => {
-      const rows = Array.isArray(queueCache.get(own)?.view?.tasks) ? queueCache.get(own).view.tasks : [];
-      const newest = rows.slice().sort((a, b) => Number(b.id) - Number(a.id)).map((t) => String(t.id));
-      const at = newest.indexOf(id);
-      if (at < 0 || at + 1 <= queueWindowOf(own)) return false;
-      queueShown.set(own, at + 1);
+  // ---- a press that cannot land says WHICH fact is missing (queue row 1700) --------------------------
+  //
+  // THE DEFECT, measured by the reader: following `#1681` into assistant-3's Queue drew "task #1681 is not in this
+  // queue: it has just been read again, and #1681 is not in it." The row was in the queue the whole time - 200 rows
+  // in the store, #1681 the 19th of the finished ones, carried by the pane's own head read - and its card appeared in
+  // the same pane a moment later. The old body made a claim about the QUEUE out of a miss in the DOM: `reveal()`
+  // widened the window from the cache and returned false when it had NOTHING TO DO (the window already covered the
+  // row), that false was read as "cannot be revealed", one re-read of the same window followed, and the row's
+  // absence from the DOM became "it is not in it". The pane's first fill draws ten cards and appends the rest over
+  // the next frames, so a row that is HELD and INSIDE the window is out of the DOM for a beat - a fact about the
+  // paint, not about the queue. A note that says otherwise is a screen that lies by a sentence.
+  //
+  // SO THE PRESS ANSWERS IN THIS ORDER, and each answer is proved before it is said:
+  //
+  //   drawn           the row is landed on and no sentence is left at all;
+  //   held            the cache knows the order, so the id's own place among the finished rows IS the window that
+  //                   draws it: widened in ONE step (`queueReveal`) and painted even when the window already covered
+  //                   it, because a held row the pane has not drawn yet is a paintable state, not an absence;
+  //   closed          the queue's own `row=` read says the row is done and this pane's page stops above it: the
+  //                   sentence names its state and its PR rather than pretending the queue does not hold it;
+  //   not loaded yet  the queue's read has not landed, or its page does not reach the row: the sentence says so,
+  //                   names the control that pages to it, and is retired by the paint that draws the row
+  //                   (`queueSettleMiss`) rather than by the next successful open;
+  //   not in this     ONLY when the queue's `row=` read refuses the id - the one answer that is a fact about the
+  //   queue           queue rather than about this pane;
+  //   could not be    a read that did not answer has its own sentence, and never reads as absence.
+  //   looked up
+  //
+  // `queueDropNotes` is the pane's one line and public/board/queue-detail.js draws it as TEXT, so a miss cannot draw a
+  // button of its own: the sentences name the control the pane already has ("Load more" under the list, Refresh in
+  // the head, which is `data-as-qact="more"` and `"reload"` there). `queueMisses` is what lets a PAINT retire that
+  // sentence - the row arriving late is the reader's own case - and `queueLanding` is the press still owed, so a pane
+  // that draws the row after the press returned still lands on it.
+  const queueMisses = new Map(); // assistantId -> { id, line }
+  const queueLanding = new Map(); // assistantId -> the id a press is still looking for
+  const queueWatches = new Set(); // `${own}:${id}` - one watcher per pending landing
+  let queueMissPaint = ""; // the assistant whose MISS SENTENCE is being painted right now
+  // The pane's own "after this frame's paint" (queue-detail.js `afterPaint`, the same rAF-then-timeout order), local
+  // because that file's is not this cut's to call. A runtime with no frame clock - a unit test's stub - takes the
+  // timeout path, which is the one its own timers can observe.
+  const queueAfterPaint = (fn) => {
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(fn, 0));
+    else setTimeout(fn, 0);
+  };
+  const queueRowNodeOf = (own, id) => hostFor(own, "queue")?.querySelector(`.as-task[data-as-qrow="${CSS.escape(id)}"]`) || null;
+  const queueTasksOf = (own) => {
+    const rows = queueCache.get(String(own))?.view?.tasks;
+    return Array.isArray(rows) ? rows : [];
+  };
+  const queueRowIn = (own, id) => queueTasksOf(own).find((t) => String(t?.id ?? "") === id) || null;
+  // THE ROW'S OWN PLACE IN THE WINDOW: the finished rows newest first - the only rows a window can hide, because
+  // every queued, running and parked row is drawn always - so one more than its index is the smallest window that
+  // draws it. A row that is not done is covered by any window.
+  const queuePositionOf = (rows, id) => {
+    const done = (Array.isArray(rows) ? rows : [])
+      .filter((t) => t && t.state === "done")
+      .sort((a, b) => Number(b.id) - Number(a.id));
+    const at = done.findIndex((t) => String(t?.id ?? "") === id);
+    return at < 0 ? 0 : at + 1;
+  };
+  // ONE STEP, NOT A GUESS: widen to the row's own place and PAINT. The paint is unconditional - the miss this closes
+  // was the pane holding the row and never having drawn that window, and a window that already covers the id is
+  // exactly the state that still owes the paint. Answers the drawn node, or null when the paint did not draw it.
+  const queueReveal = (own, id) => {
+    const at = queuePositionOf(queueTasksOf(own), id);
+    if (at > queueWindowOf(own)) queueShown.set(own, at);
+    renderAssistantQueue(own);
+    return queueRowNodeOf(own, id);
+  };
+  // THE QUEUE'S OWN ANSWER ABOUT ONE ID, asked of the same read a head row's disclosure uses (`?row=<id>`): it is a
+  // fact about the queue's file at this moment, which is the only thing that can make absence a claim about the
+  // queue rather than about this pane. A 404 IS the queue saying no; a read that did not answer is a read.
+  async function queueReadRow(own, id) {
+    try {
+      const r = await apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(own)}&row=${encodeURIComponent(id)}`);
+      if (r.status === 404) return { absent: true };
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return { error: String(d.error || `HTTP ${r.status}`) };
+      const tasks = Array.isArray(d?.queue?.tasks) ? d.queue.tasks : [];
+      const task = tasks.find((t) => String(t?.id ?? "") === id) || null;
+      return task ? { task } : { absent: true };
+    } catch (err) {
+      return { error: String((err && err.message) || err) };
+    }
+  }
+  // WHAT A MISS SAYS, in the pane's own one line. Each sentence states the fact that was PROVED, and where a control
+  // exists it names the control the pane already draws ("Load more" under the list, Refresh in the head) rather than
+  // promising a press nothing on the pane answers.
+  function queueMissLine(own, id, kind, task, extra = {}) {
+    if (kind === "absent") {
+      const name = String(sessionById(own)?.name || own);
+      return `task #${id} is not in this queue - the store was read for that one row just now and ${name}'s queue holds no id ${id}.`;
+    }
+    if (kind === "unreadable") {
+      return `task #${id} could not be looked up - the queue's own read did not answer (${String(extra.error || "it did not answer")}), so nothing here can say whether it holds that row. Refresh reads the queue again.`;
+    }
+    if (kind === "closed") {
+      const pr = task?.row?.pr && Number(task.row.pr.number) > 0 ? task.row.pr : null;
+      const version = String(task?.row?.version || task?.row?.landed?.version || task?.version || "").trim();
+      const when = String(task?.doneAt || "").trim().slice(0, 10);
+      const prWords = pr ? `PR #${pr.number} is ${String(pr.state || "in an unknown state").toLowerCase()}` : "its row records no PR";
+      return `task #${id} is closed - ${queueStateName(task?.state)}${when ? ` since ${when}` : ""}, ${prWords}${version ? `, ${version}` : ""}. The pane's page stops above its card: press Load more under the list to bring it in.`;
+    }
+    return extra.carried
+      ? `task #${id} is not loaded yet - the queue's read carries the row and the pane has not drawn its card. It lands on the row, and this sentence goes, the moment a paint draws it; Refresh reads the queue again now.`
+      : `task #${id} is not loaded yet - the queue holds the row and this pane's page stops short of it. Press Load more under the list to page to it, and this sentence goes when its card is drawn.`;
+  }
+  // THE SENTENCE A MISS LEAVES, set in the pane's one line and remembered BY ID so a paint can retire it. `line` is
+  // the exact text this cut wrote, and only that text is ever removed: a blocked drop's line lives in the same map
+  // and must not be taken away by a row arriving.
+  function queueSayMiss(own, id, kind, task, extra = {}) {
+    const line = queueMissLine(own, id, kind, task, extra);
+    queueMisses.set(own, { id, line });
+    queueDropNotes.set(own, line);
+    if (kind === "loading" || kind === "closed") {
+      // The row can still arrive - a later fill, a page, a read - and the press that asked for it is still owed.
+      queueLanding.set(own, id);
+      queueWatchLanding(own);
+    }
+    // The paint of the sentence itself must not retire it: nothing has arrived, it is being written now.
+    queueMissPaint = own;
+    try {
       renderAssistantQueue(own);
-      return true;
+    } finally {
+      queueMissPaint = "";
+    }
+    return false;
+  }
+  // THE PAINT THAT DRAWS THE ROW RETIRES THE SENTENCE. queueMarkSeen runs above the innerHTML that writes the pane,
+  // so a sentence deleted here is not drawn again: it leaves the screen WITH the row. A landing the press is still
+  // owed is (re)armed for one frame later, when the pane holds the node.
+  function queueSettleMiss(own, rows) {
+    if (queueMissPaint === own) return;
+    const miss = queueMisses.get(own);
+    const landing = String(queueLanding.get(own) || "");
+    const id = miss?.id || landing;
+    if (!id) return;
+    const shown = queueIsHead(queueCache.get(own)?.view) ? rows.length : queueWindowOf(own);
+    if (!queueWindowRows(rows, shown).some((t) => String(t?.id ?? "") === id)) return;
+    if (miss && miss.id === id) {
+      if (queueDropNotes.get(own) === miss.line) queueDropNotes.delete(own);
+      queueMisses.delete(own);
+    }
+    if (landing) queueWatchLanding(own);
+  }
+  // A PRESS THE PANE HAS NOT FINISHED DRAWING, looked for after each paint for a few frames. The pane's first fill
+  // draws ten cards and appends the rest over the next frames, so the row the reader followed can be written one
+  // frame after the press: this reads the DOM and nothing else, and stops the moment it lands - it can never become
+  // the read loop this row removed.
+  const QUEUE_WATCH_FRAMES = 12;
+  function queueWatchLanding(own) {
+    const id = String(queueLanding.get(own) || "");
+    if (!id) return;
+    const key = `${own}:${id}`;
+    if (queueWatches.has(key)) return;
+    queueWatches.add(key);
+    let frames = QUEUE_WATCH_FRAMES;
+    const tick = () => {
+      if (String(queueLanding.get(own) || "") !== id) {
+        queueWatches.delete(key);
+        return;
+      }
+      const row = queueRowNodeOf(own, id);
+      if (row) {
+        queueWatches.delete(key);
+        queueLandOn(own, id, row);
+        return;
+      }
+      if (frames-- > 0) {
+        queueAfterPaint(tick);
+        return;
+      }
+      queueWatches.delete(key);
     };
-    let row = find();
-    if (!row && reveal()) row = find();
-    if (!row) {
-      await loadQueue(own);
-      reveal();
-      row = find();
-    }
-    if (!row) {
-      // Still nothing: the read has just been made and the id is not in it. Say so rather than pulse nothing.
-      queueDropNotes.set(own, `task #${id} is not in this queue: it has just been read again, and #${id} is not in it.`);
+    queueAfterPaint(tick);
+  }
+  // THE PRESS, FINISHED: the sentence goes, the row is centred in the pane's own scroller and pulsed. A pane still
+  // carrying the sentence is painted WITHOUT it first, so what the reader sees is the row and the green pulse rather
+  // than a note that says the row is missing.
+  function queueLandOn(own, id, row) {
+    queueLanding.delete(own);
+    queueMisses.delete(own);
+    if (queueDropNotes.delete(own)) {
       renderAssistantQueue(own);
-      return false;
+      row = queueRowNodeOf(own, id) || row;
     }
-    queueDropNotes.delete(own);
     // The scroll is the PANE's, not the page's: the float is a column with its own scroller, and scrollIntoView would
     // move the board under it as well. Centre the row in that scroller.
     const scroller = queueScrollerOf(row);
@@ -324,6 +485,48 @@ window.WMApp.queueRow = function queueRow(deps) {
     clearTimeout(row._asFlash);
     row._asFlash = setTimeout(() => row.classList.remove("flash"), flashRowMs() + 60);
     return true;
+  }
+
+  // Follow a `#405` into its row, and when the press cannot land, say WHICH fact is missing. Four steps, each a fact
+  // this pane can prove before it says anything (the block above is the whole rule): drawn, held, the queue's own
+  // answer about the id, and - only when a live row is not held yet - ONE read. True when the row was landed on.
+  async function queueOpenTask(own, taskId) {
+    const id = String(taskId ?? "").trim();
+    if (!id || !isAssistant(own)) return false;
+    // Widened, painted, landed - or the sentence that says why the paint did not draw it.
+    const revealAndLand = (carried) => {
+      const node = queueReveal(own, id);
+      return node ? queueLandOn(own, id, node) : queueSayMiss(own, id, "loading", null, { carried });
+    };
+
+    // 1. DRAWN. Nothing to page and nothing to say.
+    let row = queueRowNodeOf(own, id);
+    if (row) return queueLandOn(own, id, row);
+
+    // 2. HELD. No read at all: the cache is the order, and the paint is what the press is owed.
+    if (queueRowIn(own, id)) return revealAndLand(true);
+
+    // 3. NO VIEW YET: this tab has not read the queue, so ONE read is owed - the pane's own, which a read already in
+    //    flight joins rather than repeating. A row it brings is painted and landed on; nothing else is concluded.
+    if (!queueCache.get(own)?.view) {
+      await loadQueue(own);
+      if (queueRowIn(own, id)) return revealAndLand(true);
+    }
+
+    // 4. WHAT THE QUEUE SAYS ABOUT THIS ONE ID: a row read, not another window. It is the only answer that can make
+    //    absence a fact about the queue, and it carries the state and the PR a closed row is named by.
+    const one = await queueReadRow(own, id);
+    if (one.absent) return queueSayMiss(own, id, "absent");
+    if (one.error) return queueSayMiss(own, id, "unreadable", null, { error: one.error });
+    // The read may have answered a row a paint has brought in meanwhile: land on it rather than talking about it.
+    if (queueRowIn(own, id)) return revealAndLand(true);
+    // 5. CLOSED AND NOT HELD: named, not paged for. A done row is the only kind a window can hide, and paging a
+    //    200-row archive under the reader to show one dimmed card is not what a `#id` reference is asking for.
+    if (String(one.task?.state || "") === "done") return queueSayMiss(own, id, "closed", one.task);
+    // 6. LIVE AND NOT HELD: an open row rides on every page of the queue, so this cache is behind it. ONE read, then
+    //    the same one-step reveal.
+    await loadQueue(own);
+    return revealAndLand(Boolean(queueRowIn(own, id)));
   }
 
   const queueMark = (state) => (state === "done" ? "✓" : state === "ready" ? "◎" : state === "parked" ? "⏸" : state === "running" ? "●" : "○");
