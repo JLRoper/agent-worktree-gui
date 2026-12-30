@@ -18,9 +18,14 @@
 //      block height, so the card cannot grow as waves are added.
 //   3. THE ROWS ARE FLUSH: the gap between consecutive bars is 0, and the separator is the 1px inset line, read
 //      from the computed box-shadow rather than from the text of the sheet.
-//   4. A PARKED SEGMENT IS HALF ITS ROW - measured at the 8px row and at the 30-wave 2.13px row - and then read
-//      back OUT OF THE SCREENSHOT: the orange run down a parked row is half the row's pixels, so it is the drawn
-//      shape and not a computed style that happened to say 50%.
+//   4. A PARKED SEGMENT IS THE FULL ROW - measured at the 8px row and at the 30-wave 2.13px row - and then read
+//      back OUT OF THE SCREENSHOT: the orange run down a parked row is the row's own pixels but for the 1px
+//      separator at its top edge, so it is the drawn shape and not a computed style that happened to say 100%.
+//      The half height row 1509 drew was DROPPED on 2026-12-30: the reader's test was that it earns its place only
+//      if a full-height amber exists beside it, another half-height band exists, or amber means something other
+//      than parked - and none of the three is true (the amber is `.is-parked` alone, and no other state draws a
+//      band). A channel that says nothing its hue does not say is a second reading of one fact, so the band and
+//      its hue are now one.
 //   5. THE RUNNING SEGMENT CARRIES A 1PX LIGHTER OUTLINE, read from its computed box-shadow and from the pixels
 //      at its top edge.
 //
@@ -32,7 +37,7 @@
 // THE FIXTURE is tools/initiatives-fixture.mjs (its own home, its own port, three projects with real git
 // worktrees) plus three initiatives: the short one at three waves, the reader's thirteen-wave one with its own
 // card counts, and a synthetic thirty-wave one whose last wave parks a card. The parked row is in all three, so
-// the 8px half-height and the 2.13px half-height are the same drawing at two scales.
+// the 8px full-height bar and the 2.13px one are the same drawing at two scales.
 //
 // Exit: 0 every check passed; 1 a check failed; 2 Playwright is not installed (BROWSER-NOT-RUN, never a pass).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -458,8 +463,8 @@ async function main() {
           const wantsParked = init.waves.some((c) => c[3] > 0);
           ok(`${id}: a parked segment is drawn wherever the fixture has a parked card`, parked.length > 0 || !wantsParked, `${parked.length} parked segment(s), ${wantsParked ? "a parked card in the fixture" : "none in this fixture"}`);
           for (const p of parked) {
-            ok(`${id}: the parked segment is HALF its row (${p.row}px row)`, Math.abs(p.height - p.row / 2) <= 0.35, `${p.height}px of ${p.row}px`);
-            ok(`${id}: and it sits on the row's lower half`, Math.abs(p.top - p.row / 2) <= 0.35, `top ${p.top}px of ${p.row}px`);
+            ok(`${id}: the parked segment is the FULL row (${p.row}px row)`, Math.abs(p.height - p.row) <= 0.35, `${p.height}px of ${p.row}px`);
+            ok(`${id}: and it starts at the row's own top edge`, Math.abs(p.top) <= 0.35, `top ${p.top}px of ${p.row}px`);
           }
           const running = rows.flatMap((r) => r.segs.filter((s) => /is-running/.test(s.cls)));
           const wantsRunning = init.waves.some((c) => c[1] > 0);
@@ -506,11 +511,12 @@ async function main() {
         run.shots.push({ what: "the initiatives tab, all three ledgers", file: paneFile.replace(/\\/g, "/") });
 
         // ---- the parked row, read back out of the picture ---------------------------------------------------------
-        // The 13-wave ledger is the 4.92px row and the 30-wave one is the 2.13px row. A DOM rect says 50%; the
+        // The 13-wave ledger is the 4.92px row and the 30-wave one is the 2.13px row. A DOM rect says 100%; the
         // PICTURE is what the reader sees, so the orange run down the parked segment's own column is measured
-        // between the two 1px separators that bound its row: the run is half that row's device pixels, at both
-        // scales, and it is the LOWER half - the top half is the row's own track and separator.
-        const GROUND = [15, 17, 21];
+        // against the row's own device pixels: the run is the row's WHOLE height, because the separator is the
+        // bar's inset shadow and an inset shadow paints below the bar's children - a full-height segment covers it,
+        // exactly as a done or a running segment already does. There is no track above the amber and no band below
+        // it, at any of the three scales.
         for (const id of ["init_ledger3", "init_ledger13", "init_ledger30"]) {
           const m = run.cards[id];
           const bar = m.bars.find((r) => r.segs.some((s) => /is-parked/.test(s.cls)));
@@ -541,18 +547,15 @@ async function main() {
           const band = runs.sort((a, b) => b.to - b.from - (a.to - a.from))[0] || null;
           const rowPx = bar.height * scale;
           const orangePx = band ? band.to - band.from + 1 : 0;
-          const above = band ? column.slice(Math.max(0, band.from - Math.round(rowPx / 2)), band.from) : [];
-          const groundAbove = above.filter((px) => near(px, GROUND)).length;
-          run.cards[id].parkedPixels = { rowPx: Math.round(rowPx * 100) / 100, orangePx, scale, groundAbove, abovePx: above.length };
-          // The drawn run is the row's lower part and never the whole row. At a fractional row height the browser
-          // snaps the segment's top to a device pixel, so the run can be one device pixel over half; the segment's
-          // own rect (measured above) is the exact half, and this is the corroboration from the pixels.
-          ok(`${id}: the drawn parked run is the row's lower half (${Math.round(rowPx * 100) / 100} device px in the row)`,
-            orangePx > 0 && orangePx / rowPx >= 0.4 && orangePx / rowPx <= 0.7,
+          run.cards[id].parkedPixels = { rowPx: Math.round(rowPx * 100) / 100, orangePx, scale };
+          // The thickness is the whole reading: it needs no edge located inside the image, so the one-CSS-pixel
+          // origin offset an element screenshot can carry cannot move it. It is decisive at all three sizes - 24
+          // of 24 device px at the 8px row, where the half band drew 12; 15 of 14.76 at the 13-wave 4.92px row,
+          // where it drew 9; 6 of 6.39 at the 30-wave 2.13px row, where it drew 3. Two device px of slack absorbs
+          // the browser snapping a fractional row; the DOM rect measured above carries the exact number.
+          ok(`${id}: the drawn parked run is the FULL row, with no track above it (${Math.round(rowPx * 100) / 100} device px in the row)`,
+            orangePx > 0 && orangePx >= rowPx - 2 && orangePx <= rowPx + 2,
             `${orangePx}px of ${Math.round(rowPx * 100) / 100}px orange, ${Math.round((orangePx / rowPx) * 100)}%`);
-          ok(`${id}: the parked run's top half is the row's own track and separator, not orange`,
-            above.length > 0 && groundAbove >= 1,
-            `${groundAbove} of ${above.length} device rows above the run are the separator colour`);
           // And the running row's outline: the running segment's column carries a run of LIGHTER pixels at the
           // bar's top edge, 1px thick in CSS. The window is +/-1.5 CSS px around that edge, because an element
           // screenshot is clipped to whole device pixels and the image's y origin can sit up to one CSS pixel off
@@ -599,8 +602,9 @@ async function main() {
           const { raster, scale } = cardScale(id);
           const right = Math.round((m.glyph.gutter + m.glyph.width) * scale);
           m.bars.forEach((bar) => {
-            // Three quarters down the row: clear of the 1px separator at the top of the row and inside the
-            // half-height parked segment when the last segment is a parked one.
+            // Three quarters down the row: clear of the 1px separator at the top of the row, and inside any
+            // segment the row ends with (a parked one is full height now, so the parked segment's column is
+            // sampled at the same y as every other channel's).
             const y = Math.round((m.glyph.gapTop + bar.y + bar.height * 0.75) * scale);
             const left = Math.round((m.glyph.gutter + bar.x) * scale);
             const bg = pixel(raster, Math.max(0, left - Math.round(3 * scale)), y) || [0, 0, 0];

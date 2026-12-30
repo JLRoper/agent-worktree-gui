@@ -401,7 +401,11 @@
 #as-initiatives .init-glyph .init-bar i.is-done { background: var(--tab-accent); }
 #as-initiatives .init-glyph .init-bar i.is-running { background: var(--tab-run); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-run) 45%, #ffffff); }
 #as-initiatives .init-glyph .init-bar i.is-queued { background: color-mix(in srgb, var(--tab-idle) 55%, transparent); }
-#as-initiatives .init-glyph .init-bar i.is-parked { background: var(--tab-warn); height: 50%; }
+/* PARKED IS THE SAME BOX AS EVERY OTHER SEGMENT, and only its amber says so. Row 1509 drew it at half height as a
+   second channel; the reader dropped that on 2026-12-30 because it carried no second meaning - no full-height amber
+   stands beside it, no other state draws a band, and the amber means parked alone - so the band and the hue now say
+   one fact once. */
+#as-initiatives .init-glyph .init-bar i.is-parked { background: var(--tab-warn); height: 100%; }
 /* THE INITIATIVE'S OWN THEME COLOUR, on the project boxes' rule (Ctrl+click its ledger column or its title; the
    chooser and the tab-only fallback are public/core/theme-hue.js). One hue on the card's own surfaces and its
    title, and NOTHING that carries a state of its own: the ledger's bars keep the colours that ARE each wave's
