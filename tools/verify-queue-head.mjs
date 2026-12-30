@@ -29,6 +29,10 @@
 //      cursor the one above it answered, every finished row is carried exactly once, and a row that settles BETWEEN two
 //      pages is neither skipped nor sent twice - whether its id lands above the cursor (the head carries it) or below it
 //      (a later page does).
+//   7b. A `done=` READ IS THE OPEN SET PLUS THE ARCHIVE (queue row 1649): the same store read with and without `done=`
+//      answers the same open set and the same newest row, `done` smaller than the archive reports `truncated: true`
+//      with the open rows intact, `done` larger reports `truncated: false` because it IS the queue, and `before` cuts
+//      the archive and never an open row.
 //   8. THE LAST PAGE SAYS PLAINLY THERE IS NO MORE: `more: false`, `next: null`, `remain: 0`, and the pane retires its
 //      control for a line that says every finished task is shown.
 //   9. NO PAGE IS READ THAT THE READER DID NOT ASK FOR: the pane's page reads are counted against its presses - none
@@ -224,13 +228,22 @@ async function archiveWalk(work) {
   let last = null;
   while (cursor && pageBlocks.length < 30) {
     const answer = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(cursor)}`)).body.queue;
-    const ids = answer.tasks.map((row) => row.id);
+    // THE ARCHIVE PART IS THE PAGE (queue row 1649): the open set rides on every page and is not part of the walk.
+    const ids = answer.tasks.filter((row) => row.state === "done").map((row) => row.id);
     const cursorId = Number(String(cursor).split("~").pop());
     const repeats = ids.filter((id) => seen.has(id));
     ok(
       `page ${pageBlocks.length + 1} sits under its cursor, at most one page of rows, with no row above it repeated`,
       ids.length > 0 && ids.length <= QUEUE_HEAD_DONE && ids.every((id) => id < cursorId) && repeats.length === 0 && ids[0] === lowest - 1,
       `ids ${ids[0]}..${ids[ids.length - 1]} (${ids.length}) under ${cursorId}${repeats.length ? `, repeated ${repeats.join(",")}` : ""}`,
+    );
+    // AND EVERY OPEN ROW IS ON IT, whatever the cursor says: a page is appended to the open set, never a replacement.
+    const openOnPage = answer.tasks.filter((row) => row.state !== "done").map((row) => row.id);
+    const openInStore = readQueueFile(queueFile).tasks.filter((row) => row.state !== "done").map((row) => row.id);
+    ok(
+      `page ${pageBlocks.length + 1} carries the open set as the store holds it`,
+      openOnPage.length === openInStore.length && openOnPage.every((id) => openInStore.includes(id)),
+      `${openOnPage.length} open rows on the page (${openOnPage.join(",")})`,
     );
     for (const id of ids) seen.set(id, `page ${pageBlocks.length + 1}`);
     lowest = ids[ids.length - 1];
@@ -261,7 +274,9 @@ async function archiveWalk(work) {
   const after = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
   const page2 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(page1.page.next)}`)).body.queue;
   const inHead = after.tasks.some((row) => row.id === 196 && row.state === "done");
-  const inPages = page1.tasks.concat(page2.tasks).some((row) => row.id === 196);
+  // A PAGE'S OPEN SET IS NOT A PAGE CARRYING THE ROW AS FINISHED (queue row 1649): page 1 was read while #196 was
+  // still open, so it legitimately carries #196 among the open rows; no page may carry it as a FINISHED row.
+  const inPages = page1.tasks.concat(page2.tasks).some((row) => row.id === 196 && row.state === "done");
   out.settledAbove = { inHead, inPages, headNext: after.page.next };
   ok("a row that settled above the cursor is the head's, and no page carries it", inHead && !inPages, `head carries it: ${inHead}; a page carries it: ${inPages}`);
   ok("and the cursor under the head moved up with the row it dropped", String(after.page.next).endsWith("~167"), String(after.page.next));
@@ -277,6 +292,58 @@ function settleRow(queueFile, id, state) {
   row.doneAt = state === "done" ? new Date().toISOString() : null;
   row.doneBy = state === "done" ? "reader" : null;
   writeQueueFile(queueFile, store.tasks, store.nextId);
+}
+
+/**
+ * THE DONE BRANCH IS THE OPEN SET PLUS THE ARCHIVE (queue row 1649), on a store of its own so the walk's settles cannot
+ * move its numbers. The same store is read with and without `done=`, and the four claims a manager's URL depends on are
+ * checked against the store rather than against a literal: the open set is identical, the newest row is present both
+ * times, a page smaller than the archive says `truncated: true` with the open rows intact, and a `done` larger than the
+ * archive says `truncated: false` because it IS the queue.
+ */
+async function doneBranch(work) {
+  const dir = path.join(work, "done-branch");
+  seatStore(dir);
+  const { read } = routeFor(assistantOver(dir));
+  const out = { plainBytes: 0, bigBytes: 0, smallBytes: 0, plainRows: 0, bigRows: 0 };
+  const plain = (await read("/api/assistant/queue?assistantId=assistant-1")).body.queue;
+  const big = (await read("/api/assistant/queue?assistantId=assistant-1&done=500")).body.queue;
+  const small = (await read("/api/assistant/queue?assistantId=assistant-1&done=10")).body.queue;
+  out.plainBytes = bytes(plain);
+  out.bigBytes = bytes(big);
+  out.smallBytes = bytes(small);
+  out.plainRows = plain.tasks.length;
+  out.bigRows = big.tasks.length;
+  const openOf = (view) => view.tasks.filter((row) => row.state !== "done").map((row) => `${row.id}:${row.state}`);
+  const newest = Math.max(...plain.tasks.map((row) => row.id));
+  const ARCHIVE = ROWS - OPEN;
+
+  ok(
+    "the same store read with and without done= answers the same open set",
+    JSON.stringify(openOf(big)) === JSON.stringify(openOf(plain)) && JSON.stringify(openOf(small)) === JSON.stringify(openOf(plain)),
+    `${openOf(plain).length} open rows (${openOf(plain).join(", ")})`,
+  );
+  ok(
+    "and the newest row is on the answer both times, though done= used to cut it",
+    plain.tasks.some((row) => row.id === newest) && big.tasks.some((row) => row.id === newest) && small.tasks.some((row) => row.id === newest),
+    `#${newest} on all three reads`,
+  );
+  ok(
+    "done= larger than the archive carries every row and reports no truncation",
+    big.tasks.length === ROWS && big.total === ROWS && big.truncated === false && big.page.done === ARCHIVE,
+    `${big.tasks.length} rows against ${ROWS}, total ${big.total}, truncated ${big.truncated}, page ${big.page.done}/${big.page.asked}`,
+  );
+  ok(
+    "done= smaller than the archive reports the truncation and keeps the open rows intact",
+    small.truncated === true && small.total === ROWS && small.page.done === 10 && openOf(small).length === OPEN,
+    `total ${small.total}, page ${small.page.done}, truncated ${small.truncated}, ${openOf(small).length} open rows`,
+  );
+  ok(
+    "and a cursor cuts the archive, never an open row",
+    (await read(`/api/assistant/queue?assistantId=assistant-1&done=5&before=${ARCHIVE}`)).body.queue.tasks.some((row) => row.id === newest),
+    `#${newest} still on a page under the newest finished row`,
+  );
+  return out;
 }
 
 async function main() {
@@ -325,6 +392,8 @@ async function main() {
     // page 2, which is the case a page boundary has to survive.
     const pages = await archiveWalk(work);
     report.pages = pages;
+    // ---- 1c. THE DONE BRANCH IS THE OPEN SET PLUS THE ARCHIVE (queue row 1649) --------------------------------
+    report.doneBranch = await doneBranch(work);
 
     // ---- 2. the measurement ----------------------------------------------------------------------------------
     const arms = [

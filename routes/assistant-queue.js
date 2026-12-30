@@ -17,9 +17,14 @@
 //                                                ONE row, in full - what a head row's disclosure asks for when it is
 //                                                opened (the head carries no `detail`).
 //   GET  /api/assistant/queue?assistantId=<id>&done=30&before=<cursor>
-//                                                ONE PAGE OF THE ARCHIVE (queue row 1616): at most 30 finished rows
+//                                                ONE PAGE OF THE ARCHIVE, APPENDED TO THE OPEN SET (queue rows 1616
+//                                                and 1649): every open row as it stands, then at most 30 finished rows
 //                                                older than the cursor, drawing fields only, with the store's counts,
-//                                                the cursor for the page below it (`next`) and how many rows remain.
+//                                                the cursor for the page below it (`next`), how many rows remain
+//                                                (`page.remain`), and the two fields that say the answer is smaller than
+//                                                the queue - `total` (the store's row count) and `truncated`. `before`
+//                                                cuts the ARCHIVE and never an open row; `done` larger than the archive
+//                                                with no `before` carries every row and reads `truncated: false`.
 //                                                The cursor is `<the row's own stamp>~<its id>` - the head's answer
 //                                                carries the first one as `page.next` - or a row id on its own. A page
 //                                                read carries no assistant state and no digest, exactly like a head.
@@ -85,9 +90,11 @@ function headOf(params) {
 }
 
 /**
- * The page the read is asking the ARCHIVE for (queue row 1616). `?done=<n>` present means this is a page read, and
- * `before` is the cursor it asks from - the `<stamp>~<id>` a page answer carried as `next`, or a row id on its own.
- * `null` means the read is not a page, so every caller that does not send `done` is exactly what it was.
+ * The page the read is asking the ARCHIVE for (queue rows 1616 and 1649). `?done=<n>` present means this is a page
+ * read, and `before` is the cursor it asks from - the `<stamp>~<id>` a page answer carried as `next`, or a row id on its
+ * own. `null` means the read is not a page, so every caller that does not send `done` is exactly what it was. A page is
+ * never the whole queue: the OPEN rows ride on every page (they are not the archive, and `before` does not cut them),
+ * which is what a caller asking "what is open" with a `done=` URL is owed.
  */
 function pageOf(params) {
   if (!params.has("done")) return null;
@@ -163,10 +170,12 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             if (wanted) one.profile = profileReport();
             return { ...one, row: Number(rowId) };
           }
-          // THE ARCHIVE'S PAGE (queue row 1616). It is answered like a head - no assistant state, no digest - because it
-          // is the same kind of read: a pane's paint, bought by a press. A `before` that is not a cursor is a 400 with
-          // the sentence that says what one looks like; answering the first page instead would be a page nobody asked
-          // for, and a caller walking the archive would read it as a repeat.
+          // THE ARCHIVE'S PAGE (queue rows 1616 and 1649). It is answered like a head - no assistant state, no digest -
+          // because it is the same kind of read: a pane's paint, bought by a press. It carries the OPEN rows as well as
+          // the page, and `total`/`truncated` say when the answer is smaller than the store, so a `done=` URL can never
+          // read as "nothing is open". A `before` that is not a cursor is a 400 with the sentence that says what one
+          // looks like; answering the first page instead would be a page nobody asked for, and a caller walking the
+          // archive would read it as a repeat.
           if (id && page) {
             const answered = assistant.queuePageView(id, page, context);
             if (!answered || answered.ok === false) {

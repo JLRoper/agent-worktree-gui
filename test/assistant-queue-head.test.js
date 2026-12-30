@@ -23,6 +23,11 @@
 //   2. a page of 60 is 60, a row read answers ONE row in full, and an id the queue does not carry is a 404 naming the
 //      queue that was read;
 //   3. the head is smaller than the full read by the measured order, not by a few percent;
+//   3b. THE ARCHIVE'S PAGES: two consecutive pages walk it with no gap and no repeat, and a row that settles between
+//      them is carried exactly once;
+//   3c. THE DONE BRANCH IS THE OPEN SET PLUS THE ARCHIVE (queue row 1649): the same store read with and without `done=`
+//      answers the same open set and the same newest row, `done` smaller than the archive reports `truncated: true`
+//      with the open rows intact, and `done` larger than it reports `truncated: false` because it IS the queue;
 //   4. the pane asks for the head and never for the store, and it paints while a full read would still be unresolved;
 //   5. a task filed mid-open is drawn at its place, marked new, with the counts moved - and an OLD row that merely came
 //      into view when the page grew is not marked;
@@ -274,11 +279,18 @@ test("two pages of the archive walk it with no gap and no repeat, and the last p
   let last = null;
   while (cursor && pages.length < 20) {
     const answer = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(cursor)}`)).body.queue;
-    const ids = answer.tasks.map((row) => row.id);
+    // THE ARCHIVE PART IS THE PAGE (queue row 1649): the open rows ride on every page and are not part of the walk.
+    const ids = answer.tasks.filter((row) => row.state === "done").map((row) => row.id);
     const cursorId = Number(String(cursor).split("~").pop());
     assert.ok(ids.length > 0 && ids.length <= QUEUE_HEAD_DONE, `page ${pages.length + 1} carries at most one page of rows (${ids.length})`);
     assert.ok(ids.every((id) => id < cursorId), `page ${pages.length + 1} is entirely under its cursor`);
     assert.equal(ids[0], lowest - 1, `page ${pages.length + 1} joins the one above it with no gap (${ids[0]} after ${lowest})`);
+    // AND EVERY OPEN ROW IS ON IT, whatever the cursor says: a page is appended to the open set, never a replacement.
+    assert.deepEqual(
+      answer.tasks.filter((row) => row.state !== "done").map((row) => row.id),
+      readQueueFile(queueFile).tasks.filter((row) => row.state !== "done").map((row) => row.id),
+      `page ${pages.length + 1} carries the open set as the store holds it`,
+    );
     for (const id of ids) {
       assert.equal(seen.has(id), false, `row #${id} came back twice`);
       seen.set(id, `page ${pages.length + 1}`);
@@ -311,11 +323,12 @@ test("two pages of the archive walk it with no gap and no repeat, and the last p
 test("a row that settles above the cursor is the head's, and no page carries it", async (t) => {
   const { assistant, queueFile } = await seat(t);
   const { read } = routeFor(assistant);
+  const doneIds = (view) => view.tasks.filter((row) => row.state === "done").map((row) => row.id);
   const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
   const page1 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(head.page.next)}`)).body.queue;
-  assert.ok(page1.tasks.some((row) => row.id === 165), "page 1 begins exactly under the head's oldest row");
+  assert.ok(doneIds(page1).some((id) => id === 165), "page 1 begins exactly under the head's oldest row");
   assert.equal(head.page.next, "2026-12-27T11:00:00.000Z~166", "the cursor is that row's own stamp and id");
-  assert.ok(!page1.tasks.some((row) => row.id === 166), "and the page does not send that row again: the head has it");
+  assert.ok(!doneIds(page1).some((id) => id === 166), "and the page does not send that row again: the head has it");
 
   // #196 WAS OPEN, and it is above every cursor this walk has reached. It settles now: it is one of the newest finished
   // rows, so the HEAD carries it - and asking the page under page 1 for it would be the repeat this read must not make.
@@ -325,12 +338,15 @@ test("a row that settles above the cursor is the head's, and no page carries it"
   assert.equal(Math.min(...after.tasks.filter((row) => row.state === "done").map((row) => row.id)), 167, "and dropped the row the page below it already carries");
   assert.equal(after.page.next, "2026-12-28T11:00:00.000Z~167", "so the cursor under the head moved UP with it");
   const page2 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(page1.page.next)}`)).body.queue;
-  assert.ok(page2.tasks.every((row) => row.id !== 196), "no page carries #196: it is above the cursor, and the head has it");
-  assert.ok(!page2.tasks.some((row) => page1.tasks.some((old) => old.id === row.id)), "and page 2 repeats nothing page 1 carried");
+  // THE ARCHIVE PART IS WHAT MUST NOT REPEAT A FINISHED ROW. Page 1 was read while #196 was still open, so its OPEN set
+  // legitimately carries #196 - and page 2, read after the settle, does not: a settled row above the cursor is the head's.
+  assert.ok(!doneIds(page1).concat(doneIds(page2)).some((id) => id === 196), "no page carries #196 as finished: it is above the cursor, and the head has it");
+  assert.ok(!doneIds(page2).some((id) => doneIds(page1).includes(id)), "and page 2 repeats no finished row page 1 carried");
+  assert.ok(!page2.tasks.some((row) => row.id === 196), "and #196 is not in page 2's open set either: it settled between the two reads");
   // THE ONE ROW THE HEAD DROPPED IS REACHABLE FROM THE HEAD'S NEW CURSOR - which is what the pane sends: it asks each
   // page from the head's own `page.next` when its own cursor is above it, and #166 is the first row of that page.
   const pageUnder = (await read(`/api/assistant/queue?assistantId=assistant-1&done=3&before=${encodeURIComponent(after.page.next)}`)).body.queue;
-  assert.deepEqual(pageUnder.tasks.map((row) => row.id), [166, 165, 164], "the row the head dropped is the first row under its new cursor");
+  assert.deepEqual(doneIds(pageUnder).slice(0, 3), [166, 165, 164], "the row the head dropped is the first row under its new cursor");
 });
 
 test("a page is smaller than the full read by the measured order, and its counts are the store's", async (t) => {
@@ -346,7 +362,16 @@ test("a page is smaller than the full read by the measured order, and its counts
   assert.equal(page.assistant, undefined, "a page carries no assistant state either");
   assert.equal(page.queue.digest, undefined, "and no digest - no turn reads a pane's paint");
   assert.ok(page.queue.tasks.every((row) => row.detail === undefined && row.trees === undefined && row.summary === true), "drawing fields only");
-  assert.ok(page.queue.tasks.every((row) => row.state === "done"), "every row on a page is finished");
+  // THE PAGE PART IS FINISHED AND THE OPEN SET IS APPENDED TO IT (queue row 1649): a page is never a smaller queue.
+  const done = page.queue.tasks.filter((row) => row.state === "done");
+  assert.equal(done.length, QUEUE_HEAD_DONE, "the page part is the page that was asked for");
+  assert.deepEqual(
+    page.queue.tasks.filter((row) => row.state !== "done").map((row) => row.id),
+    full.queue.tasks.filter((row) => row.state !== "done").map((row) => row.id),
+    "and every open row rides on it, in the file's order",
+  );
+  assert.equal(page.queue.total, ROWS, "the answer says how many rows the store holds");
+  assert.equal(page.queue.truncated, true, "and that it carries fewer than that");
 });
 
 test("a before= that is not a cursor is refused, and the refusal says what one is", async (t) => {
@@ -358,7 +383,72 @@ test("a before= that is not a cursor is refused, and the refusal says what one i
   assert.match(bad.body.error, /a stamp alone cannot cut a page/, "and says why: two rows can share one");
   // A ROW ID IS A CURSOR, and it is the same cut the composite makes.
   const byId = (await read("/api/assistant/queue?assistantId=assistant-1&done=3&before=100")).body.queue;
-  assert.deepEqual(byId.tasks.map((row) => row.id), [99, 98, 97], "a bare id asks for the rows under it");
+  assert.deepEqual(
+    byId.tasks.filter((row) => row.state === "done").map((row) => row.id),
+    [99, 98, 97],
+    "a bare id asks for the finished rows under it",
+  );
+});
+
+// ---- 3c. THE DONE BRANCH IS THE ARCHIVE APPENDED TO THE OPEN SET (queue row 1649) -------------------
+//
+// THE BRANCH THAT LIED. `?done=<n>` answered the page ALONE, so every queued and running row vanished and the newest
+// rows were cut with them: measured on the live store 2026-12-30, `?assistantId=assistant-3` answered 200 rows with its
+// open rows listed and `&done=500` answered 187, none of them open, newest id 1638 where the store held 1648. A manager
+// asking "what is open" with the second URL was told nothing was. These read THE SAME STORE twice, one parameter
+// apart, and pin the four things that say the branch is fixed:
+//
+//   (a) the open set is identical, row for row;
+//   (b) the newest row is present both times;
+//   (c) `done` smaller than the archive reports truncation with the open rows intact;
+//   (d) `done` larger than the archive (and no cursor) reports no truncation - it IS the whole queue.
+test("a done= read is the open set plus the archive, never a replacement for it", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const plain = (await read("/api/assistant/queue?assistantId=assistant-1")).body.queue;
+  const big = (await read("/api/assistant/queue?assistantId=assistant-1&done=500")).body.queue;
+  const small = (await read("/api/assistant/queue?assistantId=assistant-1&done=10")).body.queue;
+  const openOf = (view) => view.tasks.filter((row) => row.state !== "done");
+  const doneOf = (view) => view.tasks.filter((row) => row.state === "done");
+  const ARCHIVE = ROWS - OPEN;
+
+  // (a) THE OPEN SET IS IDENTICAL - the ids, the states and the titles, row for row, in the file's own order.
+  const shape = (row) => ({ id: row.id, state: row.state, title: row.title, files: row.files });
+  assert.deepEqual(openOf(big).map(shape), openOf(plain).map(shape), "the open set is the same queue with and without done=");
+  assert.deepEqual(openOf(small).map(shape), openOf(plain).map(shape), "and a small page carries the same open set as a large one");
+  assert.equal(openOf(big).length, OPEN, `every open row is carried (${openOf(big).length} of ${OPEN})`);
+  assert.equal(openOf(big).length > 0, true, "the read that used to say 'nothing is open' now says what is");
+
+  // (b) THE NEWEST ROW IS PRESENT BOTH TIMES - it is the row the old branch cut first.
+  const newest = Math.max(...plain.tasks.map((row) => row.id));
+  assert.equal(newest, ROWS, "the fixture's newest row is the last one filed");
+  assert.ok(plain.tasks.some((row) => row.id === newest), "the plain read carries it");
+  assert.ok(big.tasks.some((row) => row.id === newest), "and so does the done= read");
+  assert.ok(small.tasks.some((row) => row.id === newest), "and a page of ten does too: done= cuts the archive, not the queue");
+  // …AND SO DOES A CURSOR BELOW IT. The cursor cuts the archive; an open row is not in the archive and is never cut.
+  const under = (await read(`/api/assistant/queue?assistantId=assistant-1&done=5&before=${ROWS - OPEN}`)).body.queue;
+  assert.ok(under.tasks.some((row) => row.id === newest), "a cursor below the newest row does not cut it");
+  assert.deepEqual(openOf(under).map(shape), openOf(plain).map(shape), "and the whole open set rides on a paged read too");
+  assert.equal(under.truncated, true, "which is a truncated answer, and says so");
+
+  // (c) DONE SMALLER THAN THE ARCHIVE: truncation reported, open rows intact.
+  assert.equal(small.page.asked, 10, "the page asked for ten");
+  assert.equal(doneOf(small).length, 10, "and carried ten");
+  assert.equal(small.page.more, true, "with more under it");
+  assert.equal(small.page.remain, ARCHIVE - 10, "and the count of what is below it");
+  assert.equal(small.total, ROWS, "the answer says how many rows the store holds");
+  assert.equal(small.truncated, true, "and that it does not carry them all");
+  assert.deepEqual(openOf(small).map(shape), openOf(plain).map(shape), "with every open row still on it");
+
+  // (d) DONE LARGER THAN THE ARCHIVE, no cursor: the page is the whole archive, so the answer IS the queue.
+  assert.equal(big.page.asked, 200, "a done= above the ceiling is clamped, not refused");
+  assert.equal(doneOf(big).length, ARCHIVE, "the page is every finished row");
+  assert.equal(big.total, ROWS, "the store's own row count");
+  assert.equal(big.truncated, false, "and nothing was left out");
+  assert.equal(big.tasks.length, ROWS, "so the answer carries every row the store holds");
+  assert.deepEqual(big.counts, plain.counts, "its counts are the store's, as every read's are");
+  assert.equal(big.assistant, undefined, "and it still carries no assistant state, exactly like a head");
+  assert.equal(big.digest, undefined, "and no digest");
 });
 
 // ---- the pane, run whole against stubs ------------------------------------------------------------
@@ -547,14 +637,18 @@ test("a press buys one page of the archive and appends it, and the head read nev
     const lastRow = page[page.length - 1];
     const below = lastRow ? pool.filter((row) => row.id < lastRow.id).length : 0;
     served.push({ cursor, n: page.length });
+    // A PAGE ANSWERS THE OPEN SET TOO (queue row 1649): the route appends every open row to the page it serves, so
+    // the pane is handed them here exactly as the live read hands them.
     return Promise.resolve(
       reply({
         queue: {
           assistantId: "assistant-1",
           found: true,
           stamp: "1000:200",
+          total: 200,
+          truncated: below > 0,
           page: { done: page.length, asked: 30, before: cursor, next: below ? String(lastRow.id) : null, remain: below, more: below > 0 },
-          tasks: page,
+          tasks: [...open, ...page],
           counts,
         },
       }),
@@ -589,6 +683,12 @@ test("a press buys one page of the archive and appends it, and the head read nev
   assert.deepEqual(ids.slice(0, 5), [198, 199, 200, 196, 197], "the open rows still lead, running before queued, each bucket by id");
   assert.deepEqual(ids.slice(5, 8), [195, 194, 193], "then the head's finished rows, newest first");
   assert.deepEqual(ids.slice(35, 38), [165, 164, 163], "then the page, in the same order, under them");
+  // THE PAGE'S OPEN ROWS ARE NOT THE ARCHIVE'S (queue row 1649): the head is the one source of what is open, so the
+  // record the pane appends to holds finished rows only - a second copy of an open row there would be drawn as open
+  // after it settled and fell off the head's page.
+  const archived = p.api.queueOlderOf("assistant-1").rows;
+  assert.ok(archived.length > 0 && archived.every((row) => row.state === "done"), `the appended record holds finished rows only (${archived.length} rows, ${archived.filter((row) => row.state !== "done").length} open)`);
+  assert.equal(archived.filter((row) => row.id === 196).length, 0, "and no open row from the page was kept");
 
   // A HEAD RE-READ REPLACES THE VIEW AND KEEPS THE PAGE: the appended rows are the pane's, not the cache's.
   await p.api.loadQueue("assistant-1", { quiet: false });
