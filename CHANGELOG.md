@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.65.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.66.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1496 releases from v0.1.0 (2026-10-20) to v3.65.0 (2026-12-30), 4232 commits listed between the tags. The landing's own version bump
+1497 releases from v0.1.0 (2026-10-20) to v3.66.0 (2026-12-30), 4235 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.66.0 — 2026-12-30 · 3 commits
+
+[`c97f18a`](https://github.com/JLRoper/agent-worktree-gui/commit/c97f18a613a02570d4b94a34657c142e849cda73) · [compare v3.65.0...v3.66.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.65.0...v3.66.0)
+
+### Added
+
+- feat: Settings > Keys documents every hotkey the panel binds, read from the code and pinned by a test (row 1607) ([`2609c85`](https://github.com/JLRoper/agent-worktree-gui/commit/2609c85432936472ac99c9352a5d7ee200d45819))
+
+### Docs & tests
+
+- docs: v3.65.0 - the landing's changelog entry and the number its pages name ([`63d33f8`](https://github.com/JLRoper/agent-worktree-gui/commit/63d33f8b4850df643e8f0a38e29794dfbfd592d0))
+- test: re-measure the Keys pins on the focus walk's landing, and read Ctrl+P from its own handler (row 1607) ([`742f720`](https://github.com/JLRoper/agent-worktree-gui/commit/742f72019cab0ce708586153c3baac2ec7d88094))
 
 ## v3.65.0 — 2026-12-30 · 1 commit
 
