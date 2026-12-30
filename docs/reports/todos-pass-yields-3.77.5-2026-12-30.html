@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Row 1655 - the todos pass yields inside its loop - 3.77.2</title>
+<title>Row 1655 - the todos pass yields inside its loop - 3.77.5</title>
 <style>
   :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
   html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
@@ -30,12 +30,12 @@
   ul{ margin:8px 0; padding-left:20px; }
   li{ margin:4px 0; }
 </style>
-  <meta name="landing-version" content="3.77.2">
+  <meta name="landing-version" content="3.77.5">
 </head>
 <body>
 <main>
 <h1>The todos pass yields inside its own loop, and the first paint decorates itself</h1>
-<p class="sub">Queue row 1655 &middot; release 3.77.2 &middot; measured on this host 2026-12-30, base <code>origin/main</code> 3.77.1 against branch <code>20261230_1436_ASSISTANT-3_buildYield</code>. Both panels are sandbox instances over the fleet's own tree cache (137 projects, 635 rows), each with its own state folder and port, a todo store of the live shape seeded per row (635 lists, 10 items each), no SSE tab, and the same harness. The reader's panel on 7331 was never written to.</p>
+<p class="sub">Queue row 1655 &middot; release 3.77.5 &middot; measured on this host 2026-12-30, base <code>origin/main</code> 3.77.1 against branch <code>20261230_1436_ASSISTANT-3_buildYield</code>. Both panels are sandbox instances over the fleet's own tree cache (137 projects, 635 rows), each with its own state folder and port, a todo store of the live shape seeded per row (635 lists, 10 items each), no SSE tab, and the same harness. The reader's panel on 7331 was never written to.</p>
 
 <div class="cards">
   <div class="card"><b class="ok">687 &rarr; 56 ms</b><span>build p50, 46 &rarr; 50 samples</span></div>
