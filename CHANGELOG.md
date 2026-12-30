@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.68.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.69.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1503 releases from v0.1.0 (2026-10-20) to v3.68.0 (2026-12-30), 4249 commits listed between the tags. The landing's own version bump
+1504 releases from v0.1.0 (2026-10-20) to v3.69.0 (2026-12-30), 4252 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.69.0 — 2026-12-30 · 3 commits
+
+[`65adb21`](https://github.com/JLRoper/agent-worktree-gui/commit/65adb21d3f3ea1efb3e5a2e151498ade32aec038) · [compare v3.68.0...v3.69.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.68.0...v3.69.0)
+
+### Docs & tests
+
+- docs: render the changelog - 1503 releases ([`c9990de`](https://github.com/JLRoper/agent-worktree-gui/commit/c9990de889783640875496db54d44b05f7b4525a))
+- docs: the landing version the page now names ([`b788616`](https://github.com/JLRoper/agent-worktree-gui/commit/b78861658c72808c7c8cdb4fb2525539677f0ee9))
+
+### Other
+
+- Stop the initiatives tab asking for the project itself, and let its worktree link land ([`e85fba4`](https://github.com/JLRoper/agent-worktree-gui/commit/e85fba4dbe0f722d39d2ab871b9edd75976caf50))
 
 ## v3.68.0 — 2026-12-30 · 2 commits
 
