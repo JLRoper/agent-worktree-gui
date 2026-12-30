@@ -1290,24 +1290,48 @@
     clearSearch();
   }
 
-  // Ctrl+Q's half: the box takes the caret and SELECTS what it already holds, so the first character typed replaces
-  // the last filter instead of appending to it.
-  function focusSearch() {
-    const input = as$("as-search-q");
-    if (!input) return false;
-    input.focus({ preventScroll: true });
-    input.select();
+  // The scope chip's two strings, and its paint: the chip is the only place the reader is told which corpus the
+  // next read asks about, so its `aria-pressed` and its title are written here and nowhere else.
+  const SCOPE_TITLES = {
+    on: "searching your own input only - press for every field",
+    off: "search your own input only - every turn the store kept, not just the page on screen",
+  };
+  function paintSearchScope() {
+    const scope = as$("as-search-scope");
+    if (!scope) return;
+    const on = searchScope === "input";
+    scope.setAttribute("aria-pressed", on ? "true" : "false");
+    scope.title = on ? SCOPE_TITLES.on : SCOPE_TITLES.off;
+  }
+
+  // `mine` narrows ONE search; it is not a mode. A new search starts at the default scope - `all`, the state the
+  // markup boots in - so a session that pressed the chip does not carry it into the next search. Called by Ctrl+Q
+  // (`focusSearch`) and by every open of the float (its button and its keys, `toggleAssistant`), and the chip is
+  // repainted with it. ANSWERS whether it changed anything, so a caller can tell the two opens apart.
+  function resetSearchScope() {
+    if (searchScope !== "input") return false;
+    searchScope = "all";
+    paintSearchScope();
+    // The rows on screen were read under `mine`: a filter still in the box is asked again, exactly as a press on
+    // the chip asks it, so no count beside the box is left describing a corpus the chip no longer names.
+    if (String(as$("as-search-q")?.value || "").trim()) {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = null;
+      searchBar()?.resetPlacement();
+      runSearch();
+    }
     return true;
   }
 
-  // The hosts Ctrl+Q must not touch: a textarea, and the composer (the card's reply box, which is a contenteditable,
-  // and the board's own prompt field). These are where the reader is WRITING, and a chord that moved the caret out
-  // of them would eat the words being written.
-  function inComposer(node) {
-    const el = node && node.nodeType === 1 ? node : null;
-    if (!el) return false;
-    if (/^TEXTAREA$/.test(el.tagName)) return true;
-    return Boolean(el.closest?.("textarea, .reply-box, [data-reply], #job-prompt"));
+  // Ctrl+Q's half: the box takes the caret and SELECTS what it already holds, so the first character typed replaces
+  // the last filter instead of appending to it - and the search it is about to ask starts at the default scope.
+  function focusSearch() {
+    const input = as$("as-search-q");
+    if (!input) return false;
+    resetSearchScope();
+    input.focus({ preventScroll: true });
+    input.select();
+    return true;
   }
 
   function wireSearch() {
@@ -1319,14 +1343,13 @@
     const bar = searchBar();
     if (!bar) return;
     bar.wire();
-    const scope = as$("as-search-scope");
-    scope?.addEventListener("click", (e) => {
+    // The page paints the chip it booted with, from the state the reads use: the markup starts unpressed, and this
+    // is what keeps a repaint (and a title the reader is told) agreeing with `searchScope` rather than with a
+    // hand-written copy of it in the HTML.
+    paintSearchScope();
+    as$("as-search-scope")?.addEventListener("click", () => {
       searchScope = searchScope === "input" ? "all" : "input";
-      const on = searchScope === "input";
-      e.currentTarget.setAttribute("aria-pressed", on ? "true" : "false");
-      e.currentTarget.title = on
-        ? "searching your own input only - press for every field"
-        : "search your own input only - every turn the store kept, not just the page on screen";
+      paintSearchScope();
       if (String(input.value || "").trim()) {
         if (searchTimer) clearTimeout(searchTimer);
         searchTimer = null;
@@ -1832,6 +1855,9 @@
       // Opening the float is opening Settings from the reader's point of view: a pair armed before it closed is one
       // Enter away from clearing a conversation, so it starts at rest.
       hardRestartArmed.clear();
+      // ...and so does the turn search's scope: `mine` narrows one search, and a float that opens on a chip still
+      // pressed would start the next search on the last one's corpus.
+      resetSearchScope();
       renderAssistant();
       // The transcript's task ids are anchors only once the page can name their owner, and the owner comes from the
       // queues. Opening the float asks once (throttled and single-flight, see public/queue-cards.js): the chat is
@@ -11460,14 +11486,15 @@
       if (typeof open === "function") open();
       return;
     }
-    // Ctrl+Q is the search box's own key: pressed anywhere in the open panel, the caret lands in the box with the
-    // text it already holds SELECTED, so the first character typed replaces the last filter. It is reported handled
-    // (preventDefault) rather than merely acted on - no browser default may also fire. A caret in a textarea or the
-    // composer is the reader writing, and a chord that stole it would eat their words, so those hosts are left alone.
+    // Ctrl+Q is the search box's own key: pressed anywhere in the open panel - a card's reply box, a textarea, the
+    // board's prompt field - the caret lands in the box with the text it already holds SELECTED, so the first
+    // character typed replaces the last filter. NO HOST IS REFUSED (row 1602): the chord is explicit, it types no
+    // character of its own, so nothing the reader is writing is eaten and a search you cannot reach from the field
+    // you are writing in is a search you do not use. It is reported handled (preventDefault) rather than merely
+    // acted on - no browser default may also fire - and Ctrl+Shift+S keeps its own text-field refusal above.
     if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "q" || e.key === "Q" || e.code === "KeyQ")) {
       const panel = as$("assistant");
       if (!panel || panel.hidden) return;
-      if (inComposer(e.target) || inComposer(document.activeElement)) return;
       if (!focusSearch()) return;
       e.preventDefault();
       e.stopPropagation();

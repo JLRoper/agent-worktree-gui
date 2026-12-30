@@ -21,6 +21,11 @@
 //      "1 of 10", the footer "12 hits matched, 10 displayed, in 4 turns", and the count turns amber.
 //   6. ENTER AND ESCAPE KEEP THEIR PROMISES. Enter opens the current match where it is (marks it, hides the list)
 //      and does not step; Escape clears the filter and leaves the caret in the box.
+//   7. THE CHORD IS HONOURED WHERE THE READER WRITES (row 1602). Ctrl+Q pressed with the caret in a card's reply
+//      box, and in the board's own prompt field, lands in the search box with the filter it already holds SELECTED,
+//      and the words being written are still in the box afterwards. Those two hosts used to be refused.
+//   8. `mine` NARROWS ONE SEARCH, NOT A SESSION. The chip is unpressed as the page boots, a press presses it, Ctrl+Q
+//      resets it, and closing and reopening the bar resets it again - so a toggled-on session cannot carry over.
 //
 // HOW TO RUN:  node tools/verify-assistant-search-keys.mjs
 //              node tools/verify-assistant-search-keys.mjs --out <dir>   (defaults to the committed asset dir)
@@ -28,8 +33,9 @@
 //
 // It boots THIS checkout's server.js on a free port with its own state directory and a SYNTHESIZED store - one turn
 // with five matching rows, five turns with one matching row each, four turns that match in three fields - so the
-// proof is the same on a machine that has never opened the panel. No live panel is touched, and every action under
-// test is a key press: nothing here clicks, focuses a locator or calls a page function that acts.
+// proof is the same on a machine that has never opened the panel. No live panel is touched. The SUBJECT of every
+// check is a key press; the only pointer presses are the SETUP ones a reader also makes - putting the caret in the
+// box a chord is about to be pressed from, which is how that box gets its words, and pressing the `mine` chip.
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -206,6 +212,14 @@ try {
           };
         });
       const pageScroll = () => page.evaluate(() => window.scrollY);
+      // The `mine` chip's own two attributes, read from the live page: the state the reader is told, and the words
+      // that say which corpus the next read asks about.
+      const OFF_TITLE = "search your own input only - every turn the store kept, not just the page on screen";
+      const chipState = () =>
+        page.evaluate(() => {
+          const b = document.getElementById("as-search-scope");
+          return { pressed: b ? b.getAttribute("aria-pressed") : null, title: b ? b.title : null };
+        });
       const focus = () =>
         page.evaluate(() => {
           const el = document.activeElement;
@@ -254,6 +268,9 @@ try {
 
       await page.goto(panel.base, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#btn-assistant", { timeout: 45000 });
+      // The chip's default is read HERE, before any press of this run touches the bar: nothing below presses it
+      // until section 12, so what that section compares against is the page's own served state.
+      const bootChip = await chipState();
 
       // ---- 0. the panel, opened on the keyboard ------------------------------------------------------------------
       // A bare `a` is the documented way in (and the same keys handler Ctrl+Q lives in), so the run starts on the
@@ -423,7 +440,78 @@ try {
         JSON.stringify({ count: raced.text, spot: racedSpot }),
       );
 
-      // ---- 11. no page error came from any of it ------------------------------------------------------------------
+      // ---- 11. Ctrl+Q is honoured from the fields the reader WRITES in --------------------------------------------
+      // The two hosts the chord used to REFUSE (row 1602). The host is focused the way a reader focuses it - a press
+      // in the box itself, which is also what fills it - and the SUBJECT of every check below is the chord pressed
+      // after it: the caret must land in #as-search-q with the filter it already holds SELECTED, the press must be
+      // reported handled rather than left to the browser, and the words being written must still be there after.
+      const boxes = await page.evaluate(() => ({
+        reply: Boolean(document.querySelector("#as-chat .reply-box")),
+        prompt: Boolean(document.getElementById("job-prompt")),
+      }));
+      v.ok("the float draws a card's reply box", boxes.reply === true, JSON.stringify(boxes));
+      v.ok("the board still carries its own prompt field", boxes.prompt === true, JSON.stringify(boxes));
+
+      await page.click("#as-chat .reply-box");
+      await page.keyboard.type("held words");
+      await page.keyboard.press("Control+q");
+      const fromReply = await focus();
+      v.ok("Ctrl+Q from a card's reply box lands in the search box", fromReply.searchFocused === true, `${fromReply.tag}#${fromReply.id}`);
+      v.ok(
+        "and selects the filter the box already held",
+        fromReply.value === ONE_TURN_FILTER && fromReply.selStart === 0 && fromReply.selEnd === ONE_TURN_FILTER.length,
+        JSON.stringify(fromReply),
+      );
+      const keptReply = await page.evaluate(() => document.querySelector("#as-chat .reply-box")?.textContent || "");
+      v.ok("the reply being written is not eaten", keptReply.includes("held words"), keptReply);
+
+      await page.click("#job-prompt");
+      await page.keyboard.type("a start prompt");
+      await page.keyboard.press("Control+q");
+      const fromPrompt = await focus();
+      v.ok("Ctrl+Q from the board's prompt field lands in the search box", fromPrompt.searchFocused === true, `${fromPrompt.tag}#${fromPrompt.id}`);
+      v.ok(
+        "and selects the filter there too",
+        fromPrompt.value === ONE_TURN_FILTER && fromPrompt.selStart === 0 && fromPrompt.selEnd === ONE_TURN_FILTER.length,
+        JSON.stringify(fromPrompt),
+      );
+      const keptPrompt = await page.evaluate(() => document.getElementById("job-prompt")?.textContent || "");
+      v.ok("the prompt being written is not eaten", keptPrompt.includes("a start prompt"), keptPrompt);
+
+      // ---- 12. the `mine` chip: OFF as served, OFF after Ctrl+Q, OFF after the bar is reopened -------------------
+      v.ok("the `mine` chip is unpressed as the page boots", bootChip.pressed === "false", JSON.stringify(bootChip));
+      v.ok("and its title speaks the OFF corpus", bootChip.title === OFF_TITLE, String(bootChip.title));
+
+      await page.click("#as-search-scope");
+      const narrowed = await chipState();
+      v.ok("a press narrows the corpus and the chip says so", narrowed.pressed === "true", JSON.stringify(narrowed));
+      v.ok("and the title names the narrower read", /^searching your own input only/.test(String(narrowed.title)), String(narrowed.title));
+
+      await page.keyboard.press("Control+q");
+      const afterChord = await chipState();
+      v.ok(
+        "Ctrl+Q starts the search it opens at the default scope",
+        afterChord.pressed === "false" && afterChord.title === OFF_TITLE,
+        JSON.stringify(afterChord),
+      );
+
+      await page.click("#as-search-scope");
+      v.ok("the chip is pressed again for the reopen case", (await chipState()).pressed === "true");
+      await page.keyboard.press("Escape");
+      v.ok(
+        "the caret was in the float, so Escape closed it",
+        await page.evaluate(() => document.getElementById("assistant").hidden === true),
+      );
+      await page.keyboard.press("a");
+      await page.waitForSelector("#assistant:not([hidden])", { timeout: 10000 });
+      const reopened = await chipState();
+      v.ok(
+        "reopening the bar resets the scope: a toggled-on session does not carry over",
+        reopened.pressed === "false" && reopened.title === OFF_TITLE,
+        JSON.stringify(reopened),
+      );
+
+      // ---- 13. no page error came from any of it ------------------------------------------------------------------
       v.ok("no page error was raised by the run", errors.length === 0, errors.slice(0, 3).join(" | "));
       return { drawn, one, two, backToOne, wrappedBack, shiftEnter, round, five, capped };
     },
