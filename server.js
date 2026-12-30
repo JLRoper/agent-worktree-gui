@@ -4658,6 +4658,12 @@ const permissionsHistoryRoutes = createPermissionsHistoryRoutes({
 });
 
 let dropInitiativesView = () => {};
+// THE BRIEF MAY ONLY NAME A ROUTE THIS PANEL SERVES (queue row 1630). The turn handle's line tells a worker how to
+// resolve `@turn <jobId>:<lid>`, and it is written into every worker's brief from lib/turn-read.js. The store is told
+// the path HERE, beside the table row that mounts it, so the mount is the one fact the brief reads: a build that
+// carries no turn-read row carries no line either, and the two cannot drift into disagreeing about whether the read
+// exists. Assigned before the table is built, and a brief is only ever written once the panel is listening.
+jobs.turnReadPath = TURN_READ_PATH;
 const PREFIX_MOUNTS = [
   // Storage & cleanup (routes/maintenance.js): the one read beside the Settings tab, and the one bounded clean. Its
   // keep list is the same one the existing Clean scratch button uses — this checkout, the config's folder, the panel's
