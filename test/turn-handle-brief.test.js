@@ -27,12 +27,16 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { Jobs } from "../lib/jobs.js";
 import { TURN_READ_EXAMPLE, turnHandleLine } from "../lib/turn-read.js";
 import { TURN_READ_PATH } from "../routes/turn-read.js";
-import { configureRepo, git as runGit, readSource, startPanel } from "../tools/panel-testkit.mjs";
+import { boot, configureRepo, git as runGit, readSource, stopBootedPanels } from "../tools/panel-testkit.mjs";
+
+// The net under the per-test stop: a panel this file booted and never stopped is stopped here, so a failed test can
+// never park the worker (tools/panel-boot-proof.mjs is the proof that shape exits on its own).
+after(stopBootedPanels);
 
 // Off this box's own Hermes install: a run body is what is under test.
 process.env.HERMES_HOME = mkdtempSync(path.join(tmpdir(), "wtgui-turnbrief-home-"));
@@ -218,7 +222,9 @@ test("server.js records the mount beside the row it mounts, and a real panel's r
 
   // …and a REAL panel answers it. The bare lid is the case the brief warns about, and the refusal has to still be a
   // 404 that names the form; the scoped handle for a turn this panel never ran is a 404 that names the job.
-  const panel = await startPanel({});
+  // `boot` is the test-facing door: it registers the panel for this file's sweep and unrefs its pipes, so a test file
+  // that boots one is never parked by it after its last result (the hang `tools/panel-boot-proof.mjs` exists for).
+  const panel = await boot({});
   t.after(() => panel.stop());
 
   const bare = await fetch(`${panel.base}${TURN_READ_PATH}/88`);
