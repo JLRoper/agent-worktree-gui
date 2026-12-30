@@ -174,3 +174,30 @@ test("a row the reader answered from this popup is not tagged 'answered since yo
   assert.equal(out.state.rows[0].sinceOpened, undefined, "and the row does not wear a tag for the reader's own press");
   assert.deepEqual(out.tagged, [], "nothing was tagged");
 });
+
+// ---- 9. the words on a held row are part of what is drawn ---------------------------------------------------------
+// A re-ask can rewrite a card's question or offer different labels while its seq, state and answer stay put. The row is
+// updated in place by every read, but the popup only repaints when the signature moves - and the signature covered the
+// state and the answer, not the words (queue row 1667). So the reader kept the old question until they closed and
+// reopened the list.
+test("a held row whose question or choices change is a repaint, not a silent no-op", () => {
+  const rows = list(3);
+  const state = F.freeze(rows, { openedAt: T0 });
+
+  // THE QUESTION, with nothing else moved.
+  const reworded = rows.map((r) => (Number(r.seq) === 2 ? { ...r, question: "a different question?" } : r));
+  const q = F.reconcile(state, reworded, { now: T0 });
+  assert.equal(q.changed, true, "a changed question is a change on screen");
+  assert.equal(q.state.rows.find((r) => Number(r.seq) === 2).question, "a different question?", "and the held row carries the new words");
+  assert.deepEqual(seqs(q.state), [3, 2, 1], "in the same place, with the same members");
+
+  // THE CHOICES, on a different row, with the question untouched.
+  const relabelled = rows.map((r) => (Number(r.seq) === 3 ? { ...r, choices: ["one", "two", "three"] } : r));
+  const c = F.reconcile(q.state, relabelled, { now: T0 });
+  assert.equal(c.changed, true, "changed labels are a change on screen too");
+  assert.deepEqual(c.state.rows.find((r) => Number(r.seq) === 3).choices, ["one", "two", "three"], "and the row offers them");
+
+  // AND A READ THAT CHANGES NOTHING IS STILL NOT A REPAINT: the signature is the gate, not the read's arrival.
+  const still = F.reconcile(c.state, relabelled, { now: T0 });
+  assert.equal(still.changed, false, "the same picture is not redrawn");
+});

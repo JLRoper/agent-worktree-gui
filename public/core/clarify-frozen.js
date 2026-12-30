@@ -52,9 +52,23 @@
     return seq ? `s:${seq}` : "s:0";
   }
 
-  /** The fields a row is DRAWN from, as a signature: a reconcile that changes none of them changes nothing on screen. */
+  /**
+   * The fields a row is DRAWN from, as a signature: a reconcile that changes none of them changes nothing on screen.
+   * A held row is updated IN PLACE by every read, and only a signature change makes the popup repaint - so every part
+   * of the row the reader reads belongs here. The question and the labels do (queue row 1667): a re-ask can rewrite a
+   * card's question or offer different choices while its seq, state and answer stay put, and the row then kept the old
+   * words until the popup was closed and reopened.
+   */
   function drawnSig(row) {
-    return [seqOf(row), stateOf(row), String(row?.answer ?? ""), String(row?.sinceOpened || ""), String(row?.closedWhy || "")].join("|");
+    return [
+      seqOf(row),
+      stateOf(row),
+      String(row?.answer ?? ""),
+      String(row?.sinceOpened || ""),
+      String(row?.closedWhy || ""),
+      String(row?.question ?? ""),
+      JSON.stringify(Array.isArray(row?.choices) ? row.choices : []),
+    ].join("|");
   }
   // The head line counts what arrived, so the count is part of what is drawn: a reconcile that only counted a card
   // still changed the popup, and the caller has to repaint for the line to move.
