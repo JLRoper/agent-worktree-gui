@@ -227,6 +227,21 @@ export async function stopSandboxPanelProcesses(dir) {
   return targets;
 }
 
+// ---- A PANEL THAT HAS TO BE KILLED IS NAMED, NOT LEFT FOR A SWEEP (row 1660) -----------------------------
+//
+// The line below is the ONE shape both halves of the leak story print: tools/reap-test-panels.mjs prints
+// `reaped pid <pid> port <port> <dir>` for a panel the NEXT run finds, and the kit prints the same for a panel its
+// own stop() had to kill, so a leftover reads identically in a test's log and in the pretest sweep's.
+export function reapLine({ pid, port, dir, why = "" }) {
+  return `reaped pid ${pid} port ${port} ${slash(dir)}${why ? ` (${why})` : ""}`;
+}
+
+// How long a panel gets to leave through its own stdin door, how long after a signal, and how long after the kill.
+// A healthy stop answers in tens of milliseconds; these are the bounds a stuck one is held to.
+const STOP_DOOR_MS = 6_000;
+const STOP_SIGNAL_MS = 3_000;
+const STOP_KILL_MS = 4_000;
+
 // A panel with no projects, no gateway key and its own HERMES_HOME: it can answer HTTP but
 // it cannot spawn anything, which is exactly what a route test wants. `dir` lets a test hand in a folder it has
 // already seeded (a legacy store to migrate), and `keep` leaves that folder behind on stop() so the SAME sandbox
@@ -366,10 +381,108 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     exited = { code, signal };
   });
 
+  // ---- THE DOOR A PANEL IS STOPPED THROUGH, AND WHAT HAPPENS WHEN IT IS NOT ENOUGH (row 1660) -------------
+  //
+  // A sandbox panel is spawned with PANEL_PARENT_WATCH_STDIN=1, and that turns a CLOSED STDIN into the panel's own
+  // shutdown door: server.js calls `shutdown(0)`, the same function SIGINT and SIGTERM call, which flushes the job
+  // store, stops the pipelines, kills the children the panel started (lib/child-tree.js) and closes the listener.
+  // `child.kill()` is NOT that door on Windows: it is TerminateProcess, the panel runs no handler at all, and
+  // everything it started is left running with nobody owning it. This stop() used to go straight to `child.kill()`,
+  // which is how the worker that landed PR #1724 came to kill two sandbox panels by pid while the next pretest sweep
+  // reaped one more - a harness that starts a panel has to be able to stop it through the same door it started it.
+  //
+  // So: close the door FIRST and wait a bounded time; a child that ignores the door is signalled, then killed by pid;
+  // and every process that had to be killed is NAMED with its pid and port, in the same words
+  // tools/reap-test-panels.mjs prints for a panel a later run finds (`reaped pid <pid> port <port> <dir>`), so a leak
+  // shows up in the log instead of waiting for a sweep to find it. A panel that survives all of that is said out
+  // loud as a SURVIVOR, never left for the next run.
+  const reaped = [];
+  const stopLines = [];
+  let stopped = null;
+  const say = (line) => {
+    stopLines.push(line);
+    console.log(line);
+  };
+  const nameReap = (why, pid = child.pid) => {
+    const line = reapLine({ pid, port, dir, why });
+    reaped.push({ pid, port, dir, why, line });
+    say(line);
+  };
+  // Resolve when this child has exited, or with null after `ms`. The exit record kept above is the source, so a panel
+  // stopped by its own shutdown and one that died both answer the same shape. The timer is NOT unref'd: this is a
+  // bounded wait and the caller is held until it answers (an unref'd timer can let the loop drain under the promise).
+  function waitExitWithin(ms) {
+    if (exited) return Promise.resolve(exited);
+    return new Promise((done) => {
+      const timer = setTimeout(() => done(null), ms);
+      child.once("exit", (code, signal) => {
+        clearTimeout(timer);
+        done({ code, signal });
+      });
+    });
+  }
+
+  // ONE STOP, EVERY EXIT PATH. This is the handle's stop(), and it is ALSO what a boot that never becomes ready calls
+  // before it throws: a failed startPanel() cannot leave a child for a sweep to find.
+  async function stopPanel() {
+    if (stopped) return stopped;
+    let how = exited ? "it had already exited" : "";
+    if (!exited) {
+      // 1. THE PANEL'S OWN DOOR. `end()` delivers EOF to the child's stdin, which shuts it down through its own
+      //    handler. A stdin that is already gone is nothing to stop - the wait below answers what happened.
+      try {
+        if (child.stdin && !child.stdin.destroyed && child.stdin.writable) child.stdin.end();
+      } catch {
+        /* an stdin already closed by a test is not a failure to stop */
+      }
+      if (await waitExitWithin(STOP_DOOR_MS)) how = "the stdin door";
+    }
+    if (!exited) {
+      // 2. THE FALLBACK, NAMED. A child that ignores the closed stdin is signalled, then killed by pid, and the kill
+      //    is REPORTED with its pid and port instead of being left for the next run to reap silently. The line prints
+      //    whichever of the two landed, because both mean the same thing to the reader: this stop needed the hammer,
+      //    so something about the child is worth looking at.
+      const why = "the child ignored the closed stdin";
+      child.kill();
+      if (!(await waitExitWithin(STOP_SIGNAL_MS))) {
+        try {
+          await stopPid(child.pid);
+        } catch {
+          /* the liveness check below is the answer */
+        }
+        await waitExitWithin(STOP_KILL_MS);
+      }
+      if (exited) {
+        how = "killed after the door failed";
+        nameReap(why);
+      } else {
+        how = "a survivor";
+        say(`panel-testkit: SURVIVOR pid ${child.pid} port ${port} ${slash(dir)} - stop() could not end it`);
+      }
+    }
+    child.stdin?.destroy();
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    // 3. THE PANEL'S OWN SURVIVORS. A panel that bounced through lib/panel-restart.cjs hands the board to a detached
+    //    supervisor, whose pid is the lock owner and whose current child is named by logs/server.pid. Those are the
+    //    processes the direct child's exit does not take with it, and each one stopped here is named like a reaped
+    //    panel rather than counted silently.
+    const left = await stopSandboxPanelProcesses(dir);
+    for (const pid of left) {
+      if (pidAlive(pid)) say(`panel-testkit: SURVIVOR pid ${pid} port ${port} ${slash(dir)} - a supervisor stop() could not end`);
+      else nameReap("a supervisor the panel left behind", pid);
+    }
+    if (!keep) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    stopped = { pid: child.pid, port, dir, how, reaped: [...reaped], lines: [...stopLines] };
+    return stopped;
+  }
+
   const base = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 25_000;
   for (;;) {
     if (exited) {
+      // A boot that died on its own is still a boot that must not leave its sandbox dir behind.
+      await stopPanel();
       throw new Error(`panel exited before it was ready (${JSON.stringify(exited)}):\n${out.join("")}`);
     }
     try {
@@ -379,7 +492,9 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
       /* not listening yet */
     }
     if (Date.now() > deadline) {
-      child.kill();
+      // THE FAILED BOOT STOPS THROUGH THE SAME DOOR (row 1660). `child.kill()` here was an exit path that ran no
+      // handler: a panel that answered late was left running with its whole child tree, and the throw hid it.
+      await stopPanel();
       throw new Error(`panel did not answer /api/health within 25s:\n${out.join("")}`);
     }
     await new Promise((r) => setTimeout(r, 100));
@@ -388,7 +503,13 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
   // A sandbox that outlives its test runner is a panel nobody is watching: this file is what the pretest sweep
   // (tools/reap-test-panels.mjs) reads to tell one from the live board. It names the PID, the port the panel
   // answered on and the moment it started — all three are checked again before anything is killed.
-  await writeFile(path.join(dir, "sandbox.json"), JSON.stringify({ pid: child.pid, port, dir, root, startedAt: new Date().toISOString() }), "utf8");
+  try {
+    await writeFile(path.join(dir, "sandbox.json"), JSON.stringify({ pid: child.pid, port, dir, root, startedAt: new Date().toISOString() }), "utf8");
+  } catch (error) {
+    // A boot that cannot record itself is not a boot anybody can reap: stop it here, through the door, before the throw.
+    await stopPanel();
+    throw error;
+  }
 
   return {
     base,
@@ -402,22 +523,13 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
     // THE PANEL'S OWN DOOR OUT, for a test that must stop it on purpose rather than kill it (queue row 1259).
     // PANEL_PARENT_WATCH_STDIN=1 (set above) makes a closed stdin call `shutdown(0)`, which is the same function
     // SIGINT and SIGTERM call; `child.kill()` is not that door, because on Windows it is TerminateProcess and the
-    // panel runs no handler at all.
+    // panel runs no handler at all. stop() below is the supported way; this is the raw pipe for a fixture that
+    // closes it itself.
     stdin: child.stdin,
     // Resolve when this child has exited, or with null after `ms`. The exit record the kit already keeps is the
     // source, so a panel stopped by its own shutdown and one that died both answer the same shape.
-    async waitExit(ms = 10_000) {
-      if (exited) return exited;
-      return new Promise((done) => {
-        // The timer is NOT unref'd: this is a bounded wait, and the caller is asking to be held until the child ends.
-        // `boot()` unrefs the child and its pipes, so an unref'd timer would let the waiter's own loop drain and the
-        // promise would never settle (it did on the first draft of this helper).
-        const timer = setTimeout(() => done(null), ms);
-        child.once("exit", (code, signal) => {
-          clearTimeout(timer);
-          done({ code, signal });
-        });
-      });
+    waitExit(ms = 10_000) {
+      return waitExitWithin(ms);
     },
     // Let this child stop holding the process open: the process handle and its three pipes are what keep a test
     // worker's event loop non-empty after its tests answer. `boot()` calls this, because a test file must never be
@@ -426,24 +538,16 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
       child.unref();
       for (const stream of [child.stdin, child.stdout, child.stderr]) stream?.unref?.();
     },
-    async stop() {
-      if (!exited) {
-        await new Promise((resolve) => {
-          const timer = setTimeout(resolve, 8_000);
-          timer.unref?.();
-          child.once("exit", () => {
-            clearTimeout(timer);
-            resolve();
-          });
-          child.kill();
-        });
-        if (!exited) child.kill("SIGKILL");
-      }
-      child.stdin?.destroy();
-      child.stdout?.destroy();
-      child.stderr?.destroy();
-      await stopSandboxPanelProcesses(dir);
-      if (!keep) await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    // STOP THROUGH THE PANEL'S OWN DOOR, THEN NAME WHAT SURVIVED IT. Resolves with the record of how the child went
+    // (`how`) and every process this stop had to reap (`reaped`), and prints each reap line as it happens.
+    stop: stopPanel,
+    // What stop() answered, for a fixture that asserts on the lifecycle instead of on the console: `how` is the
+    // door, a signal, the kill fallback, or a survivor; `reaped` and `lines` are what was printed.
+    get stopReport() {
+      return stopped;
+    },
+    get reaped() {
+      return reaped;
     },
   };
 }
