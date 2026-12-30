@@ -43,9 +43,9 @@ const made = {
   paths: { migrated: 0, roots: [] },
   turnLatencyPool: { ms: 12, p95: 40, live: 1 },
   hosts: { projects: { a: { url: "http://127.0.0.1:1" } } },
-  skipped: [{ root: "C:/none", reason: "not a directory" }],
-  scanRoots: ["C:/ProjectDevelopment"],
-  spawn: { transport: { kind: "api_server", reachable: true }, defaultCwd: "C:/x", maxRuntimeSeconds: 7200 },
+  skipped: [{ root: "/roots/none", reason: "not a directory" }],
+  scanRoots: ["/roots/dev"],
+  spawn: { transport: { kind: "api_server", reachable: true }, defaultCwd: "/checkout/x", maxRuntimeSeconds: 7200 },
 };
 const boardJobs = (list) => list.map((job) => ({ id: job.id, status: job.status }));
 const bindings = {
@@ -60,7 +60,7 @@ const bindings = {
   pathsInfo: () => made.paths,
   turnLatencyPoolNow: () => made.turnLatencyPool,
   hosts: { state: () => ({ projects: made.hosts.projects }), view: () => ({ url: "http://127.0.0.1:1" }) },
-  registry: { projects: [{ name: "a", path: "C:/a" }], skipped: made.skipped },
+  registry: { projects: [{ name: "a", path: "/repos/a" }], skipped: made.skipped },
   config: { scanRoots: made.scanRoots, defaultCwd: made.spawn.defaultCwd },
   store: { snapshot: ({ settings }) => ({ generatedAt: "2026-12-30T00:00:00.000Z", settings, projects: [], stats: {} }) },
 };
