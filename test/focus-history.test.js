@@ -7,7 +7,9 @@
 // page's job (public/assistant.js resolves a key to a box and opens what holds it), so every rule that can be
 // pinned without a DOM is pinned here - a page that breaks one of them fails these tests before a browser is warm.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 import "../public/core/focus-history.js";
 
 const F = globalThis.wtFocusHistory;
@@ -145,4 +147,132 @@ test("a box's key is its id, else its card's thread plus its role - and a thread
 test("clean keeps the first of a repeated key and drops the entries that carry no key", () => {
   const list = F.clean([{ key: "id:a" }, { key: "" }, null, { key: "id:a" }, { key: "id:b" }]);
   assert.deepEqual(keys(list), ["id:a", "id:b"]);
+});
+
+// ---- the landing's flash (queue row 1613) ---------------------------------------------------------------------
+//
+// THE WALK HANDS THE BOX IT LANDED IN TO THE FLASH. The page half is public/assistant.js - `landStop` asks for the
+// flash with the box it just focused, and `flashLandedBox` puts a class on that box and takes it back on a timer - so
+// this file reads those two functions out of the file and drives them with the two browser facts they use, a class
+// list and a timer, the way test/agent-card-scroll-pin.test.js drives the console's scroller. No DOM is needed for
+// either question: WHERE the call sits in landStop is read from the source, and WHAT it does is run in a sandbox.
+//
+// Why it is pinned at all: the flash is one line in a 12,000-line file and three separate lookings could each break
+// it silently - a call put before the focus (a folded card's box flashes while it is still `display: none`), a class
+// the sheet does not draw (a rename on one side), and a timer that never takes the class back (a second landing on
+// the same box would then restart the fade or leave it stuck on).
+const assistantSource = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const feedbackSource = readFileSync(new URL("../public/feedback.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+/** The body of one top-level function in public/assistant.js, by brace count. A rename fails here on purpose. */
+function fnSource(name) {
+  const start = assistantSource.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `public/assistant.js still declares ${name}()`);
+  let depth = 0;
+  for (let i = assistantSource.indexOf("{", start); i < assistantSource.length; i += 1) {
+    if (assistantSource[i] === "{") depth += 1;
+    else if (assistantSource[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return assistantSource.slice(start, i + 1);
+    }
+  }
+  throw new Error(`${name}() has no closing brace`);
+}
+
+// The class name and the fallback length as the page writes them, so a rename or a second opinion about the number
+// the sheet falls back to (1300 ms) is the failure under test.
+const FLASH_CLASS = (() => {
+  const m = /const FOCUS_FLASH = "([^"]+)";/.exec(assistantSource);
+  assert.ok(m, "public/assistant.js still names the landing flash's class in one constant");
+  return m[1];
+})();
+const FLASH_MS = (() => {
+  const m = /const FOCUS_FLASH_MS = (\d+);/.exec(assistantSource);
+  assert.ok(m, "public/assistant.js still names the sheet's fallback length in one constant");
+  return Number(m[1]);
+})();
+
+// The two functions, run against the one browser fact focusFlashMs reads (the computed --flash-ring) and the timers.
+const flashKit = (ring = "40ms") => {
+  const sandbox = {
+    document: { documentElement: {} },
+    getComputedStyle: () => ({ getPropertyValue: () => ring }),
+    setTimeout,
+    clearTimeout,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(
+    [
+      `const FOCUS_FLASH = ${JSON.stringify(FLASH_CLASS)};`,
+      `const FOCUS_FLASH_MS = ${FLASH_MS};`,
+      fnSource("focusFlashMs"),
+      fnSource("flashLandedBox"),
+      "globalThis.flash = flashLandedBox; globalThis.flashMs = focusFlashMs;",
+    ].join("\n"),
+    sandbox,
+  );
+  return sandbox;
+};
+
+const fakeBox = () => {
+  const classes = new Set();
+  return {
+    offsetWidth: 0,
+    classes,
+    classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+  };
+};
+
+test("the walk hands the box it landed in to the flash, after the focus and only once the box took the caret", () => {
+  const body = fnSource("landStop");
+  const flashAt = body.indexOf("flashLandedBox(box)");
+  const focusAt = body.indexOf("box.focus(");
+  assert.ok(flashAt > 0, "landStop() calls flashLandedBox(box): the walk hands the landed element to the flash");
+  assert.ok(focusAt > 0 && flashAt > focusAt, "and it asks AFTER the focus, so a card the landing had to open is already painted");
+  assert.match(body, /if \(document\.activeElement !== box\) return false;/, "the flash is reached only when the box really took the caret");
+  assert.doesNotMatch(body, /flashLandedBox\((?!box\))/, "the flash is asked for the BOX, never the card around it");
+});
+
+test("the flash class is the sheet's, drawn as the clarify card's ring at the reader's flash time", () => {
+  const cls = FLASH_CLASS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.equal(FLASH_MS, 1300, "the page's fallback is the length the sheet draws when --flash-ring is unset");
+  assert.match(
+    feedbackSource,
+    new RegExp(`\\.${cls}\\s*\\{[^}]*animation:\\s*flash-focus-ring\\s+var\\(--flash-ring,\\s*1300ms\\)\\s+ease-out;`),
+    "feedback.css draws the class with the ring keyframe at --flash-ring",
+  );
+  assert.match(
+    feedbackSource,
+    /@keyframes flash-focus-ring \{\s*from \{ box-shadow: 0 0 0 2px #a371f7 inset, 0 0 12px rgba\(163, 113, 247, \.45\); \}\s*to \{ box-shadow: 0 0 0 2px transparent inset, 0 0 0 rgba\(163, 113, 247, 0\); \}/,
+    "the keyframe is flash-clarify-ring's own shape: a 2px inset ring and a 12px glow fading to nothing",
+  );
+  assert.match(
+    feedbackSource,
+    new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{\\s*\\.${cls} \\{ animation: none;`),
+    "reduced motion keeps the ring and stops the animation, as the sheet's other motion is switched off",
+  );
+});
+
+test("the flash is a class and a timer: on the landed box, back off after the flash time, never restarted on a live one", async () => {
+  const kit = flashKit(" 40ms ");
+  assert.equal(kit.flashMs(), 40, "the reader's flash time is what the timer counts down");
+  const box = fakeBox();
+  kit.flash(box);
+  assert.equal(box.classList.contains(FLASH_CLASS), true, "the landed box wears the class");
+  assert.ok(box._focusFlashT, "and carries the timer that will take it back");
+  const first = box._focusFlashT;
+  kit.flash(box); // a second landing inside the flash window
+  assert.equal(box._focusFlashT, first, "a box that is already flashing keeps the animation it has");
+  assert.equal(box.classList.contains(FLASH_CLASS), true);
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  assert.equal(box.classList.contains(FLASH_CLASS), false, "the class is taken back after the flash time, so the next landing starts clean");
+  assert.equal(box._focusFlashT, null);
+
+  // The reader's number decides the length; an unset or unreadable one falls back to the sheet's own 1300 ms.
+  assert.equal(flashKit(" 900ms ").flashMs(), 900);
+  assert.equal(flashKit("").flashMs(), FLASH_MS);
+  assert.equal(flashKit("nonsense").flashMs(), FLASH_MS);
+  // Nothing to flash is not a throw: a landing that did not resolve never reaches here, and a bare node must not.
+  assert.doesNotThrow(() => kit.flash(null));
+  assert.doesNotThrow(() => kit.flash({}));
 });

@@ -378,6 +378,24 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
   border-radius: 6px;
 }
 
+/* THE FOCUS WALK'S FLASH (queue row 1613): a Ctrl+P stop flashes the BOX it landed in, so the reader's eye finds the
+   caret. It is the clarify card's own ring - 2px inset, a 12px glow, fading to nothing - drawn on the input, textarea
+   or contenteditable itself instead of on the card around it: the card is a place, the box is what took the caret.
+   The length is the reader's flash time (Settings > Board > Flash time writes --flash-ring onto the document root)
+   with the card flash's 1300 ms as the fallback, and public/assistant.js adds the class after the landing's focus()
+   and takes it back on a timer. */
+@keyframes flash-focus-ring {
+  from { box-shadow: 0 0 0 2px #a371f7 inset, 0 0 12px rgba(163, 113, 247, .45); }
+  to { box-shadow: 0 0 0 2px transparent inset, 0 0 0 rgba(163, 113, 247, 0); }
+}
+.flash-focus { animation: flash-focus-ring var(--flash-ring, 1300ms) ease-out; }
+/* A reader who asked for less motion still gets the ring, still for the reader's flash time, but it does not animate:
+   the panel switches motion off the same way for the live pulse (console.css). The still ring is the keyframe's own
+   from state, so reduced motion loses the fade and not the mark. */
+@media (prefers-reduced-motion: reduce) {
+  .flash-focus { animation: none; box-shadow: 0 0 0 2px #a371f7 inset, 0 0 12px rgba(163, 113, 247, .45); }
+}
+
 /* ---- the COLLISIONS control ------------------------------------------------------------------------------------
    The Clarify button's mechanics in the collision marker's RED: the same count badge, the same slow tick and
    repaint, the same resizable remembered panel, a different question. Red is the panel's danger language and the

@@ -17,7 +17,11 @@
 //      ledger this file reads is the page's own write of it);
 //   4. the chords override the browser's print dialog: exactly Ctrl+P and Ctrl+Shift+P are claimed, and `keydown`
 //      is answered with preventDefault (read back through a window listener registered AFTER the panel's, which is
-//      the only place a page can see what another listener did to the same event).
+//      the only place a page can see what another listener did to the same event);
+//   5. the stop FLASHES THE BOX IT LANDED IN (queue row 1613): the class lands on the input, textarea or
+//      contenteditable the walk focused and never on the card around it, it is the sheet's ring at the reader's own
+//      flash time (`--flash-ring`), it is taken back once that time is up, and a reduced-motion reader gets the ring
+//      still instead of the fade.
 //
 // AND THE HALF THAT IS ABOUT THE BOX, NOT THE LEDGER: a box the walk lands on may not be on screen. A folded card is
 // opened through the card's own book before it takes the caret; a float that was closed is reopened; a box that
@@ -182,6 +186,68 @@ const focusIsField = (page) =>
     return Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName)));
   });
 
+// THE FLASH, as a fact about two nodes: the box the caret is in, and the card around it. `onSelf` is the class the
+// sheet draws, `animation`/`duration` are what the browser resolved for it (the reader's --flash-ring), `boxShadow`
+// is the ring actually painted, and `ancestors` names every node above the box that carries the class - the card, if
+// the flash had been put on the wrong element.
+const flashOf = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    const card = el && el.closest ? el.closest(".job") : null;
+    const cs = el && el.nodeType === 1 ? getComputedStyle(el) : null;
+    const rect = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    const above = [];
+    for (let n = el && el.parentElement; n; n = n.parentElement) {
+      if (n.classList && n.classList.contains("flash-focus")) above.push(n.id || n.className || n.tagName);
+    }
+    return {
+      tag: el ? el.tagName : "",
+      id: el && el.id ? el.id : "",
+      thread: card ? card.dataset.thread : "",
+      visible: Boolean(rect && rect.width > 0 && rect.height > 0),
+      onSelf: Boolean(el && el.classList && el.classList.contains("flash-focus")),
+      animation: cs ? cs.animationName : "",
+      duration: cs ? cs.animationDuration : "",
+      boxShadow: cs ? cs.boxShadow : "",
+      cardHas: Boolean(card && card.classList.contains("flash-focus")),
+      cardAnimation: card ? getComputedStyle(card).animationName : "",
+      above,
+    };
+  });
+
+// The reader's flash time as the page resolved it: the same property the sheet's animation and the page's timer read.
+const flashRingMs = (page) =>
+  page.evaluate(() => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--flash-ring").trim();
+    const ms = parseFloat(raw);
+    return Number.isFinite(ms) && ms > 0 ? ms : 1300;
+  });
+
+// A resolved animation-duration ("1.7s", "1300ms") in milliseconds, so it can be compared with the setting.
+const durationMs = (raw) => {
+  const n = parseFloat(String(raw || ""));
+  if (!Number.isFinite(n)) return NaN;
+  return /ms\s*$/.test(String(raw).trim()) ? Math.round(n) : Math.round(n * 1000);
+};
+
+// The class is taken back on a timer: wait for the caret's box to lose it and report how long that took.
+const waitFlashGone = async (page, timeout) => {
+  const started = Date.now();
+  try {
+    await page.waitForFunction(
+      () => {
+        const el = document.activeElement;
+        return !(el && el.classList && el.classList.contains("flash-focus"));
+      },
+      null,
+      { timeout },
+    );
+    return { gone: true, ms: Date.now() - started };
+  } catch {
+    return { gone: false, ms: Date.now() - started };
+  }
+};
+
 try {
   const half = await withBrowser(
     async ({ page, withPage }) => {
@@ -252,6 +318,34 @@ try {
       );
       await shoot("02-ctrl-p-lands-on-agent-1.png");
 
+      // ---- 2b. the stop FLASHES THE BOX it landed in, never the card (queue row 1613) ------------------------
+      // The caret alone is a two-pixel mark in a wall of text, so the box the press lands in wears the panel's own
+      // ring once and fades. Two claims, read from the two nodes: the ELEMENT (the box, not its card) and the TIME
+      // (the reader's --flash-ring, then taken back).
+      const ring = await flashRingMs(page);
+      const flash = await flashOf(page);
+      record.flash = { ring, ...flash };
+      v.ok("the box the walk landed on wears the flash class", flash.onSelf === true && flash.thread === A, JSON.stringify(flash));
+      v.ok(
+        "and the class is on the BOX, not on the card around it",
+        flash.cardHas === false && flash.above.length === 0 && flash.cardAnimation !== "flash-focus-ring",
+        JSON.stringify({ cardHas: flash.cardHas, cardAnimation: flash.cardAnimation, above: flash.above }),
+      );
+      v.ok(
+        "the flash is the sheet's ring at the reader's flash time",
+        flash.animation === "flash-focus-ring" && Math.abs(durationMs(flash.duration) - ring) <= 25,
+        JSON.stringify({ animation: flash.animation, duration: flash.duration, ring }),
+      );
+      // MID-FLASH, by construction: the class is on the box and the ring is fading as this capture is taken.
+      await shoot("02b-flash-on-the-landed-box.png");
+      const gone = await waitFlashGone(page, ring + 3000);
+      record.flash.goneMs = gone.ms;
+      v.ok(
+        "the class is taken back after the flash time, so the next landing starts from a clean box",
+        gone.gone === true && gone.ms >= ring - 80 && gone.ms <= ring + 1500,
+        JSON.stringify({ ring, ...gone }),
+      );
+
       const toPrompt = await press("Control+p", { id: "job-prompt" });
       v.ok("a second Ctrl+P goes one stop FURTHER back - the box used before agent-1's", !toPrompt.missed && toPrompt.box.id === "job-prompt", JSON.stringify(toPrompt.box));
       v.ok("that box is a text field, not a leftover focus on a card", toPrompt.box.id === "job-prompt" && (await focusIsField(page)), JSON.stringify(await boxOf(page)));
@@ -314,6 +408,16 @@ try {
       v.ok("Ctrl+P opens the closed card before the caret lands in it", !opened.missed && opened.box.thread === A && afterOpen.collapsed === false, JSON.stringify({ box: opened.box, card: afterOpen }));
       v.ok("and the caret is in a box that has a box on screen - never one in a hidden card", opened.box.thread === A && opened.box.visible === true, JSON.stringify(opened.box));
       await shoot("05-closed-card-opened.png");
+
+      // THE FLASH OF A BOX IN A CARD THAT WAS FOLDED. The landing had to unfold the card first, and the class is
+      // asked for AFTER the focus - so it lands in a box that is on screen, and still on the box rather than on the
+      // card it just opened.
+      const openedFlash = await flashOf(page);
+      v.ok(
+        "the box a folded card was opened for flashes once it is visible - on the box, not the card",
+        openedFlash.onSelf === true && openedFlash.visible === true && openedFlash.cardHas === false && openedFlash.above.length === 0,
+        JSON.stringify(openedFlash),
+      );
 
       // ---- 4. the float: a closed panel, and another assistant's tab ------------------------------------------
       // A bare `a` opens the float (a setup press, not the subject). Its reply box is a stop, and it lives in the
@@ -417,6 +521,34 @@ try {
       );
       v.ok("premise - the page reads a ledger seeded with a stop that no longer resolves", Array.isArray(dead.seeded) && dead.seeded[0] === "thread:fx-gone:reply", JSON.stringify(dead.seeded));
       v.ok("and the press skips it, landing on the first box that still resolves", dead.missed === false && dead.box.thread === A && dead.box.visible === true, JSON.stringify(dead.box));
+
+      // ---- 7. a reader who asked for less motion still gets the ring, and it does not animate -----------------
+      // The sheet's reduced-motion rule keeps the mark and stops the movement: the flash stays a cue and stops being a
+      // fade. Read in its own context, because the preference is a browser context option rather than page state.
+      const calm = await withPage(
+        async ({ page: page3 }) => {
+          await page3.goto(panel.base, { waitUntil: "domcontentloaded" });
+          await page3.waitForSelector("#agents .project-head h2", { timeout: 45000, state: "attached" });
+          await page3.click("#agents .project-head h2");
+          await page3.waitForSelector(boardBox(A), { timeout: 20000 });
+          await page3.click("#job-prompt");
+          await page3.keyboard.type("start");
+          await page3.click(boardBox(A));
+          await page3.keyboard.type("one");
+          await page3.click(boardBox(B));
+          await page3.keyboard.type("two");
+          await page3.keyboard.press("Control+p");
+          const at = await land(page3, { reply: true, thread: A });
+          return { reduced: await page3.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), missed: at.missed, flash: await flashOf(page3) };
+        },
+        { contextOptions: { reducedMotion: "reduce" } },
+      );
+      v.ok("premise - the page really is under a reduced-motion preference, and the press landed on agent-1's box", calm.reduced === true && calm.missed === false && calm.flash.onSelf === true, JSON.stringify(calm.flash));
+      v.ok(
+        "and the ring is drawn STILL - no animation, the same inset ring the keyframe starts from",
+        calm.flash.animation === "none" && /rgb\(163, 113, 247\)/.test(calm.flash.boxShadow),
+        JSON.stringify({ animation: calm.flash.animation, boxShadow: calm.flash.boxShadow }),
+      );
 
       v.ok("no page error was raised by the run", errors.length === 0, errors.slice(0, 3).join(" | "));
       return { drawn };
