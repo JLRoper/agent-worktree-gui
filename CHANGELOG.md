@@ -4,18 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.79.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.79.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1542 releases from v0.1.0 (2026-10-20) to v3.79.3 (2026-12-30), 4364 commits listed between the tags. The landing's own version bump
+1543 releases from v0.1.0 (2026-10-20) to v3.79.4 (2026-12-30), 4370 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.79.4 — 2026-12-30 · 6 commits
+
+[`4d28af2`](https://github.com/JLRoper/agent-worktree-gui/commit/4d28af2072b30b2a149efeeba6867ccec19a10fc) · [compare v3.79.3...v3.79.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.3...v3.79.4)
+
+### Fixed
+
+- fix: a card claims no room for the approvals dock, so no empty band under its footer (row 1673) ([`20680f1`](https://github.com/JLRoper/agent-worktree-gui/commit/20680f1540e4676ae6d5890fbeac923e63dd9048))
+
+### Docs & tests
+
+- docs: render the changelog - 1542 releases ([`ff9c9bb`](https://github.com/JLRoper/agent-worktree-gui/commit/ff9c9bbdfb0399f4cc490bd001bdee469f6e31bf))
+- docs: the landing version the empty-band report now names (row 1673) ([`38a9aed`](https://github.com/JLRoper/agent-worktree-gui/commit/38a9aedfb635d0771b86cd3e8d10614d49d2da1c))
+- docs: the landing version the empty-band report now names (row 1673) ([`13c4edf`](https://github.com/JLRoper/agent-worktree-gui/commit/13c4edf4b3dd68245ebccf3811f7ab8720355b30))
+- docs: the landing version the empty-band report names (row 1673) ([`894adf1`](https://github.com/JLRoper/agent-worktree-gui/commit/894adf169c473dfa0ff2dfe5b85fc748183e6cfb))
+- docs: the landing version the empty-band report names (row 1673) ([`c7fceba`](https://github.com/JLRoper/agent-worktree-gui/commit/c7fceba59e197f220b39dcda0cdb2a8d09600f45))
 
 ## v3.79.3 — 2026-12-30 · 2 commits
 
