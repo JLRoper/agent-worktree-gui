@@ -59,6 +59,16 @@
 // receipt is taken again - about thirteen minutes slower, and NEVER a merge on a proof taken on another base. A
 // quiet base costs the one extra read and lands in the single pass it always did.
 //
+// AND THAT RE-READ IS NOT A VOTE ON A RED PRE-FLIGHT (queue row 1601, bug #15). On PR #1685 attempt 1 the base moved
+// between the alignment's read and the receipt's rebase: the pre-flight went RED saying the branch no longer rebased
+// cleanly, the re-read then saw a quiet base - the receipt had already read the base the merge landed on - and the
+// lander merged on the red. So a red pre-flight is now an unconditional refusal, judged before the base is read
+// again. The re-run that followed refused to re-align because the need to align was read back from the first run
+// (the branch's version line and entry were already the base's, `needsAlign` false), and the branch needed a hand
+// rebase onto main. So the need to align is now DERIVED from the branch and the base on every run: when the branch
+// no longer rebases cleanly over the files the landing writes, and the branch's copies of them are copies the base
+// itself carried, the branch is aligned onto the base again and the receipt proved there before any merge.
+//
 // A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
 // commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
@@ -598,6 +608,147 @@ export function baseRereadVerdict({ provedBase = null, currentBase = null, round
     why:
       `${baseRef} moved from ${short(provedBase)} to ${short(currentBase)} while the receipt was being proved, so the branch is ` +
       `re-aligned onto it and the receipt is proved again before any merge (round ${round + 1} of ${maxRounds})`,
+  };
+}
+
+// ---------- a red pre-flight refuses the merge (queue row 1601, bug #15) ----------
+
+// A RED PRE-FLIGHT IS AN UNCONDITIONAL REFUSAL. The pre-flight is the one place a landing proves the content main
+// will contain: the receipt rebases the branch onto the base and runs the touched tests there. It USED to report
+// only, on the reasoning that the merge is the reader's decision, and PR #1685 attempt 1 is what that cost - the base
+// moved between the alignment's read and the receipt's rebase, the pre-flight went RED saying the branch no longer
+// rebases cleanly, the pre-merge base re-read saw a quiet base (it had already been read by the receipt), and the
+// lander merged on the red. So the verdict below is judged before the base is read again: nothing the re-read says
+// can turn a red pre-flight into a merge, and a receipt that could not be produced at all is the same answer - an
+// unproved tree is never merged.
+export function preflightVerdict({ ok = false, receipt = null, error = null, path: receiptPath = null } = {}) {
+  if (ok) return { action: "proceed", why: null };
+  const reds = receipt && Array.isArray(receipt.reds) ? receipt.reds.filter((r) => r && r.message) : [];
+  const first = reds.length ? String(reds[0].message) : error ? String(error) : null;
+  const where = receiptPath ? `; the receipt is ${receiptPath}` : "";
+  if (!receipt) {
+    return {
+      action: "refuse",
+      why:
+        `refused - the pre-flight produced no receipt${first ? ` (${first})` : ""}, so nothing about the content main would carry is proved${where}; ` +
+        `an unproved tree is not merged, and nothing was merged`,
+    };
+  }
+  const count = reds.length || 1;
+  return {
+    action: "refuse",
+    why:
+      `refused - the pre-flight is RED on ${count} finding${count === 1 ? "" : "s"}${first ? ` (${first})` : ""}: ` +
+      `a red pre-flight is never merged on, whatever the base re-read then says; nothing was merged, and this landing is proved again before any merge${where}`,
+  };
+}
+
+// ---------- the need to align, re-derived from the branch and the base (queue row 1601, bug #15) ----------
+
+// HOW MANY COMMITS OF THE BASE'S OWN HISTORY ARE READ FOR ONE PATH when deciding whether the branch's copy of a
+// landing-owned file is a copy the base itself carried. An alignment takes the base's file as it stands, so the copy
+// an earlier run left behind is a blob of the last few hours - a path the base has not touched in hundreds of commits
+// cannot be one an alignment wrote, and there the answer is the safe one (not stale, so not the alignment's to take).
+export const STALE_LOOKBACK = 200;
+
+// THE FILE'S TEXT AT MANY COMMITS, IN ONE SUBPROCESS. A `git show` per commit costs 100-300 ms on this host, and a
+// path like CHANGELOG.md is touched by nearly every release, so the walk below would be minutes of spawns. This is
+// `release-history.mjs`'s own trick: `cat-file --batch` answers in request order, one entry per spec -
+// `<oid> blob <size>\n<bytes>\n`, or `<spec> missing\n` - so the parse walks the specs and the bytes together.
+function readTextsAtSpecs(root, specs) {
+  const out = new Map();
+  if (!specs.length) return out;
+  let raw;
+  try {
+    raw = execFileSync("git", ["-C", root, "cat-file", "--batch"], {
+      input: specs.join("\n") + "\n",
+      stdio: ["pipe", "pipe", "ignore"],
+      timeout: 120000,
+      maxBuffer: 256 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+  } catch {
+    return out;
+  }
+  let at = 0;
+  for (const spec of specs) {
+    const nl = raw.indexOf(0x0a, at);
+    if (nl < 0) break;
+    const header = raw.toString("utf8", at, nl);
+    at = nl + 1;
+    if (!/^[0-9a-f]{40,64} blob \d+$/.test(header)) continue;
+    const size = Number(header.split(" ")[2]);
+    out.set(spec, raw.toString("utf8", at, at + size));
+    at += size + 1; // the newline cat-file writes after the object
+  }
+  return out;
+}
+
+/**
+ * THE TEXTS `base` CARRIED AT `rel`, for the last `lookback` commits that touched it.
+ *
+ * BY TEXT, NOT BY BLOB ID, and the difference is the whole point. An alignment takes the target's file as `readAt`
+ * returns it - `git show` through the helper that TRIMS - so the copy it leaves in the branch is the base's text
+ * with its trailing whitespace gone, and its blob id is one the base never had. Comparing blob ids missed every copy
+ * the lander itself wrote, which is the copy this question is about.
+ */
+export function baseCarriedTexts({ root, base, rel, lookback = STALE_LOOKBACK }) {
+  const commits = (gitOk(root, ["log", "--format=%H", "-n", String(lookback), base, "--", rel]) || "").split("\n").filter(Boolean);
+  const texts = readTextsAtSpecs(root, commits.map((c) => `${c}:${rel}`));
+  return new Set([...texts.values()].map((text) => text.trim()));
+}
+
+/**
+ * WHETHER THE BRANCH HAS TO BE ALIGNED ONTO THE BASE AGAIN, DERIVED ON THIS RUN FROM THE BRANCH AND THE BASE.
+ *
+ * A re-run used to trust what the FIRST run had decided about aligning: `takeover.needsAlign`, read from the version
+ * line and the branch's changelog entries. That is false for the shape every earlier alignment leaves behind - the
+ * branch's two landing-owned files are then the base's own copies, so the version line equals the base's and there is
+ * no entry of the branch's left to place - and it stays false after the base moves again over CHANGELOG.md, which is
+ * what a sibling landing's render does. PR #1685 then needed a hand rebase onto main, because the lander refused the
+ * re-run with "the alignment has nothing to rewrite" while the branch really did not rebase cleanly.
+ *
+ * So the question is asked of git instead: does the branch still rebase cleanly onto the base? When it does not, the
+ * conflicting paths must all be the files the alignment rewrites, and the branch's copy of each must be a copy the
+ * BASE ITSELF carried earlier - which is what makes taking the base's text again safe. A copy the base never carried
+ * is the branch's own edit (a dependency added to package.json, say), the alignment would drop it, and the answer is
+ * a refusal that names it, never a rewrite somebody did not ask for.
+ */
+export function rederivedAlignNeed({ root, base = "origin/main", tip = null, lookback = STALE_LOOKBACK } = {}) {
+  if (!tip) return { need: false, paths: [], why: "the branch tip is not in this clone, so whether it rebases cleanly cannot be read" };
+  const read = conflictedPaths({ root, base, tip });
+  if (!read.ok) return { need: false, paths: [], why: `the branch's merge with ${base} could not be read - ${read.why}` };
+  const paths = read.paths;
+  if (!paths.length) return { need: false, paths, why: `the branch rebases cleanly onto ${base}` };
+  const beyond = paths.filter((rel) => !LANDING_OWNED_DELTA.includes(rel));
+  if (beyond.length) {
+    return {
+      need: false,
+      paths,
+      why: `the branch's merge with ${base} conflicts over ${beyond.join(", ")}, which the alignment does not rewrite`,
+    };
+  }
+  const stale = [];
+  const own = [];
+  for (const rel of paths) {
+    const tipText = gitOk(root, ["show", `${tip}:${rel}`]);
+    const carried = tipText === null ? null : baseCarriedTexts({ root, base, rel, lookback });
+    if (carried && carried.has(tipText)) stale.push(rel);
+    else own.push(rel);
+  }
+  if (own.length) {
+    return {
+      need: false,
+      paths,
+      why: `the branch's copy of ${own.join(", ")} is not a copy ${base} ever carried, so it is the branch's own edit and the alignment would drop it`,
+    };
+  }
+  return {
+    need: true,
+    paths,
+    why:
+      `${stale.join(", ")} ${stale.length === 1 ? "is a copy" : "are copies"} ${base} itself carried earlier, so the branch's ` +
+      `${stale.length === 1 ? "copy is stale" : "copies are stale"} against ${base} and the alignment takes ${base}'s own text`,
   };
 }
 
@@ -1441,7 +1592,14 @@ function main(argv) {
             `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} would be taken from ${baseRef} across ${commits} of its own commits, so two landings cannot conflict on either (--check writes nothing)`,
           );
         } else {
-          console.log(`land-pr: the branch carries neither a number nor a changelog entry, so neither file is rewritten before the merge`);
+          const redo = rederivedAlignNeed({ root, base: baseRef, tip: tipCommit });
+          if (redo.need) {
+            console.log(
+              `land-pr: the branch no longer rebases cleanly onto ${baseRef} - ${redo.why}, so it would be aligned onto ${baseRef} again and the receipt proved there before any merge (--check writes nothing)`,
+            );
+          } else {
+            console.log(`land-pr: the branch carries neither a number nor a changelog entry, so neither file is rewritten before the merge`);
+          }
         }
       }
       if (bump.action === "unknown") console.log(`land-pr: the branch's number was not compared - ${bump.why}`);
@@ -1599,14 +1757,41 @@ function main(argv) {
         );
       }
     }
-    if (alignedForConflict && !takeover.needsAlign) {
+    // THE NEED TO ALIGN IS RE-DERIVED FROM THE BRANCH AND THE BASE ON EVERY RUN (queue row 1601, bug #15), never read
+    // back from what an earlier run decided. `takeover.needsAlign` is false for the shape every earlier alignment
+    // leaves: the branch's two landing-owned files ARE the base's copies, the version line equals the base's and no
+    // entry of the branch's is left in the file. A re-run that trusted that refused with "the alignment has nothing to
+    // rewrite" after the base moved again over CHANGELOG.md, and the branch - which really did not rebase cleanly -
+    // needed a hand rebase onto main. So git is asked instead: when the branch no longer rebases cleanly over the
+    // files the landing writes, and the branch's copies are ones the base itself carried, the branch is aligned onto
+    // the base again before the receipt. Anything else is still the refusal it was, and says which path and why.
+    //
+    // `takeover.needsAlign` still decides the ordinary case - a branch that carries a number or an entry of its own
+    // has to be aligned whether or not git calls it conflicting - so the derivation is what answers when it reads
+    // false. That is the only reading this run trusts, and the sentence it prints says so.
+    let alignNeed = Boolean(takeover.needsAlign);
+    let alignDerived = null;
+    if (!alignNeed) {
+      alignDerived = rederivedAlignNeed({ root, base: baseRef, tip: tipCommit });
+      alignNeed = alignDerived.need;
+      if (alignNeed) {
+        console.log(
+          `land-pr: the branch no longer rebases cleanly onto ${baseRef} - ${alignDerived.why}; the need to align was never read back from an earlier run's decision, ` +
+            `so the branch is aligned onto ${baseRef} again and the receipt is proved there before any merge`,
+        );
+      }
+    }
+    if (alignedForConflict && !alignNeed) {
       console.error(
         `land-pr: refused - PR #${pr.number} reads CONFLICTING only over ${alignedForConflict.join(", ")}, but the branch carries neither a number nor an entry for ${baseRef} to take, ` +
           `so the alignment has nothing to rewrite; resolve the conflict on the branch and run this again`,
       );
+      if (alignDerived && alignDerived.why) {
+        console.error(`land-pr: whether the branch could be aligned again was derived from the branch and ${baseRef} - ${alignDerived.why}`);
+      }
       return 1;
     }
-    if (takeover.needsAlign) {
+    if (alignNeed) {
       if (!pr.head || branchName !== pr.head) {
         console.error(
           `land-pr: refused - this branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} have to be taken from ${baseRef}, ` +
@@ -1796,8 +1981,9 @@ function main(argv) {
     // branch onto current origin/main in a THROWAWAY worktree that is never pushed, runs the touched test files there
     // whole (bounded, counts printed), records the tested sha and tree, and discards the worktree. That content is
     // what main will contain, so a green there is a green at main - which is why the run happens BEFORE the merge and
-    // never again after it, unless main moves underneath. It REPORTS: a red pre-flight does not stop this landing
-    // (the merge is the reader's decision to make), and the QUEUE is what refuses the row's done. A PR that touched
+    // never again after it, unless main moves underneath. A RED ONE STOPS THE LANDING (queue row 1601, bug #15): it
+    // used to report only and let the merge through, and PR #1685 attempt 1 merged on a red whose branch no longer
+    // rebased cleanly. Nothing about the merge is decided before the pre-flight's own verdict now. A PR that touched
     // no test file cuts no worktree here and starts no process.
     //
     // THE BASE IS RE-READ IMMEDIATELY BEFORE THE MERGE, AND A BASE THAT MOVED IS PROVED AGAIN (queue row 1598, bug
@@ -1882,6 +2068,17 @@ function main(argv) {
       // the only thing the stand-in supplies is the pull request's record.
       const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false, gh: opt.gh ? gh : null });
       for (const line of preflight.lines) console.log(line);
+      // A RED PRE-FLIGHT REFUSES THE MERGE HERE, BEFORE THE BASE IS READ AGAIN (queue row 1601, bug #15). The
+      // receipt is the proof of the content main would carry; a red one - the branch that no longer rebases cleanly,
+      // a touched test that failed, a receipt that could not be produced at all - is an unconditional refusal.
+      // PR #1685 attempt 1 merged on one because the re-read below saw a quiet base: the receipt had already read
+      // the base the merge landed on, so the comparison came out equal and the red never got a vote. It does now,
+      // and nothing the re-read says can overturn it.
+      const redPreflight = preflightVerdict({ ok: preflight.ok, receipt: preflight.receipt, error: preflight.error, path: preflight.path });
+      if (redPreflight.action === "refuse") {
+        console.error(`land-pr: ${redPreflight.why}`);
+        return 1;
+      }
       // WHAT THE RECEIPT PROVED: its own `base_commit`, which is the base it rebased onto. A receipt that could not be
       // produced names none, and then the base read before it is the best this run has - and it is still compared,
       // because a base that moved during the window is exactly what must not be merged on.

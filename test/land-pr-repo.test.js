@@ -20,7 +20,8 @@ import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { conflictedPaths, primaryCheckout } from "../tools/land-pr.mjs";
+import { conflictedPaths, primaryCheckout, rederivedAlignNeed } from "../tools/land-pr.mjs";
+import { readTakeover } from "../tools/land-version.mjs";
 import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
@@ -190,7 +191,7 @@ function copyTools(dest) {
 // fallback can be driven end to end. Every call is appended to a log, so the test can assert the ARGUMENTS the
 // command sends (the --rebase --admin and the --squash --admin in particular) and that a refusal sends none.
 const FAKE_GH = `
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 const argv = process.argv.slice(2);
@@ -206,6 +207,46 @@ const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio:
 const gitEnv = (args, env, input) => execFileSync("git", args, { encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
   let view = state.view;
+  // A SIBLING LANDING THAT REACHES main AFTER THE LANDER'S OWN ALIGNMENT (queue row 1601, bug #15). The lander reads
+  // the pull request again right after it pushes the aligned branch, and this is the window PR #1685 attempt 1 lost:
+  // the base moved between the alignment's read of it and the receipt's rebase. The commit is written straight into
+  // the bare origin and NOT fetched here, so the lander's own alignment keeps reading the base it aligned to and the
+  // move only appears at the base read the receipt's pre-flight starts from - which is what makes the pre-flight the
+  // thing that sees it. ONE advance per fixture, marker-guarded: a re-run of the lander in the same fixture aligns
+  // again onto a base that then holds still, and lands.
+  if (state.advanceBaseOnAlign) {
+    const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
+    if (head !== view.headRefOid) {
+      const marker = path.join(state.merge.dir, "aligned-advanced.once");
+      if (!existsSync(marker)) {
+        writeFileSync(marker, head, "utf8");
+        const bare = state.merge.bare;
+        const baseSha = gitOut("-C", bare, "rev-parse", "refs/heads/main");
+        const index = path.join(state.merge.dir, "aligned-advance.index");
+        const env = { ...process.env, GIT_INDEX_FILE: index };
+        try { rmSync(index, { force: true }); } catch {}
+        gitEnv(["-C", bare, "read-tree", baseSha + "^{tree}"], env);
+        if (state.advanceBaseOnAlign.version) {
+          const before = gitEnv(["-C", bare, "cat-file", "-p", baseSha + ":package.json"], env);
+          const after = before.replace(/"version":\\s*"[^"]*"/, '"version": "' + state.advanceBaseOnAlign.version + '"');
+          const blob = gitEnv(["-C", bare, "hash-object", "-w", "--stdin"], env, after);
+          gitEnv(["-C", bare, "update-index", "--add", "--cacheinfo", "100644," + blob + ",package.json"], env);
+        }
+        if (state.advanceBaseOnAlign.changelog) {
+          const before = gitEnv(["-C", bare, "cat-file", "-p", baseSha + ":CHANGELOG.md"], env);
+          const after = before.replace(/^# Changelog\\n\\n?/, "# Changelog\\n\\n" + state.advanceBaseOnAlign.changelog + "\\n\\n");
+          const blob = gitEnv(["-C", bare, "hash-object", "-w", "--stdin"], env, after);
+          gitEnv(["-C", bare, "update-index", "--add", "--cacheinfo", "100644," + blob + ",CHANGELOG.md"], env);
+        }
+        const tree = gitEnv(["-C", bare, "write-tree"], env);
+        try { rmSync(index, { force: true }); } catch {}
+        const sibling = gitOut("-C", bare, "commit-tree", tree, "-p", baseSha, "-m", "docs: the sibling landing's render that reached main after the alignment");
+        gitOut("-C", bare, "update-ref", "refs/heads/main", sibling);
+        writeFileSync(path.join(state.merge.dir, "aligned-base.txt"), sibling + "\\n", "utf8");
+      }
+      view = { ...view, headRefOid: head };
+    }
+  }
   // GITHUB RECOMPUTES MERGEABILITY AFTER A PUSH (queue row 1596, bug #10): a branch the lander aligned no longer
   // conflicts, and the next read of the pull request says so. Without this the stand-in would report the conflict
   // forever and the alignment could never be seen to land.
@@ -626,6 +667,16 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   // The primary goes back to the base before the linked tree takes the branch: the landing runs FROM a worktree
   // and renders IN the primary checkout, which is the whole shape of the command.
   await gitAsync(work, ["checkout", "-q", "main"]);
+  if (extra.baseRendered) {
+    // A SIBLING LANDING'S RENDER, ALREADY ON main WHEN THE BRANCH IS ALIGNED (queue row 1601, bug #15). The branch is
+    // cut from the commit BEFORE it, so the first alignment takes this text into the branch - which is what leaves a
+    // branch whose copies of the landing-owned files are the base's own, the shape a re-run meets. A render that
+    // landed before the fork instead would already be in the branch and prove nothing.
+    writeFileSync(path.join(work, "CHANGELOG.md"), ["# Changelog", "", extra.baseRendered, "", ""].join(LF), "utf8");
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs: the render the sibling landing pushed before this branch was aligned"]);
+    await gitAsync(work, ["push", "-q", "origin", "main"]);
+  }
   if (extra.baseBumped) {
     // THE BASE MOVES OVER THE BRANCH'S OWN BUMP (queue row 1596, bug #10): a sibling landing reaches main and takes
     // the same line the branch changed, so GitHub reads the pull request as CONFLICTING over exactly the root version
@@ -1787,6 +1838,105 @@ test("a base that will not hold still refuses before the merge, and nothing is l
     assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "not one merge was attempted");
     assert.equal(git(box.work, ["rev-parse", "main"]), before, "the primary checkout never moved");
     assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "OPEN", "the pull request was never merged");
+  } finally {
+    box.done();
+  }
+});
+// BUG #15 (queue row 1601): A RED PRE-FLIGHT IS AN UNCONDITIONAL REFUSAL. Measured on PR #1685 attempt 1 - row 1598's
+// own landing - the base moved between the alignment's read and the receipt's rebase, the pre-flight went RED saying
+// the branch no longer rebased cleanly, and the lander merged anyway: its pre-merge base re-read saw a quiet base,
+// because the RECEIPT had already read the base the merge landed on. This is that window, made of real commits: main
+// is at 1.0.1 when the lander aligns the branch onto it, and the stand-in host moves it to 1.0.2 while answering the
+// pull request read that follows the alignment's push. The receipt then rebases the branch onto 1.0.2 and conflicts
+// over package.json for real, which is the red the merge used to be taken on.
+test("a base that moves between the alignment's read and the receipt's rebase refuses on the red pre-flight, with zero merge calls", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { baseBumped: "1.0.1", advanceBaseOnAlign: { version: "1.0.2" } });
+  try {
+    const before = git(box.linked, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // THE FIXTURE IS THE DEFECT, read from git: the base really moved after the alignment's read of it, and the branch
+    // as the alignment left it really does not rebase onto the new base.
+    const moved = readFileSync(path.join(box.dir, "aligned-base.txt"), "utf8").trim();
+    assert.notEqual(moved, before, "the stand-in host did not move the base, so this case would prove nothing");
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), moved, "the base the receipt rebased onto is the moved one");
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.0.2", "and the move is over the lander's own file");
+    assert.deepEqual(conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" }).paths, ["package.json"], "the branch no longer rebases cleanly, over the file the lander writes");
+
+    // THE RED IS THE RECEIPT'S OWN, measured on the branch the alignment left - not a flag this fixture set.
+    assert.match(text, /the branch does not rebase cleanly onto origin\/main/, text);
+    // AND IT REFUSES: the red is judged before the base is read again, so a quiet base cannot turn it into a merge.
+    assert.match(text, /the pre-flight is RED on \d+ finding/, text);
+    assert.match(text, /a red pre-flight is never merged on, whatever the base re-read then says/, text);
+    assert.doesNotMatch(text, /land-pr: merged - PR #7/);
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "not one merge was attempted on the red pre-flight");
+    assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "OPEN", "the pull request was never merged");
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), moved, "and main carries nothing this landing wrote");
+  } finally {
+    box.done();
+  }
+});
+
+// THE OTHER HALF OF BUG #15 (queue row 1601): THE RE-RUN REFUSED TO RE-ALIGN. Once the first run has aligned the
+// branch, its two landing-owned files ARE the base's copies - the version line equals the base's and the branch's entry
+// is gone from the file - so `takeover.needsAlign` reads false, and it stays false after the base moves again over
+// CHANGELOG.md, which is what a sibling landing's render does. PR #1685 then needed a hand rebase onto main. Here the
+// re-run derives the need to align from the branch and the base instead: the branch does not rebase cleanly over
+// CHANGELOG.md and the copy it carries is one main itself carried, so it is aligned onto the moved base, proved there
+// and landed - with the two runs sharing one merge call.
+test("a re-run re-derives the need to align from the branch and the base, re-aligns onto the moved base and lands", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null },
+    {
+      baseRendered: "## v1.0.0 - 2026-12-29, 1 commit\n\n- feat: the first capability, so a release has something to name",
+      advanceBaseOnAlign: { changelog: "## v1.0.1 - 2026-12-29, 1 commit\n\n- docs: the sibling landing's render" },
+    },
+  );
+  try {
+    // THE FIRST RUN: aligned onto the base as it stood, the base moved under it, and the red pre-flight refuses.
+    const first = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const firstText = `${first.stdout || ""}${first.stderr || ""}`;
+    assert.equal(first.status, 1, firstText);
+    assert.match(firstText, /the pre-flight is RED on \d+ finding/, firstText);
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "the first run refused on its red pre-flight");
+
+    // THE SHAPE THE BUG IS ABOUT, measured on the branch and the base rather than assumed: the stored need to align is
+    // false, while git says the branch does not rebase cleanly over a file whose copy main itself carried.
+    const moved = readFileSync(path.join(box.dir, "aligned-base.txt"), "utf8").trim();
+    const takeover = readTakeover({ root: box.linked, baseRef: "origin/main", tipRef: "feature", level: "minor", tags: [] });
+    assert.equal(takeover.ok, true, takeover.why);
+    assert.equal(takeover.needsAlign, false, "the branch's version line and entry are the base's, which is what made the re-run refuse");
+    assert.deepEqual(conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" }).paths, ["CHANGELOG.md"]);
+    const rederived = rederivedAlignNeed({ root: box.linked, base: "origin/main", tip: "feature" });
+    assert.equal(rederived.need, true, rederived.why);
+
+    // THE RE-RUN: the need to align is derived from the branch and the base, the branch is re-aligned onto the moved
+    // base, the receipt is taken there, and the landing finishes.
+    const second = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const secondText = `${second.stdout || ""}${second.stderr || ""}`;
+    assert.equal(second.status, 0, secondText);
+    assert.match(secondText, /land-pr: the branch no longer rebases cleanly onto origin\/main/, secondText);
+    assert.match(secondText, /never read back from an earlier run's decision/, secondText);
+    assert.match(secondText, /the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main/, secondText);
+
+    // ONE MERGE IN THE TWO RUNS TOGETHER, on the moved base, and the receipt on disk is the one proved there.
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, "one merge, and only in the re-run");
+    assert.match(secondText, new RegExp(`the merge is on origin/main at ${moved.slice(0, 7)}`), secondText);
+    const receiptsDir = path.join(box.dir, "state", "landing-receipts");
+    const docs = readdirSync(receiptsDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(receiptsDir, f), "utf8")));
+    assert.equal(docs.length, 1, "one receipt file, holding the last proof this landing took");
+    assert.equal(docs[0].ok, true, JSON.stringify(docs[0].reds));
+    assert.equal(docs[0].base_commit, moved, "the receipt names the base the branch was re-aligned onto");
+    assert.equal(docs[0].phase, "pre");
+
+    // AND MAIN CARRIES THE BRANCH: the merge is there with the file the branch adds, and the release is rendered.
+    assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "MERGED");
+    assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
   } finally {
     box.done();
   }
