@@ -267,7 +267,7 @@ const STOP_KILL_MS = 4_000;
 // means its rows to read LIVE passes `{ ageMs }` (60 s by default, which is what the default does); a snapshot fixture
 // that wants "not live" passes `{ at: FIXTURE_INSTANT }`; and a harness that seeds its own deliberate ages - the
 // ranking harness's 1-minute and 20-minute trees - passes `false` and owns the clock itself.
-export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT, freeze = {}, configInDataDir = false } = {}) {
+export async function startPanel({ token = null, config = {}, env = {}, dir: givenDir = null, keep = false, reuseConfig = false, port: fixedPort = null, root = ROOT, freeze = {}, configInDataDir = false, nodeArgs = [] } = {}) {
   const dir = givenDir || (await mkdtemp(path.join(os.tmpdir(), "wtgui-test-")));
   const repos = path.join(dir, "repos");
   await mkdir(repos, { recursive: true });
@@ -333,7 +333,7 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
   }
 
   const out = [];
-  const child = spawn(process.execPath, ["server.js"], {
+  const child = spawn(process.execPath, [...nodeArgs, "server.js"], {
     cwd: root,
     env: {
       ...process.env,
