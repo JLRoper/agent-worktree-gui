@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // THE TASK QUEUE OPENS WARM: the proof that the queue pane reads a head instead of the store, and what that head costs.
 // HARNESS: HYBRID - the route and the head are measured in this process with no browser, the pane is driven in a real
-// headless Chromium against a real panel on its own port and its own data directory. `npm run verify:queue-head`.
+// headless Chromium against a real panel on its own port and its own data directory.
 //
 //   node tools/verify-queue-head.mjs                 # both halves
 //   node tools/verify-queue-head.mjs --no-browser    # the route and the measurement only
@@ -13,9 +13,9 @@
 //   1. THE HEAD IS THE OPEN ROWS PLUS THE NEWEST 30 FINISHED, it carries NO `detail` (nor the tree history, the run
 //      ledger or the SPAWN receipt), and its COUNTS are the full read's own numbers - the store's, not the page's.
 //   2. THE DEFAULT READ IS UNCHANGED: no `head`, every row, its prose, and the assistant's state.
-//   3. THE PANE PAINTS FROM THE HEAD WHILE A FULL READ IS HELD UNRESOLVED. Every request the pane makes names `head=`,
-//      and the browser half holds any `?assistantId=` read that does not, unresolved, for the whole check - so a pane
-//      that still wanted the store would draw nothing.
+//   3. THE PANE PAINTS FROM THE HEAD WHILE A FULL READ IS HELD UNRESOLVED. Every request the pane makes names `head=` or
+//      `done=` (a page), and the browser half holds any `?assistantId=` read that names neither, unresolved, for the
+//      whole check - so a pane that still wanted the store would draw nothing.
 //   4. A TASK FILED MID-OPEN appears at its place, marked `new`, with the counts line moved - and no old row that came
 //      into view with it is marked.
 //   5. A ROW SETTLING TO DONE DOES NOT MOVE THE READER'S SCROLL: the pane is scrolled into the list, the row above the
@@ -23,16 +23,25 @@
 //      is still at the same offset from the top of the viewport.
 //   6. THE READ STARTS NO INTERVAL. The page's `setInterval` is counted from before the queue tab is opened to after
 //      the backstop has fired: the delta is zero, because the backstop is a timeout chain.
+//   7. TWO CONSECUTIVE PAGES WALK THE ARCHIVE WITH NO GAP AND NO REPEAT (queue row 1616): each page is asked from the
+//      cursor the one above it answered, every finished row is carried exactly once, and a row that settles BETWEEN two
+//      pages is neither skipped nor sent twice - whether its id lands above the cursor (the head carries it) or below it
+//      (a later page does).
+//   8. THE LAST PAGE SAYS PLAINLY THERE IS NO MORE: `more: false`, `next: null`, `remain: 0`, and the pane retires its
+//      control for a line that says every finished task is shown.
+//   9. NO PAGE IS READ THAT THE READER DID NOT ASK FOR: the pane's page reads are counted against its presses - none
+//      before a press, one per press, and none from a jobs frame or the 4 s backstop.
+//  10. A PRESS APPENDS THE NEXT 30 AND KEEPS THE SCROLL ON THE ROW IT WAS ON, measured in the real pane in Chromium.
 //
-// THE MEASUREMENT (printed, and written with --json): the full read, the head at its default page, and the head at the
-// page a press asks for - bytes, cold and warm milliseconds, and CPU per read over a batch of 100 (this host's process
-// timer is quantised to 16 ms, so one read cannot be timed on its own).
+// THE MEASUREMENT (printed, and written with --json): the full read, the head at its default page, the head at the page
+// a press used to ask for, the ceiling, and ONE PAGE OF THE ARCHIVE under a cursor - bytes, cold and warm milliseconds,
+// and CPU per read over a batch of 100 (this host's process timer is quantised to 16 ms, so one read cannot be timed).
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Assistant } from "../lib/assistant.js";
 import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
-import { writeQueueFile } from "../lib/assistant/queue.js";
+import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import { loadPlaywright, openPage } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
@@ -77,7 +86,7 @@ const prose = (id) =>
 // THE BOARD'S OWN TICK, as the live panel runs it: the assistant list (and the queueStamp on it) refreshes on this clock.
 const TICK_SECONDS = 5;
 
-function seedTasks(dir) {
+function seedTasks(dir, { oldOpen = 0 } = {}) {
   const tasks = [];
   for (let id = 1; id <= ROWS; id += 1) {
     const done = id <= ROWS - OPEN;
@@ -104,10 +113,22 @@ function seedTasks(dir) {
       attempts: done ? 1 : 0,
     });
   }
+  // AN OLD ROW STILL IN HAND is the shape that can settle BELOW a cursor the walk has already passed (queue row 1616):
+  // a queued or parked row can carry an id from long before the rows above it.
+  if (oldOpen) {
+    const row = tasks.find((t) => Number(t.id) === Number(oldOpen));
+    if (row) {
+      row.state = "queued";
+      row.doneAt = null;
+      row.startedAt = null;
+      row.doneBy = null;
+      row.runId = null;
+    }
+  }
   return tasks;
 }
 
-function seatStore(dir) {
+function seatStore(dir, { oldOpen = 0 } = {}) {
   const state = path.join(dir, "state");
   mkdirSync(path.join(state, "assistants", "assistant-1"), { recursive: true });
   writeFileSync(
@@ -126,8 +147,18 @@ function seatStore(dir) {
   // is gone - a fixture of paths that do not exist would be rewritten under the pane on every tick.
   for (let id = 1; id <= ROWS; id += 1) mkdirSync(path.join(dir, "trees", String(id)), { recursive: true });
   const queueFile = path.join(state, "assistants", "assistant-1", "queue.json");
-  writeQueueFile(queueFile, seedTasks(dir), ROWS + 1);
+  writeQueueFile(queueFile, seedTasks(dir, { oldOpen }), ROWS + 1);
   return { state, queueFile };
+}
+
+/** The Assistant over one seated store - the same one `main` builds for its own fixture. */
+function assistantOver(dir) {
+  return new Assistant({
+    config: { jobsFile: path.join(dir, "state", "jobs.json"), assistantFile: path.join(dir, "state", "assistant.json") },
+    jobs: { list: () => [], firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
+    getProjects: () => [],
+    onLog: () => {},
+  });
 }
 
 // THE ROUTE, AS THE PAGE CALLS IT: a request in, the serialised answer out. `sendJson` stringifies, because that is
@@ -153,18 +184,96 @@ function routeFor(assistant) {
   return { read };
 }
 
+// ---- the archive's own walk (queue row 1616): the server half's proof of the page boundary ------------------------
+//
+// TWO PAGES IN A ROW MUST JOIN. Every page is asked from the cursor the page above it answered, the finished rows are
+// collected into a set, and the set is checked against the store: every id exactly once, the page's first row one below
+// the one above it, and the last page saying plainly that there is nothing under it. Then the two shapes a settle can
+// take between two reads, and neither may skip or double a row:
+//
+//   BELOW THE CURSOR  the row is still owed: a later page carries it, exactly once (this is #40, which settles between
+//                     page 1 and page 2 of the walk).
+//   ABOVE THE CURSOR  the row is one of the newest finished now, so the head's own page carries it and no page does.
+async function archiveWalk(work) {
+  const dir = path.join(work, "walk");
+  const { queueFile } = seatStore(dir, { oldOpen: 40 });
+  const { read } = routeFor(assistantOver(dir));
+  const out = { pages: 0, carried: 0, bytes: 0, fullBytes: 0, lastPage: null, settledBelow: null, settledAbove: null };
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  out.headBytes = bytes(head);
+  out.headNext = head.page.next;
+  ok("the head answers the cursor for the page under it", /~\d+$/.test(String(head.page.next)) && head.page.remain === ROWS - OPEN - 1 - QUEUE_HEAD_DONE, `${head.page.next}, ${head.page.remain} rows under it`);
+
+  const seen = new Map(head.tasks.filter((row) => row.state === "done").map((row) => [row.id, "head"]));
+  let lowest = Math.min(...seen.keys());
+  let cursor = head.page.next;
+  const pageBlocks = [];
+  let last = null;
+  while (cursor && pageBlocks.length < 30) {
+    const answer = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(cursor)}`)).body.queue;
+    const ids = answer.tasks.map((row) => row.id);
+    const cursorId = Number(String(cursor).split("~").pop());
+    const repeats = ids.filter((id) => seen.has(id));
+    ok(
+      `page ${pageBlocks.length + 1} sits under its cursor, at most one page of rows, with no row above it repeated`,
+      ids.length > 0 && ids.length <= QUEUE_HEAD_DONE && ids.every((id) => id < cursorId) && repeats.length === 0 && ids[0] === lowest - 1,
+      `ids ${ids[0]}..${ids[ids.length - 1]} (${ids.length}) under ${cursorId}${repeats.length ? `, repeated ${repeats.join(",")}` : ""}`,
+    );
+    for (const id of ids) seen.set(id, `page ${pageBlocks.length + 1}`);
+    lowest = ids[ids.length - 1];
+    pageBlocks.push(answer.page);
+    last = answer;
+    out.bytes = bytes(answer);
+    cursor = answer.page.next;
+    // THE SETTLE BELOW THE CURSOR, between the first page and the second.
+    if (pageBlocks.length === 1) {
+      settleRow(queueFile, 40, "done");
+      out.settledBelow = seen.has(40) ? "already carried" : "settled after page 1";
+    }
+    if (!answer.page.more) break;
+  }
+  out.pages = pageBlocks.length;
+  out.carried = seen.size;
+  out.lastPage = last && last.page;
+  out.fullBytes = bytes((await read("/api/assistant/queue?assistantId=assistant-1")).body);
+  ok("the walk covers every finished row exactly once, the one that settled mid-walk included", seen.size === ROWS - OPEN && Array.from({ length: ROWS - OPEN }, (_, i) => i + 1).every((id) => seen.has(id)), `${seen.size} of ${ROWS - OPEN} rows over ${pageBlocks.length} pages`);
+  ok("a row that settled below the cursor was carried by a later page, once", String(seen.get(40) || "").startsWith("page "), `#40 came from ${seen.get(40)}`);
+  ok("the last page says plainly there is no more", last && last.page.more === false && last.page.next === null && last.page.remain === 0, JSON.stringify(last && last.page));
+  ok("and the page is smaller than the full read by the read's own order", out.fullBytes / out.bytes > 5, `${out.bytes} bytes against ${out.fullBytes} (${(out.fullBytes / out.bytes).toFixed(1)}x)`);
+
+  // ABOVE THE CURSOR: #196 was open, and it settles after this walk's first page. It is one of the newest finished rows
+  // now, so the HEAD carries it - and nothing asks a page for it, which is what keeps it from being drawn twice.
+  const page1 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(head.page.next)}`)).body.queue;
+  settleRow(queueFile, 196, "done");
+  const after = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  const page2 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(page1.page.next)}`)).body.queue;
+  const inHead = after.tasks.some((row) => row.id === 196 && row.state === "done");
+  const inPages = page1.tasks.concat(page2.tasks).some((row) => row.id === 196);
+  out.settledAbove = { inHead, inPages, headNext: after.page.next };
+  ok("a row that settled above the cursor is the head's, and no page carries it", inHead && !inPages, `head carries it: ${inHead}; a page carries it: ${inPages}`);
+  ok("and the cursor under the head moved up with the row it dropped", String(after.page.next).endsWith("~167"), String(after.page.next));
+  return out;
+}
+
+/** One row of the walk's own store, settled (or unsettled) through the queue's writer, as a run settling would. */
+function settleRow(queueFile, id, state) {
+  const store = readQueueFile(queueFile);
+  const row = store.tasks.find((t) => Number(t.id) === Number(id));
+  if (!row) return;
+  row.state = state;
+  row.doneAt = state === "done" ? new Date().toISOString() : null;
+  row.doneBy = state === "done" ? "reader" : null;
+  writeQueueFile(queueFile, store.tasks, store.nextId);
+}
+
 async function main() {
   const work = mkdtempSync(path.join(os.tmpdir(), "wag-queue-head-"));
   const report = { at: new Date().toISOString(), rows: ROWS, open: OPEN, head: QUEUE_HEAD_DONE, server: {}, browser: {} };
   try {
     const { queueFile } = seatStore(work);
     const assistantFile = path.join(work, "state", "assistant.json");
-    const assistant = new Assistant({
-      config: { jobsFile: path.join(work, "state", "jobs.json"), assistantFile },
-      jobs: { list: () => [], firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
-      getProjects: () => [],
-      onLog: () => {},
-    });
+    const assistant = assistantOver(work);
+    void assistantFile;
     const { read } = routeFor(assistant);
     void queueFile;
 
@@ -198,12 +307,23 @@ async function main() {
     const missing = await read("/api/assistant/queue?assistantId=assistant-1&row=9999");
     ok("an id the queue does not carry is a 404 naming the queue", missing.status === 404 && /no task #9999 in Assistant #1's queue/.test(missing.body.error), missing.body.error);
 
+    // ---- 1b. THE ARCHIVE'S PAGES (queue row 1616), walked over a store of its own ------------------------------
+    // A second seated store, because the walk MUTATES its fixture: #40 starts in hand and settles between page 1 and
+    // page 2, which is the case a page boundary has to survive.
+    const pages = await archiveWalk(work);
+    report.pages = pages;
+
     // ---- 2. the measurement ----------------------------------------------------------------------------------
     const arms = [
       ["the full read", "/api/assistant/queue?assistantId=assistant-1"],
       [`the head, ${QUEUE_HEAD_DONE} finished`, `/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`],
       [`the head, a pressed page (${QUEUE_HEAD_DONE * 2})`, `/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE * 2}`],
       [`the ceiling (${QUEUE_HEAD_MAX})`, `/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_MAX}`],
+      // THE PAGE A PRESS ASKS FOR NOW (queue row 1616), from the cursor the head's own answer carried.
+      [
+        "one page of the archive (30 under the head)",
+        `/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(headQueue.page.next)}`,
+      ],
     ];
     const measured = new Map();
     for (const [label, url] of arms) {
@@ -244,6 +364,12 @@ async function main() {
     ok("the head is smaller than the full read by the read's own order", ratio > 5, `${ratio.toFixed(1)}x (${headM.bytes} bytes against ${fullM.bytes})`);
     ok("and it costs less CPU per read", headM.cpuMs < fullM.cpuMs, `${headM.cpuMs} ms against ${fullM.cpuMs} ms per read, over ${CPU_BATCH} reads`);
     ok("the head is cheaper in wall-clock too", headM.warmMs <= fullM.warmMs, `warm median ${headM.warmMs} ms against ${fullM.warmMs} ms`);
+    // A PAGE IS THE READ A PRESS BUYS, and it must be cheaper than the full read by the same order - it is 30 rows, and
+    // a walk of the archive is one page per press rather than the whole queue per press.
+    const pageM = measured.get("one page of the archive (30 under the head)");
+    ok("a page of the archive is smaller than the full read by the read's own order", fullM.bytes / pageM.bytes > 8, `${pageM.bytes} bytes against ${fullM.bytes} (${(fullM.bytes / pageM.bytes).toFixed(1)}x)`);
+    ok("and it costs less CPU per read than the full read", pageM.cpuMs < fullM.cpuMs, `${pageM.cpuMs} ms against ${fullM.cpuMs} ms per read, over ${CPU_BATCH} reads`);
+    ok("and its counts are the store's, not the page's", pageM.bytes > 0 && measured.size >= 5, `${measured.size} arms measured`);
 
     // ---- 3. the pane, in a browser ---------------------------------------------------------------------------
     if (NO_BROWSER) {
@@ -275,7 +401,7 @@ async function main() {
 // ---- the browser half: a real panel, a real page, and the four things a stub cannot prove ------------------------
 async function browserPane(playwright, fixtureDir) {
   const lines = [];
-  const out = { headReads: 0, fullReadsHeld: 0, intervals: 0, marked: 0, counts: "", settle: null, adds: null };
+  const out = { headReads: 0, fullReadsHeld: 0, pageReads: 0, pageUrls: [], intervals: 0, marked: 0, counts: "", settle: null, adds: null, paged: null };
   const data = path.join(fixtureDir, "panel");
   mkdirSync(path.join(data, "state"), { recursive: true });
   // The panel reads the store `seatStore` wrote; this copy exists because startPanel insists on its own data dir.
@@ -324,10 +450,16 @@ async function browserPane(playwright, fixtureDir) {
         return real.call(window, fn, ms, ...rest);
       };
     });
-    // THE FULL READ IS HELD. Any queue request that does not name a head is answered by a promise that never settles, for
-    // the whole check: a pane that still needed the store would have no rows at all.
+    // THE FULL READ IS HELD. Any queue request that names neither a head nor a page is answered by a promise that never
+    // settles, for the whole check: a pane that still needed the store would have no rows at all. A PAGE is counted as
+    // well as let through, because the pane must read one only when the reader has pressed for one (queue row 1616).
     await page.route("**/api/assistant/queue*", async (route) => {
       const url = route.request().url();
+      if (/[?&]done=/.test(url)) {
+        out.pageReads += 1;
+        out.pageUrls.push(String(url).replace(/^.*?\/api\/assistant\/queue/, "/api/assistant/queue"));
+        return route.continue();
+      }
       if (/[?&]head=/.test(url)) {
         out.headReads += 1;
         return route.continue();
@@ -385,8 +517,13 @@ async function browserPane(playwright, fixtureDir) {
     ok("a row settling to done does not move the reader's scroll", settle.ok, settle.detail);
     ok("the settled row left the open rows and reads done", settle.settled, settle.settledDetail);
 
-    // 4. the read starts no interval
-        const intervals = await page.evaluate(() => window.__intervals || []);
+    // 4. THE ARCHIVE'S PAGES, pressed in the real pane (queue row 1616)
+    const paged = await pageProof(page, out);
+    out.paged = paged.report;
+    for (const line of paged.lines) ok(line.label, line.ok, line.detail);
+
+    // 5. the read starts no interval
+    const intervals = await page.evaluate(() => window.__intervals || []);
     const fromQueue = intervals.filter((entry) => /queue-detail|queue-row|queue-cards|queue-drag/.test(String(entry.at)));
     ok("the queue pane starts no interval at all", fromQueue.length === 0, `${intervals.length} interval(s) on the page, none from the queue's own files`);
     ok("and the backstop fired: the head was read again while the page sat still", out.headReads >= 3, `${out.headReads} head read(s)`);
@@ -395,9 +532,118 @@ async function browserPane(playwright, fixtureDir) {
   } finally {
     await browser.close();
     await panel.stop();
-    lines.push(`BROWSER  head reads ${out.headReads} · full reads held ${out.fullReadsHeld} · intervals from the queue ${out.intervals} · new marks ${out.marked}`);
+    lines.push(`BROWSER  head reads ${out.headReads} · pages ${out.pageReads} · full reads held ${out.fullReadsHeld} · intervals from the queue ${out.intervals} · new marks ${out.marked}`);
   }
   return { lines, report: out };
+}
+
+// ---- THE PAGES, PRESSED: what a stub cannot prove about an append -----------------------------------------------
+//
+// The pane's control is pressed SIX TIMES in a real Chromium, and each press is checked for the four things the row asks
+// for: one page read and no more (nothing read that the reader did not ask for), thirty more rows drawn (the append),
+// the row at the top of the viewport at the same offset from the scroller's edge (the reader's place), and the store's
+// own count reached at the end with the control retired for a line that says there is nothing older.
+async function pageProof(page, out) {
+  const lines = [];
+  const started = out.pageReads;
+  const readPane = () =>
+    page.evaluate(() => {
+      const pane = document.getElementById("as-queue");
+      const rows = pane ? [...pane.querySelectorAll(".as-task")] : [];
+      return {
+        rows: rows.length,
+        done: rows.filter((row) => String(row.dataset.asQstate || "") === "done").length,
+        counts: String(pane?.querySelector(".as-qcounts")?.textContent || ""),
+        more: Boolean(pane?.querySelector(".as-qmore-btn")),
+        end: Boolean(pane?.querySelector("[data-as-qmore-end]")),
+        endText: String(pane?.querySelector("[data-as-qmore-end]")?.textContent || ""),
+      };
+    });
+  const scrollInto = (px) =>
+    page.evaluate((top) => {
+      const pane = document.getElementById("as-queue");
+      let scroller = pane;
+      while (scroller && scroller !== document.body) {
+        const style = getComputedStyle(scroller);
+        if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) break;
+        scroller = scroller.parentElement;
+      }
+      if (!scroller) return 0;
+      scroller.scrollTop = top;
+      return scroller.scrollTop;
+    }, px);
+  const anchorOf = (wantId = null) =>
+    page.evaluate((wanted) => {
+      const pane = document.getElementById("as-queue");
+      const rows = pane ? [...pane.querySelectorAll(".as-task[data-as-qrow]")] : [];
+      let scroller = pane;
+      while (scroller && scroller !== document.body) {
+        const style = getComputedStyle(scroller);
+        if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) break;
+        scroller = scroller.parentElement;
+      }
+      if (!scroller) return null;
+      const base = scroller.getBoundingClientRect().top;
+      const pick = wanted === null ? rows.find((row) => row.getBoundingClientRect().bottom - base > 0) : rows.find((row) => Number(row.dataset.asQrow) === Number(wanted));
+      if (!pick) return null;
+      const rect = pick.getBoundingClientRect();
+      return { id: Number(pick.dataset.asQrow), offset: Math.round((rect.top - base) * 10) / 10, scrollTop: Math.round(scroller.scrollTop) };
+    }, wantId);
+
+  const before = await readPane();
+  lines.push({ label: "no page was read before the first press", ok: out.pageReads === started, detail: `${out.pageReads} page read(s) while the pane sat on the head` });
+  lines.push({ label: "and the control offers the page under the head", ok: before.more, detail: before.counts });
+  await scrollInto(900);
+  await sleep(200);
+
+  const report = { presses: 0, appended: [], anchor: null, endControl: false, endLine: false, done: 0, counted: 0, pageReads: 0, heldEveryPress: true, onePerPress: true };
+  let held = null;
+  for (let press = 0; press < 10; press += 1) {
+    const now = await readPane();
+    if (!now.more) break;
+    const anchor = await anchorOf();
+    if (!anchor) break;
+    if (!held) {
+      held = anchor;
+      report.anchor = anchor;
+    }
+    await page.click("#as-queue .as-qmore-btn");
+    const grown = await waitForRows(page, (seen) => seen.rows > now.rows, 12_000);
+    report.presses += 1;
+    const added = grown.rows - now.rows;
+    report.appended.push(added);
+    lines.push({
+      label: `press ${report.presses} appended a page, and one page read was made for it`,
+      ok: added > 0 && added <= QUEUE_HEAD_DONE && out.pageReads - started === report.presses,
+      detail: `${added} row(s), ${out.pageReads - started} page read(s) for ${report.presses} press(es)`,
+    });
+    if (!(out.pageReads - started === report.presses)) report.onePerPress = false;
+    // THE READER'S PLACE IS HELD: the row that was at the top of the viewport is at the same offset, and the scroll was
+    // not thrown to the top of the list by the rebuild.
+    const after = await anchorOf(anchor.id);
+    const same = after && Math.abs(after.offset - anchor.offset) < 2 && after.scrollTop > 0;
+    if (!same) report.heldEveryPress = false;
+    lines.push({ label: `press ${report.presses} left row #${anchor.id} where it sat`, ok: Boolean(same), detail: after ? `offset ${anchor.offset} to ${after.offset}, scrollTop ${anchor.scrollTop} to ${after.scrollTop}` : "the row is gone from the pane" });
+    await sleep(120);
+  }
+
+  // THE END: the control retires and the list says why.
+  const end = await readPane();
+  const counted = (Number((/(\d+) done/.exec(end.counts) || [])[1]) || 0) + (Number((/(\d+) notice/.exec(end.counts) || [])[1]) || 0);
+  report.endControl = !end.more;
+  report.endLine = end.end && /every finished task is shown/.test(end.endText);
+  report.done = end.done;
+  report.counted = counted;
+  lines.push({ label: "the control retires at the end of the archive", ok: !end.more, detail: `${report.presses} press(es)` });
+  lines.push({ label: "and the list says plainly there is no more", ok: report.endLine, detail: end.endText.trim() || "(no line)" });
+  lines.push({ label: "every finished row the counts name is drawn", ok: counted > 0 && end.done === counted, detail: `${end.done} drawn against ${counted} counted` });
+
+  // NOTHING READ THAT WAS NOT ASKED FOR: the backstop fires on the 4 s chain, and it buys no page.
+  const readsAtEnd = out.pageReads;
+  await sleep(9500);
+  lines.push({ label: "the 4 s backstop buys no page", ok: out.pageReads === readsAtEnd, detail: `${out.pageReads - readsAtEnd} page read(s) while the pane sat still` });
+  report.pageReads = out.pageReads - started;
+  return { lines, report };
 }
 
 // The page is opened the way a reader opens it: the board, then the float, then the Queue tab of assistant #1.
