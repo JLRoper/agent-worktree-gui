@@ -28,6 +28,7 @@
 //      handle text the keyboard wrote, so the two paths are one writer.
 //
 // HOW TO RUN:  node tools/verify-search-reply.mjs
+//              npm run verify:search-reply        (the package.json name for the same run)
 //              node tools/verify-search-reply.mjs --root <export dir>   (serve another build)
 //              node tools/verify-search-reply.mjs --shots <dir>          (default: a temp dir)
 //              node tools/verify-search-reply.mjs --keep                 (leave the sandbox store behind)

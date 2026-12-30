@@ -23,6 +23,7 @@ Everything below is doable without the mouse, because a search you have to reach
 | `Shift+Up` | In the search box | Steps backwards too. With `Shift+Down` and `Shift+Enter` it is the reverse of `Down`: all three land on the same row from the same start. |
 | `Shift+Enter` | In the search box | Steps **backwards**, without opening anything - and **never lands**, so it keeps stepping whatever the walk has done. |
 | `Enter` | In the search box | Steps one row **forward**, exactly like `Down`, on **every** press - the first one after a filter and the one after two `Down`s alike. The list stays up and nothing lands. A **click** on a result row is the one landing: it switches to the hit's assistant, unfolds the turn and the one folded row that hides it, centres the **word** in the card and gets the list out of the way. (This reverses the rule 3.63.8 shipped, where a second `Enter` landed and closed the list.) |
+| `Ctrl+Enter` | In the search box | **Answers** the row the walk stands on: it opens and places that turn exactly as a step does, then **presses that turn's own reply arrow** (`↩`) - the same press a mouse click on the chip makes, so the scoped `@turn <job>:<lid>` handle lands in that turn's reply box at the caret. The list stays up and the walk does not move, so the next `Enter` carries on from where it stood. `Cmd+Enter` is the same press for a mac trackpad. With no row standing it does nothing and **says so** on the list (`press Down to walk to one`); a matched row whose turn draws no arrow (a turn with no line a reply can point at yet) answers with that reason and inserts nothing. `Ctrl+Shift+Enter` is **undefined** - it is neither of the two and does not step the walk. A closed list owns no key: outside it the press is left to whatever owns `Enter`. |
 | `Esc` | In the search box | Clears the filter, the count, the list and the highlight, and leaves the caret **in the box**. The panel stays open - `Esc` on the panel itself still closes it. |
 
 No step key scrolls the **page**: the assistant float scrolls its own card body (`overflow: auto`), so the card
@@ -161,7 +162,9 @@ card behind it. A keyboard step therefore moves the popover's scroller - never t
 
 A click on a row lands: it opens the turn in the card, scrolls the word into view and gets the list out of the way.
 A click on a partly visible row still selects that row. `Enter` does not land any more - it steps (see the table
-above), so the list stays up and the transcript still moves with it.
+above), so the list stays up and the transcript still moves with it. `Ctrl+Enter` is the answer rather than the
+landing: it presses the turn's own reply arrow and leaves the walk where it stands, so a reader can keep stepping
+with `Enter` with the handle already in the box.
 
 The arithmetic is `public/core/search-scroll.js` (`wtSearchScroll.target`, `place` and `shows`), a pure function of
 the row's offset, its height, the band's height and the scroller's reach, loaded as a classic script by
@@ -180,7 +183,12 @@ node tools/verify-assistant-search-keys.mjs           # 54 checks in headless Ch
 node tools/verify-assistant-search-order.mjs          # 44 checks: the order and the dismissal, at 1440x900
 node tools/verify-assistant-search-scroll.mjs         # 117 checks: the list follows the walk, at 1440x900
 node tools/verify-assistant-search-all.mjs            # the cross-assistant find, the landing and the count, at 1440x900
+node tools/verify-search-reply.mjs                    # 41 checks: Ctrl+Enter presses the turn's own reply arrow
 ```
+
+The reply chord is reachable by name like its neighbours: `npm run verify:search-reply` runs exactly the last
+command in the block, beside `verify:search-popover`, `verify:assistant-search-keys`,
+`verify:assistant-search-order` and `verify:assistant-search-scroll`.
 
 The keys script boots this checkout's server on a free port with its own state directory and a synthesized
 store: one turn whose prompt and four console rows match one filter, five turns with one matching row each, and
@@ -248,6 +256,7 @@ assistant's own transcript. Its button is no longer beside this box: it is an ic
 floating header, the hand-and-pen button between `✧ Assistant` and `🙋 Human`, because what it searches is the whole
 board and not one assistant's transcript. The panel it opens is this one: the same popover, the same keys and the
 same scroller follow - `public/core/search-popover.js` is the one component both bars mount - so `Down`, `Up`,
-`Shift+Enter`, `Enter` and `Esc` mean here exactly what the table above says. What differs is the data and the
-landing: a row names the agent, its thread and the project tree, and `Enter` opens the turn's card in the board. See
-`docs/hot-agent-search-keys.md`.
+`Shift+Enter`, `Enter` and `Esc` mean here exactly what the table above says. `Ctrl+Enter` is the one press that
+does not travel: the hot bar mounts the popover with no reply handler, so the chord answers nothing there and
+inserts nothing. What differs is the data and the landing: a row names the agent, its thread and the project tree,
+and `Enter` opens the turn's card in the board. See `docs/hot-agent-search-keys.md`.

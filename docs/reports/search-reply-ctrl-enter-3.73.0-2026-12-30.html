@@ -42,7 +42,8 @@
 <dl class="facts">
   <dt>branch</dt><dd><code>20261230_0755_ASSISTANT-3_searchReplyKey</code>, the turnover tree for this row</dd>
   <dt>base measured</dt><dd><code>0009c9ad</code>, <code>origin/main</code> at 3.73.0 (the branch was rebased onto it before this page was written)</dd>
-  <dt>version</dt><dd>3.73.0 - the release the measurement stands on. The landing writes its own number above it; this page makes no claim about that number</dd>
+  <dt>build measured</dt><dd>3.73.0 - the branch's own number when the gate ran, which was the base's number plus the change below. It is a BUILD: the code this page's numbers describe, named so the run can be repeated against the same code.</dd>
+  <dt>release</dt><dd>3.74.0 - the release that FIRST carried this page, and the number in this page's <code>landing-version</code> field in the head. The field is the release; the prose above is the build it measured. They are two different numbers on purpose, and neither is a typo: 3.73.0 is what was run, 3.74.0 is what the landing shipped it in (<code>node tools/report-landing-version.mjs --explain</code> reads the tag: <code>v3.74.0</code> at <code>dab2fecb</code>).</dd>
   <dt>viewport</dt><dd>1440 x 900, deviceScaleFactor 1, headless Chromium, a sandbox panel of this checkout on a free port with its own store</dd>
   <dt>gate</dt><dd><code>node tools/verify-search-reply.mjs</code> - 41 checks, 41 passed, 0 failed, 0 not measured</dd>
 </dl>
@@ -176,7 +177,7 @@ FAIL  Ctrl+Enter after the close ... does not even claim the key
 <p class="note"><code>npm run test:changed -- --list</code> selects 217 files for this diff, because <code>public/assistant.js</code> is a hub: it printed "about 24 min to 42 min at 6.8 to 11.6 s/file" and said itself that the fast end is past the twenty-minute ceiling a cancelled run answers nothing at. The bounded search and reply set above was run instead, and the landing's own pre-flight re-runs the touched tests on the aligned base.</p>
 
 <h2>What is not in this tree</h2>
-<p><code>docs/assistant-search-keys.md</code> states the key map for the reader and does not yet name Ctrl+Enter. It sits outside this row's file list, so it was left for the follow-up named on the row.</p>
+<p><code>docs/assistant-search-keys.md</code> stated the key map for the reader and did not yet name Ctrl+Enter. It sat outside this row's file list, so it was left for the follow-up named on the row - and that follow-up has since named the chord there, with <code>npm run verify:search-reply</code> beside the other search gates. This page records the tree it measured, so the sentence above stays as that tree read.</p>
 </main>
 </body>
 </html>
