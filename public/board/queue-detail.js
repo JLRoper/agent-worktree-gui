@@ -70,6 +70,9 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
     queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueAgentHtml,
     queueTaskTally,
+    // THE WARM HEAD's record (queue row 1615), owned by the row cut and read here: how many finished rows a read asks
+    // for, whether a view is a head, what the last paint drew, and the signature a backstop read is judged by.
+    QUEUE_HEAD_DONE, QUEUE_HEAD_PAGE, QUEUE_MOVED_GUARD_MS, queueDoneWindow, queueIsHead, queueNewSincePaint, queueMarkSeen, queueViewSig,
   } = row;
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
@@ -438,6 +441,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // attribute sequence (`class`, then `title`, then `>`) and refused a second attribute. The reader widened the row by
     // that one assertion line rather than lose the attribute, and the markup pin now carries both.
     const titleHtml = `<span class="as-task-title" title="${esc(t.title)}" aria-label="${esc(t.title)}">${esc(t.title)}</span>`;
+    // THE NEW MARK (queue row 1615). A row whose id arrived after this pane's LAST PAINT wears one quiet chip, so a task
+    // filed while the reader was watching is not silently one card among thirty. It borrows the pane's own quiet chip
+    // face (`.as-qrefresh`, public/queue.css) rather than adding a rule: the queue sheet is measured by the CSS split's
+    // pin, and one 10px word is not worth a re-pin. `data-as-qnew` is what a test and a reader's own eye can find.
+    const freshChip = (kit.fresh instanceof Set ? kit.fresh.has(String(t.id)) : kit.fresh)
+      ? `<span class="as-qrefresh" data-as-qnew="1" title="this row's id was handed out after this list was last painted - it arrived while you were reading, and its own counts line above has already moved">new</span>`
+      : "";
     const headHtml = (chips) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
@@ -595,8 +605,14 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const reasonHtml = queuedReason
       ? `<span class="as-task-reason" title="${esc(`why this row is queued: ${queuedReason}`)}">${esc(queuedReason)}</span>`
       : "";
-    const more =
-      fold.length || queuedReason
+    // THE FOLD OF A HEAD ROW ASKS (queue row 1615). The head carries no `detail` and none of the tree or run bodies, so a
+    // head row's disclosure cannot print what it does not have: it says what is inside, carries `data-as-qload`, and the
+    // pane's one capture-phase toggle listener reads that row when it is opened and swaps THIS card for the full one
+    // with the fold left open. A row read in full arrives without `summary`, so this branch is the head's alone.
+    const needsLoad = t.summary === true;
+    const more = needsLoad
+      ? `<details class="as-task-more" data-as-qload="1"><summary title="the tree, the files, the attempts and the detail - this row arrived as a summary, so opening this reads its own record">${[...foldBits, "open to load"].join(" · ")}</summary><div class="as-task-more-body"><span class="as-task-detail">opening this reads the row's own record…</span></div></details>`
+      : fold.length || queuedReason
         ? `<details class="as-task-more"><summary title="${queuedReason ? "why this row is queued, the tree, the files, the attempts and the detail - folded so the row reads as one line" : "the tree, the files, the attempts and the detail - folded so the row reads as one line"}">${foldBits.join(" · ") || "more"}</summary><div class="as-task-more-body">${reasonHtml}${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
         : "";
     // THE META LINE carries every fact the state word cannot say: THE TASK'S PRICE TOTAL FIRST, then the ready wait and
@@ -614,7 +630,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
-            ${headHtml("")}
+            ${headHtml(freshChip)}
             ${metaLine}
             <div class="as-task-facts">${agents}</div>
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
@@ -804,10 +820,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // line forever. Every open row is drawn ABOVE it, so what this hides is history - and the note leads with "showing N
   // of M" because a list that hides a row without saying so is exactly how this tab came to read as one agent working
   // while five were running. The count after the dash is what the label does not spell out when fewer than 50 are left.
-  function queueMoreHtml(id, hidden, drawn = 0, total = 0) {
+  function queueMoreHtml(id, hidden, drawn = 0, total = 0, page = QUEUE_MORE) {
     const left = Number(hidden) || 0;
     if (left <= 0) return "";
-    const more = Math.min(QUEUE_MORE, left);
+    const step = Number(page) > 0 ? Number(page) : QUEUE_MORE;
+    const more = Math.min(step, left);
     return `<div class="as-qmore"><button type="button" class="as-qmore-btn" data-as-qact="more" data-as-qown="${esc(id)}" title="append the next ${more} older task${more === 1 ? "" : "s"} - the list opens at the newest ${QUEUE_FIRST} FINISHED tasks (every queued, running and parked row is always drawn), and this control goes away when every task is shown">Load ${more} more</button><span class="as-qmore-note">showing ${Number(drawn) || 0} of ${Number(total) || 0} - ${left} older task${left === 1 ? "" : "s"} not shown</span></div>`;
   }
   function renderAssistantQueue(id = activeSessionId(), force = false) {
@@ -829,7 +846,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // stays as the fallback for a payload that names no stamp (an older server, a queue file that is not there).
     const stamp = queueStampOf(id);
     const moved = Boolean(stamp) && String(before?.view?.stamp || "") !== stamp;
-    if (force || !before || moved || Date.now() - Number(before.at || 0) > 20_000) void loadQueue(id);
+    // THE FLOOR ON A MOVED STAMP (queue row 1615): see QUEUE_MOVED_GUARD_MS in public/board/queue-row.js. The answer's own
+    // repaint must never start the next read of the same disagreement, and the head's frame/backstop read is what carries
+    // freshness now. Everything else this gate had - a first read, a press, the twenty-second clock - is unchanged.
+    const due = Date.now() - Number(before?.at || 0);
+    if (force || !before || (moved && due > QUEUE_MOVED_GUARD_MS) || due > 20_000) void loadQueue(id);
     // The agents' statuses come from their own route, and a paint asks for it at most every few seconds: the pane is
     // repainted by the board poll, so a read per paint would be the request loop the queue pane was fixed for once.
     if (!queueJobs.at || Date.now() - queueJobs.at > 5_000) void loadQueueJobs();
@@ -857,10 +878,22 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // The pane's order: state bucket first, then the reader's `order` (the place a card was dragged to), then id.
     const sorted = queueSorted(rows);
     const byId = new Map(sorted.map((t) => [Number(t.id), t]));
-    // The window: the newest ids the reader has asked for, drawn in the pane's own order. `hidden` is what the one
-    // control under the list appends from, and it retires when it reaches zero.
-    const visible = queueWindowRows(sorted, queueWindowOf(id));
-    const hidden = sorted.length - visible.length;
+    // THE WINDOW IS THE SERVER'S, WHEN THE VIEW IS A HEAD (queue row 1615). A head already carries exactly the page the
+    // reader asked for - every open row plus the newest `head` finished ones - so cutting it again here would hide rows
+    // the read had paid for. The one control under the list still counts what the STORE holds against what is drawn, so
+    // "showing N of M" stays honest over a page, and its press (public/assistant.js) raises the pane's own window, which
+    // is the number the next head read asks for.
+    const headView = queueIsHead(view);
+    const visible = headView ? sorted : queueWindowRows(sorted, queueWindowOf(id));
+    const finishedDrawn = visible.filter((t) => t && t.state === "done").length;
+    const hidden = headView
+      ? Math.max(0, (Number(counts.done) || 0) + (Number(counts.notice) || 0) - finishedDrawn)
+      : sorted.length - visible.length;
+    // WHAT ARRIVED SINCE THIS PANE WAS LAST PAINTED: computed against the record the last paint left, before this one
+    // replaces it. A row already drawn is never new, and neither is an old row that came into view because the page grew.
+    const fresh = new Set();
+    for (const t of visible) if (queueNewSincePaint(id, t)) fresh.add(String(t.id));
+    queueMarkSeen(id, sorted);
     // A FIRST FILL IS A PANE WITH NO CARD ON SCREEN: the reader's first Queue switch, or the first paint after an error
     // that left the pane empty. A REPAINT over a list already drawn keeps the synchronous path it has always had, so
     // the pane a board tick redraws is drawn whole and nothing here changes what a repaint costs.
@@ -878,9 +911,18 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // finds itself superseded and stops instead of appending under the new list.
     const fillOwner = { seq: ++queueFillSeq };
     queueFillOwner.set(host, fillOwner);
-    const cardOpts = { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [] };
+    // ONE SET OF NEW IDS, and the kits below carry it as it is: `fresh` is a Set of row ids, so the card asks `kit.fresh`
+    // whether its own id is in it. It travels on the same object the painter always passed, which is why neither fill's
+    // call to taskCardHtml changes shape (a pin in test/initiative-tasks.test.js reads those two lines as text).
+    const cardOpts = { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [], fresh };
     const cardHtml = (t) => taskCardHtml(t, "full", cardOpts);
     const dropNote = queueDropNotes.get(id) || "";
+    // THE READER'S PLACE, KEPT ACROSS THE REPAINT (queue row 1615). A queue is a working list: a row that settles to done
+    // moves from the open bucket to the finished one below, and a row that arrives is inserted where it belongs. Either
+    // moves everything under it, and a pane that repaints on a frame would then take the reader's view with it. So the
+    // row at the top of the viewport is remembered by ID with its offset, and after the paint the scroll is corrected by
+    // the difference - the same row stays where it was, whatever moved above or below it.
+    const anchor = queueAnchorTake(host);
     host.innerHTML = `
       <div class="as-group as-qpane">
         <h4>Its task queue — ${esc(rec?.name || "this assistant")}'s own</h4>
@@ -918,10 +960,65 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         ${queueStateHtml(pane, { id, n, view, rows: sorted })}
         ${dropNote ? `<div class="as-qdrop" data-as-qdrop="${esc(id)}" role="status">${esc(dropNote)}</div>` : ""}
         ${visible.slice(0, drawnNow).map(cardHtml).join("")}
-        ${queueMoreHtml(id, hidden, visible.length, sorted.length)}
+        ${queueMoreHtml(id, hidden, visible.length, headView ? Number(counts.total) || sorted.length : sorted.length, headView ? QUEUE_HEAD_PAGE : QUEUE_MORE)}
       </div>`;
+    // THE ANCHOR IS PAID HERE, in this same synchronous task: the browser has not painted the new list yet, so moving the
+    // scroll now is not something the reader sees happen.
+    queueAnchorRestore(host, anchor);
     // The rest of the list, after this frame has painted. Nothing is appended when the first fill drew every card.
     if (drawnNow < visible.length) scheduleQueueFill(host, fillOwner, visible, drawnNow, cardOpts);
+  }
+
+  // ---- the reader's place across a repaint (queue row 1615) -----------------------------------------
+  //
+  // `queueAnchorTake` records the row at the top of the viewport - its id and how far its top sits below the scroller's
+  // own top - and `queueAnchorRestore` puts that row back at the same offset after the pane is rebuilt. Both talk to the
+  // pane's OWN scroller (public/board/queue-drag.js `queueScrollerOf`, the one the drag gesture scrolls) so the anchor is
+  // the node the reader is actually looking through and not a guess; a pane with no scroller, at the top of the list, or
+  // with a top row that is gone from the new list, is left exactly where it is.
+  //
+  // WHICH NAME THE SCROLLER COMES FROM depends on who is running this code, and both are the SAME function: in the page,
+  // the drag cut's factory (public/board/queue-drag.js) hands it in as `later.queueScrollerOf`; in a test that slices the
+  // three cuts into one body, the function itself is declared in that text. `typeof` on a name that is not in scope is
+  // the one test that cannot throw, so the order is decided at each call.
+  function queueScrollerForAnchor(host) {
+    // A runtime with no layout - a stub page in a test, a node process - has no scroller to hold, and asking one for its
+    // overflow style throws: the anchor is a nicety and must never be the thing that fails a paint.
+    try {
+      if (typeof queueScrollerOf === "function") return queueScrollerOf(host);
+      return later.queueScrollerOf(host);
+    } catch {
+      return null;
+    }
+  }
+  function queueAnchorTake(host) {
+    const scroller = queueScrollerForAnchor(host);
+    if (!scroller || !(Number(scroller.scrollTop) > 0)) return null;
+    const rows = host.querySelectorAll?.(".as-task[data-as-qrow]");
+    if (!rows || !rows.length) return null;
+    const base = Number(scroller.getBoundingClientRect?.().top) || 0;
+    for (const el of rows) {
+      const top = Number(el.getBoundingClientRect?.().top) || 0;
+      const offset = top - base;
+      // The first row whose bottom is still below the scroller's top: the one the reader's eye starts on.
+      const height = Number(el.getBoundingClientRect?.().height) || 0;
+      if (offset + height > 0) return { id: String(el.dataset.asQrow || ""), offset, at: Number(scroller.scrollTop) || 0 };
+    }
+    return null;
+  }
+  function queueAnchorRestore(host, anchor) {
+    if (!anchor || !anchor.id || !/^\d+$/.test(anchor.id)) return;
+    const scroller = queueScrollerForAnchor(host);
+    if (!scroller) return;
+    const el = host.querySelector?.(`.as-task[data-as-qrow="${anchor.id}"]`);
+    // A row that is gone took its place with it, and scrolling by a difference nobody can measure would be a jump.
+    if (!el) return;
+    const base = Number(scroller.getBoundingClientRect?.().top) || 0;
+    const offset = (Number(el.getBoundingClientRect?.().top) || 0) - base;
+    const delta = offset - anchor.offset;
+    if (Math.abs(delta) < 1) return;
+    const max = Math.max(0, (Number(scroller.scrollHeight) || 0) - (Number(scroller.clientHeight) || 0));
+    scroller.scrollTop = Math.max(0, Math.min(max, (Number(scroller.scrollTop) || 0) + delta));
   }
 
   // The deferred half of a first fill: chunks in the list's own order, each placed before the one control under the
@@ -1062,7 +1159,69 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     });
   }
 
-  function loadQueue(id = activeSessionId()) {
+  // ---- THE PANE'S READ: the warm head, the one row, and the two things that drive them (queue row 1615) ----------
+  //
+  // WHAT THE PANE READS. `loadQueue` asks for the WARM HEAD (`&head=<n>`, n = the pane's own page of finished rows),
+  // never the whole store: the answer is the open rows plus that page, in the fields a card draws, with the server's
+  // own counts - and no copy of the assistant's state, which the board's frames carry. A cold pane paints from it at
+  // once; the full read is still what a WRITE answers with, and that answer is drawn exactly as it always was.
+  //
+  // WHAT DRIVES IT. Three things, and none of them is a new interval:
+  //   1. the jobs frame the panel already emits - debounced, one read per burst;
+  //   2. a 4 s backstop that is a TIMEOUT CHAIN, not an interval, so the page's timer inventory does not grow, and
+  //      `document.hidden` is checked before it reads;
+  //   3. the press and the write paths, which are the pane's own.
+  // A backstop read that answers the view the pane already has repaints NOTHING: the stamp, the counts and every row's
+  // id:state are the picture, and re-drawing the same picture every four seconds would close the disclosure a reader
+  // has open and drop their selection. A jobs frame is never gated that way - a frame means something moved.
+  const QUEUE_HEAD_FRAME_MS = 250; // the debounce on a burst of job frames (a run starting, a tree landing)
+  const QUEUE_HEAD_BACKSTOP_MS = 4000; // the backstop's period, while the queue tab is the one on screen
+  const queueHeadClock = { id: 0, started: false, debounce: 0 };
+  // Which assistant's backstop read answered the picture already on screen: its own `.finally` reads this and paints
+  // nothing, which is what keeps a 4 s read from rebuilding a list nobody's data moved under.
+  const queueSkipPaint = new Set();
+  // The assistant whose pane the backstop should keep fresh, or null: the queue tab has to be the one on screen.
+  function queueHeadVisibleId() {
+    const view = typeof state !== "undefined" ? state?.assistantView : null;
+    if (!view || view.subTab !== "queue" || !isAssistant(view.assistant)) return null;
+    return String(view.assistant);
+  }
+  function queueHeadRefresh({ quiet = false } = {}) {
+    const id = queueHeadVisibleId();
+    if (!id) return Promise.resolve();
+    if (typeof document !== "undefined" && document.hidden) return Promise.resolve(); // nobody is reading it
+    return loadQueue(id, { quiet });
+  }
+  // The existing deceleration: one read per burst of frames, never one per frame.
+  function queueHeadHookStream() {
+    const es = typeof state !== "undefined" ? state?.es : null;
+    if (!es || typeof es.addEventListener !== "function" || es.__queueHead) return;
+    es.__queueHead = true;
+    es.addEventListener("jobs", () => {
+      clearTimeout(queueHeadClock.debounce);
+      queueHeadClock.debounce = setTimeout(() => void queueHeadRefresh(), QUEUE_HEAD_FRAME_MS);
+    });
+  }
+  // THE BACKSTOP. One timer at a time, re-armed by its own callback: `setTimeout`, never `setInterval`, so a page that
+  // counts its intervals (and a test that asserts the count) sees this pane start none.
+  function queueHeadBackstop() {
+    queueHeadClock.id = setTimeout(() => {
+      queueHeadHookStream(); // a stream the panel reconnected is a new object and needs its own listener
+      void queueHeadRefresh({ quiet: true });
+      queueHeadBackstop();
+    }, QUEUE_HEAD_BACKSTOP_MS);
+    // A node process (a test, a tool) must not be held open by a page timer: the panel's own page has no such handle.
+    if (queueHeadClock.id && typeof queueHeadClock.id.unref === "function") queueHeadClock.id.unref();
+  }
+  function queueHeadStart() {
+    if (queueHeadClock.started) return;
+    queueHeadClock.started = true;
+    queueHeadHookStream();
+    queueHeadBackstop();
+  }
+
+  function loadQueue(id = activeSessionId(), options = {}) {
+    const quiet = options && options.quiet === true;
     // ONE read per assistant at a time. A paint that arrives while a read is in flight joins that read instead of
     // starting a second: the pane is repainted by the board poll and by the read's own completion, so without this
     // guard an answer that lands in 62 ms could start a request per paint.
@@ -1073,17 +1232,30 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const fresh = () => seq === (queueSeq.get(id) || 0);
     const prior = queueCache.get(id);
     queueCache.set(id, { ...prior, loading: true, error: null });
+    // THE HEAD, NOT THE STORE. The page of finished rows is the pane's own window (one press, thirty more), and the
+    // answer carries its counts, so the caption over the list is the store's and the rows are the page's.
+    const head = queueDoneWindow(id);
     // The pane is painted by the caller; this only refreshes the cache and asks for one repaint of the pane the reader
     // is looking at. A second tab's answer repaints nothing.
-    const read = apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(id)}`)
+    const read = apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(id)}&head=${encodeURIComponent(head)}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        // A HEAD CARRIES NO ASSISTANT STATE (the board's own frames do), so this only applies one when the answer has
+        // one - which is what a full read still answers with.
         if (d.assistant) applyAssistant(d.assistant);
         if (!fresh()) return; // a newer read or a write has landed; this answer describes a moment already gone
-        queueCache.set(id, { view: d.queue, error: null, loading: false, at: Date.now() });
+        const before = queueCache.get(id) || {};
+        const sig = queueViewSig(d.queue);
+        queueCache.set(id, { view: d.queue, error: null, loading: false, at: Date.now(), sig });
+        // THE QUIET READ DOES NOT REPAINT THE SAME PICTURE. A backstop that answers what is already on screen leaves the
+        // DOM alone (an open disclosure stays open, a selection stays selected); a frame, a press and a first read all
+        // repaint, as they always did - see the `.finally` below, which is where every paint of this read has always
+        // happened.
+        if (quiet && before.view && before.sig && before.sig === sig) queueSkipPaint.add(id);
       })
       .catch((err) => {
+        queueSkipPaint.delete(id);
         if (!fresh()) return;
         const last = queueCache.get(id) || {};
         queueCache.set(id, { ...last, loading: false, error: String((err && err.message) || err), at: Date.now() });
@@ -1094,11 +1266,91 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         // with no end — that was the defect: the pane never left "reading its queue…" and every superseded answer was
         // dropped by the sequence guard. An empty store and a failed read are STATES the pane draws, not reasons to
         // read again; Retry is the reader's own second attempt.
+        if (queueSkipPaint.delete(id)) return;
         const view = state.assistantView;
         if (view && view.subTab === "queue" && view.assistant === id) renderAssistantQueue(id);
       });
     queueInflight.set(id, read);
     return read;
+  }
+
+  // ONE ROW IN FULL, for the disclosure a head row cannot print (queue row 1615). A head carries no `detail`, no tree
+  // history and no run ledger; opening a row's fold asks for that row alone (`?row=<id>`), merges it into the cached
+  // view - so the next paint draws the full card - and swaps THAT card in place, with its fold left open.
+  const queueRowInflight = new Map(); // `${assistant}:${id}` -> the read in flight
+  function loadQueueRow(id, rowId) {
+    const key = `${id}:${rowId}`;
+    const running = queueRowInflight.get(key);
+    if (running) return running;
+    const read = apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(id)}&row=${encodeURIComponent(rowId)}`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        const row = Array.isArray(d.queue?.tasks) ? d.queue.tasks[0] : null;
+        if (!row) throw new Error(`no task #${rowId} in that queue`);
+        const cached = queueCache.get(id) || {};
+        const view = cached.view;
+        if (view && Array.isArray(view.tasks)) {
+          const tasks = view.tasks.map((t) => (String(t.id) === String(row.id) ? row : t));
+          if (!tasks.some((t) => String(t.id) === String(row.id))) tasks.push(row);
+          queueCache.set(id, { ...cached, view: { ...view, tasks }, sig: queueViewSig({ ...view, tasks }) });
+        }
+        return row;
+      })
+      .finally(() => queueRowInflight.delete(key));
+    queueRowInflight.set(key, read);
+    return read;
+  }
+
+  // THE FOLD THAT HAS TO ASK. A head row's disclosure is drawn with a summary that says what is inside and a body that
+  // is not in the record yet; opening it reads the row and redraws that one card with the fold open. The `toggle` event
+  // does not bubble, so it is caught in the CAPTURE phase on the document - one listener for every pane and every row,
+  // attached once, and a card that is not a head row's is left alone (it already has its body).
+  function queueHeadToggle(e) {
+    const el = e.target?.closest?.("details.as-task-more");
+    if (!el || el.open !== true) return;
+    if (String(el.dataset.asQload || "") !== "1") return;
+    const card = el.closest?.(".as-task");
+    const own = String(card?.dataset?.asQown || "");
+    const rowId = String(card?.dataset?.asQrow || "");
+    if (!own || !rowId) return;
+    el.dataset.asQload = "0";
+    void loadQueueRow(own, rowId)
+      .then((row) => {
+        el.dataset.asQload = "1"; // a failed read can be pressed again
+        if (!row) return;
+        const live = document.querySelector?.(`.as-task[data-as-qrow="${rowId}"][data-as-qown="${own}"]`);
+        const kit = { own, jobs: queueJobs.byThread, byId: queueByIdOf(), alerts: state.assistant?.alerts || [] };
+        if (live) {
+          live.outerHTML = taskCardHtml(row, "full", kit);
+          const again = document.querySelector?.(`.as-task[data-as-qrow="${rowId}"][data-as-qown="${own}"] details.as-task-more`);
+          if (again) again.open = true;
+        } else {
+          renderAssistantQueue(own);
+        }
+      })
+      .catch(() => {
+        el.dataset.asQload = "1";
+      });
+  }
+  // The rows by id the card's hold badge reads (`byId`): the pane's own list, from the cache, in the same shape the
+  // painter hands `taskCardHtml`.
+  function queueByIdOf(id = activeSessionId()) {
+    const view = queueCache.get(String(id))?.view;
+    return new Map((Array.isArray(view?.tasks) ? queueSorted(view.tasks) : []).map((t) => [Number(t.id), t]));
+  }
+  // THE PAGE'S ONE WIRING CALL (queue row 1615), made at build time beside the card warm-up above: the fold listener,
+  // the jobs-frame hook and the backstop. It is called OUTSIDE the queue sub-tab region for the same reason the warm-up
+  // is - the region is the unit the pane's tests evaluate - so a test drives the functions themselves and never has to
+  // run a page's timers.
+  function queueHeadWire() {
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      if (!document.__queueHeadToggle) {
+        document.__queueHeadToggle = true;
+        document.addEventListener("toggle", queueHeadToggle, true);
+      }
+    }
+    queueHeadStart();
   }
 
   // GET /api/jobs, indexed by thread and keeping that thread's NEWEST turn — the same "latest" the card's head reads,
@@ -1196,6 +1448,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // stub page, and a warm-up must never be something those tests have to run or stub.
   scheduleQueueCardWarmup();
 
+  // THE WARM HEAD'S OWN WIRING (queue row 1615), at build time for the same reason: the one capture-phase listener that
+  // reads a head row when its fold is opened, the jobs-frame hook, and the 4 s backstop (a timeout chain - this pane
+  // starts no interval). A test drives `queueHeadToggle` / `queueHeadRefresh` / `loadQueue` itself instead.
+  queueHeadWire();
+
   // What the entry point hands on: the paint and its two reads, the one write path, the re-attach press, the
   // picker's record and the one card (taskCardHtml), which the Initiatives tab calls in its compact mode - plus the
   // add form's two pickers' own two functions, which the panel's press listeners drive, and the no wave offer's three
@@ -1206,5 +1463,10 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     loadQueueCatalogue, fillQueueStages,
     openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
     queueWaveSuggestHtml, queueNoWaveChip,
+    // THE WARM HEAD (queue row 1615): the read of one row a head's fold asks for, the three things that drive the read,
+    // and the anchor that keeps the reader's place across a repaint. Exported so a test drives them by name rather than
+    // through a page's timers.
+    loadQueueRow, queueHeadWire, queueHeadToggle, queueHeadRefresh, queueHeadStart,
+    queueAnchorTake, queueAnchorRestore, queueHeadVisibleId, QUEUE_HEAD_DONE, QUEUE_HEAD_BACKSTOP_MS,
   };
 };

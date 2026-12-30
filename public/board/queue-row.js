@@ -129,6 +129,66 @@ window.WMApp.queueRow = function queueRow(deps) {
   // not "unchanged": the twenty-second clock is then the only guard, exactly as it was before the stamp existed.
   const queueStampOf = (id) => String(sessionById(id)?.queueStamp || "");
 
+  // ---- THE WARM HEAD: the pane's own page of the queue (queue row 1615) ------------------------------
+  //
+  // THE PANE READS A HEAD, NOT THE STORE. GET /api/assistant/queue?assistantId=x answered 1,066,122 bytes (measured on
+  // assistant-3's 200 row queue, 2026-12-30) and the pane re-reads it on every jobs frame and on a 4 s backstop, so the
+  // queue it painted was the whole file, re-sent, to draw at most 35 rows. The read now asks for `&head=<n>`: the open
+  // rows plus the newest n finished ones, in the drawing fields only, with the server's own counts. The other three
+  // readers of this queue (the element, the pipeline window, the waves driver) ask for nothing and are unchanged.
+  //
+  // WHAT LOADS OLDER ROWS IS A PRESS, NEVER A SCROLL. The pane's existing "Load N more" control raises `queueShown` by
+  // QUEUE_MORE (the same press the full view always had), and the head maps that window onto its own page of 30: one
+  // press, one read, thirty more finished rows. Nothing here watches a scrollbar, because a queue that appends under a
+  // reader who is reading is the defect this pane already paid for once.
+  const QUEUE_HEAD_DONE = 30; // the newest finished rows the first paint carries
+  const QUEUE_HEAD_PAGE = 30; // and what each press adds
+  // A MOVED STAMP IS READ AT MOST THIS OFTEN. The pane re-reads when the file's stamp has moved, and the stamp it compares
+  // against is the BOARD's snapshot of it (`assistantList`'s queueStamp) - which is refreshed on the panel's own tick, so
+  // after a write from OUTSIDE this page the two stamps disagree until that tick lands. Without a floor the answer's own
+  // repaint would start the next read of the same disagreement, and a pane that read on every paint is the request loop
+  // this file already carries a comment about. The floor is far under the twenty-second clock the pane used to rely on,
+  // and the head read (frames plus the 4 s backstop) is what carries freshness anyway.
+  const QUEUE_MOVED_GUARD_MS = 2500;
+  // How many presses the pane's own window has taken: initial window QUEUE_FIRST is zero presses, and every press adds
+  // QUEUE_MORE. Written as arithmetic on the pane's record rather than a second counter, so a press cannot move one and
+  // not the other.
+  const queueHeadPresses = (id) => Math.max(0, Math.round((queueWindowOf(id) - QUEUE_FIRST) / QUEUE_MORE));
+  const queueDoneWindow = (id) => QUEUE_HEAD_DONE + queueHeadPresses(id) * QUEUE_HEAD_PAGE;
+  // A view that carries `head` is a head; one that does not is a full read (a write's own answer still answers with the
+  // whole queue, and it is drawn exactly as it always was).
+  const queueIsHead = (view) => Number(view?.head) > 0;
+  // WHAT THE LAST PAINT DREW, per assistant: the ids it drew and the highest id among them. A row that arrives after
+  // this paint is one whose id is ABOVE that high-water mark (ids are handed out in order, which is the same rule the
+  // window uses), and it is the one mark the card wears - never a row that merely came into view because the window
+  // grew, which is old work arriving, not new work.
+  const queueSeen = new Map(); // assistantId -> { ids: Set<string>, maxId: number }
+  const queueNewSincePaint = (id, row) => {
+    const seen = queueSeen.get(String(id));
+    if (!seen) return false; // a cold pane marks nothing: everything on it is "new" and the mark would be noise
+    const key = String(row?.id ?? "");
+    return Boolean(key) && !seen.ids.has(key) && Number(row?.id) > Number(seen.maxId || 0);
+  };
+  const queueMarkSeen = (id, rows) => {
+    const ids = new Set();
+    let maxId = 0;
+    for (const t of Array.isArray(rows) ? rows : []) {
+      const key = String(t?.id ?? "");
+      if (!key) continue;
+      ids.add(key);
+      maxId = Math.max(maxId, Number(t.id) || 0);
+    }
+    queueSeen.set(String(id), { ids, maxId });
+  };
+  // THE VIEW'S OWN SIGNATURE, for the backstop read: the file's stamp, the counts and every row's id:state. A backstop
+  // read that answers the same signature is the same picture, and repainting it would close the disclosure a reader has
+  // open and take their text selection with it. A jobs frame is never gated by this - a frame means something moved.
+  const queueViewSig = (view) => {
+    if (!view) return "";
+    const tasks = Array.isArray(view.tasks) ? view.tasks : [];
+    return `${view.stamp || ""}|${JSON.stringify(view.counts || {})}|${view.head || 0}|${tasks.map((t) => `${t.id}:${t.state}${t.stale ? "!" : ""}`).join(",")}`;
+  };
+
   // ---- a task id is a reference into this pane -------------------------------------------------------
   //
   // The assistant's own prose can say `#405`, and `#405` names one row of ONE assistant's queue. Two questions are
@@ -1006,6 +1066,9 @@ window.WMApp.queueRow = function queueRow(deps) {
     // the state the other two cuts read and write, handed over rather than declared twice
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, QUEUE_FIRST,
     queueWindowRows, queueStampOf,
+    // the warm head's own record (queue row 1615): how many finished rows the read asks for, whether a view is a head,
+    // what the last paint drew, and the signature a backstop read is compared against
+    QUEUE_HEAD_DONE, QUEUE_HEAD_PAGE, QUEUE_MOVED_GUARD_MS, queueDoneWindow, queueIsHead, queueSeen, queueNewSincePaint, queueMarkSeen, queueViewSig,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
     queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
     queueProjectName, queueAgentHtml, queueGatewayChip, queueTaskTally, queueSpentSessions, queueSpentRowsHtml,
