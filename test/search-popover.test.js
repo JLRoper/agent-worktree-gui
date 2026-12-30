@@ -156,6 +156,58 @@ test("a stepping press is preventative, and Escape does not reach the panel", ()
   });
 });
 
+test("Escape is the bar's clear, from the box AND from the list - never a step, never an open", () => {
+  // The shared popover owns no clearing of its own: `keyIntent("Escape")` is "clear" and `wire` hands it to the bar's
+  // ONE onEscape, preventative and stopped so the rail's Escape does not also close the panel. The reader's rule is
+  // the bar's (public/assistant.js `escapeSearch`): the filter goes, the list closes, the caret stays in the box. This
+  // pins the hand-over from BOTH places an Escape can be pressed - the box and the list itself.
+  withDom(() => {
+    const input = fakeEl();
+    const pop = fakeEl();
+    const seen = [];
+    const bar = mount({
+      input,
+      pop,
+      readout: () => ({ text: "2 of 5", total: 5 }),
+      onStep: (d) => seen.push(`step:${d}`),
+      onOpen: () => seen.push("open"),
+      onEscape: () => {
+        // What the bar does with it, in one line: the list closes and the filter it was reading goes with it.
+        input.value = "";
+        bar.hide();
+        seen.push("clear");
+      },
+    });
+    bar.wire();
+    bar.show("<b>five rows</b>");
+    const press = (el) => {
+      let prevented = false;
+      let stopped = false;
+      for (const fn of el.listeners.get("keydown") || []) {
+        fn({ key: "Escape", shiftKey: false, preventDefault: () => (prevented = true), stopPropagation: () => (stopped = true) });
+      }
+      return { prevented, stopped };
+    };
+    assert.deepEqual(press(input), { prevented: true, stopped: true }, "Escape in the box is the search's, not the panel's");
+    assert.equal(pop.hidden, true, "the list is closed");
+    assert.equal(input.value, "", "and the filter is cleared");
+    bar.show("<b>five rows</b>");
+    input.value = "quasar";
+    assert.deepEqual(press(pop), { prevented: true, stopped: true }, "Escape with the caret on the list is the same press");
+    assert.equal(pop.hidden, true, "the list closes from there too");
+    assert.equal(input.value, "", "and clears the filter as well");
+    assert.deepEqual(seen, ["clear", "clear"], "one clear per press: Escape never steps and never opens");
+  });
+  // The bar's own clear, as public/assistant.js writes it: clearSearchAll (which hides the list through the module)
+  // and the caret put back in the box. A rewrite that dropped either half is a red here.
+  const js = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+  const at = js.indexOf("function escapeSearch(");
+  assert.ok(at > 0, "the bar still carries its own Escape handler");
+  const body = js.slice(at, js.indexOf("\n  }", at));
+  assert.match(body, /clearSearchAll\(\)/, "Escape clears the filter and the list");
+  assert.match(body, /as\$\("as-search-q"\)\?\.focus/, "and leaves the caret in the search box");
+});
+
 // ---- the placement arithmetic ---------------------------------------------------------------
 test("the popover opens at the box's LEFT edge and grows rightwards", () => {
   const box = { left: 1200, right: 1420, bottom: 40 };

@@ -188,17 +188,17 @@ test("the keyboard step moves the card's band and the popover's list, never the 
   );
   // THE WORD, IN THE BAND. The placement is the module's arithmetic over the mark, not a `scrollIntoView`, and the
   // band is measured from the popover's own bottom edge while the list is up (the keyboard's case).
-  assert.match(movement, /const placed = placeMarkInBand\(/, "the mark is placed in the band on every press");
+  assert.match(movement, /const placed = mark \? placeMarkInBand\(turnEl, mark, bandPop\) : null;/, "the mark is placed in the band on every press");
   assert.match(movement, /keepList && popOpen \? pop : null/, "the listed band starts under the popover the step keeps up");
   // ONE `scrollIntoView` SURVIVES, and it is the fallback for text the card does not draw (a line older than the
   // console's window): the turn is centred there because there is no mark to centre.
   assert.equal((movement.match(/scrollIntoView\(/g) || []).length, 1, "one reveal, and it is the no-mark fallback");
   assert.match(
     movement,
-    /if \(!placed\) turnEl\.scrollIntoView\(\{ block: "center" \}\)/,
-    "the fallback runs only when the mark could not be placed",
+    /if \(!turnPlaced\) turnEl\.scrollIntoView\(\{ block: "center" \}\)/,
+    "the fallback runs only when neither the mark nor the turn could be placed",
   );
-  assert.match(movement, /placed\?\.how !== "window"/, "the window is put back only when it was not the scroller placed");
+  assert.match(movement, /turnPlaced\?\.how !== "window"/, "the window is put back only when it was not the scroller placed");
   assert.ok(movement.includes("window.scrollTo({ top: pageY })"), "the window is still put back where the reader had it");
   assert.ok(keepBody, "keepSearchRowVisible exists in public/assistant.js");
   // The arithmetic MOVED into the shared popover module (public/core/search-popover.js), which both the turn search

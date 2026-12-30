@@ -19,17 +19,20 @@
 //      "5 hits matched, 5 displayed, in 5 turns", and a Down moves to the next message.
 //   5. THE CAP KEEPS ITS AMBER. A filter that matches twelve rows of four turns shows ten rows: the header reads
 //      "1 of 10", the footer "12 hits matched, 10 displayed, in 4 turns", and the count turns amber.
-//   6. ENTER AND ESCAPE KEEP THEIR PROMISES. Enter opens the current match where it is (marks it, hides the list)
-//      and does not step; Escape clears the filter and leaves the caret in the box.
+//   6. ENTER STEPS, AND ONLY A CLICK LANDS (queue row 1605, REVERSING 3.63.8). Three Enters walk 1, 2, 3 of 5, 4 of 5
+//      with the popover still up and the card on the same message every time; Shift+Enter walks back; Escape clears
+//      the filter and leaves the caret in the box. A click on a result row still lands (the list closes, the word is
+//      centred in the whole card), because that is the one landing the reader kept.
 //   7. THE CHORD IS HONOURED WHERE THE READER WRITES (row 1602). Ctrl+Q pressed with the caret in a card's reply
 //      box, and in the board's own prompt field, lands in the search box with the filter it already holds SELECTED,
 //      and the words being written are still in the box afterwards. Those two hosts used to be refused.
 //   8. THE WORD IN VIEW (queue row 1603). Every arrow step brings the matched WORD into the band below the fixed
-//      popover, centred; a match inside a folded call row opens THAT row and leaves the sibling folded; and Enter
-//      lands on the word (centred, list closing) rather than on the turn's head.
-//   9. ENTER BEFORE THE WALK. A filter that has just been typed and not stepped is stepped DOWN by Enter (and up by
-//      Shift+Enter), with the list left up; once the walk has moved, Enter lands. A new query and a cleared box
-//      reset that, so Enter steps again.
+//      popover, centred; a match inside a folded call row opens THAT row and leaves the sibling folded; and an Enter
+//      does the same as it steps, because Enter is a step.
+//   9. THE CARD MOVES WITH EVERY STEP (row 1605). A step whose hit lives on ANOTHER PAGE of the card pages the
+//      card and keeps the word in the band - after Down, Up, Enter and Shift+Enter - and a step whose hit belongs to
+//      ANOTHER ASSISTANT switches that assistant's tab and places the word in that card. The card never stays where
+//      it was while only the list moves.
 //  10. `mine` IS THE DEFAULT AND IT PERSISTS (2026-12-30, REVERSING 3.63.5). The chip boots pressed, a press
 //      widens the corpus and writes the choice to this browser, and Ctrl+Q, a close-and-reopen and even a reload
 //      leave the reader's choice alone. The open-reset 3.63.5 added is gone.
@@ -78,7 +81,9 @@ const ONE_TURN_FILTER = "zephyr";
 const FIVE_TURNS_FILTER = "quasar";
 const CAPPED_FILTER = "common";
 const BAND_FILTER = "beacon";
+const SECOND_FILTER = "tundra";
 const THREAD = "panel-assistant";
+const SECOND_THREAD = "panel-assistant-2";
 
 const utc = (h, m, s = 0) => new Date(Date.UTC(2026, 10, 12, h, m, s)).toISOString();
 const oneTurnAt = Date.parse(utc(12, 0, 0));
@@ -168,9 +173,33 @@ const BAND_TURN = {
     ...Array.from({ length: 4 }, (_, i) => ({ kind: "raw", lid: `j${i}`, text: `last row ${i} under the third match`, at: Date.parse(utc(13, 0, 0)) + (110 + i) * 1000 })),
   ],
 };
-const TURNS = [...CAPPED, ...FIVE_TURNS, ONE_TURN, BAND_TURN];
+// SECOND: two turns of the SECOND assistant's own thread, the only holders of `tundra`. One Down has to switch the
+// panel to that assistant's tab AND put the word in that card's band - the step the reader reported as "the list
+// moves and the card never does".
+const SECOND_TURNS = [1, 2].map((i) => ({
+  id: `tundra-${i}`,
+  thread: SECOND_THREAD,
+  turn: i,
+  origin: "assistant",
+  status: "done",
+  startedAt: utc(10, i * 5, 0),
+  endedAt: utc(10, i * 5 + 4, 0),
+  lastActiveAt: utc(10, i * 5 + 4, 0),
+  prompt: `${SECOND_FILTER} request ${i}: only the second assistant holds this`,
+  finalMessage: `done ${i}`,
+  lines: [line(`t${i}`, `echo step ${i} on the second assistant`, Date.parse(utc(10, i * 5 + 1, 0)))],
+}));
+const TURNS = [...CAPPED, ...FIVE_TURNS, ONE_TURN, BAND_TURN, ...SECOND_TURNS];
 const jobsFile = { version: 3, savedAt: new Date().toISOString(), jobs: TURNS };
-const assistantsFile = { version: 2, assistants: [{ id: "assistant-1", name: "Assistant #1", threadId: THREAD }] };
+const assistantsFile = {
+  version: 2,
+  assistants: [
+    { id: "assistant-1", name: "Assistant #1", threadId: THREAD },
+    // A SECOND assistant, for the step that crosses tabs (row 1605). Its two turns are the only holders of
+    // `tundra`, so the filter cannot reach Assistant #1's card and the tab switch is the only way to the word.
+    { id: "assistant-2", name: "Assistant #2", threadId: SECOND_THREAD },
+  ],
+};
 const logsDir = path.join(dir, "logs");
 mkdirSync(logsDir, { recursive: true });
 // Written every run, never merged: the sandbox exists to hold exactly this fixture.
@@ -178,7 +207,7 @@ writeFileSync(path.join(logsDir, "jobs.json"), JSON.stringify(jobsFile, null, 1)
 writeFileSync(path.join(logsDir, "assistants.json"), JSON.stringify(assistantsFile, null, 1), "utf8");
 
 console.log(
-  `store: ${TURNS.length} turns; ${ONE_TURN_FILTER} = 5 rows in 1 turn, ${FIVE_TURNS_FILTER} = 1 row in 5 turns, ${CAPPED_FILTER} = 12 rows in 4 turns, ${BAND_FILTER} = 3 rows in 1 long turn (${BAND_TURN.lines.length} console lines)`,
+  `store: ${TURNS.length} turns on two assistants; ${ONE_TURN_FILTER} = 5 rows in 1 turn, ${FIVE_TURNS_FILTER} = 1 row in 5 turns, ${CAPPED_FILTER} = 12 rows in 4 turns, ${BAND_FILTER} = 3 rows in 1 long turn (${BAND_TURN.lines.length} console lines), ${SECOND_FILTER} = 2 rows on Assistant #2`,
 );
 
 // ---- the browser -------------------------------------------------------------------------------------------
@@ -258,6 +287,158 @@ try {
           };
         });
       const pageScroll = () => page.evaluate(() => window.scrollY);
+      // The row the walk is standing on, WAITED FOR: the card can repaint between the count and the row's amber edge
+      // (a fold that just opened, a console that was re-laid), and a verifier that reads the paint must wait for it
+      // rather than sleep. A row that never appears still reads null, so the check that wants it fails by name.
+      const rowSpot = async (timeout = 3000) => {
+        try {
+          await page.waitForFunction(() => Boolean(document.querySelector("#as-chat .is-search-current-row")), null, { timeout });
+        } catch {
+          /* no row edge at all: markSpot answers what is there and the assertion says so */
+        }
+        return markSpot();
+      };
+      // EVERYTHING ONE STEP'S CARD CAN BE JUDGED BY, for either assistant's pane. `chat` is the pane's own id
+      // (`as-chat` for #1, `as-chat-2` for #2, per public/assistant.js `paneIdFor`): whose tab is on, which thread the
+      // card draws, which page of turns it is showing (the pager's own title), the ringed turn, the marked word, the
+      // card's own scroll, and whether that word's centre is inside the band the popover leaves. The band is this
+      // verifier's arithmetic over the measured rects, so a page that got it wrong cannot pass by agreeing with itself.
+      const cardView = (chat = "as-chat") =>
+        page.evaluate((chatId) => {
+          const host = document.getElementById(chatId);
+          const pop = document.getElementById("as-search-pop");
+          const n = document.getElementById("as-search-n");
+          const card = host ? host.querySelector(".job") : null;
+          const body = host ? host.querySelector(".job > .job-body") : null;
+          const pager = card ? card.querySelector(".turn-pager") : null;
+          const turn = host ? host.querySelector(".turn.is-search-current") : null;
+          const mark = host ? host.querySelector("mark.as-search-mark.is-current") : null;
+          const box = body ? body.getBoundingClientRect() : null;
+          const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+          const mr = mark ? mark.getBoundingClientRect() : null;
+          const bandTop = box ? (pr && pr.bottom > box.top && pr.bottom < box.bottom ? pr.bottom : box.top) : null;
+          const tabs = [...document.querySelectorAll("#as-tabs [data-as-tab]")];
+          const centre = mr ? (mr.top + mr.bottom) / 2 : null;
+          return {
+            tab: tabs.filter((b) => b.classList.contains("is-on")).map((b) => b.dataset.asTab),
+            view: (() => {
+              try {
+                return JSON.parse(localStorage.getItem("wm.assistantView") || "null");
+              } catch {
+                return null;
+              }
+            })(),
+            thread: card ? card.dataset.thread : null,
+            pager: pager ? pager.getAttribute("title") : null,
+            turn: turn ? turn.dataset.turn : null,
+            rings: host ? host.querySelectorAll(".turn.is-search-current").length : 0,
+            markText: mark ? mark.textContent : null,
+            markTop: mr ? Math.round(mr.top) : null,
+            scrollTop: body ? Math.round(body.scrollTop) : null,
+            atTop: body ? body.scrollTop <= 0 : null,
+            boxTop: box ? Math.round(box.top) : null,
+            bandTop: bandTop == null ? null : Math.round(bandTop),
+            inBand: Boolean(box && centre != null && centre >= bandTop - 0.5 && centre <= box.bottom + 0.5),
+            popHidden: pop ? pop.hidden : null,
+            count: n ? n.textContent.trim() : "",
+            current: n ? Number(n.dataset.searchCurrent) : 0,
+            total: n ? Number(n.dataset.searchTotal) : 0,
+            rows: pop ? [...pop.querySelectorAll("[data-search-hit]")].map((r) => r.dataset.assistant || "") : [],
+          };
+        }, chat);
+
+      const bandOf = (g) => {
+        if (!g.box) return null;
+        let top = g.box.top;
+        if (g.pop && g.pop.bottom > top && g.pop.bottom < g.box.bottom) top = g.pop.bottom;
+        return { top, bottom: g.box.bottom, centre: (top + g.box.bottom) / 2 };
+      };
+      const markCentre = (rect) => (rect ? (rect.top + rect.bottom) / 2 : null);
+      const inBand = (g, rect) => {
+        const b = bandOf(g);
+        if (!b || !rect) return false;
+        const c = markCentre(rect);
+        return c >= b.top - 0.5 && c <= b.bottom + 0.5;
+      };
+      const centredAt = (g, rect, tol = 2) => {
+        const b = bandOf(g);
+        if (!b || !rect) return false;
+        return Math.abs(markCentre(rect) - b.centre) <= tol;
+      };
+      // Everything one press can be judged by: the count, the card's own scroller, the popover, the mark, the three
+      // rows the walk is meant to reach and the fold each call row is in.
+      const bandView = () =>
+        page.evaluate(() => {
+          const pop = document.getElementById("as-search-pop");
+          const box = document.querySelector("#as-chat > .job > .job-body");
+          const mark = document.querySelector("#as-chat mark.as-search-mark.is-current");
+          const br = box ? box.getBoundingClientRect() : null;
+          const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+          const mr = mark ? mark.getBoundingClientRect() : null;
+          const rowOf = (lid) => {
+            const el = document.querySelector(`#as-chat [data-lid="${lid}"]`);
+            const r = el ? el.getBoundingClientRect() : null;
+            return r ? { top: r.top, bottom: r.bottom, height: r.height } : null;
+          };
+          const n = document.getElementById("as-search-n");
+          return {
+            text: n.textContent.trim(),
+            current: Number(n.dataset.searchCurrent),
+            popHidden: pop ? pop.hidden : null,
+            box: br ? { top: br.top, bottom: br.bottom, scrollTop: Math.round(box.scrollTop), max: Math.round(box.scrollHeight - box.clientHeight) } : null,
+            pop: pr ? { top: pr.top, bottom: pr.bottom } : null,
+            mark: mr
+              ? {
+                  top: mr.top,
+                  bottom: mr.bottom,
+                  height: mr.height,
+                  text: mark.textContent,
+                  lid: mark.closest("[data-lid]") ? mark.closest("[data-lid]").dataset.lid : null,
+                }
+              : null,
+            rows: { b1: rowOf("b1"), b2: rowOf("b2"), b3: rowOf("b3") },
+            folds: [...document.querySelectorAll("#as-chat .tgrp-call")].map((call) => ({
+              holds: [...call.querySelectorAll("[data-lid]")].map((r) => r.dataset.lid),
+              open: !call.querySelector(":scope > .tgrp-out").hidden,
+            })),
+            pageY: Math.round(window.scrollY),
+            marks: document.querySelectorAll("#as-chat mark.as-search-mark").length,
+          };
+        });
+      const openFoldHolding = (g, lid) => (g.folds.find((f) => f.holds.includes(lid)) || {}).open;
+      // THE BAND, WAITED FOR. A press's placement can land a frame after its count (a call row the press opens grows
+      // its body in that frame), so a read of the band waits for the paint the reader actually sees rather than
+      // sleeping on a number. A word that never lands in the band answers the last reading, and the check that wants
+      // it fails by name. The top-of-card case is part of the wait: a card already at its top cannot bring a word
+      // lower, and that is the one honest way for a mark to sit above the band.
+      const bandSettled = async (timeout = 3000) => {
+        try {
+          await page.waitForFunction(
+            () => {
+              const host = document.getElementById("as-chat");
+              const pop = document.getElementById("as-search-pop");
+              const body = host ? host.querySelector(".job > .job-body") : null;
+              const mark = host ? host.querySelector("mark.as-search-mark.is-current") : null;
+              const turn = host ? host.querySelector(".turn.is-search-current") : null;
+              const target = mark || turn;
+              if (!body || !target) return false;
+              const box = body.getBoundingClientRect();
+              const r = target.getBoundingClientRect();
+              const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+              const bandTop = pr && pr.bottom > box.top && pr.bottom < box.bottom ? pr.bottom : box.top;
+              const centre = (r.top + r.bottom) / 2;
+              const inBand = Boolean(mark) && centre >= bandTop - 0.5 && centre <= box.bottom + 0.5;
+              const clampedTop = Boolean(mark) && body.scrollTop <= 0 && r.top >= box.top - 0.5;
+              return inBand || clampedTop;
+            },
+            null,
+            { timeout },
+          );
+        } catch {
+          /* the word is not in the band: bandView answers what is there, and the assertion reads it */
+        }
+        return bandView();
+      };
       // The `mine` chip's own two attributes, read from the live page: the state the reader is told, and the words
       // that say which corpus the next read asks about.
       const OFF_TITLE = "search your own input only - every turn the store kept, not just the page on screen";
@@ -289,6 +470,26 @@ try {
           { timeout: 15000 },
         );
         return count();
+      };
+      // A WAIT THAT DOES NOT ABORT THE RUN. The walk's own checks are the subject: a press that lands where a step was
+      // expected is a FAILED check to print - with the count it actually left and whether the list is still up - not a
+      // reason to stop before the rest of the walk is measured. `missed` is the verifier's own note that the wait ran
+      // out, and the check that reads it fails by name.
+      const settled = async (text, query, timeout = 6000) => {
+        let missed = false;
+        try {
+          await page.waitForFunction(
+            ({ want, q }) => {
+              const n = document.getElementById("as-search-n");
+              return Boolean(n && !n.hidden && n.textContent.trim() === want && n.dataset.searchQuery === q);
+            },
+            { want: text, q: query },
+            { timeout },
+          );
+        } catch {
+          missed = true;
+        }
+        return { ...(await count()), missed };
       };
       // The footer the page prints must be the module's own sentence, and its numbers must be the header's numbers.
       const agree = (label, c, want) => {
@@ -410,19 +611,56 @@ try {
       const round = await waitCount("1 of 5", ONE_TURN_FILTER);
       v.ok("Down on the last row wraps to the first", round.text === "1 of 5" && round.current === 1, round.text);
 
-      // ---- 6. Enter opens the current match where it is, and does not step ----------------------------------------
-      const beforeEnter = await count();
-      await page.keyboard.press("Enter");
-      await page.waitForFunction(
-        (id) => Boolean(document.querySelector(`#as-chat .turn[data-turn="${id}"] mark.as-search-mark.is-current`)),
-        ONE_TURN.id,
-        { timeout: 8000 },
+      // ---- 6. ENTER STEPS FORWARD ON EVERY PRESS, AND THE LIST STAYS UP (row 1605, REVERSING 3.63.8) ------------
+      // THE READER'S BUG, as measured on 3.63.8: the first Enter stepped the walk and set a flag, the second Enter
+      // answered "land" - it landed on the row it was already standing on and closed the popover, so the third result
+      // could never be reached from the keyboard. Three Enters now walk 2, 3, 4 of 5 with the popover still up and
+      // the card on the same message; Shift+Enter steps back; nothing here lands.
+      const enterWalk = [];
+      for (const want of ["2 of 5", "3 of 5", "4 of 5"]) {
+        await page.keyboard.press("Enter");
+        const at = await settled(want, ONE_TURN_FILTER);
+        const spot = await rowSpot();
+        const seen = await cardView();
+        v.ok(`Enter steps to ${want}`, at.missed === false && at.text === want && at.current === Number(want[0]), at.text);
+        v.ok(`${want}: the popover is STILL OPEN (Enter never lands and never closes it)`, seen.popHidden === false, JSON.stringify({ popHidden: seen.popHidden }));
+        v.ok(
+          `${want}: the card stays on the same message - the walk moved, the card did not switch`,
+          spot.turn === ONE_TURN.id && seen.thread === THREAD && seen.tab.join() === "assistant-1",
+          JSON.stringify({ turn: spot.turn, thread: seen.thread, tab: seen.tab }),
+        );
+        enterWalk.push({
+          press: "Enter",
+          count: at.text,
+          row: spot.rowCurrent,
+          scrollTop: seen.scrollTop,
+        });
+      }
+      v.ok(
+        "three Enters walked 2, 3 then 4 of 5 - the press that used to land on 2 and close the list",
+        enterWalk.map((s) => s.count).join(" > ") === "2 of 5 > 3 of 5 > 4 of 5",
+        JSON.stringify(enterWalk.map((s) => s.count)),
       );
-      const opened = await count();
-      const openedSpot = await markSpot();
-      v.ok("Enter leaves the count where it was", opened.text === beforeEnter.text && opened.current === beforeEnter.current, `${beforeEnter.text} -> ${opened.text}`);
-      v.ok("Enter gets the list out of the way", opened.popHidden === true);
-      v.ok("Enter opens and marks the current match", openedSpot.turn === ONE_TURN.id && openedSpot.marks >= 1, JSON.stringify(openedSpot));
+      v.ok(
+        "and every Enter moved the highlight to the next row of that one message",
+        enterWalk.map((s) => s.row).join(",") === "z1,z2,z3",
+        JSON.stringify(enterWalk.map((s) => s.row)),
+      );
+      record.steps.push(...enterWalk);
+      await shoot("03b-three-enters-2-3-4-of-5.png");
+
+      // Shift+Enter is the walk's step BACK, with the same list still up and the same card.
+      await page.keyboard.press("Shift+Enter");
+      const backByShiftEnter = await settled("3 of 5", ONE_TURN_FILTER);
+      const backEnterSpot = await rowSpot();
+      const backEnterView = await cardView();
+      v.ok("Shift+Enter steps back to 3 of 5", backByShiftEnter.missed === false && backByShiftEnter.text === "3 of 5" && backByShiftEnter.current === 3, backByShiftEnter.text);
+      v.ok(
+        "Shift+Enter leaves the list up and the card where it is",
+        backEnterView.popHidden === false && backEnterSpot.rowCurrent === "z2" && backEnterSpot.turn === ONE_TURN.id,
+        JSON.stringify({ popHidden: backEnterView.popHidden, row: backEnterSpot.rowCurrent, turn: backEnterSpot.turn }),
+      );
+      record.steps.push({ press: "Shift+Enter", count: backByShiftEnter.text, row: backEnterSpot.rowCurrent });
 
       // ---- 7. Escape clears the filter and leaves the caret IN the box -------------------------------------------
       await page.keyboard.press("Escape");
@@ -463,6 +701,64 @@ try {
       const fiveBack = await waitCount("1 of 5", FIVE_TURNS_FILTER);
       const fiveBackSpot = await markSpot();
       v.ok("Shift+Up goes back to the first message", fiveBack.text === "1 of 5" && fiveBackSpot.turn === "quasar-5", JSON.stringify({ count: fiveBack.text, turn: fiveBackSpot.turn }));
+
+      // ---- 8b. THE CARD PAGES AND SCROLLS WITH THE WALK (row 1605) ------------------------------------------------
+      // The five quasar turns are five matches and they do not all live on one page of the card: quasar-5, -4 and -3
+      // are on the newest page (the card opens there), and quasar-2 and -1 are on the page before it. A step across
+      // that line has to PAGE the card - a different slice of turns, its own scroller, the word in the band - instead
+      // of leaving the transcript where it was while only the popover's list moved. Every key is exercised (Down and
+      // Up on same-page steps, Enter twice across the line and once on a same-page step, Shift+Enter across it), and
+      // each press must leave the word inside the band below the open list.
+      const crossWalk = [];
+      const stepCard = async (key, want, { crosses = false } = {}) => {
+        const before = await cardView();
+        await page.keyboard.press(key);
+        const at = await settled(want, FIVE_TURNS_FILTER);
+        await bandSettled();
+        const after = await cardView();
+        const turnId = `quasar-${6 - Number(want[0])}`;
+        v.ok(`${key} to ${want}: the count moves`, at.missed === false && at.text === want && at.current === Number(want[0]), at.text);
+        v.ok(`${key} to ${want}: the popover stays open`, after.popHidden === false, JSON.stringify({ popHidden: after.popHidden }));
+        v.ok(
+          `${key} to ${want}: the card is on the hit's own message, ringed once`,
+          after.turn === turnId && after.rings === 1 && after.thread === THREAD,
+          JSON.stringify({ turn: after.turn, want: turnId, rings: after.rings, thread: after.thread }),
+        );
+        v.ok(
+          `${key} to ${want}: the word is in the band (or the card is already at its top, where it cannot come lower)`,
+          after.inBand === true || (after.atTop === true && after.markTop >= after.boxTop),
+          JSON.stringify({ mark: after.markTop, band: after.bandTop, box: after.boxTop, atTop: after.atTop, popHidden: after.popHidden }),
+        );
+        if (crosses) {
+          v.ok(
+            `${key} to ${want}: the CARD pages to the slice that holds it`,
+            before.pager !== after.pager,
+            JSON.stringify({ before: before.pager, after: after.pager, turn: after.turn }),
+          );
+        }
+        crossWalk.push({ press: key, count: at.text, turn: after.turn, pager: after.pager, scrollTop: after.scrollTop, crossed: before.pager !== after.pager });
+        return after;
+      };
+      const atStart = await cardView();
+      v.ok(
+        "the walk starts on the card's newest page, with quasar-5 ringed",
+        atStart.turn === "quasar-5" && atStart.pager !== null,
+        JSON.stringify({ turn: atStart.turn, pager: atStart.pager, scrollTop: atStart.scrollTop }),
+      );
+      await stepCard("ArrowDown", "2 of 5", { crosses: false });
+      await stepCard("ArrowDown", "3 of 5", { crosses: false });
+      await stepCard("Enter", "4 of 5", { crosses: true });
+      await stepCard("Enter", "5 of 5", { crosses: false });
+      await stepCard("Enter", "1 of 5", { crosses: true });
+      await stepCard("Shift+Enter", "5 of 5", { crosses: true });
+      await stepCard("ArrowUp", "4 of 5", { crosses: false });
+      v.ok(
+        "the CARD really moved: three presses drew a different page of turns",
+        crossWalk.filter((s) => s.crossed).length === 3,
+        JSON.stringify(crossWalk.map((s) => s.pager)),
+      );
+      record.crossPage = crossWalk;
+      await shoot("04b-card-paged-with-the-walk-4-of-5.png");
 
       // ---- 9. the cap keeps its amber, and its two numbers still agree --------------------------------------------
       await page.keyboard.press("Control+q");
@@ -542,65 +838,6 @@ try {
       // `hidden` body; and Enter centred the turn rather than the word. The three checks below are the reader's three
       // decisions, each measured on the live page: the band is this verifier's own arithmetic over the measured
       // rects, so a page that got it wrong cannot pass by agreeing with itself.
-      const bandOf = (g) => {
-        if (!g.box) return null;
-        let top = g.box.top;
-        if (g.pop && g.pop.bottom > top && g.pop.bottom < g.box.bottom) top = g.pop.bottom;
-        return { top, bottom: g.box.bottom, centre: (top + g.box.bottom) / 2 };
-      };
-      const markCentre = (rect) => (rect ? (rect.top + rect.bottom) / 2 : null);
-      const inBand = (g, rect) => {
-        const b = bandOf(g);
-        if (!b || !rect) return false;
-        const c = markCentre(rect);
-        return c >= b.top - 0.5 && c <= b.bottom + 0.5;
-      };
-      const centredAt = (g, rect, tol = 2) => {
-        const b = bandOf(g);
-        if (!b || !rect) return false;
-        return Math.abs(markCentre(rect) - b.centre) <= tol;
-      };
-      // Everything one press can be judged by: the count, the card's own scroller, the popover, the mark, the three
-      // rows the walk is meant to reach and the fold each call row is in.
-      const bandView = () =>
-        page.evaluate(() => {
-          const pop = document.getElementById("as-search-pop");
-          const box = document.querySelector("#as-chat > .job > .job-body");
-          const mark = document.querySelector("#as-chat mark.as-search-mark.is-current");
-          const br = box ? box.getBoundingClientRect() : null;
-          const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
-          const mr = mark ? mark.getBoundingClientRect() : null;
-          const rowOf = (lid) => {
-            const el = document.querySelector(`#as-chat [data-lid="${lid}"]`);
-            const r = el ? el.getBoundingClientRect() : null;
-            return r ? { top: r.top, bottom: r.bottom, height: r.height } : null;
-          };
-          const n = document.getElementById("as-search-n");
-          return {
-            text: n.textContent.trim(),
-            current: Number(n.dataset.searchCurrent),
-            popHidden: pop ? pop.hidden : null,
-            box: br ? { top: br.top, bottom: br.bottom, scrollTop: Math.round(box.scrollTop), max: Math.round(box.scrollHeight - box.clientHeight) } : null,
-            pop: pr ? { top: pr.top, bottom: pr.bottom } : null,
-            mark: mr
-              ? {
-                  top: mr.top,
-                  bottom: mr.bottom,
-                  height: mr.height,
-                  text: mark.textContent,
-                  lid: mark.closest("[data-lid]") ? mark.closest("[data-lid]").dataset.lid : null,
-                }
-              : null,
-            rows: { b1: rowOf("b1"), b2: rowOf("b2"), b3: rowOf("b3") },
-            folds: [...document.querySelectorAll("#as-chat .tgrp-call")].map((call) => ({
-              holds: [...call.querySelectorAll("[data-lid]")].map((r) => r.dataset.lid),
-              open: !call.querySelector(":scope > .tgrp-out").hidden,
-            })),
-            pageY: Math.round(window.scrollY),
-            marks: document.querySelectorAll("#as-chat mark.as-search-mark").length,
-          };
-        });
-      const openFoldHolding = (g, lid) => (g.folds.find((f) => f.holds.includes(lid)) || {}).open;
 
       // The first read of the long turn: three matching rows, the first of them the console's high one.
       await page.keyboard.press("Control+q");
@@ -621,7 +858,7 @@ try {
       const beforeFold = await bandView();
       await page.keyboard.press("ArrowDown");
       const bandTwo = await waitCount("2 of 3", BAND_FILTER);
-      const folded = await bandView();
+      const folded = await bandSettled();
       v.ok("one Down steps to the folded row's match", bandTwo.text === "2 of 3" && folded.mark && folded.mark.lid === "b2", JSON.stringify({ count: bandTwo.text, mark: folded.mark }));
       v.ok(
         "the folded call row was SHUT before the press",
@@ -652,7 +889,7 @@ try {
       await page.keyboard.press("ArrowDown");
       const wrapped = await waitCount("1 of 3", BAND_FILTER);
       const afterWrap = await pageScroll();
-      const atHigh = await bandView();
+      const atHigh = await bandSettled();
       v.ok("the wrap lands on the high row again", wrapped.text === "1 of 3" && atHigh.mark && atHigh.mark.lid === "b1", JSON.stringify({ count: wrapped.text, mark: atHigh.mark }));
       v.ok(
         "that mark was OFF SCREEN before the press - outside the band, above the card",
@@ -673,8 +910,10 @@ try {
       v.ok("the press moved the card, never the page", afterWrap === beforeWrap, `${beforeWrap} -> ${afterWrap}`);
       await shoot("08-band-step-brings-the-word.png");
 
-      // (3) ENTER LANDS ON THE WORD. A fresh page puts every fold back the way a reader leaves it after a reload, so
-      // the Enter cases below meet the same shut call row the arrow cases did.
+      // (3) ENTER STEPS ONTO THE WORD, AND THE LIST STAYS UP (row 1605). A fresh page puts every fold back the way a
+      // reader leaves it after a reload, so the Enter cases below meet the same shut call row the arrow cases did.
+      // Enter is Down: the step opens the fold that hides the word, puts the word in the band under the OPEN list,
+      // and steps again on the next press - the landing the old rule answered with is gone.
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForSelector("#btn-assistant", { timeout: 45000 });
       await page.keyboard.press("a");
@@ -686,55 +925,82 @@ try {
       v.ok("a fresh page reads the filter from its first row", fresh.text === "1 of 3", fresh.text);
       v.ok("with the folded call row shut again", openFoldHolding(freshView, "b2") === false, JSON.stringify(freshView.folds));
 
-      // ENTER BEFORE THE WALK HAS MOVED is the walk's first press: one row down, and the list stays up.
+      // ENTER IS THE WALK'S FORWARD STEP: one row down, the list stays up, the fold holding the word opens.
       await page.keyboard.press("Enter");
-      const steppedByEnter = await waitCount("2 of 3", BAND_FILTER);
-      const afterEnterStep = await bandView();
+      const steppedByEnter = await settled("2 of 3", BAND_FILTER);
+      const afterEnterStep = await bandSettled();
       v.ok(
-        "Enter before any step moves the walk one row DOWN, exactly like ArrowDown",
-        steppedByEnter.text === "2 of 3" && steppedByEnter.current === 2,
+        "Enter steps the walk one row DOWN, exactly like ArrowDown",
+        steppedByEnter.missed === false && steppedByEnter.text === "2 of 3" && steppedByEnter.current === 2,
         steppedByEnter.text,
       );
       v.ok("and leaves the list up, because it stepped rather than landed", afterEnterStep.popHidden === false, JSON.stringify({ popHidden: afterEnterStep.popHidden }));
+      v.ok("the Enter opened the fold that hides the word", openFoldHolding(afterEnterStep, "b2") === true, JSON.stringify(afterEnterStep.folds));
+      v.ok("and put the word in the band below the open list", inBand(afterEnterStep, afterEnterStep.mark), JSON.stringify({ mark: afterEnterStep.mark, band: bandOf(afterEnterStep) }));
+      v.ok("centred in it", centredAt(afterEnterStep, afterEnterStep.mark), JSON.stringify({ mark: afterEnterStep.mark, band: bandOf(afterEnterStep) }));
+      const scrollerAfterEnter = await cardView();
+      v.ok("the card's own scroller is what moved, not the page", scrollerAfterEnter.inBand === true && scrollerAfterEnter.popHidden === false, JSON.stringify({ scrollTop: scrollerAfterEnter.scrollTop, box: scrollerAfterEnter.boxTop }));
+      await shoot("09-enter-steps-with-the-list-up.png");
 
-      // ENTER AFTER THE WALK HAS MOVED lands on the word: the fold opens, the word is centred, the list closes.
+      // A SECOND ENTER STEPS AGAIN - the press that used to land on 2 of 3 and close the list.
       await page.keyboard.press("Enter");
-      await page.waitForFunction(
-        () => document.getElementById("as-search-pop").hidden === true,
-        null,
-        { timeout: 8000 },
-      );
-      const entered = await bandView();
-      const afterEnter = await count();
-      v.ok("Enter after a step lands on the current match and does not move the count", afterEnter.text === "2 of 3", afterEnter.text);
-      v.ok("Enter gets the list out of the way", entered.popHidden === true);
-      v.ok("Enter opens the fold that hides the word", openFoldHolding(entered, "b2") === true, JSON.stringify(entered.folds));
-      v.ok("and marks the word where the reader can read it", Boolean(entered.mark && entered.mark.height > 0 && entered.mark.lid === "b2"), JSON.stringify(entered.mark));
+      const secondByEnter = await settled("3 of 3", BAND_FILTER);
+      const afterSecondEnter = await bandSettled();
       v.ok(
-        "the WORD is centred in the card (the list has closed, so the band is the whole card)",
-        centredAt(entered, entered.mark),
-        JSON.stringify({ mark: entered.mark, band: bandOf(entered) }),
+        "a second Enter steps to 3 of 3 rather than landing on 2 of 3",
+        secondByEnter.missed === false && secondByEnter.text === "3 of 3" && secondByEnter.current === 3,
+        secondByEnter.text,
       );
-      await shoot("09-enter-centres-the-word.png");
+      v.ok("with the list still up", afterSecondEnter.popHidden === false, JSON.stringify({ popHidden: afterSecondEnter.popHidden }));
+      v.ok("and the low row's word in the band", inBand(afterSecondEnter, afterSecondEnter.mark), JSON.stringify({ mark: afterSecondEnter.mark, band: bandOf(afterSecondEnter) }));
 
-      // A NEW QUERY RESETS THE WALK: Enter steps again, rather than landing on the row the last query left.
+      // SHIFT+ENTER IS THE STEP BACK, on the same list: 3 of 3 to 2 of 3, the folded row still open, the word in the band.
+      await page.keyboard.press("Shift+Enter");
+      const backByShift = await settled("2 of 3", BAND_FILTER);
+      const afterShiftEnter = await bandSettled();
+      v.ok("Shift+Enter steps back to 2 of 3", backByShift.missed === false && backByShift.text === "2 of 3" && backByShift.current === 2, backByShift.text);
+      v.ok("leaving the list up", afterShiftEnter.popHidden === false, JSON.stringify({ popHidden: afterShiftEnter.popHidden }));
+      v.ok("and the word it returns to in the band", inBand(afterShiftEnter, afterShiftEnter.mark), JSON.stringify({ mark: afterShiftEnter.mark, band: bandOf(afterShiftEnter) }));
+
+      // A CLICK IS THE ONE LANDING LEFT: the row the reader presses opens on its word, the list gets out of the way,
+      // and the word is centred in the whole card (the band is the card, now that the list has gone).
+      const clickTarget = await page.evaluate(() => {
+        const row = document.querySelector('#as-search-pop [data-search-hit][aria-current="true"]');
+        return row ? Number(row.dataset.searchHit) : -1;
+      });
+      v.ok("the row the walk is standing on is marked current before the click", clickTarget === 1, String(clickTarget));
+      await page.click('#as-search-pop [data-search-hit="2"]');
+      await page.waitForFunction(() => document.getElementById("as-search-pop").hidden === true, null, { timeout: 8000 });
+      const clicked = await bandSettled();
+      const afterClick = await count();
+      v.ok("a click lands on the row it names and does not move the count", afterClick.text === "3 of 3", afterClick.text);
+      v.ok("a click gets the list out of the way", clicked.popHidden === true);
+      v.ok("a click marks the word where the reader can read it", Boolean(clicked.mark && clicked.mark.height > 0 && clicked.mark.lid === "b3"), JSON.stringify(clicked.mark));
+      v.ok(
+        "the clicked word is inside the card's band, the list closed",
+        inBand(clicked, clicked.mark),
+        JSON.stringify({ mark: clicked.mark, band: bandOf(clicked) }),
+      );
+      await shoot("09b-click-lands-on-the-word.png");
+
+      // A NEW QUERY STEPS AGAIN - there is no "has the walk moved" state to reset, because there is no such state.
       await page.keyboard.press("Control+q");
       await page.keyboard.type(BAND_FILTER);
       await waitCount("1 of 3", BAND_FILTER);
       await page.keyboard.press("Enter");
-      const afterNewQuery = await waitCount("2 of 3", BAND_FILTER);
+      const afterNewQuery = await settled("2 of 3", BAND_FILTER);
       const afterNewView = await bandView();
-      v.ok("a new query resets the walk: Enter steps it again", afterNewQuery.text === "2 of 3", afterNewQuery.text);
+      v.ok("a new query is stepped by Enter like any other", afterNewQuery.missed === false && afterNewQuery.text === "2 of 3", afterNewQuery.text);
       v.ok("and the list is still up", afterNewView.popHidden === false, JSON.stringify({ popHidden: afterNewView.popHidden }));
 
-      // CLEARING THE BOX RESETS IT TOO: Escape, the same filter again, and Enter steps once more.
+      // AND SO IS A CLEARED BOX: Escape, the same filter again, Enter steps once more.
       await page.keyboard.press("Escape");
       await page.keyboard.type(BAND_FILTER);
       await waitCount("1 of 3", BAND_FILTER);
       await page.keyboard.press("Enter");
-      const afterEscapeQuery = await waitCount("2 of 3", BAND_FILTER);
+      const afterEscapeQuery = await settled("2 of 3", BAND_FILTER);
       const afterEscapeView = await bandView();
-      v.ok("clearing the box resets the walk too: Enter steps it again", afterEscapeQuery.text === "2 of 3", afterEscapeQuery.text);
+      v.ok("a cleared box is stepped by Enter too", afterEscapeQuery.missed === false && afterEscapeQuery.text === "2 of 3", afterEscapeQuery.text);
       v.ok("and the list is still up", afterEscapeView.popHidden === false, JSON.stringify({ popHidden: afterEscapeView.popHidden }));
 
       // ---- 14. `mine` is the default, and the reader's choice persists (this REVERSES 3.63.5) -------------------
@@ -806,6 +1072,50 @@ try {
         }
       });
       v.ok("and the widening is written back too", storedAgain === "all", String(storedAgain));
+
+      // ---- 15. A STEP CROSSES TO THE OTHER ASSISTANT'S TAB, AND PLACES THE WORD (row 1605) ------------------------
+      // The corpus is every assistant, so a result row can name one whose card is not the tab on screen. A step to
+      // that row has to switch the panel to that assistant, draw ITS card, ring the turn and put the word in that
+      // card's band - the reader's "iterating steps the list and the card never reaches the right turn or word".
+      await page.keyboard.press("Control+q");
+      await page.keyboard.type(SECOND_FILTER);
+      const second = await waitCount("1 of 2", SECOND_FILTER);
+      const secondRows = await cardView();
+      v.ok(
+        "the filter answers two rows, and both belong to Assistant #2",
+        second.text === "1 of 2" && secondRows.rows.join() === "assistant-2,assistant-2",
+        JSON.stringify({ count: second.text, rows: secondRows.rows }),
+      );
+      const beforeCross = await cardView();
+      v.ok(
+        "the panel is still on Assistant #1's tab before the step - a filter moves nothing by itself",
+        beforeCross.tab.join() === "assistant-1" && beforeCross.popHidden === false && beforeCross.thread === THREAD,
+        JSON.stringify({ tab: beforeCross.tab, thread: beforeCross.thread, popHidden: beforeCross.popHidden }),
+      );
+      await page.keyboard.press("ArrowDown");
+      const crossed = await settled("2 of 2", SECOND_FILTER);
+      const cross = await cardView("as-chat-2");
+      v.ok("one Down steps to 2 of 2", crossed.missed === false && crossed.text === "2 of 2" && crossed.current === 2, crossed.text);
+      v.ok(
+        "and switches the panel to Assistant #2's tab",
+        cross.tab.join() === "assistant-2" && cross.view?.assistant === "assistant-2",
+        JSON.stringify({ tab: cross.tab, view: cross.view }),
+      );
+      v.ok("whose card draws Assistant #2's own thread, not #1's", cross.thread === SECOND_THREAD, String(cross.thread));
+      v.ok("the turn the step landed on is ringed in THAT card", cross.turn === "tundra-1" && cross.rings === 1, JSON.stringify({ turn: cross.turn, rings: cross.rings }));
+      v.ok("and the matched word is marked inside it", cross.markText === SECOND_FILTER, String(cross.markText));
+      v.ok(
+        "with the word inside the band the open list leaves (or the short card cannot move, so it is at the band's edge)",
+        cross.inBand === true || (cross.atTop === true && cross.markTop >= cross.boxTop),
+        JSON.stringify({ mark: cross.markTop, band: cross.bandTop, box: cross.boxTop, atTop: cross.atTop, popHidden: cross.popHidden }),
+      );
+      v.ok("the popover stayed up across the tab switch, as a step's does", cross.popHidden === false, JSON.stringify({ popHidden: cross.popHidden }));
+      record.crossAssistant = { press: "ArrowDown", count: crossed.text, tab: cross.tab.join(), turn: cross.turn, inBand: cross.inBand };
+      await shoot("15-step-crossed-to-assistant-2.png");
+
+      // Back to #1 for a clean end: a setup press, not a subject.
+      await page.click('#as-tabs [data-as-tab="assistant-1"]');
+      await page.waitForFunction(() => document.getElementById("as-chat") && !document.getElementById("as-chat").hidden, null, { timeout: 10000 });
 
       // ---- 13. no page error came from any of it ------------------------------------------------------------------
       v.ok("no page error was raised by the run", errors.length === 0, errors.slice(0, 3).join(" | "));

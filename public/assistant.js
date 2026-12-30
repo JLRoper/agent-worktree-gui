@@ -641,8 +641,8 @@
   //
   // WHY THE LIST STAYS OPEN WHILE STEPPING. A press keeps the popover up: its footer is half of the count's
   // promise - "5 hits matched, 5 displayed, in 1 turn" beside "2 of 5" - and a footer that vanished on the first press
-  // would be the same two-numbers-in-one-view defect in another form. The turn (or the matched row, inside one
-  // turn) is scrolled to the bottom of the transcript, below the popover, so the highlight stays visible.
+  // would be the same two-numbers-in-one-view defect in another form. The matched WORD is centred in the band below
+  // the list on every press, so the highlight stays readable with the list still standing.
   //
   // THE ORDER OF THE LIST. The server sends the matches in the cap's own preference (your input, then replies, then
   // console lines) because that is what survives the ten-row cap, not the order a reader walks them in. The list is
@@ -666,8 +666,8 @@
   // closes them, and a click on a row still selects it.
   //
   // ALSO TRUE: Ctrl+Q lands in the box from anywhere in the panel with the text it already holds selected
-  // (typing replaces the last filter); Escape clears the filter and leaves the caret in the box; the ends WRAP,
-  // the same rule Enter has always had, and docs/assistant-search-keys.md states it for the reader.
+  // (typing replaces the last filter); Escape clears the filter and leaves the caret in the box; every step key WRAPS
+  // at both ends, and docs/assistant-search-keys.md states it for the reader.
   const SEARCH_DEBOUNCE = 200;
   const SEARCH_LIMIT = 10;
   let searchTimer = null;
@@ -679,12 +679,18 @@
   let searchHitItem = [];
   // The row the reader is standing on: an index into searchHits, -1 before an answer.
   let searchHitAt = -1;
-  // HAS THE WALK MOVED since this answer was read? An arrow press, a Shift+Enter step or a click on a row sets it; a
-  // new answer and a cleared box reset it. It decides what Enter means (public/core/search-reveal.js `enterAction`):
-  // before the walk has moved, Enter is the walk's first press and steps one row down; after it has moved, Enter
-  // lands on the word. A reader who typed a filter and pressed Enter without looking at the list gets the next
-  // match rather than the one already in front of them.
-  let searchStepped = false;
+  // THE WALK HAS ONE DIRECTION PER KEY, and no memory of how far it has come: Enter is a step forward on EVERY press
+  // (row 1605, reversing the land rule 3.63.8 shipped), Shift+Enter a step back, and only a CLICK on a result row
+  // lands. There is no "has it moved yet" flag any more - the answer that stepped and then landed was the bug.
+  //
+  // WHAT THE CARD IS DRAWING, while a search is live: `{assistant, thread}`, the card the walk has pointed its reader
+  // at. It is the hit's own thread, which is the assistant's current thread almost always; a hard restart can leave a
+  // thread behind that the search still reads, and this is what keeps that transcript on screen for the walk instead
+  // of the card silently reverting to the newest thread. A cleared search forgets it.
+  let searchCardThread = null;
+  // The last step's own answer about the card: `{at, placed, why}`. A step that could not place its word says so on
+  // the row it is standing on rather than looking like a press that did nothing.
+  let searchPlaced = null;
   let searchOut = null;
   let searchShownQuery = "";
   // `mine` is the default corpus (a reader's searches usually ask about what he wrote); the choice persists in this
@@ -712,16 +718,18 @@
       readout: searchReadout,
       current: () => searchHitAt,
       onStep: stepSearch,
-      onOpen: openCurrentSearchHit,
+      // Enter is the walk's forward step, on every press (row 1605). It is wired to the same function ArrowDown is,
+      // so there is no branch here to answer a landing with: a click on a row is what lands.
+      onOpen: enterSearch,
       onEscape: escapeSearch,
       // The popover's own x: the same close Escape performs, because a reader pressing a close control means the
       // search, not the box's text.
       onClose: escapeSearch,
       onDismiss: dismissSearch,
       onType: () => armSearch(),
-      // A click on a row LANDS on that row: the walk has moved, so a later Enter lands too rather than stepping.
+      // A click on a row LANDS on that row: the card opens on the word and the list gets out of the way. This is the
+      // ONE way to land - the keyboard's four keys all step.
       onPick: (at) => {
-        searchStepped = true;
         revealSearchHit(at);
       },
     });
@@ -756,7 +764,7 @@
       capped: matched > total,
       text: `${current} of ${total}`,
       foot: `${matched} ${matched === 1 ? "hit" : "hits"} matched, ${total} displayed`,
-      title: "Up and Down step one match per press, Enter opens the turn it is in",
+      title: "Up and Down step one match per press, Enter steps forward too, a click opens the turn it is in",
       query,
       hidden: !query,
     };
@@ -919,8 +927,11 @@
     searchItems = [];
     searchHitItem = [];
     searchHitAt = -1;
-    // A cleared box is a walk that has not moved: the next filter's Enter is its first press again.
-    searchStepped = false;
+    // A cleared search is a card back on its own thread: the walk may have been showing a thread a restart left
+    // behind, and the assistant's Chat is its current one again the moment the search ends.
+    const card = searchCardThread;
+    searchCardThread = null;
+    searchPlaced = null;
     searchOut = null;
     searchShownQuery = "";
     if (searchTimer) {
@@ -939,6 +950,7 @@
     clearSearchMarks();
     paintSearchCurrent();
     paintSearchCount();
+    if (card && card.thread && sessionById(card.assistant)?.threadId !== card.thread) renderAssistantChat(card.assistant);
   }
 
   function clearSearchAll() {
@@ -1016,10 +1028,9 @@
     regroupSearch();
     // An answer makes its FIRST row current: the count reads "1 of N" and the first press of Down is the second
     // row, exactly as the reader expects. Nothing scrolls until they press - a keystroke must not throw the
-    // transcript around - but the row is highlighted if it is on the page already. The walk has NOT moved: Enter on
-    // this answer steps to the next row before it ever lands on one.
+    // transcript around - but the row is highlighted if it is on the page already.
     searchHitAt = searchHits.length ? 0 : -1;
-    searchStepped = false;
+    searchPlaced = null;
     searchShownQuery = String(out.query || q);
     paintSearchCount();
     renderSearchPop(out);
@@ -1123,16 +1134,43 @@
   // transcript under them. The LIST's own scroller is the walk's business (`keepSearchRowVisible`), and a new answer
   // calls it once after this paint.
   function paintSearchCurrent() {
-    for (const el of document.querySelectorAll(".turn.is-search-current")) el.classList.remove("is-search-current");
-    for (const mark of document.querySelectorAll("mark.as-search-mark.is-current")) mark.classList.remove("is-current");
-    for (const row of document.querySelectorAll(".is-search-current-row")) row.classList.remove("is-search-current-row");
+    // THE LIST IS PAINTED FIRST, and the CARD only when its turn can be found. A repaint that lands between the press
+    // and this call (a fold the press opened, a console re-laid a frame later) can leave the turn's node gone for an
+    // instant; wiping the card's paint then would take the ring, the word and the row's edge off the screen and put
+    // nothing back. So the old paint stands until a paint can find the turn it belongs to.
+    const bar = searchBar();
     // Which row of the LIST is current: the shared module marks it (`.is-current` plus aria-current) from the
     // `current` accessor this bar supplied, so the assistant's list and the Hot Agent list mark rows the same way.
-    searchBar()?.markCurrent();
+    bar?.markCurrent();
+    // A STEP THAT COULD NOT PLACE ITS WORD says so on the row it is standing on (see `searchPlaced`): the press that
+    // moves the count and leaves the card alone is the defect this walk exists to fix, so the row owns the reason.
+    // Every row's own tooltip is put back first, so the note cannot outlive the row it was written for.
+    if (bar) {
+      for (const row of bar.rows()) {
+        if (!row.classList.contains("is-unplaced")) continue;
+        row.classList.remove("is-unplaced");
+        if (row.dataset.searchTitle) row.title = row.dataset.searchTitle;
+      }
+      const standing = bar.rowAt(searchHitAt);
+      const miss = searchPlaced && searchPlaced.at === searchHitAt && !searchPlaced.placed ? String(searchPlaced.why || "") : "";
+      if (standing && miss) {
+        if (standing.title && !standing.dataset.searchTitle) standing.dataset.searchTitle = standing.title;
+        standing.classList.add("is-unplaced");
+        standing.title = `this hit could not be placed on the card: ${miss}`;
+      }
+    }
     const hit = searchHits[searchHitAt];
-    if (!hit) return null;
+    if (!hit) {
+      for (const el of document.querySelectorAll(".turn.is-search-current")) el.classList.remove("is-search-current");
+      for (const mark of document.querySelectorAll("mark.as-search-mark.is-current")) mark.classList.remove("is-current");
+      for (const row of document.querySelectorAll(".is-search-current-row")) row.classList.remove("is-search-current-row");
+      return null;
+    }
     const turnEl = turnElementFor(hit);
     if (!turnEl) return null;
+    for (const el of document.querySelectorAll(".turn.is-search-current")) if (el !== turnEl) el.classList.remove("is-search-current");
+    for (const mark of turnEl.querySelectorAll("mark.as-search-mark.is-current")) mark.classList.remove("is-current");
+    for (const row of document.querySelectorAll(".is-search-current-row")) row.classList.remove("is-search-current-row");
     turnEl.classList.add("is-search-current");
     const scope = hitScopeIn(turnEl, hit);
     if (scope && scope !== turnEl) scope.classList.add("is-search-current-row");
@@ -1258,28 +1296,85 @@
     const box = cardScroller(turnEl);
     if (box) {
       const out = reveal.place(box, pop, mark);
+      // A PLACED WORD IS NOT A READER FOLLOWING THE TAIL. The card's book says whether the body is at its foot, and
+      // its settle pass two frames later drags a following body back to the bottom - which undoes this placement and
+      // is why a step could land its word behind the list. One record, the same call the panel makes when it parks a
+      // body mid-history, and the word stays where the press put it.
+      if (typeof noteCardBodyScroll === "function") noteCardBodyScroll(box, 0);
+      // AND THE PANE STOPS FOLLOWING ITS TAIL. A card whose latch is armed (the reader sent something) re-pins itself
+      // to the foot at every settle, which drags the word a press just centred straight back down - the same fight as
+      // above, one frame later, and the reason a step could land its word behind the list. A press that puts the word
+      // in the band IS the reader up past the tail, so the latch's own scroll rule is told exactly that: the door a
+      // reader's own scroll uses, not a second writer.
+      if (typeof followTailEvent === "function") {
+        followTailEvent(box, "scroll", {
+          thread: box.closest?.(".job[data-thread]")?.dataset?.thread || null,
+          gap: box.scrollHeight - box.scrollTop - box.clientHeight,
+        });
+      }
       return out ? { how: "card", ...out } : null;
     }
     const out = reveal.placeWindow(pop, mark);
     return out ? { how: "window", ...out } : null;
   }
 
+  // EVERY STEP PUTS THE WORD IN THE BAND, AND KEEPS TRYING UNTIL IT IS. The synchronous placement a press makes is the
+  // one the reader sees when the card is already laid out; this is the pass that copes with the frames where it is not
+  // (a fold opened by the press, a card rebuilt a moment ago, a scroller whose reach still reads zero). It repaints the
+  // walk's ring and row first, so the mark it places is on the node the reader is looking at, and it stops as soon as
+  // the word is inside the band - or when the frames run out, leaving the last placement standing rather than a timer
+  // that outlives the reader's interest.
+  function placeWordSoon(hitAt, pop, frames = 12) {
+    if (typeof requestAnimationFrame !== "function") return;
+    const tick = (left) => {
+      requestAnimationFrame(() => {
+        if (!searchHits.length || searchHitAt !== hitAt) return;
+        const reveal = globalThis.wtSearchReveal;
+        const live = turnElementFor(searchHits[hitAt]);
+        if (!live) {
+          if (left > 0) tick(left - 1);
+          return;
+        }
+        paintSearchCurrent();
+        const liveMark = live.querySelector("mark.as-search-mark.is-current");
+        placeMarkInBand(live, liveMark || live, pop);
+        const scroller = cardScroller(live);
+        const settled = Boolean(reveal && typeof reveal.shows === "function" && liveMark && scroller && reveal.shows(scroller, pop, liveMark));
+        if (!settled && left > 0) tick(left - 1);
+      });
+    };
+    tick(frames);
+  }
+
   // ONE MATCH, in front of the reader. `keepList` is the keyboard's case: the popover stays up because its footer is
-  // half the count's promise, so the band starts under it. Enter and a click hide the list first, which is why the
-  // word is centred in the whole card for them.
+  // half the count's promise, so the band starts under it. A CLICK lands (`keepList` false): the list hides first,
+  // which is why the word is centred in the whole card for it.
+  //
+  // EVERY STEP MOVES THE CARD, and a step that cannot says why (row 1605). The order is the reader's: the assistant
+  // whose turn it is, then the thread the card draws, then the page and the fold that hold the turn, then the row the
+  // word is in, then the word in the band. The old order looked for the turn before the tab had switched, and gave up
+  // with a silent `return false` when it was not drawn - a press that moved the count and left the card where it was.
   function revealSearchHit(hitAt, { keepList = false } = {}) {
     const hit = searchHits[Number(hitAt)];
     if (!hit) return false;
     searchHitAt = Number(hitAt);
     const targetId = assistantIdOfThread(hit.thread) || String(hit.assistantId || "").trim() || activeSessionId();
+    // 1. THE THREAD THE CARD DRAWS. Almost always the hit's own thread, because that is the assistant's current one;
+    //    a thread a hard restart left behind is drawn by name for as long as this search lives (see searchCardThread).
+    searchCardThread = { assistant: targetId, thread: String(hit.thread || "") };
+    // 2. THE PAGE AND THE FOLD, through the card's own book: `wtTurnFold.reveal` is what the board's jump and the
+    //    toast use - the page the turn lives on, unfolded, written BEFORE the repaint that draws it. It is written
+    //    before the tab switch on purpose: the switch repaints the card, and a card repainted twice per press (once
+    //    on the old book, once on the new one) restores its own scroll in between and leaves the word where the last
+    //    restore put it. One write, one paint.
     const conv = conversationsByThread(hit.thread);
     if (conv) wtTurnFold.reveal(state, conv.thread, conv.turns, hit.id);
+    // 3. THE ASSISTANT, then the repaint. A hit may belong to an assistant whose tab is not the one on screen, so the
+    //    panel moves to that tab; the card that draws the turn is the card that tab owns.
     if (targetId !== activeSessionId()) setView({ assistant: targetId, subTab: "chat" });
     else if (state.assistantView?.subTab !== "chat") setView({ subTab: "chat" });
     renderAssistantChat(targetId);
-    // Enter and a click open the turn: the popover gets out of its way (the count beside the box carries the
-    // reader's place, and a new answer brings the list back). A keyboard STEP keeps it, footer and all - and the
-    // band the mark is placed in is measured from the list's own bottom edge while it is up.
+    // The popover gets out of the way for a click, and stays for a step (its footer is half the count's promise).
     const pop = as$("as-search-pop");
     const popOpen = Boolean(pop && !pop.hidden);
     if (pop && !keepList) {
@@ -1287,9 +1382,33 @@
       if (bar) bar.hide();
       else pop.hidden = true;
     }
+    // 5. THE TURN. One repaint is the second try: the card may have been drawing the other thread when this press
+    //    arrived (the pick below is settled now), and a card whose signature agrees costs nothing to ask twice.
     let turnEl = turnElementFor(hit);
+    if (!turnEl && conv) {
+      renderAssistantChat(targetId);
+      turnEl = turnElementFor(hit);
+    }
     if (!turnEl) {
+      // THE TURN IS NOT DRAWN. Move the CARD anyway - into its own scroller's band, at the head - and put the reason
+      // on the row the walk is standing on: a press that moves only the count is the defect this walk exists to fix.
+      const host = hostFor(targetId, "chat");
+      const card = host?.querySelector(`.job[data-thread="${CSS.escape(String(hit.thread || ""))}"]`) || host?.querySelector(".job");
+      const pageY = window.scrollY;
+      if (card) card.scrollIntoView({ block: "start" });
+      if (window.scrollY !== pageY) window.scrollTo({ top: pageY });
+      searchPlaced = {
+        at: searchHitAt,
+        placed: false,
+        why: !host
+          ? "the panel has no card for that assistant"
+          : !conv
+            ? "the store no longer holds that turn"
+            : "that turn is not drawn in its card",
+      };
       paintSearchCount();
+      paintSearchCurrent();
+      if (keepList) keepSearchRowVisible();
       return false;
     }
     // THE ROW, UNFOLDED - before the mark, so the rows a press just drew are the rows that carry it.
@@ -1298,15 +1417,29 @@
     clearSearchMarks();
     const mark = markInsideTurn(hitScopeIn(turnEl, hit), searchShownQuery || String(hit.hit || ""));
     const pageY = window.scrollY;
-    // THE WORD, IN THE BAND. Every press - an arrow step, Enter, a click - brings the matched word itself into view,
-    // centred in what the reader can see. The turn's own centred reveal is the fallback for the one case the mark
-    // cannot cover: text the card does not draw (a line older than the console's window), where the ring round the
-    // turn is all the page can honestly show.
-    const placed = placeMarkInBand(turnEl, mark, keepList && popOpen ? pop : null);
-    if (!placed) turnEl.scrollIntoView({ block: "center" });
+    // THE WORD, IN THE BAND. Every press - an arrow step, an Enter, a Shift+Enter, a click - brings the matched word
+    // itself into view, centred in what the reader can see. When the text is not drawn at all (a line older than the
+    // console's window) the TURN is what goes in the band, ring first: the reader still gets the right message, and
+    // the row says the word itself is not on the page.
+    const bandPop = keepList && popOpen ? pop : null;
+    const placed = mark ? placeMarkInBand(turnEl, mark, bandPop) : null;
+    const turnPlaced = placed || placeMarkInBand(turnEl, turnEl, bandPop);
+    if (!turnPlaced) turnEl.scrollIntoView({ block: "center" });
+    // THE CARD IS NOT ALWAYS LAID OUT WHEN THE PRESS ARRIVES. A fold this press opened re-lays the console in the frames
+    // after the click, and a rebuild writes the new body BEFORE it is laid out - so the scroller's reach can read as
+    // zero and the placement clamps to the top of the card, which is the word behind the list. So the placement is
+    // asked again on the next frames, until the word is really in the band (public/core/search-reveal.js `shows`) or
+    // the handful of frames is spent. The ring and the row's edge are painted in the same pass, on the nodes standing
+    // then, so a repaint between the press and that frame cannot leave the walk marked on a node nobody can see.
+    placeWordSoon(searchHitAt, keepList ? (pop && !pop.hidden ? pop : null) : null);
     // The reveal can still move the window through the card's own pager or a fold; put it back where the reader had
     // it, unless the window is the scroller that was just placed.
-    if (placed?.how !== "window" && window.scrollY !== pageY) window.scrollTo({ top: pageY });
+    if (turnPlaced?.how !== "window" && window.scrollY !== pageY) window.scrollTo({ top: pageY });
+    searchPlaced = {
+      at: searchHitAt,
+      placed: Boolean(mark),
+      why: mark ? "" : "the word is not drawn in that row, so the turn is ringed instead",
+    };
     paintSearchCount();
     paintSearchCurrent();
     // The list follows the walk: the popover's own scroller is moved so the row the keyboard is standing on is fully
@@ -1320,7 +1453,7 @@
   // both ends (docs/assistant-search-keys.md states it): Down on the last row lands on the first, Up on the first
   // lands on the last. A press that arrives while a NEW filter is still being read answers THAT filter and lands on
   // its first row: stepping the previous answer would print a count beside a box that no longer says the same thing.
-  // Every step sets `searchStepped`, which is what turns Enter from a step into a landing.
+  // Enter comes through here too (see `enterSearch`), so every keyboard press takes this one path.
   function stepSearch(delta) {
     const q = String(as$("as-search-q")?.value || "").trim();
     // The answer on screen is not the box's text yet: the debounce has not fired, or it fired and the answer is in
@@ -1337,7 +1470,6 @@
       runSearch().then((out) => {
         if (!out || !searchHits.length) return;
         searchHitAt = 0;
-        searchStepped = true;
         revealSearchHit(0, { keepList: true });
       });
       return;
@@ -1346,7 +1478,6 @@
       const walk = globalThis.wtSearchCount?.step;
       if (typeof walk !== "function") return;
       searchHitAt = walk(searchHitAt, delta, searchHits.length);
-      searchStepped = true;
       revealSearchHit(searchHitAt, { keepList: true });
       return;
     }
@@ -1354,46 +1485,20 @@
     runSearch().then((out) => {
       if (!out || !searchHits.length) return;
       searchHitAt = 0;
-      searchStepped = true;
       revealSearchHit(0, { keepList: true });
     });
   }
 
-  // Enter: one rule, two answers (public/core/search-reveal.js `enterAction`). Before the walk has moved - a filter
-  // has just been typed and no arrow, Shift+Enter or click has been pressed since - Enter IS the walk's first press
-  // and steps one row DOWN, exactly like ArrowDown, with the list left up. Once the walk has moved, Enter LANDS:
-  // the word centred in the card and the list out of the way. A filter the box holds but the page has not answered
-  // is stepped the same way, on the answer's first row, because Enter acts on what is typed.
-  function openCurrentSearchHit() {
-    const stepped = globalThis.wtSearchReveal?.enterAction
-      ? globalThis.wtSearchReveal.enterAction({ stepped: searchStepped })
-      : searchStepped
-        ? "land"
-        : "step-forward";
-    if (stepped === "step-forward") {
-      stepSearch(1);
-      return;
-    }
-    const q = String(as$("as-search-q")?.value || "").trim();
-    if (searchTimer || (q && q !== searchShownQuery)) {
-      if (searchTimer) {
-        clearTimeout(searchTimer);
-        searchTimer = null;
-      }
-      if (!q) return;
-      runSearch().then((out) => {
-        if (out && searchHits.length) revealSearchHit(0);
-      });
-      return;
-    }
-    if (searchHits.length) {
-      revealSearchHit(searchHitAt >= 0 ? searchHitAt : 0);
-      return;
-    }
-    if (!q) return;
-    runSearch().then((out) => {
-      if (out && searchHits.length) revealSearchHit(0);
-    });
+  // Enter: ONE RULE, ONE ANSWER (row 1605, REVERSING the land rule 3.63.8 shipped in public/core/search-reveal.js
+  // `enterAction`). Enter is the walk's forward step, on EVERY press - the first one after a filter, the third one
+  // after two Downs, the one after a Shift+Enter - so the press that used to land on the current row and close the
+  // list now steps to the next match with the list still up. Nothing here reads a flag about how far the walk has
+  // come, because there is no flag any more: the second Enter that opened the second result instead of stepping to
+  // the third was this branch answering a landing. A CLICK on a result row is the only landing left
+  // (`revealSearchHit` without `keepList`), and Shift+Enter is the walk's step back, which the popover wires itself
+  // (public/core/search-popover.js `keyIntent`).
+  function enterSearch() {
+    stepSearch(1);
   }
 
   // Escape: the filter goes and the caret STAYS IN THE BOX, so the next filter can be typed without reaching for
@@ -2507,7 +2612,11 @@
     const host = hostFor(id, "chat");
     if (!host) return;
     const rec = sessionById(id);
-    const thread = rec?.threadId || (id === FIRST_ASSISTANT ? state.assistantThread : null);
+    // THE THREAD THIS CARD DRAWS. Its own current thread, unless a live search has pointed the card at the thread the
+    // turn it stepped to lives on (`searchCardThread`) - normally the same one, and a thread a hard restart left
+    // behind in the one case it is not. The pin lives exactly as long as the search: clearSearch forgets it.
+    const pinned = searchCardThread && searchCardThread.assistant === id ? searchCardThread.thread : "";
+    const thread = pinned || rec?.threadId || (id === FIRST_ASSISTANT ? state.assistantThread : null);
     // A different session (or a different tree's chat) on screen clears the follow latch: it belongs to the session
     // it was armed in (board/conversation.js). Only the pane actually on screen can switch it - a repaint of another
     // assistant's card is handed here too, and that is not the reader leaving.
