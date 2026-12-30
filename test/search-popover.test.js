@@ -604,8 +604,11 @@ test("index.html loads both core files before assistant.js", () => {
 
 test("both header bars mount the one module, and the assistant's bar keeps no private arithmetic", () => {
   const js = read("public/assistant.js");
-  const mounts = js.match(/wtSearchPopover/g) || [];
+  // THE CLAIM IS THE MOUNTS, not every read of the global: the wait painter asks the module for its own sentence too
+  // (queue row 1639, `waitText`), and counting the global would fail on a use that mounts nothing.
+  const mounts = js.match(/mod\.mount\(/g) || [];
   assert.equal(mounts.length, 2, "two mounts: the turn search and the Hot Agent search");
+  assert.ok((js.match(/wtSearchPopover/g) || []).length >= 2, "the module is read by both bars");
   assert.match(js, /function searchBar\(\)[\s\S]{0,400}mod\.mount\(/);
   assert.match(js, /function hotBar\(\)[\s\S]{0,400}mod\.mount\(/);
   // The pre-1.114.3 behaviour was a second copy of the walk; the copy is gone, so the only place the popover's
