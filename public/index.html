@@ -2453,6 +2453,13 @@
        page. Loaded immediately before assistant.js, which records a stop on every focusin and drives the two chords
        from the panel's own keys listener. -->
   <script src="/core/focus-history.js"></script>
+  <!-- The prompt popup on an initiative's assistant rows (queue row 1618). It reads docs/initiative-prompts.json
+       once per page through GET /api/initiative-prompts (routes/initiative-prompts.js), draws the list, fills a
+       template from the card the press came from and hands the text to the panel's own send path. One global,
+       `wtInitiativePrompts`, and no DOM until a popup or a toast is asked for - which is what lets
+       test/initiative-prompts.test.js import it under node. Loaded immediately before assistant.js, which draws the
+       button and hands it the panel's own box lookup and queue functions. -->
+  <script src="/initiative-prompts.js"></script>
   <!-- The assistant's floating panel. Loaded after app.js on purpose: it reads that file's own state and card
        renderer, so the assistant's card is a real card rather than a second implementation of one. -->
   <script src="/assistant.js"></script>

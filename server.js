@@ -195,6 +195,9 @@ import { WAVES_PATH, createWavesRoutes, queueRows, waveTemplateLookup } from "./
 // The reports a task left behind (routes/reports.js): the chip a wave member row draws, the list behind it, and the one
 // file it opens in a new tab. A read from the deliverables store joined with a git scan of the task's own tree.
 import { REPORTS_PATH, createReportsRoutes } from "./routes/reports.js";
+// The pre-written prompts an initiative's assistant rows offer (routes/initiative-prompts.js): one read of
+// docs/initiative-prompts.json, with the shape check that keeps a malformed template out of an assistant's composer.
+import { PROMPTS_PATH, createInitiativePromptsRoutes } from "./routes/initiative-prompts.js";
 // The evidence a wave gate reads (lib/wave-evidence.js): the PR through the host's API, and the landing judged by
 // CONTENT on origin/main. The composition root owns the host mapping and the project registry, so the reader is
 // built here and handed to both routes that fold waves.
@@ -4876,6 +4879,10 @@ const PREFIX_MOUNTS = [
       log,
     }),
   },
+  // The pre-written prompts an initiative's assistant rows offer (routes/initiative-prompts.js): one read of
+  // docs/initiative-prompts.json per request, so a prompt is edited on disk without a rebuild, and the shape check
+  // that names a malformed template in the popup instead of letting it reach a composer half-filled.
+  { prefix: PROMPTS_PATH, handles: createInitiativePromptsRoutes({ sendJson }) },
   // The turnover prefix (routes/project-turnover.js): the branch a project's work rolls up into, drawn in the project
   // settings and read by every cut. Same writer, same transport, its own path.
   { prefix: TURNOVER_PATH, handles: createProjectTurnoverRoutes({ getConfig: () => config, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites, deleteBranch: deleteTurnoverBranchFor, log }) },

@@ -5305,7 +5305,15 @@
     // The icons travel in from the lane module rather than being copied here: one pencil and one pair of chevrons for
     // both surfaces (public/core/waves-lane.js exports them), and the archive box is that family's fourth member.
     const icon = (name) => String(wtWavesLane[name] || "");
-    const headActsHtml = `<span class="init-acts" role="group" aria-label="the controls for this initiative - edit its words, move it one place, or archive it">
+    const headActsHtml = `<span class="init-acts" role="group" aria-label="the controls for this initiative - open its pre-written prompts, edit its words, move it one place, or archive it">
+          ${/* THE PROMPT BUTTON, IN THE CARD'S OWN HEAD (queue row 1618, the reader's second design). It is drawn on
+               EVERY card, open or folded, with or without assistants: the Assistants fold only lists assistants that
+               have FILED a task and it starts collapsed, so a button on a row would be missing on exactly the fresh
+               initiative a reader wants to prompt. A press opens the sheet public/initiative-prompts.js reads from
+               docs/initiative-prompts.json; WHO the prompt goes to is chosen by the chips inside that sheet, and it is
+               never disabled by the membership tier - reading a prompt and sending a message is not a write on the
+               map. */ ""}
+          <button type="button" class="init-prompt" data-init-prompt="${esc(init.id)}" aria-haspopup="dialog" aria-label="${esc(`pre-written prompts about ${init.title}`)}" title="${esc(`pre-written prompts about ${init.title} - one press fills the chosen assistant's own box and submits it the way a typed message goes: queued behind a live turn, or a run of its own when that thread is idle`)}">prompts</button>
           <button type="button" class="init-mini init-act init-edit" data-init-edit="${esc(init.id)}"${blocked || editing ? " disabled" : ""} aria-label="edit the title and the description - the words are free to change, unlike who is behind the work" title="edit the title and the description - the words are free to change, unlike who is behind the work">${icon("WAVE_ICON_PENCIL")}</button>
           <button type="button" class="init-mini init-act init-up" data-init-up="${esc(init.id)}"${blocked || pinned || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">${icon("WAVE_ICON_UP")}</button>
           <button type="button" class="init-mini init-act init-down" data-init-down="${esc(init.id)}"${blocked || pinned || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">${icon("WAVE_ICON_DOWN")}</button>
@@ -6115,7 +6123,7 @@
   const INIT_FOCUS_ATTRS = [
     "data-init-card-toggle", "data-init-fold", "data-init-desc-fold", "data-init-assist-fold", "data-init-task-fold",
     "data-init-history-fold", "data-init-add", "data-init-edit", "data-init-move", "data-init-open", "data-init-new",
-    "data-init-refresh", "data-init-task-card", "data-init-tasks-more", "data-init-assistant", "data-init-create",
+    "data-init-refresh", "data-init-task-card", "data-init-tasks-more", "data-init-assistant", "data-init-prompt", "data-init-create",
     "data-init-save", "data-init-cancel", "data-init-field", "data-init-about", "data-init-density",
     "data-init-up", "data-init-down", "data-init-archive", "data-init-restore", "data-init-filter", "data-init-search",
     "data-init-find", "data-init-findclear", "data-init-pin", "data-init-ordermode",
@@ -6812,6 +6820,91 @@
       return document.activeElement === box;
     }
     return startAssistantLine(box, `Question about ${about}: `);
+  }
+
+  // THE PROMPT BUTTON IN A CARD'S HEAD (queue row 1618). The words, the fill, the sheet and the toast live in
+  // public/initiative-prompts.js, which is data-driven from docs/initiative-prompts.json. What this file owns is the
+  // three facts the module must never guess:
+  //
+  //   WHICH CARD the press came from - the button carries the initiative's id, and `init` is handed over as a GETTER
+  //     so the fill reads that card as it stands at the press (a re-read may have moved its counts since the sheet
+  //     opened), never a neighbouring card's record;
+  //   WHO the press goes to - the sheet's chips pick an assistant, and `ioFor` builds the send path for THAT one: its
+  //     own chat host, its own thread, its own queue;
+  //   THE SEND PATH a typed message takes - `queueOfferedFor`, `queueReplyFromBox`, `sendReply` and
+  //     `cancelQueuedReply` are the board's own (public/board/replies/*.js, re-exported on WMApp.replies), so a queued
+  //     prompt is the SAME queue the composer's Queue reply button fills and Undo is the queue's own removal. The
+  //     branch is asked, never assumed: a live turn draws the Queue reply button and the press queues behind it, an
+  //     idle thread takes the message as the next run - and the toast says which one happened.
+  function initPromptsIo(assistantId, row) {
+    const rec = sessionById(String(assistantId || ""));
+    if (!rec) return null;
+    const own = String(rec.id);
+    const who = String(rec.name || row?.name || own);
+    // The assistant's CURRENT thread: the roster's is the one a hard restart rewrites, so it wins over a queue read's
+    // copy of the same fact.
+    const thread = String(rec.threadId || row?.thread || "");
+    const R = (window.WMApp && window.WMApp.replies) || {};
+    if (!thread || typeof R.queueOfferedFor !== "function" || typeof R.queueReplyFromBox !== "function" || typeof R.sendReply !== "function") {
+      return null;
+    }
+    return {
+      who,
+      thread,
+      // Pressing a prompt is a request to send, so THIS is where the pane moves: opening the sheet never steals the
+      // reader off the Initiatives tab, and the box the words land in is the one on screen when they are written.
+      box: () => {
+        if (!showAssistantPane(own, "chat")) return null;
+        return chatBoxOf(own, thread);
+      },
+      fill: (text, box) => {
+        if (!box) return;
+        writeBox(box, text);
+        try {
+          box.dispatchEvent(new Event("input", { bubbles: true }));
+        } catch {
+          /* a box with no window still holds the words */
+        }
+        box.focus({ preventScroll: true });
+        setCaretOffset(box, readBox(box).length);
+      },
+      offersQueue: (box) => R.queueOfferedFor(box),
+      queued: () => R.replyQueued(thread),
+      queue: (box) => R.queueReplyFromBox(thread, box),
+      send: (box) => R.sendReply(thread, null, null, { box }),
+      // THE QUEUE'S OWN REMOVAL, the door the ghost row's own x uses - one way out of this queue, never a second. It is
+      // the board's page function (public/board/replies/queue.js:452) and NOT one of the four names WMApp.replies
+      // publishes, so a reach for `R.cancelQueuedReply` would find nothing and the Undo would remove nothing at all.
+      undo: (at) => (typeof cancelQueuedReply === "function" ? cancelQueuedReply(thread, at) : "the queue's removal is not on this page"),
+    };
+  }
+
+  // The sheet, anchored to the button that was pressed, for the card that button belongs to. `init` is a getter and
+  // `roster` is every assistant the panel holds, because the chips offer the whole roster (a fresh initiative has no
+  // assistant rows at all). A refusal the module meets - the served file will not read, a template is malformed, the
+  // queue will not take the message - is said in the toast AND on the page's own console line, because a sheet that
+  // closes on a refusal with nothing else on screen reads as a press that did nothing.
+  function openInitPrompts(button) {
+    const initId = String(button?.dataset?.initPrompt || "");
+    const api = window.wtInitiativePrompts;
+    const init = initById(initId);
+    if (!api || typeof api.openPromptPopup !== "function") {
+      showBanner("those prompts cannot open: public/initiative-prompts.js did not load");
+      return false;
+    }
+    if (!init) {
+      showBanner("those prompts cannot open: that initiative is no longer in this read - refresh the tab");
+      return false;
+    }
+    const roster = sessionRecords().map((r) => ({ id: r.id, name: r.name || r.id, threadId: r.threadId || "" }));
+    api.openPromptPopup({
+      anchor: button,
+      init: () => initById(initId) || init,
+      roster,
+      ioFor: (assistantId, row) => initPromptsIo(assistantId, row),
+      onRefused: (why) => console.warn(`panel: initiative prompts - ${why}`),
+    });
+    return true;
   }
 
   // All three writes the tab makes, in one place. `action` is add or remove and the tree is the select's value for an
@@ -7553,7 +7646,7 @@
         return;
       }
       if (kind !== "self") return;
-      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-links-fold], [data-init-linkaddpress], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
+      const el = e.target.closest("[data-init-fold], [data-init-assist-fold], [data-init-task-fold], [data-init-history-fold], [data-init-notes-fold], [data-init-links-fold], [data-init-linkaddpress], [data-init-task-card], [data-init-tasks-more], [data-init-open], [data-init-edit], [data-init-add], [data-init-cancel], [data-init-create], [data-init-save], [data-init-move], [data-init-assistant], [data-init-prompt], [data-init-new], [data-init-refresh], [data-init-about], [data-init-density], [data-wave-add], [data-wave-edit], [data-wave-save], [data-wave-cancel], [data-wave-up], [data-wave-down], [data-wave-del]");
       if (!el) return;
       // THE WAVE'S OWN CONTROLS (public/core/waves-lane.js). Each one posts a record's fields and repaints from the
       // answer's lane, so the words on the card are always the server's fold. Add opens a form; it never creates a
@@ -7706,6 +7799,13 @@
         if (initLinksOpen.has(id)) initLinksOpen.delete(id);
         else initLinksOpen.add(id);
         renderAssistantInitiatives(true);
+        return;
+      }
+      // THE PROMPT BUTTON (queue row 1618). It opens the served list beside the button it was pressed on; nothing is
+      // written or sent until one of those prompts is pressed, and the popup names the card the button sat under.
+      if (el.dataset.initPrompt) {
+        e.preventDefault();
+        openInitPrompts(el);
         return;
       }
       if (el.dataset.initAssistant) {
