@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.76.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.76.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1527 releases from v0.1.0 (2026-10-20) to v3.76.1 (2026-12-30), 4315 commits listed between the tags. The landing's own version bump
+1528 releases from v0.1.0 (2026-10-20) to v3.76.2 (2026-12-30), 4319 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.76.2 — 2026-12-30 · 4 commits
+
+[`ed7b1dc`](https://github.com/JLRoper/agent-worktree-gui/commit/ed7b1dc91d0330bc7d0686474c1e56c0fc5799d5) · [compare v3.76.1...v3.76.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.76.1...v3.76.2)
+
+### Added
+
+- feat: the jobs read pages its console tail, and the search waits a measured bound (row 1639) ([`6bb53c3`](https://github.com/JLRoper/agent-worktree-gui/commit/6bb53c368cee8621f6081c5c51dfe345258cbf69))
+
+### Docs & tests
+
+- docs: render the changelog - 1527 releases ([`51344ea`](https://github.com/JLRoper/agent-worktree-gui/commit/51344ea3204891dfa48be83dbc24140ee3c94fc0))
+- test: the popover pin counts mounts, not reads of the global (row 1639) ([`f313038`](https://github.com/JLRoper/agent-worktree-gui/commit/f313038d0766c5750318ce752b3483965387d3b3))
+- docs: the search's wait and the panel's read payloads, measured in two arms (row 1639) ([`db1ff83`](https://github.com/JLRoper/agent-worktree-gui/commit/db1ff83245df0bea8eadd890e2efb25d6145b0c4))
 
 ## v3.76.1 — 2026-12-30 · 2 commits
 
