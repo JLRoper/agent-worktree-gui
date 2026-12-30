@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.66.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.67.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1497 releases from v0.1.0 (2026-10-20) to v3.66.0 (2026-12-30), 4235 commits listed between the tags. The landing's own version bump
+1498 releases from v0.1.0 (2026-10-20) to v3.67.0 (2026-12-30), 4238 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.67.0 — 2026-12-30 · 3 commits
+
+[`6ee95fe`](https://github.com/JLRoper/agent-worktree-gui/commit/6ee95fec4b08faeac164dce91faad0f4b0d88711) · [compare v3.66.0...v3.67.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.66.0...v3.67.0)
+
+### Added
+
+- feat: the Clarify popup paints from a warm head and freezes its list while open (row 1608) ([`30322a3`](https://github.com/JLRoper/agent-worktree-gui/commit/30322a38f04b9a511b003912fbf6b1ea0bed554e))
+
+### Docs & tests
+
+- docs: render the changelog - 1497 releases ([`4e2c3bf`](https://github.com/JLRoper/agent-worktree-gui/commit/4e2c3bf1c9b77eebfdb2133ed5440174c29d1f49))
+- test: pin the frozen list's arithmetic, the light head's shape, and its cost on the tick (row 1608) ([`ad5afcf`](https://github.com/JLRoper/agent-worktree-gui/commit/ad5afcf6cd22529f953088db307f9a6043eeea83))
 
 ## v3.66.0 — 2026-12-30 · 3 commits
 
