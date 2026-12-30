@@ -4,18 +4,56 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.73.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.74.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1513 releases from v0.1.0 (2026-10-20) to v3.73.0 (2026-12-30), 4274 commits listed between the tags. The landing's own version bump
+1516 releases from v0.1.0 (2026-10-20) to v3.74.2 (2026-12-30), 4285 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.74.2 — 2026-12-30 · 5 commits
+
+[`d7b7f8d`](https://github.com/JLRoper/agent-worktree-gui/commit/d7b7f8d00fe6bb53d11098e8497ce14b090dd206) · [compare v3.74.1...v3.74.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.74.1...v3.74.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1515 releases ([`4efe90d`](https://github.com/JLRoper/agent-worktree-gui/commit/4efe90dd11f560df497d2131762fe16cbe0534ea))
+- test: the attachment-spawn child-start bound is priced from the eleven git children it waits on, not guessed at 20 s (row 1637) ([`ed06595`](https://github.com/JLRoper/agent-worktree-gui/commit/ed06595802d287158f17e80ba278ecce5ef79417))
+- docs: the attachment-spawn child start, measured - 11 git children, 5.5 s idle and 35 s loaded (row 1637) ([`f9592fa`](https://github.com/JLRoper/agent-worktree-gui/commit/f9592fafac3fdff1cbd5c82dba18cb1dffd7847d))
+- docs: the attachment-spawn page carries the gate's own reading - 20/20 in 77.6 s, with the floor engaged (row 1637) ([`89b9818`](https://github.com/JLRoper/agent-worktree-gui/commit/89b9818508944201386ce11b0340cafb1c6c3d08))
+- docs: the attachment-spawn page names 3.74.2, the release this landing writes (row 1637) ([`ddb2d2a`](https://github.com/JLRoper/agent-worktree-gui/commit/ddb2d2a929fb2ca14bd55eea3e2cfaf66a3a0e32))
+
+## v3.74.1 — 2026-12-30 · 3 commits
+
+[`e3c0efa`](https://github.com/JLRoper/agent-worktree-gui/commit/e3c0efaf1ccbee3a7cc75fe09f25a7c301c4cdd8) · [compare v3.74.0...v3.74.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.74.0...v3.74.1)
+
+### Fixed
+
+- fix: a landing no longer depends on the primary checkout - the post-merge half runs in a tree of its own, a foreign path is named, and the index is proved, not repaired (rows 1626, 1632, 1624 and 1635) ([`319a528`](https://github.com/JLRoper/agent-worktree-gui/commit/319a5286a2e4d2432f4f7dfdb7a13ce897ccee78))
+
+### Docs & tests
+
+- docs: v3.74.0 - the landing's changelog entry and the number its pages name ([`34a0f1e`](https://github.com/JLRoper/agent-worktree-gui/commit/34a0f1e85f90bf110f0dab8ec4bc1d9a5b9ed43b))
+- docs: render the changelog - 1514 releases ([`4afa51f`](https://github.com/JLRoper/agent-worktree-gui/commit/4afa51fa3e58d746ef1b94f20679bbc47728da1f))
+
+## v3.74.0 — 2026-12-30 · 3 commits
+
+[`dab2fec`](https://github.com/JLRoper/agent-worktree-gui/commit/dab2fecb7ec13503996dd622d78feb045d0713b4) · [compare v3.73.0...v3.74.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.73.0...v3.74.0)
+
+### Added
+
+- feat: Ctrl+Enter in the thread search presses the reply arrow of the turn the walk stands on (row 1633) ([`1769aeb`](https://github.com/JLRoper/agent-worktree-gui/commit/1769aebb09810273bace88a27ca378e7581d0a32))
+
+### Docs & tests
+
+- docs: render the changelog - 1513 releases ([`0009c9a`](https://github.com/JLRoper/agent-worktree-gui/commit/0009c9ad7812ee87d26bdf41467a96f2f0bbb71f))
+- docs: the Ctrl+Enter reply press, measured - 41/41 on 3.73.0 (row 1633) ([`3aa2128`](https://github.com/JLRoper/agent-worktree-gui/commit/3aa212864f692d3377a4bb33b27b02f4f6bdb9a1))
 
 ## v3.73.0 — 2026-12-30 · 3 commits
 

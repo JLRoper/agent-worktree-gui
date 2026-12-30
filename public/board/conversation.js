@@ -76,8 +76,24 @@ function stuckChipHtml(turn) {
       : s.overBudget
         ? ` It is past its ${s.budgetSeconds}s budget, so the reaper stops it through the panel's cancel path on its next pass.`
         : ` It has not passed its ${s.budgetSeconds}s budget yet, so it is watched, not stopped.`;
-    const title = `nothing on this run's stream for ${quiet || "a while"} (the ${mins(s.windowSeconds) || "quiet window"} window).${over}`;
-    return `<span class="stuck-chip is-quiet" data-stuck="quiet" title="${esc(title)}">quiet${quiet ? ` ${esc(quiet)}` : ""}${s.held ? " · held" : ""}</span>`;
+    // THE STANDING RULE IS ANSWERED ON THE CHIP (queue row 1636): a quiet run is stalled only when its last event is a
+    // completed tool result, no child of its tree is alive and no approval is open. The server computes the three facts
+    // and the verdict (`stalled` is true, false, or null while a fact is missing), and the child is quoted by its
+    // PROBE - whether that pid still existed when it was checked, and its command line - never as a bare pid.
+    const stall =
+      s.stalled === true
+        ? ` Stalled: ${s.stallWhy}`
+        : s.stalled === false
+          ? ` Not stalled: ${s.stallWhy}`
+          : ` The stall question is open: ${s.stallWhy || "no child of its tree has been probed"}`;
+    const child =
+      s.child && (s.child.commandLine || s.child.at)
+        ? ` The child probe read${s.child.commandLine ? `: ${s.child.commandLine}` : ""} (pid ${s.child.pid}${
+            s.child.at ? `, ${s.child.recent === false ? "checked before the quiet window opened" : `checked ${s.child.at}`}` : ""
+          }).`
+        : "";
+    const title = `nothing on this run's stream for ${quiet || "a while"} (the ${mins(s.windowSeconds) || "quiet window"} window).${over}${stall}${child}`;
+    return `<span class="stuck-chip is-quiet" data-stuck="quiet" data-stall="${s.stalled === true ? "stalled" : s.stalled === false ? "moving" : "open"}" title="${esc(title)}">quiet${quiet ? ` ${esc(quiet)}` : ""}${s.held ? " · held" : ""}${s.stalled === true ? " · stalled" : ""}</span>`;
   }
   return "";
 }
@@ -408,8 +424,14 @@ function conversationHtml(conv) {
     : "";
   // How stale the thread is, right after the state it belongs to: "NOT-RUNNING · 2m ago" reads as one fact,
   // while the same counter trailing a long session name sat far from the thing it describes.
-  const whenHtml = latest.lastActiveAt
-    ? `<span class="job-when mono" data-when="${esc(thread)}" title="last used ${esc(new Date(latest.lastActiveAt).toLocaleString())}">${esc(fmtAgo(latest.lastActiveAt))}</span>`
+  //
+  // THE THREAD'S OWN STAMP, not the run's (queue row 1636). `lastActiveAt` on the served card is now the WORKER's last
+  // activity - the field a liveness reader dates a run by - and this line means "when was this thread last used", which
+  // is the session row's stamp (`sessionActiveAt`). Reading the worker's clock here would date a thread by one run's
+  // events and lose a use from anywhere else; the fallback keeps a card from an older server drawing its age.
+  const threadUsedAt = latest.sessionActiveAt || latest.lastActiveAt;
+  const whenHtml = threadUsedAt
+    ? `<span class="job-when mono" data-when="${esc(thread)}" title="last used ${esc(new Date(threadUsedAt).toLocaleString())}">${esc(fmtAgo(threadUsedAt))}</span>`
     : "";
   // Where this agent is actually working — the top of every card, one quiet line. A card is re-read to
   // answer "which tree is this one in", and that fact used to appear only on a card whose session never
@@ -1360,9 +1382,11 @@ function paintCardMeta(el, conv) {
   const latest = conv.latest;
   const when = el.querySelector("[data-when]");
   if (when) {
-    const next = latest.lastActiveAt ? fmtAgo(latest.lastActiveAt) : "";
+    // The thread's own stamp, as on the first paint (queue row 1636): `lastActiveAt` is the worker's clock now.
+    const usedAt = latest.sessionActiveAt || latest.lastActiveAt;
+    const next = usedAt ? fmtAgo(usedAt) : "";
     if (when.textContent !== next) when.textContent = next;
-    if (latest.lastActiveAt) when.title = `last used ${new Date(latest.lastActiveAt).toLocaleString()}`;
+    if (usedAt) when.title = `last used ${new Date(usedAt).toLocaleString()}`;
   }
   const slot = el.querySelector("[data-stats]");
   if (slot) {

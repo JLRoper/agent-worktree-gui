@@ -116,7 +116,11 @@ function signedTok(n) {
 // and a capped tally stays plural ("1+") because it means at least one, never exactly one.
 function turnCallTally(turn) {
   const counted = tokenFigure(turn?.toolCallCount);
-  if (counted !== null) return counted > 0 ? { n: Math.round(counted), capped: false } : null;
+  // A COUNT REBUILT FROM A TRUNCATED REPLAY IS A FLOOR (queue row 1636): the gateway keeps the last 1000 events, so on a
+  // long run the front of its own list is gone and the rebuilt figure is the store's count plus the calls the panel had
+  // not counted. It carries the same "+" a capped list carries, because it means the same thing: at least this many.
+  const floor = turn?.countFrom?.truncated === true;
+  if (counted !== null) return counted > 0 ? { n: Math.round(counted), capped: floor } : null;
   const list = Array.isArray(turn?.toolTimings) ? turn.toolTimings.length : 0;
   if (list <= 0) return null;
   const cap = tokenFigure(turn?.toolCallCap);
