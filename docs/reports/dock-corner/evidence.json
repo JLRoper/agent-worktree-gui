@@ -1,5 +1,5 @@
 {
-  "version": "3.74.1",
+  "version": "3.75.2",
   "branch": null,
   "commit": null,
   "viewport": {
@@ -43,7 +43,7 @@
       "reserve": "360px",
       "dockH": "336px",
       "scrollMargin": "360px",
-      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-br.png",
+      "shot": "docs/reports/dock-corner/corner-br.png",
       "folded": {
         "dock": {
           "left": 1024,
@@ -107,32 +107,32 @@
       },
       "box": {
         "left": 106,
-        "top": 73,
+        "top": 72,
         "right": 1562,
-        "bottom": 152,
+        "bottom": 151,
         "width": 1456,
         "height": 79
       },
       "footer": {
         "left": 106,
-        "top": 158,
+        "top": 157,
         "right": 1562,
-        "bottom": 180.390625,
+        "bottom": 179.390625,
         "width": 1456,
         "height": 22.390625
       },
       "composer": {
         "left": 106,
-        "top": 73,
+        "top": 72,
         "right": 1562,
-        "bottom": 180.390625,
+        "bottom": 179.390625,
         "width": 1456,
         "height": 107.390625
       },
       "reserve": "360px",
       "dockH": "336px",
       "scrollMargin": "360px",
-      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-bl.png",
+      "shot": "docs/reports/dock-corner/corner-bl.png",
       "folded": {
         "dock": {
           "left": 16,
@@ -144,17 +144,17 @@
         },
         "box": {
           "left": 106,
-          "top": 663,
+          "top": 664,
           "right": 1562,
-          "bottom": 742,
+          "bottom": 743,
           "width": 1456,
           "height": 79
         },
         "footer": {
           "left": 106,
-          "top": 748,
+          "top": 749,
           "right": 1562,
-          "bottom": 770.390625,
+          "bottom": 771.390625,
           "width": 1456,
           "height": 22.390625
         },
@@ -221,7 +221,7 @@
       "reserve": "360px",
       "dockH": "336px",
       "scrollMargin": "360px",
-      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-tr.png",
+      "shot": "docs/reports/dock-corner/corner-tr.png",
       "folded": {
         "dock": {
           "left": 1024,
@@ -233,17 +233,17 @@
         },
         "box": {
           "left": 106,
-          "top": 728,
+          "top": 729,
           "right": 1562,
-          "bottom": 807,
+          "bottom": 808,
           "width": 1456,
           "height": 79
         },
         "footer": {
           "left": 106,
-          "top": 813,
+          "top": 814,
           "right": 1562,
-          "bottom": 835.390625,
+          "bottom": 836.390625,
           "width": 1456,
           "height": 22.390625
         },
@@ -310,7 +310,7 @@
       "reserve": "360px",
       "dockH": "336px",
       "scrollMargin": "360px",
-      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-tl.png",
+      "shot": "docs/reports/dock-corner/corner-tl.png",
       "folded": {
         "dock": {
           "left": 16,
@@ -389,7 +389,7 @@
     "firstVisible": {
       "visible": true,
       "cls": "approval-dock dock-tl",
-      "at": 90
+      "at": 126
     },
     "paintRecords": 2
   },
@@ -404,10 +404,10 @@
         "height": 336.46875
       },
       "composer": {
-        "left": 106,
-        "top": 72,
-        "right": 1562,
-        "bottom": 179.390625,
+        "left": 59,
+        "top": 230,
+        "right": 1515,
+        "bottom": 337.390625,
         "width": 1456,
         "height": 107.390625
       },
@@ -423,10 +423,10 @@
         "height": 558
       },
       "composer": {
-        "left": 106,
-        "top": -150,
-        "right": 1562,
-        "bottom": -42.609375,
+        "left": 59,
+        "top": 119,
+        "right": 1515,
+        "bottom": 226.390625,
         "width": 1456,
         "height": 107.390625
       },
@@ -435,5 +435,5 @@
     "grew": 222
   },
   "checks": 97,
-  "failures": 1
+  "failures": 0
 }
