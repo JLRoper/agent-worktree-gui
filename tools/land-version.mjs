@@ -650,7 +650,7 @@ export function alignBranch({ root, baseRef, tipCommit, branch, remote, targetVe
   if (dirty.length) {
     return {
       ok: false,
-      why: `this tree carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so rewriting the branch would carry somebody else's work`,
+      why: `the landing tree ${root} carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so rewriting the branch would carry somebody else's work`,
     };
   }
   const commits = branchCommits(root, baseRef, tipCommit);

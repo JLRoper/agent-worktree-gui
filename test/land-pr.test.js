@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -170,6 +170,33 @@ test("a refusal over a foreign path names the path and says this landing did not
   assert.match(many, /3 tracked changes this landing did not stage \(a\.js; b\.js; c\.js\)/);
   assert.match(many, /somebody else's work/);
   assert.equal(foreignPathsRefusal({ paths: [] }), null);
+});
+
+// BUG 20, REQUIREMENT 2 (queue row 1632): a conflict refusal that is genuinely needed names the FILE and the CHECKOUT
+// the conflict was read in. All three shapes are pinned here, because the shape that cost the two hand merges of
+// 2026-12-30 was the one that named neither.
+test("a conflict refusal names the file and the checkout it was read in, or says why it cannot", () => {
+  const one = conflictDetail({ paths: ["tools/land.mjs"], readIn: "/tmp/wag-landing-ab12" });
+  assert.match(one, /the conflict is over tools\/land\.mjs/);
+  assert.match(one, /read by git merge-tree in \/tmp\/wag-landing-ab12/);
+  assert.match(one, /tools\/land\.mjs is not a file the alignment rewrites, so this conflict is not one it settles/);
+
+  // The landing-owned file is named like any other, and the sentence says what the alignment would do with it.
+  const owned = conflictDetail({ paths: ["CHANGELOG.md", "tools/land.mjs", "package.json"], readIn: "/tmp/wag-landing-cd34" });
+  assert.match(owned, /CHANGELOG\.md, tools\/land\.mjs, package\.json/);
+  assert.match(owned, /tools\/land\.mjs is not a file the alignment rewrites/);
+  assert.doesNotMatch(owned, /the alignment rewrites CHANGELOG\.md and package\.json, so nothing here/, owned);
+
+  // A conflict GitHub reports that this clone's own merge cannot see is a finding, not an omission: it says so.
+  const clean = conflictDetail({ paths: [], readIn: "/tmp/wag-landing-ef56" });
+  assert.match(clean, /no conflicting path can be named - read by git merge-tree in \/tmp\/wag-landing-ef56/);
+  assert.match(clean, /that merge of the base and the branch is clean/);
+
+  // And a read that did not run names its error rather than reporting a clean merge it never saw.
+  const failed = conflictDetail({ paths: [], readIn: "/tmp/wag-landing-gh78", readError: "git merge-tree did not run - fatal: bad object" });
+  assert.match(failed, /could not be read - read by git merge-tree in \/tmp\/wag-landing-gh78/);
+  assert.match(failed, /git merge-tree did not run - fatal: bad object/);
+  assert.doesNotMatch(failed, /is clean/);
 });
 
 // THE INDEX GUARD (bug 20, requirement 3): an abort must leave the index exactly as it found it, and the guard is what

@@ -481,6 +481,35 @@ export function allLandingOwned(paths = []) {
   return list.length > 0 && list.every((at) => LANDING_OWNED_DELTA.includes(at));
 }
 
+/**
+ * THE PART OF A CONFLICT REFUSAL THAT NAMES THE FILE AND THE CHECKOUT (bug 20, requirement 2; queue row 1632). The
+ * refusal that stopped PR #1705 named nothing: a landing stopped, a person had to work out by hand which path was
+ * conflicting and in which tree that was read, and the shape of the earlier instance - "the primary checkout carries 1
+ * tracked change" - is the same defect one layer down. So a conflict refusal carries three facts:
+ *
+ *   - the paths git's own merge named (the only authority for WHAT conflicts, rather than GitHub's field);
+ *   - the tree that merge was READ in, named as a PATH, because a refusal over a path has to say where that path is
+ *     conflicting: a merge-tree is an object read and cannot be moved by an index, so the tree named here is never
+ *     the reason for the refusal, it is where the evidence was taken;
+ *   - and which of those paths the alignment would not settle, so the one action left - rebase the branch - is the
+ *     action the sentence offers.
+ *
+ * A refusal that cannot name a path says THAT, with the read it tried: silence about the file is what this exists to
+ * end, and "the merge was clean" is a finding, not an omission.
+ */
+export function conflictDetail({ paths = [], readIn = null, readError = null } = {}) {
+  const list = (Array.isArray(paths) ? paths : []).map((at) => String(at ?? "").trim()).filter(Boolean);
+  const where = readIn ? `read by git merge-tree in ${readIn}` : "read by git merge-tree in this clone";
+  if (readError) return `the paths it conflicts over could not be read - ${where} - ${readError}`;
+  if (!list.length) return `no conflicting path can be named - ${where}, and that merge of the base and the branch is clean`;
+  const beyond = list.filter((at) => !LANDING_OWNED_DELTA.includes(at));
+  const owned = LANDING_OWNED_DELTA.join(" and ");
+  const settle = beyond.length
+    ? `${beyond.join(", ")} ${beyond.length === 1 ? "is" : "are"} not a file the alignment rewrites, so this conflict is not one it settles`
+    : `the alignment rewrites ${owned}, so nothing here is a file it would drop`;
+  return `the conflict is over ${list.join(", ")} - ${where} - and ${settle}`;
+}
+
 // ---------- the moved base (queue row 1596, bug #9) ----------
 //
 // THE MERGED TREE CANNOT BE PROVED AGAINST `mergeCommit^1` ON A MOVED BASE. A rebase merge re-creates the branch's
@@ -890,7 +919,7 @@ function foldSalvage({ root, baseRef, tipCommit, branch, remote, folds }) {
   if (dirty.length) {
     return {
       ok: false,
-      error: `${foreignPathsRefusal({ paths: dirty, where: "this tree", effect: "a rewritten branch would carry somebody else's work" })}`,
+      error: `${foreignPathsRefusal({ paths: dirty, where: `the landing tree ${root}`, effect: "a rewritten branch would carry somebody else's work" })}`,
     };
   }
   const salvage = new Set(folds.flatMap((f) => f.commits.map((c) => c.sha)));
@@ -1347,16 +1376,48 @@ export function strandedTagRefusal({ version = null, name = null, commit = null,
 // The changelog, judged by the tool that owns the judgement: tools/land.mjs --check renders in memory and writes
 // nothing, so the landing's own gate and this judge answer from one implementation and cannot disagree about the
 // same history. A failure is the tool's sentence and its exit code, never a stack trace.
+//
+// JUDGED IN A TREE OF ITS OWN, NEVER IN THE READER'S CHECKOUT (bug 20, requirement 4; queue rows 1626 and 1632).
+// `tools/land.mjs --check` compares the render against the file ON DISK, so a staged or uncommitted CHANGELOG.md in the
+// primary checkout made this judge answer "not current" - and on a MERGED pull request that reads as an owed render,
+// which is a refusal over the reader's working tree rather than over what main carries. The render is judged in a
+// detached worktree of the primary's HEAD - the content the commit holds - and the checkout is only read. The worktree
+// is removed before this returns and a husk left by a kill is recognisable by CHANGELOG_JUDGE_PREFIX.
+export const CHANGELOG_JUDGE_PREFIX = "wag-changelog-judge-";
+
 function judgeChangelog(primary) {
+  const box = mkdtempSync(path.join(os.tmpdir(), CHANGELOG_JUDGE_PREFIX));
+  let cut = false;
   try {
-    const out = run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--check", "--no-fetch"], {
-      cwd: primary,
+    try {
+      run("git", ["-C", primary, "worktree", "add", "--detach", "--quiet", box, "HEAD"], { timeout: 120000 });
+      cut = true;
+    } catch (e) {
+      // A checkout that cannot cut a worktree is judged where it is, and the line says which tree answered.
+      console.log(`land-pr: the changelog is judged in ${primary} because a worktree at its HEAD could not be cut - ${oneLine(e)}`);
+    }
+    const at = cut ? box : primary;
+    const out = run(process.execPath, [path.join(at, "tools", "land.mjs"), "--check", "--no-fetch"], {
+      cwd: at,
       timeout: 600000,
     });
-    return { ok: true, count: releaseCount(out), line: changelogLine(out) };
+    return { ok: true, count: releaseCount(out), line: changelogLine(out), readIn: at };
   } catch (e) {
     const text = `${e.stdout || ""}\n${e.stderr || ""}`;
-    return { ok: false, count: null, line: changelogLine(text) || failureLine(e) };
+    return { ok: false, count: null, line: changelogLine(text) || failureLine(e), readIn: cut ? box : primary };
+  } finally {
+    if (cut) {
+      try {
+        run("git", ["-C", primary, "worktree", "remove", "--force", box], { timeout: 120000 });
+      } catch {
+        // the sweep of the temp family collects it, and the prefix makes it recognisable
+      }
+    }
+    try {
+      rmSync(box, { recursive: true, force: true });
+    } catch {
+      // a directory a handle still holds is a husk, not a failed landing
+    }
   }
 }
 
@@ -1951,13 +2012,17 @@ function main(argv) {
         code: "align-first",
         why:
           `PR #${pr.number} reads ${plan.code === "dirty" ? "DIRTY" : "CONFLICTING"} against ${base} only over the files this landing writes ` +
-          `(${paths.join(", ")}), so the branch is aligned onto ${base} first and merged after - the conflict is the one the alignment removes`,
+          `(${paths.join(", ")}), read by git merge-tree in ${root}; the branch is aligned onto ${base} first and merged after, and the conflict is the one the alignment removes`,
       };
       console.log(`land-pr: ${plan.why}`);
-    } else if (read.ok && paths.length) {
-      console.log(
-        `land-pr: the conflict is over ${paths.join(", ")}, which the alignment does not rewrite, so it is not aligned away`,
-      );
+    } else {
+      // THE REFUSAL NAMES THE FILE AND THE CHECKOUT THAT READ IT (bug 20, requirement 2; queue row 1632). A refusal
+      // over nothing a reader can see - the shape that stopped PR #1705 - is a stop nobody can act on, so the paths
+      // git's own merge named and the tree it read them in are appended to the sentence that refuses.
+      plan = {
+        ...plan,
+        why: `${plan.why}; ${conflictDetail({ paths, readIn: root, readError: read.ok ? null : read.why })}`,
+      };
     }
   }
 

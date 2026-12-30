@@ -644,6 +644,16 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["add", "-A"]);
     await gitAsync(work, ["commit", "-q", "-m", "docs: the render the branch made before it landed"]);
   }
+  if (extra.branchSide) {
+    // THE BRANCH'S OWN EDIT BESIDE ITS RENDER: a file the base ALSO carries, changed on both sides, so this clone's
+    // merge conflicts over it too. That is the shape where the alignment cannot settle the conflict, and the refusal
+    // must name every path it was read over.
+    for (const [file, line] of Object.entries(extra.branchSide)) {
+      appendFileSync(path.join(work, file), line, "utf8");
+    }
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs: the branch's own edit to a file the base carries"]);
+  }
   if (extra.preflightAdvance) {
     // A SIBLING LANDING THAT REACHES main WHILE THE RECEIPT'S PRE-FLIGHT IS RUNNING (queue row 1598, bug #13). The
     // pre-flight runs the touched test files in the throwaway rebase, so a test file is the one place a fixture can
@@ -683,6 +693,17 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     writeFileSync(path.join(work, "CHANGELOG.md"), ["# Changelog", "", extra.baseRendered, "", ""].join(LF), "utf8");
     await gitAsync(work, ["add", "-A"]);
     await gitAsync(work, ["commit", "-q", "-m", "docs: the render the sibling landing pushed before this branch was aligned"]);
+    await gitAsync(work, ["push", "-q", "origin", "main"]);
+  }
+  if (extra.baseSide) {
+    // THE SIBLING LANDING'S OWN EDIT TO A FILE THE BRANCH ALSO EDITED: with the branch's render beside it, the merge
+    // conflicts over a landing-owned file AND one the alignment does not rewrite, which is the refusal this fixture is
+    // for. `baseRendered` already moved main, so this is a second commit on the same base.
+    for (const [file, line] of Object.entries(extra.baseSide)) {
+      appendFileSync(path.join(work, file), line, "utf8");
+    }
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs: the sibling landing's own edit to a file the branch also carries"]);
     await gitAsync(work, ["push", "-q", "origin", "main"]);
   }
   if (extra.baseBumped) {
@@ -2064,6 +2085,128 @@ test("a re-run re-derives the need to align from the branch and the base, re-ali
     assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
     const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
     assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+  } finally {
+    box.done();
+  }
+});
+
+// BUG 20, REQUIREMENT 2 (queue row 1632): THE FILE A CONFLICT REFUSAL NAMES, AND THE CHECKOUT IT READ IT IN. The row's
+// second half is that the refusal itself has to be actionable - the shape that stopped PR #1705 refused over a path it
+// never named, and the earlier instance refused with a count ("the primary checkout carries 1 tracked change"). These
+// two fixtures are the two refusals a CHANGELOG conflict produces, and both name the file:
+//
+//   - the branch's own render against the base's render: the plan names the file and the tree its merge-tree read it
+//     in, aligns the branch onto the base, and the pre-flight's rebase then stops on CHANGELOG.md - so the RED names
+//     that file and the throwaway tree, not a commit sha alone;
+//   - a conflict that includes a path the alignment does not rewrite: the plan itself refuses, naming every
+//     conflicted path and the tree the merge-tree was read in.
+test("a branch whose own CHANGELOG conflicts with the base refuses, naming the file and the tree the rebase read it in", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    {
+      branchRender: true,
+      baseRendered: "## v1.0.0 - 2026-12-29, 1 commit\n\n- feat: the first capability, so a release has something to name",
+      recomputeOnPush: { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" },
+    },
+  );
+  try {
+    // THE FIXTURE IS THE BRANCH'S OWN CHANGELOG AGAINST THE BASE'S: the two copies of one file, and nothing else.
+    const conflict = conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" });
+    assert.equal(conflict.ok, true, conflict.why);
+    assert.deepEqual(conflict.paths, ["CHANGELOG.md"], "the conflict is over the file the branch rendered, exactly as on the row");
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // THE PLAN NAMES THE FILE AND THE TREE THE MERGE-TREE WAS READ IN, then goes ahead and aligns.
+    assert.match(text, /reads CONFLICTING against main only over the files this landing writes \(CHANGELOG\.md\), read by git merge-tree in /, text);
+    assert.ok(text.includes(`read by git merge-tree in ${slashPath(box.linked)}; the branch is aligned onto main first and merged after`), text);
+
+    // AND THEN THE REFUSAL NAMES THE FILE TOO, which is the half the row is about: the pre-flight's rebase stopped on
+    // CHANGELOG.md, and the red says so by path and by the tree it read instead of by a commit sha alone.
+    assert.match(text, /refused - the pre-flight is RED on 1 finding \(the branch does not rebase cleanly onto origin\/main over CHANGELOG\.md/, text);
+    assert.match(text, /The conflict is in CHANGELOG\.md as the throwaway rebase tree .* carries it/, text);
+    assert.match(text, /rebase the branch and run this again/, text);
+
+    // NOTHING WAS MERGED: the refusal is the pre-flight's, taken before the merge.
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "a red pre-flight merges nothing");
+  } finally {
+    box.done();
+  }
+});
+
+test("a conflict the alignment does not settle refuses, naming the file and the checkout it was read in", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    {
+      branchRender: true,
+      baseRendered: "## v1.0.0 - 2026-12-29, 1 commit\n\n- feat: the first capability, so a release has something to name",
+      branchSide: { "tools/land.mjs": "\n// the branch's own line at the end of the renderer\n" },
+      baseSide: { "tools/land.mjs": "\n// the sibling landing's line at the end of the renderer\n" },
+    },
+  );
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const conflict = conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" });
+    assert.equal(conflict.ok, true, conflict.why);
+    assert.deepEqual([...conflict.paths].sort(), ["CHANGELOG.md", "tools/land.mjs"], "one landing-owned file and one the alignment does not rewrite");
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.notEqual(r.status, 0, text);
+
+    // THE REFUSAL, AS ONE LINE A PERSON CAN ACT ON: the field it read, every conflicted path (CHANGELOG.md among
+    // them), the tree that merge was read in, and which of those paths the alignment does not rewrite.
+    assert.match(text, /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/, text);
+    assert.match(text, /the conflict is over (CHANGELOG\.md, tools\/land\.mjs|tools\/land\.mjs, CHANGELOG\.md)/, text);
+    assert.ok(text.includes(`read by git merge-tree in ${slashPath(box.linked)}`), text);
+    assert.match(text, /tools\/land\.mjs is not a file the alignment rewrites, so this conflict is not one it settles/, text);
+
+    // NOTHING WAS MERGED, PUSHED OR RENDERED: the refusal happens before the merge, which is what makes it safe.
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, "a refusal sends no merge");
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before, "the base did not move");
+  } finally {
+    box.done();
+  }
+});
+
+test("--check judges the committed changelog, not a staged copy in the primary checkout", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    // THE COMMITTED FILE IS MADE CURRENT FIRST, with the repository's own renderer, so the only thing that could move
+    // the answer is the staged entry the fixture adds next. `tools/land.mjs --check` compares the render against the
+    // file ON DISK: before this change the second run answered "not current" over the reader's index, and on a MERGED
+    // pull request that reads as an owed render - the refusal row 1632 is about.
+    const rendered = await runTool(box.work, ["tools/changelog.mjs"]);
+    assert.equal(rendered.status, 0, `${rendered.stdout}${rendered.stderr}`);
+    git(box.work, ["add", "--", "CHANGELOG.md"]);
+    git(box.work, ["-c", "user.name=the landing fixture", "-c", "user.email=fixture@invalid", "commit", "-q", "-m", "docs: render the changelog"]);
+    git(box.work, ["push", "-q", "origin", "main"]);
+
+    const line = (text) => (String(text).split("\n").find((at) => /land-pr: the changelog is (current|not current)/.test(at)) || "").trim();
+    const clean = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const cleanLine = line(`${clean.stdout || ""}${clean.stderr || ""}`);
+    assert.match(cleanLine, /land-pr: the changelog is current/, `${clean.stdout}${clean.stderr}`);
+
+    appendFileSync(path.join(box.work, "CHANGELOG.md"), "\nthe staged entry an earlier lander left behind and never committed\n");
+    git(box.work, ["add", "--", "CHANGELOG.md"]);
+    const staged = git(box.work, ["status", "--porcelain"]);
+    assert.match(staged, /^M {2}CHANGELOG\.md$/m, staged);
+    const before = digest(path.join(box.work, "CHANGELOG.md"));
+
+    const withStaged = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const stagedText = `${withStaged.stdout || ""}${withStaged.stderr || ""}`;
+    assert.equal(withStaged.status, clean.status, stagedText);
+
+    // THE VERDICT DID NOT MOVE, and the staged entry is named as the checkout's own - never as a reason.
+    assert.equal(line(stagedText), cleanLine, `the staged entry changed the check's answer:\n${stagedText}`);
+    assert.match(stagedText, /carries 1 tracked change this landing did not stage \(CHANGELOG\.md\)/, stagedText);
+
+    // AND THE CHECKOUT WAS ONLY READ: same staged status, same bytes, and the judge's own worktree is gone.
+    assert.equal(git(box.work, ["status", "--porcelain"]), staged, "the primary's index and status are what they were");
+    assert.equal(digest(path.join(box.work, "CHANGELOG.md")), before, "the staged file is untouched");
+    assert.doesNotMatch(git(box.work, ["worktree", "list"]), /wag-changelog-judge-/, "the judge's worktree is removed");
   } finally {
     box.done();
   }
