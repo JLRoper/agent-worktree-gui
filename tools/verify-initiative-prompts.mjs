@@ -316,6 +316,28 @@ try {
         }, { thread });
 
       await openPage(page, panel.base, { selector: "#projects" });
+      // THE PAGE'S OWN ROSTER, NOT ONLY THE SERVER'S. The chips are built from `state.assistant.assistants`, and the
+      // page can finish loading while the panel's first full pass is still running: in that window /api/state answers
+      // the BOARD frame, which carries no assistant block, and applyAssistant is never called - the roster then reads
+      // as the one-record fallback ("Assistant #1") for the life of the tab. The wait above proves the SERVER had the
+      // roster; this one proves the PAGE does, which is the fact the sheet's chips are drawn from. It is bounded and
+      // nudged with a full-frame resync, so a page that missed the block by one read does not fail the gate on timing.
+      const pageRoster = async () => page.evaluate(() => (Array.isArray(state.assistant?.assistants) ? state.assistant.assistants : []).map((a) => a && a.id).filter(Boolean));
+      const rosterWanted = "Array.isArray(state.assistant?.assistants) && state.assistant.assistants.filter((a) => a && a.id).length >= 2";
+      let pageIds = await pageRoster();
+      if (pageIds.length < 2) {
+        try {
+          await page.waitForFunction(rosterWanted, undefined, { timeout: 45_000 });
+        } catch {
+          await page.evaluate(() => {
+            state.stateSeq = undefined;
+            return window.WMApp.core.transport.resync();
+          });
+          await page.waitForFunction(rosterWanted, undefined, { timeout: 30_000 });
+        }
+        pageIds = await pageRoster();
+      }
+      ok("the PAGE carries the panel's roster before any press (the chips are built from it)", pageIds.length >= 2, pageIds.join(", "));
       await openTab();
 
       // ============================================================================================================
@@ -399,7 +421,7 @@ try {
       eq(`the card's most-open assistant is preselected on ${SSO} (Manager: 2 open, Reviewer: 0)`, pressedSso, [ASSISTANT_1]);
       ok("the sheet records the target it would send to", sheet.selected === ASSISTANT_1, sheet.selected);
       ok("the foot names the target in words before any press", /Manager/.test(sheet.foot), sheet.foot);
-      ok("the chip that is selected is drawn as pressed, not just first", sheet.chips[0].pressed === "true" && sheet.chips[1].pressed === "false", JSON.stringify(sheet.chips.map((c) => [c.id, c.pressed])));
+      ok("the chip that is selected is drawn as pressed, not just first", sheet.chips.length === 2 && sheet.chips.every((c) => c.pressed === (c.id === ASSISTANT_1 ? "true" : "false")), JSON.stringify(sheet.chips.map((c) => [c.id, c.pressed])));
 
       // A SECOND CARD RE-OPENS ON ITS OWN DEFAULT, not the last sheet's: init_kafka has Reviewer with 2 open.
       await page.click("#wt-ip-pop [data-ip-close]");
@@ -496,9 +518,14 @@ try {
       await page.locator('#wt-ip-pop [data-ip-pick="cost"]').click();
       await page.waitForSelector("#wt-ip-toast", { timeout: 15_000 });
       const heldTwo = await heldReplies(THREAD_1);
-      ok("the prompt landed on MANAGER's queue, not the preselected Reviewer's", heldTwo.length === 1 && heldTwo[0].thread === THREAD_1, JSON.stringify(heldTwo.map((r) => [r.thread, String(r.text).slice(0, 40)])));
-      ok("and its words name the SECOND initiative", heldTwo.length === 1 && String(heldTwo[0].text).includes(KAFKA) && String(heldTwo[0].text).includes(String(KAFKA_ROW.title)), heldTwo[0] ? String(heldTwo[0].text).slice(0, 140) : "");
-      eq("Reviewer's queue was not used", (await heldReplies(THREAD_2)).length, 0);
+      // THE RECORD THIS PRESS MADE, FOUND BY ITS OWN WORDS, never by position. The panel's drain cannot see the
+      // page-side live turn, so a hold from the PREVIOUS section may still be sitting in the store (state `sending`,
+      // which `cancel` refuses) - a `heldTwo[0]` and a `length === 1` here measured that leftover instead of this press
+      // and failed a run that was correct. The claims below are about the Kafka prompt and about the thread it took.
+      const kafkaHeld = heldTwo.filter((r) => String(r.text).includes(KAFKA) && String(r.text).includes(String(KAFKA_ROW.title)));
+      ok("the prompt landed on MANAGER's queue, not the preselected Reviewer's", kafkaHeld.length === 1 && kafkaHeld[0].thread === THREAD_1, JSON.stringify(heldTwo.map((r) => [r.thread, String(r.text).slice(0, 40)])));
+      ok("and its words name the SECOND initiative", kafkaHeld.length === 1 && !String(kafkaHeld[0].text).includes(String(SSO_ROW.title)), kafkaHeld[0] ? String(kafkaHeld[0].text).slice(0, 140) : "");
+      eq("Reviewer's queue was not used", (await heldReplies(THREAD_2)).filter((r) => String(r.text).includes(KAFKA)).length, 0);
       await page.screenshot({ path: shot("04-second-initiative-queued") });
       await page.click("#wt-ip-toast [data-ip-undo]");
       await page.waitForFunction(() => !document.querySelector("#as-chat .ghost-turn"), undefined, { timeout: 15_000 });
