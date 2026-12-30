@@ -4,18 +4,54 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.67.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.67.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1499 releases from v0.1.0 (2026-10-20) to v3.67.1 (2026-12-30), 4241 commits listed between the tags. The landing's own version bump
+1502 releases from v0.1.0 (2026-10-20) to v3.67.4 (2026-12-30), 4247 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.67.4 — 2026-12-30 · 2 commits
+
+[`6b7349a`](https://github.com/JLRoper/agent-worktree-gui/commit/6b7349a6bd25dbc9655f6f1cedf97e978b7a88d1) · [compare v3.67.3...v3.67.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.3...v3.67.4)
+
+### Fixed
+
+- fix: a reply pairs with a card only while that card was still OPEN (row 1614, bug 17) ([`36099cf`](https://github.com/JLRoper/agent-worktree-gui/commit/36099cf71dd4ae73613c9b43c0af42a1ec3efe4f))
+
+### Docs & tests
+
+- docs: render the changelog - 1501 releases ([`a0c4fee`](https://github.com/JLRoper/agent-worktree-gui/commit/a0c4feed51b6d66d9fb9d35e7f628923a38ba25e))
+
+## v3.67.3 — 2026-12-30 · 2 commits
+
+[`0326eeb`](https://github.com/JLRoper/agent-worktree-gui/commit/0326eeb416328dc686ddc9a51818147119b5bce5) · [compare v3.67.2...v3.67.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.2...v3.67.3)
+
+### Fixed
+
+- fix: an inferred answer is not an answer - a card closed unanswered stays closed (row 1614, bug 17) ([`7387796`](https://github.com/JLRoper/agent-worktree-gui/commit/7387796e02cffc845f7ad041adf7eceae8f5c730))
+
+### Docs & tests
+
+- docs: render the changelog - 1500 releases ([`b503bf1`](https://github.com/JLRoper/agent-worktree-gui/commit/b503bf1266a5d511cbd4f0e82e70e62ce8278df0))
+
+## v3.67.2 — 2026-12-30 · 2 commits
+
+[`a66b706`](https://github.com/JLRoper/agent-worktree-gui/commit/a66b7068fa31878fe7cc755ec6af7cc5da3de2fb) · [compare v3.67.1...v3.67.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.1...v3.67.2)
+
+### Added
+
+- feat: a Ctrl+P stop flashes the box it lands in, never the card (row 1613) ([`e3858ba`](https://github.com/JLRoper/agent-worktree-gui/commit/e3858ba9fed129285b06d5da089a2474d129b95c))
+
+### Docs & tests
+
+- docs: render the changelog - 1499 releases ([`a3ced01`](https://github.com/JLRoper/agent-worktree-gui/commit/a3ced019bf9328334fd30d44fe5f1b2e8613a7fe))
 
 ## v3.67.1 — 2026-12-30 · 3 commits
 

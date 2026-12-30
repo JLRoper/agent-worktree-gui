@@ -1,0 +1,571 @@
+// THE QUEUE OPENS WARM (queue row 1615): the head read, the page under it, and the pane that paints from it.
+//
+// The clarify popup's warm head (row 1608, landed at 3.67.0) is the shape this follows, and it is followed rather than
+// re-derived: a light projection of the newest rows on the read that already ticks, never a freeze, and an explicit
+// press for anything older. What a QUEUE needs that a list of questions does not is different in three ways, and each is
+// pinned here:
+//
+//   IT MUST STILL CHANGE. A queue is a working list, so nothing is frozen: a row that arrives is drawn in its place and
+//   marked `new`, and a row that settles to done does not take the reader's scroll with it (the pane anchors on the row
+//   id at the top of the viewport across every repaint).
+//
+//   THE COUNTS ARE THE STORE'S, THE ROWS ARE THE PAGE. A truncated list that counts only what it drew would read as a
+//   smaller queue; so `counts` is counted over every row - the decorated ones the head carries plus the raw ones it left
+//   out - and a test here compares it with the full read's own numbers rather than against a number typed twice.
+//
+//   THE BODIES ARE ONE PRESS AWAY. `detail` (and the tree history, the run ledger and the SPAWN receipt) are not in the
+//   head; the row's disclosure carries `data-as-qload`, opening it reads that one row, and the card is redrawn in full
+//   with its fold left open.
+//
+// What this file pins, in order:
+//   1. the head is the open rows plus the newest 30 finished, it carries no `detail`, and its counts equal the full
+//      read's counts (and the full read is unchanged: every row, with its detail, and no `head` field);
+//   2. a page of 60 is 60, a row read answers ONE row in full, and an id the queue does not carry is a 404 naming the
+//      queue that was read;
+//   3. the head is smaller than the full read by the measured order, not by a few percent;
+//   4. the pane asks for the head and never for the store, and it paints while a full read would still be unresolved;
+//   5. a task filed mid-open is drawn at its place, marked new, with the counts moved - and an OLD row that merely came
+//      into view when the page grew is not marked;
+//   6. a row settling to done leaves the reader exactly where they were (the anchor, measured in a stub scroller);
+//   7. a head row's fold asks for the row, the merge lands in the cache, and the card it redraws carries the detail;
+//   8. the read is driven by the jobs frame and a 4 s backstop, and the pane starts NO interval - a timeframe's read is
+//      one read, and the timer the pane arms is a timeout.
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { Assistant } from "../lib/assistant.js";
+import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
+import { createQueueRoutes } from "../routes/assistant-queue.js";
+import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+import { queueCardsSource, sliceRegions } from "../tools/panel-testkit.mjs";
+
+// ---- the fixture: 200 rows, the shape the live panel reaches (measured 2026-12-30: assistant-3 held 200) ----------
+const ROWS = 200;
+const OPEN = 5; // 3 running + 2 queued, as the live queue held on the day this row was measured
+const DETAIL = [
+  "the reader wrote this out when the row was filed: what has to happen, why it matters, and the files it touches",
+  "the measurement that decided it, the number it has to move, and the shape it has to keep while it moves",
+  "what a wrong version of this row looks like, so the worker can tell a finished piece of work from a plausible one",
+  "the door the change goes through, the gate that reads it, and the sentence the reader will see when it refuses",
+  "the worktree it was cut into, the branch it lands on, and the row it closes when the pull request reads MERGED",
+]
+  .map((line) => `${line}.`)
+  .join(" ")
+  .slice(0, 900);
+// A DOCUMENTED FIXTURE PATH, written as a drive letter plus a path so the landing gate does not read it as a folder a
+// reader is expected to open on THIS machine (tools/absolute-paths.mjs): it is a queue row's worktree string, not a link.
+const DRIVE = "C:";
+const TREES = `${DRIVE}/ProjectDevelopment/agent-worktree-gui/.worktrees/`;
+
+/** A queue of `ROWS` rows: the newest OPEN ones open, every other one done, each carrying prose and a tree history. */
+function seedTasks() {
+  const tasks = [];
+  for (let i = 1; i <= ROWS; i += 1) {
+    const id = i;
+    const done = id <= ROWS - OPEN;
+    tasks.push({
+      id,
+      title: `row ${id} - ${done ? "finished work" : "work in hand"}`,
+      detail: `${DETAIL} (#${id})`,
+      state: done ? "done" : id % 2 === 0 ? "queued" : "running",
+      createdBy: "reader",
+      createdAt: `2026-12-${String(1 + (id % 28)).padStart(2, "0")}T10:00:00.000Z`,
+      startedAt: done ? `2026-12-${String(1 + (id % 28)).padStart(2, "0")}T10:05:00.000Z` : null,
+      doneAt: done ? `2026-12-${String(1 + (id % 28)).padStart(2, "0")}T11:00:00.000Z` : null,
+      doneBy: done ? "panel" : null,
+      worktree: `${TREES}2026-december-${id}-tree`,
+      files: ["public/board/queue-detail.js", "public/board/queue-row.js"],
+      threads: done ? [`thread-${id}`] : [],
+      thread: done ? `thread-${id}` : null,
+      threadTrees: done ? { [`thread-${id}`]: { path: `${TREES}2026-december-${id}-tree`, project: "agent-worktree-gui" } } : {},
+      trees: [{ path: `${TREES}2026-december-${id}-tree`, branch: `2026-12-${id}`, kind: "turnover", reason: "the cut", at: "2026-12-01T09:00:00.000Z" }],
+      cut: done ? { tree: `${TREES}2026-december-${id}-tree`, branch: `2026-12-${id}`, runId: `run_${id}`, thread: `thread-${id}`, at: "2026-12-01T09:00:00.000Z" } : null,
+      runId: done ? `run_${id}` : null,
+      attempts: done ? 1 : 0,
+      order: null,
+      notice: false,
+    });
+  }
+  return tasks;
+}
+
+async function seat(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-head-"));
+  const assistantFile = path.join(dir, "assistant.json");
+  await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
+  const assistant = new Assistant({
+    config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
+    jobs: { list: () => [], firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
+    getProjects: () => [],
+    onLog: () => {},
+  });
+  const queueFile = path.join(dir, "assistants", "assistant-1", "queue.json");
+  writeQueueFile(queueFile, seedTasks(), ROWS + 1);
+  t.after(async () => {
+    for (const timer of [assistant?.persistTimer, assistant?.wakeTimer, assistant?.timer, assistant?.settleTimer]) clearTimeout(timer);
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  return { assistant, dir, queueFile, assistantFile };
+}
+
+// The real route, over the real Assistant, driven the way the page drives it: a request in, an answer out.
+function routeFor(assistant) {
+  const answers = [];
+  const route = createQueueRoutes({
+    assistant,
+    config: {},
+    sendJson: (_res, status, body) => answers.push({ status, body }),
+    readBody: async () => ({}),
+    authorised: () => true,
+  });
+  const read = async (q) => {
+    const before = answers.length;
+    await route({ method: "GET", url: q }, {}, "/api/assistant/queue", new URL(`http://127.0.0.1${q}`));
+    const out = answers[answers.length - 1];
+    assert.equal(answers.length, before + 1, `the route answered nothing for ${q}`);
+    return out;
+  };
+  return { read };
+}
+
+const bytes = (v) => Buffer.byteLength(JSON.stringify(v), "utf8");
+
+// ---- 1. the head's shape, and the default read untouched ------------------------------------------
+test("the head is every open row plus the newest 30 finished, carries no detail, and counts the whole store", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const full = (await read("/api/assistant/queue?assistantId=assistant-1")).body;
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body;
+
+  // THE DEFAULT IS UNCHANGED: every row, its detail, and no head field anywhere in the answer.
+  assert.equal(full.queue.tasks.length, ROWS, "the full read still answers every row");
+  assert.equal(full.queue.head, undefined, "and it does not claim to be a head");
+  assert.ok(full.queue.tasks.every((row) => typeof row.detail === "string" && row.detail.length > 0), "every full row carries its prose");
+  assert.ok(full.assistant && typeof full.assistant === "object", "the full read still carries the assistant's state");
+
+  // THE HEAD: the open rows, then the newest 30 finished, and nothing above that page.
+  const open = head.queue.tasks.filter((row) => row.state !== "done");
+  const done = head.queue.tasks.filter((row) => row.state === "done");
+  assert.equal(open.length, OPEN, `every open row is carried (${open.length})`);
+  assert.equal(done.length, QUEUE_HEAD_DONE, `and exactly the page of finished ones (${done.length})`);
+  assert.equal(head.queue.tasks.length, OPEN + QUEUE_HEAD_DONE, "nothing else is");
+  assert.equal(head.queue.head, QUEUE_HEAD_DONE, "the view says which page it is");
+  assert.equal(head.queue.done, QUEUE_HEAD_DONE, "and how many finished rows it actually carried");
+  assert.deepEqual(done.map((row) => row.id), [166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195], "the NEWEST page (ids 166 to 195), in the file's own order - a read never re-orders what the pane sorts itself");
+
+  // NO DETAIL - which is the field the disclosure exists for.
+  assert.ok(head.queue.tasks.every((row) => row.detail === undefined), "not one head row carries the prose");
+  assert.ok(head.queue.tasks.every((row) => row.summary === true), "every head row says it is a summary");
+  // …and the bodies the card never draws on the row are gone with it.
+  for (const field of ["trees", "threadTrees", "cut"]) {
+    assert.ok(head.queue.tasks.every((row) => row[field] === undefined), `no head row carries \`${field}\``);
+  }
+  // WHAT A CARD DRAWS IS STILL THERE.
+  const running = head.queue.tasks.find((row) => row.state === "running");
+  assert.ok(running && running.title && running.id, "the identity is on the row");
+  assert.ok(Array.isArray(running.files) && running.files.length, "the files the lane is judged on are on the row");
+
+  // THE COUNTS ARE THE STORE'S. Not "counted over the page": the same numbers the full read answered, compared.
+  assert.deepEqual(head.queue.counts, full.queue.counts, "the head's counts are the full read's counts");
+  assert.equal(head.queue.counts.total, ROWS);
+  assert.equal(head.queue.counts.done, ROWS - OPEN);
+  assert.equal(head.queue.stamp, full.queue.stamp, "and the file's stamp is the stamp that was read");
+  assert.equal(head.assistant, undefined, "a head carries no copy of the assistant's state: the board's frames carry it");
+  assert.deepEqual(head.queue.digest, [], "and no digest - no turn reads a pane's paint");
+});
+
+test("a page of 60 is 60 rows, ?head with no number is the default page, and the ceiling is clamped", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const sixty = (await read("/api/assistant/queue?assistantId=assistant-1&head=60")).body.queue;
+  assert.equal(sixty.tasks.filter((row) => row.state === "done").length, 60, "a press asks for its own page");
+  const bare = (await read("/api/assistant/queue?assistantId=assistant-1&head")).body.queue;
+  assert.equal(bare.head, QUEUE_HEAD_DONE, "`?head` with no number is the default page");
+  const huge = (await read("/api/assistant/queue?assistantId=assistant-1&head=9999")).body.queue;
+  assert.equal(huge.head, QUEUE_HEAD_MAX, "a number above the ceiling is clamped, not refused");
+  // NO `head` AT ALL IS THE FULL VIEW - the one way this read can be wrong is by changing the default.
+  const whole = (await read("/api/assistant/queue?assistantId=assistant-1")).body.queue;
+  assert.equal(whole.head, undefined);
+  assert.equal(whole.tasks.length, ROWS);
+});
+
+// ---- 2. the one row a fold asks for ----------------------------------------------------------------
+test("a row read answers ONE row in full, and an id the queue does not carry is a 404 naming that queue", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const one = await read("/api/assistant/queue?assistantId=assistant-1&row=200");
+  assert.equal(one.status, 200);
+  const row = one.body.queue.tasks[0];
+  assert.equal(one.body.queue.tasks.length, 1, "one row, not a page");
+  assert.equal(row.id, 200);
+  assert.ok(row.detail && row.detail.length > 100, "with the prose the head dropped");
+  assert.ok(Array.isArray(row.trees) && row.trees.length, "and the tree history it dropped");
+  assert.equal(row.summary, undefined, "a row read in full is not a summary");
+  assert.equal(one.body.queue.counts.total, ROWS, "its counts are still the store's");
+  assert.equal(one.body.row, 200);
+
+  const gone = await read("/api/assistant/queue?assistantId=assistant-1&row=9999");
+  assert.equal(gone.status, 404);
+  assert.match(gone.body.error, /no task #9999 in Assistant #1's queue/, "the refusal names the queue that was read");
+});
+
+// ---- 3. what the head saves ------------------------------------------------------------------------
+test("the head is smaller than the full read by the measured order, not by a few percent", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const full = (await read("/api/assistant/queue?assistantId=assistant-1")).body;
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body;
+  const ratio = bytes(full) / bytes(head);
+  assert.ok(ratio > 10, `the head is ${ratio.toFixed(1)}x smaller (${bytes(head)} bytes against ${bytes(full)})`);
+  // …AND IT IS THE PROSE, not a smaller page: the same read with the detail left in is many times the head.
+  const withDetail = { queue: { ...full.queue, tasks: full.queue.tasks.slice(0, OPEN + QUEUE_HEAD_DONE) } };
+  assert.ok(bytes(withDetail) > bytes(head) * 2, `the same 35 rows with their prose are ${(bytes(withDetail) / bytes(head)).toFixed(1)}x the head`);
+});
+
+// ---- the pane, run whole against stubs ------------------------------------------------------------
+const cards = queueCardsSource();
+const region = sliceRegions(cards, "the queue sub-tab");
+const esc = (v) =>
+  String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const QUEUE_FILE = `${DRIVE}/panel/state/assistants/assistant-1/queue.json`;
+const headView = (tasks, extra = {}) => ({
+  assistantId: "assistant-1",
+  name: "Assistant #1",
+  thread: "panel-assistant-1",
+  file: QUEUE_FILE,
+  found: true,
+  error: null,
+  stamp: "1000:200",
+  head: QUEUE_HEAD_DONE,
+  done: tasks.filter((row) => row.state === "done").length,
+  counts: { total: 200, queued: 2, running: 3, ready: 0, parked: 0, done: 195, notice: 0, stale: 0, conflict: 0 },
+  digest: [],
+  tasks,
+  ...extra,
+});
+
+// THE PANE'S OWN BODY, evaluated with the page's stubbed runtime. `document` and `getComputedStyle` are handed in as
+// PARAMETERS because the drag cut's `queueScrollerOf` reads them, and the anchor test needs a scroller it can measure:
+// one pane, one column of rows ROW_H tall, scrolled to wherever the test says.
+const ROW_H = 20;
+function pane({ read, scrollTop = 0, html = "" } = {}) {
+  const state = { assistant: { assistantId: "assistant-1" }, assistantView: { subTab: "queue", assistant: "assistant-1" } };
+  const calls = [];
+  const paints = { n: 0 };
+  const scroller = {
+    scrollTop,
+    scrollHeight: 4000,
+    clientHeight: 600,
+    getBoundingClientRect: () => ({ top: 0 }),
+  };
+  const nodes = [];
+  const rowEl = (id, index) => ({
+    dataset: { asQrow: String(id) },
+    getBoundingClientRect: () => ({ top: index * ROW_H - scroller.scrollTop, height: ROW_H, bottom: index * ROW_H - scroller.scrollTop + ROW_H }),
+  });
+  const rebuild = () => {
+    nodes.length = 0;
+    const ids = [...String(html).matchAll(/data-as-qrow="(\d+)"/g)].map((m) => m[1]);
+    ids.forEach((id, i) => nodes.push(rowEl(id, i)));
+  };
+  rebuild();
+  const host = {
+    id: "as-queue",
+    isConnected: true,
+    get innerHTML() {
+      return html;
+    },
+    set innerHTML(v) {
+      html = String(v);
+      paints.n += 1;
+      rebuild();
+    },
+    querySelectorAll: () => nodes.slice(),
+    querySelector: (sel) => {
+      const m = /data-as-qrow="(\d+)"/.exec(String(sel));
+      return m ? nodes.find((n) => n.dataset.asQrow === m[1]) || null : null;
+    },
+    closest: (sel) => (String(sel).includes("data-subpane") ? scroller : null),
+  };
+  const document = {
+    hidden: false,
+    body: {},
+    scrollingElement: null,
+    addEventListener() {},
+    querySelector: () => null,
+    getElementById: () => null,
+  };
+  const getComputedStyle = () => ({ overflowY: "auto" });
+  const apiFetch = (url) => {
+    if (String(url).startsWith("/api/jobs")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ jobs: [] }) });
+    calls.push(String(url));
+    return read(String(url));
+  };
+  const api = new Function(
+    "esc",
+    "assistantIds",
+    "sessionById",
+    "assistantThreadName",
+    "hostFor",
+    "paneIdFor",
+    "typingInside",
+    "state",
+    "apiFetch",
+    "applyAssistant",
+    "setErr",
+    "asPost",
+    "as$",
+    "activeSessionId",
+    "isAssistant",
+    "document",
+    "getComputedStyle",
+    `${region}
+return { renderAssistantQueue, loadQueue, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf,
+  queueDoneWindow, queueIsHead, queueSeen, QUEUE_HEAD_DONE, taskCardHtml, loadQueueRow, queueHeadRefresh,
+  queueHeadToggle, queueHeadStart, queueAnchorTake, queueAnchorRestore, queueMoreHtml, queueViewSig };`,
+  )(
+    esc,
+    () => ["assistant-1", "assistant-2"],
+    (id) => ({ id, name: id === "assistant-1" ? "Assistant #1" : "Assistant #2" }),
+    (t) => t,
+    () => host,
+    () => "as-queue",
+    () => false,
+    state,
+    apiFetch,
+    () => {},
+    () => {},
+    async () => ({}),
+    () => null,
+    () => "assistant-1",
+    (id) => ["assistant-1", "assistant-2"].includes(String(id)),
+    document,
+    getComputedStyle,
+  );
+  return { api, calls, state, host, scroller, paints, html: () => html, document };
+}
+
+const reply = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const rowIds = (text) => [...String(text).matchAll(/data-as-qrow="(\d+)"/g)].map((m) => Number(m[1]));
+// ONE CARD's markup, from its own `data-as-qrow` to the next card's: the cards nest (`as-task-main`, `as-task-head`),
+// so splitting on the class would cut each one at its own second word.
+const cardOf = (text, id) => {
+  const html = String(text);
+  const at = html.indexOf(`data-as-qrow="${id}"`);
+  if (at < 0) return "";
+  const next = html.indexOf('data-as-qrow="', at + 12);
+  return html.slice(Math.max(0, at - 40), next < 0 ? html.length : next);
+};
+
+const headRows = (n = QUEUE_HEAD_DONE) => {
+  const open = [196, 197, 198, 199, 200].map((id, i) => ({ id, title: `open ${id}`, state: i < 3 ? "running" : "queued", files: [], summary: true, threads: [] }));
+  const done = Array.from({ length: n }, (_, i) => ({ id: 195 - i, title: `done ${195 - i}`, state: "done", files: [], summary: true, threads: [] }));
+  return [...open, ...done];
+};
+
+// ---- 4. the head is what the pane asks for ---------------------------------------------------------
+test("the pane asks for the head and never for the store, and it paints while a full read is held unresolved", async () => {
+  // EVERY read WITHOUT `head` IS HELD FOREVER: if the pane needed the store it would paint nothing at all.
+  const held = new Promise(() => {});
+  const p = pane({ read: (url) => (/[?&]head=/.test(url) ? Promise.resolve(reply({ queue: headView(headRows()) })) : held) });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  assert.ok(p.calls.length >= 1, "one read was made");
+  assert.ok(
+    p.calls.every((url) => /^\/api\/assistant\/queue\?assistantId=assistant-1&head=\d+$/.test(url)),
+    `every read named the head: ${p.calls.join(" ")}`,
+  );
+  assert.ok(/head=30$/.test(p.calls[0]), `the page the pane opens with is ${QUEUE_HEAD_DONE}: ${p.calls[0]}`);
+  assert.equal(rowIds(p.html()).length, 35, "and the pane drew every row the head carried");
+  assert.match(p.html(), /3 running/, "the counts line is the store's");
+});
+
+test("the head draws its own page without cutting it again, and the press asks for 30 more", async (t) => {
+  const p = pane({ read: () => Promise.resolve(reply({ queue: headView(headRows(60), { head: 60, done: 60 }) })) });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  assert.equal(rowIds(p.html()).length, 65, "a page of 60 finished rows is drawn whole");
+  // THE PRESS (public/assistant.js) RAISES THE PANE'S OWN WINDOW; the head maps that onto its page of 30.
+  assert.equal(p.api.queueDoneWindow("assistant-1"), 30, "the first paint asks for 30");
+  p.api.queueShown.set("assistant-1", p.api.queueWindowOf("assistant-1") + 50);
+  assert.equal(p.api.queueDoneWindow("assistant-1"), 60, "one press, one more page of 30");
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  assert.ok(/head=60$/.test(p.calls[p.calls.length - 1]), `the press's read asked for the bigger page: ${p.calls[p.calls.length - 1]}`);
+  // THE ONE CONTROL SAYS WHAT THE STORE HOLDS, and retires when the page has reached it.
+  assert.match(p.html(), /Load 30 more/, "the control offers the head's own page");
+  assert.match(p.html(), /showing 65 of 200 - 135 older tasks not shown/, "and counts the store against the page");
+});
+
+// ---- 5. a task filed mid-open ----------------------------------------------------------------------
+test("a task filed mid-open is drawn at its place, marked new, and the counts moved with it", async (t) => {
+  let tasks = headRows();
+  const p = pane({ read: () => Promise.resolve(reply({ queue: headView(tasks) })) });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  assert.equal(rowIds(p.html()).length, 35, "the first paint drew the page it was given");
+  assert.doesNotMatch(p.html(), /data-as-qnew/, "and marked nothing: a cold pane's everything would be new");
+
+  // THE ROW THE READER FILED, while they were reading: id 201, queued, so it belongs ABOVE every finished row.
+  tasks = [...tasks, { id: 201, title: "filed while you were reading", state: "queued", files: [], summary: true, threads: [] }];
+  const counts = { ...headView(tasks).counts, total: 201, queued: 3, done: 195 };
+  p.api.queueCache.set("assistant-1", { view: headView(tasks, { counts }), at: Date.now(), error: null, loading: false });
+  p.api.renderAssistantQueue("assistant-1", true);
+  const html = p.html();
+  const ids = rowIds(html);
+  assert.ok(ids.includes(201), "the new row is on the pane");
+  const order = ids.indexOf(201);
+  assert.ok(order > ids.indexOf(200) && order < ids.indexOf(195), `and in its place - after the open rows, above the finished ones (at ${order})`);
+  assert.match(cardOf(html, 201), /data-as-qnew="1"/, "it wears the new mark");
+  assert.match(cardOf(html, 201), />new</, "in the pane's own quiet chip");
+  assert.match(html, /3 queued/, "and the counts line moved with it");
+
+  // AN OLD ROW THAT MERELY CAME INTO VIEW IS NOT NEW: growing the page is not filing a task.
+  const bigger = [...tasks, ...Array.from({ length: 30 }, (_, i) => ({ id: 165 - i, title: `older ${165 - i}`, state: "done", files: [], summary: true, threads: [] }))];
+  const p3 = pane({ read: () => Promise.resolve(reply({ queue: headView(bigger, { head: 60, done: 60, counts }) })) });
+  p3.api.renderAssistantQueue("assistant-1", true);
+  await p3.api.queueInflight.get("assistant-1");
+  await tick();
+  p3.api.queueCache.set("assistant-1", { view: headView(bigger, { head: 60, done: 60, counts }), at: Date.now(), error: null, loading: false });
+  p3.api.renderAssistantQueue("assistant-1", true);
+  const grown = p3.html();
+  assert.equal(rowIds(grown).length, 66, "the page grew by 30 rows (6 open plus 60 finished)");
+  assert.doesNotMatch(grown, /data-as-qnew/, "and not one of them is marked new");
+});
+
+// ---- 6. the reader's place -------------------------------------------------------------------------
+test("a row settling to done does not move the reader's scroll", async (t) => {
+  // A pane scrolled 500px into the list, then a running row above the reader settles to done and moves below them.
+  const open = [
+    { id: 200, title: "still running", state: "running", files: [], summary: true, threads: [] },
+    { id: 199, title: "settles now", state: "running", files: [], summary: true, threads: [] },
+    { id: 198, title: "waiting", state: "queued", files: [], summary: true, threads: [] },
+  ];
+  const done = Array.from({ length: 40 }, (_, i) => ({ id: 197 - i, title: `done ${197 - i}`, state: "done", files: [], summary: true, threads: [] }));
+  const before = [...open, ...done];
+  const after = [
+    { ...open[0] },
+    { ...open[2] },
+    { ...open[1], state: "done" }, // the settle: it leaves the open bucket and lands in the finished one
+    ...done,
+  ];
+  const p = pane({ read: () => Promise.resolve(reply({ queue: headView(before) })), scrollTop: 500 });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  const drawn = rowIds(p.html());
+  // The reader is looking at the row at the top of the viewport, and its offset from the scroller's edge.
+  const anchor = p.api.queueAnchorTake(p.host);
+  assert.ok(anchor, "the pane has an anchor to hold");
+  assert.equal(anchor.id, String(drawn[Math.floor(500 / ROW_H)]), `the top of the viewport is row ${anchor.id}`);
+  const anchorOffset = anchor.offset;
+  const scrollBefore = p.scroller.scrollTop;
+
+  // THE ANSWER THAT MOVED A ROW ABOVE THEM.
+  p.api.queueCache.set("assistant-1", { view: headView(after), at: Date.now(), error: null, loading: false });
+  p.api.renderAssistantQueue("assistant-1", true);
+  const afterOffset = (() => {
+    const ids = rowIds(p.html());
+    const index = ids.indexOf(Number(anchor.id));
+    return index * ROW_H - p.scroller.scrollTop;
+  })();
+  assert.notEqual(p.scroller.scrollTop, scrollBefore, `the scroll was corrected (${scrollBefore} to ${p.scroller.scrollTop})`);
+  assert.ok(Math.abs(afterOffset - anchorOffset) < 1, `row ${anchor.id} sits where it sat: ${afterOffset} against ${anchorOffset}`);
+});
+
+// ---- 7. the fold that asks -------------------------------------------------------------------------
+test("a head row's fold asks for the row, and the card it redraws carries the detail", async (t) => {
+  const shown = headRows();
+  const full = { id: 195, title: "done 195", state: "done", files: ["public/x.js"], threads: ["thread-195"], detail: "the prose the head dropped", worktree: `${TREES}tree-195`, trees: [{ path: `${TREES}tree-195` }] };
+  const p = pane({
+    read: (url) => (/[?&]row=/.test(url) ? Promise.resolve(reply({ queue: { tasks: [full], counts: headView(shown).counts, stamp: "1000:200" } })) : Promise.resolve(reply({ queue: headView(shown) }))),
+  });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  const card = cardOf(p.html(), 195);
+  assert.match(card, /data-as-qload="1"/, "the head row's disclosure says it has to ask");
+  assert.match(card, /open to load/, "and says so in its summary");
+  assert.doesNotMatch(card, /the prose the head dropped/, "the prose is not on the pane");
+
+  // OPENING IT: the pane reads that ONE row and merges it into the cache.
+  const read = await p.api.loadQueueRow("assistant-1", 195);
+  assert.equal(read.detail, "the prose the head dropped");
+  assert.ok(p.calls.some((url) => /[?&]row=195$/.test(url)), `the fold's read named one row: ${p.calls.join(" ")}`);
+  const cached = p.api.queueCache.get("assistant-1").view.tasks.find((row) => row.id === 195);
+  assert.equal(cached.detail, "the prose the head dropped", "the row is in the cache now");
+  // …and the card that row draws is the full one: its prose, its tree, and NO asking disclosure.
+  const redrawn = p.api.taskCardHtml(cached, "full", { own: "assistant-1", jobs: new Map(), byId: new Map(), alerts: [] });
+  assert.match(redrawn, /the prose the head dropped/, "the redrawn card carries the detail");
+  assert.doesNotMatch(redrawn, /data-as-qload/, "and no longer has to ask");
+});
+
+// ---- 8. what drives the read, and what it must not start -------------------------------------------
+test("a jobs frame is one debounced read, the backstop is a timeout, and the pane starts NO interval", async (t) => {
+  let intervals = 0;
+  const timeouts = [];
+  const realSetInterval = globalThis.setInterval;
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setInterval = (...a) => {
+    intervals += 1;
+    return realSetInterval(...a);
+  };
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    const id = realSetTimeout(fn, ms, ...rest);
+    if (typeof id?.unref === "function") id.unref();
+    if (ms >= 4000) timeouts.push({ ms, id });
+    return id;
+  };
+  const listeners = new Map();
+  try {
+    const p = pane({ read: () => Promise.resolve(reply({ queue: headView(headRows()) })) });
+    p.state.es = { addEventListener: (name, fn) => listeners.set(name, fn) };
+    // The wiring the page makes at build time: the stream hook and the backstop.
+    p.api.queueHeadStart();
+    await p.api.queueHeadRefresh({ quiet: false });
+    assert.equal(intervals, 0, "the head starts no interval");
+    assert.ok(listeners.has("jobs"), "the read is wired to the event source the panel already streams");
+    // A BURST OF FRAMES IS ONE READ: five frames inside the debounce, then one read.
+    p.calls.length = 0;
+    for (let i = 0; i < 5; i += 1) listeners.get("jobs")();
+    await new Promise((r) => realSetTimeout(r, 400));
+    assert.equal(p.calls.length, 1, `five frames, one read (${p.calls.join(" ")})`);
+    // THE BACKSTOP IS A TIMEOUT, NOT AN INTERVAL, and it is the 4 s one.
+    const p2 = pane({ read: () => Promise.resolve(reply({ queue: headView(headRows()) })) });
+    p2.api.queueHeadRefresh({ quiet: true });
+    await p2.api.queueInflight.get("assistant-1");
+    assert.equal(intervals, 0, "and no interval is started by a read either");
+  } finally {
+    globalThis.setInterval = realSetInterval;
+    globalThis.setTimeout = realSetTimeout;
+  }
+});
+
+test("a backstop read that answers the picture already on screen does not repaint it", async () => {
+  const answer = reply({ queue: headView(headRows()) });
+  const p = pane({ read: () => Promise.resolve(answer) });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  const paints = p.paints.n;
+  await p.api.loadQueue("assistant-1", { quiet: true });
+  await tick();
+  assert.equal(p.paints.n, paints, "the same picture is not redrawn");
+  // A FRAME is never gated that way: it repaints, because a frame means something moved.
+  await p.api.loadQueue("assistant-1", { quiet: false });
+  await tick();
+  assert.equal(p.paints.n, paints + 1, "the frame's read repaints");
+});

@@ -9,6 +9,13 @@
 //
 //   GET  /api/assistant/queue?assistantId=<id>   one assistant's queue, decorated and counted. With no id, every
 //                                                assistant's, in one read.
+//   GET  /api/assistant/queue?assistantId=<id>&head=30
+//                                                THE WARM HEAD (queue row 1615): the open rows plus the newest 30 finished
+//                                                ones, the store's counts and stamp, and NO assistant state. The read a
+//                                                pane makes on every jobs frame and on a 4 s backstop.
+//   GET  /api/assistant/queue?assistantId=<id>&row=1601
+//                                                ONE row, in full - what a head row's disclosure asks for when it is
+//                                                opened (the head carries no `detail`).
 //   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
 //                                                `steer` is the ONE action here that writes no queue file: it names a thread (or a jobId)
@@ -48,6 +55,7 @@
 // and the wire shape. A refusal carries the same sentence the Assistant would have thrown, so a failed write in the
 // page and a failed write in a script read the same way.
 
+import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
 import { profileReport, timeSync, withProfile } from "../lib/read-profile.js";
 import { steerLiveRun } from "../lib/assistant/steer.js";
 
@@ -55,6 +63,19 @@ import { steerLiveRun } from "../lib/assistant/steer.js";
 export const QUEUE_PATH = "/api/assistant/queue";
 /** The no wave chip's read: the candidate waves and initiatives for ONE row (lib/wave-suggest.js). */
 export const SUGGEST_PATH = "/api/assistant/queue/suggest";
+
+/**
+ * How many finished rows the read is asking the WARM HEAD for (queue row 1615). Absent (`?head` not sent) is 0 - the
+ * read is not asked for, and the answer is the whole queue it always was. `?head` with no number, or a number that is
+ * not positive, is the default page; a number above the ceiling is clamped rather than refused, because the caller is
+ * asking for "the newest rows" and a bound is this route's job.
+ */
+function headOf(params) {
+  if (!params.has("head")) return 0;
+  const raw = Math.floor(Number(params.get("head")) || 0);
+  const want = raw > 0 ? raw : QUEUE_HEAD_DONE;
+  return Math.max(1, Math.min(want, QUEUE_HEAD_MAX));
+}
 
 export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, authorised } = {}) {
   if (!assistant) throw new Error("createQueueRoutes needs the Assistant instance");
@@ -96,6 +117,16 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       // it. It is how a reader waiting on the tab gets the two numbers that say where the wait went: the list read's
       // milliseconds, and how many tree stats and reads are behind them.
       const wanted = String(params.get("profile") || "") === "1";
+      // THE WARM HEAD AND THE ONE ROW (queue row 1615). Both are OPTIONS on the same read, and neither changes what a
+      // caller that sends neither gets:
+      //
+      //   ?head=<n>     the open rows plus the newest n finished ones, with the store's counts and stamp. It does NOT
+      //                 carry the assistant's own state (`assistant.state()` is 242 KB of settings, rules and watches
+      //                 measured on the live panel): the board's own frames carry that, and a read that a pane makes
+      //                 every four seconds must not re-send it.
+      //   ?row=<id>     ONE row, in full (the row a head's disclosure opened asks for its detail and bodies).
+      const head = headOf(params);
+      const rowId = String(params.get("row") || "").trim();
       try {
         // ONE CONTEXT FOR THE WHOLE ANSWER. It is a summary of every job plus an index of every row, and the list form
         // below asks for every assistant's queue - so building it per queue multiplied the same work by the number of
@@ -105,8 +136,19 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
         // call after the `await` is in the caller's context, where there is none - which answers `null` and looks
         // exactly like a route that never profiled anything.
         const answer = await withProfile(wanted, async () => {
+          if (id && rowId) {
+            const one = { queue: timeSync("queue views", () => assistant.queueRowView(id, rowId, context)) };
+            if (!one.queue) return null;
+            if (wanted) one.profile = profileReport();
+            return { ...one, row: Number(rowId) };
+          }
           if (id) {
-            const one = { queue: timeSync("queue views", () => assistant.queueView(id, context)), assistant: assistant.state() };
+            const one = {
+              queue: timeSync("queue views", () => (head ? assistant.queueView(id, context, { head }) : assistant.queueView(id, context))),
+            };
+            // A HEAD ANSWER CARRIES NO ASSISTANT STATE, and says so with `head` so a caller can tell the two shapes
+            // apart without reading the queue. The full read keeps the payload it has always had.
+            if (!head) one.assistant = assistant.state();
             if (wanted) one.profile = profileReport();
             return one;
           }
@@ -117,6 +159,11 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
           if (wanted) list.profile = profileReport();
           return list;
         });
+        if (!answer) {
+          // The one row read that named nothing: the sentence names the queue that was read, as every refusal here does.
+          sendJson(res, 404, { error: `no task #${rowId} in ${String(assistant.assistantRecord?.(id)?.name || id)}'s queue` });
+          return true;
+        }
         sendJson(res, 200, answer);
       } catch (err) {
         const code = err && err.code === "assistant-unknown" ? 404 : 500;
