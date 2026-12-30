@@ -427,6 +427,39 @@ body.addbar-top .agents-block > .add-agent-form { order: -1; margin-top: 0; marg
   box-shadow: 0 14px 36px #000a; overflow: hidden;
 }
 .approval-dock[hidden] { display: none; }
+/* WHERE IT HANGS. The base rule above is the bottom-right corner, which is where the dock has always been; these
+   four classes are the same box in the other three, and ONE of them is on the element at all times (public/settings-
+   display.js applyDockCorner decides which, from the one stored preference, and public/board/approvals.js applies it
+   before the dock is ever un-hidden). They set both axes on every face rather than only the one that moved, so a
+   corner class can never fight the base rule's right/bottom: `right: auto` is what lets `left` win. The folded and
+   quiet variants are class toggles on the same element and know nothing about which corner this is. */
+.approval-dock.dock-br { right: 16px; bottom: 16px; left: auto; top: auto; }
+.approval-dock.dock-bl { left: 16px; bottom: 16px; right: auto; top: auto; }
+.approval-dock.dock-tr { right: 16px; top: 16px; bottom: auto; left: auto; }
+.approval-dock.dock-tl { left: 16px; top: 16px; right: auto; bottom: auto; }
+/* THE ROOM A CARD KEEPS FOR IT. The dock is pinned OVER the board, so whatever it hangs above is covered - and the
+   reader reported exactly that: the reply box he was typing in, its Send button and the card's token footer sat
+   under the dock, which was asking him to type. The panel's answer is a measurement, not a guess. public/board/
+   approvals.js writes TWO things on <html>: `data-dock-open` (is the dock on screen at all) and `--dock-h`, the
+   dock's measured height in px - kept current by a ResizeObserver, so a fold, an unfold or a card arriving all move
+   it. A card's composer area then reserves that height on the side the dock is on: a bottom corner pads the BOTTOM
+   of `.reply` (the typing row, the button strip, the token footer - the whole composer sits that far above the edge
+   the dock hangs from), a top corner pads its TOP. 24px is the dock's own 16px inset plus an 8px gap, so the typing
+   row keeps its distance instead of touching the dock's edge. Nothing is reserved while the dock is hidden or
+   absent: `data-dock-open` is the one switch, so the composer is its own height again the moment the dock folds
+   away... and the reserve follows a FOLD too (a folded dock is a head, 36px, not nothing), which is why the height
+   is measured rather than read from a constant. */
+html[data-dock-open="1"][data-dock-corner="br"] .job-body > .reply,
+html[data-dock-open="1"][data-dock-corner="bl"] .job-body > .reply { padding-bottom: calc(var(--dock-h, 0px) + 24px); }
+html[data-dock-open="1"][data-dock-corner="tr"] .job-body > .reply,
+html[data-dock-open="1"][data-dock-corner="tl"] .job-body > .reply { padding-top: calc(var(--dock-h, 0px) + 24px); }
+/* And the same room is left by a SCROLL: focusing a box that sits below the window scrolls it into view, and a plain
+   scrollIntoView would leave it flush against the dock's edge. `scroll-margin` is the one property that tells that
+   scroll to keep its distance, so the composer the reader lands on is never the one under the dock. */
+html[data-dock-open="1"][data-dock-corner="br"] .reply-box,
+html[data-dock-open="1"][data-dock-corner="bl"] .reply-box { scroll-margin-bottom: calc(var(--dock-h, 0px) + 24px); }
+html[data-dock-open="1"][data-dock-corner="tr"] .reply-box,
+html[data-dock-open="1"][data-dock-corner="tl"] .reply-box { scroll-margin-top: calc(var(--dock-h, 0px) + 24px); }
 .ap-dock-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; background: var(--amber-bg); border-bottom: 1px solid #4a3a17; }
 .ap-dock-head .spacer { flex: 1; }
 .ap-dock-head #btn-dock-approvals { border: 0; background: none; color: var(--amber); font-size: 15px; line-height: 1; cursor: pointer; padding: 0 2px; }
