@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.77.0">
+<title>A child start: fourteen git children cut to eight (row 1642)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  a { color: #9ecbff; }
+  .cut { color: #e0b36a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A child start: fourteen git children cut to eight</h1>
+  <p class="sub">Queue row 1642, measured 2026-12-30 on this host (Windows 11, git 2.56.1.windows.1, node v26.15.1) against this tree at <code>50744ecc</code>. The frozen version this page describes is the landing it rides, 3.77.0.</p>
+
+  <div class="callout">
+    <strong>The row said eleven children and three redundant reads.</strong> Measured, a start is <strong>fourteen</strong>
+    git children, and four of them were redundant: two pairs that each re-read one object in two processes, and two reads
+    that asked git for a fact an earlier child of the same start had already answered. After the cut a start is
+    <strong>eight</strong>, and the median start fell from <strong>1874 ms</strong> to <strong>1225 ms</strong>. Nothing was
+    removed whose absence changes a decision: the dirt, both counts, the main ref, the branch and the commit are each still
+    read, once.
+  </div>
+
+  <h2>1. What was measured, and how</h2>
+  <p>The start path was instrumented without editing the product: a preload shim (<code>--require</code>) wraps
+  <code>node:child_process</code> and appends one JSON line per child - the tool, its full argv, its working directory, its
+  start and its duration - and keeps <code>util.promisify.custom</code> so the six <code>promisify(execFile)</code> call
+  sites behave exactly as before. A stack sample on each call names the panel file and line that started it, so a child is
+  attributed to a call site rather than guessed at from its command.</p>
+  <p>The start measured is the one this row's own test drives: <code>test/assistant-attachment-spawn.test.js</code>, first
+  case, the reader's message with two attached files, the assistant's SPAWN line, the child from the SPAWN line's settle
+  until its card stops reading <em>starting</em> or <em>running</em>. Five starts before the cut and five after, each a
+  separate <code>node --test</code> process, on an otherwise idle host. Wall time is that same window; the per-child cost on
+  this host was 133 to 191 ms, and <code>git --version</code> alone measured 115 ms - the host is the price, not git.</p>
+  <p class="muted">The logs and the shim lived under the run's scratch directory and are not part of the landing; every
+  number on this page is quoted from them and reproducible with the same harness.</p>
+
+  <h2>2. The fourteen children, before the cut</h2>
+  <p>One start, in the order it ran them. The millisecond figure is the median over the five starts.</p>
+  <table>
+    <tr><th>#</th><th>git child</th><th>started by</th><th>what it decides</th><th class="n">ms</th></tr>
+    <tr><td>1</td><td><code>rev-parse --absolute-git-dir --git-common-dir --show-toplevel</code></td><td><code>lib/own-tree.js:47</code></td><td>is this directory a tree of its own, or a leftover that walks up to another checkout</td><td class="n">191</td></tr>
+    <tr><td>2</td><td><code>rev-parse --verify --quiet HEAD</code></td><td><code>lib/features/spawn.js:82</code></td><td>can this repository host a run at all (an unborn HEAD cannot)</td><td class="n">160</td></tr>
+    <tr><td>3</td><td><code>rev-parse --show-toplevel</code></td><td><code>lib/features/spawn.js:92</code></td><td>the top level the run's directory resolves to</td><td class="n">133</td></tr>
+    <tr><td>4</td><td><code>status --porcelain</code></td><td><code>lib/jobs.js:4761</code> (treeFitness)</td><td>the tree's dirt: a warning that names the files</td><td class="n">142</td></tr>
+    <tr><td class="cut">5</td><td class="cut"><code>rev-parse --abbrev-ref HEAD</code></td><td class="cut"><code>lib/jobs.js:4790</code> (treeFitness)</td><td class="cut">the branch the tree stands on</td><td class="n cut">144</td></tr>
+    <tr><td class="cut">6</td><td class="cut"><code>rev-parse --verify --quiet refs/remotes/origin/main</code></td><td class="cut"><code>lib/jobs.js:4719</code> (mainRefOf)</td><td class="cut">the base ref the counts are taken against</td><td class="n cut">151</td></tr>
+    <tr><td class="cut">7</td><td class="cut"><code>rev-parse --verify --quiet refs/heads/main</code></td><td class="cut"><code>lib/jobs.js:4719</code> (mainRefOf)</td><td class="cut">the same question's fallback, when there is no origin/main</td><td class="n cut">149</td></tr>
+    <tr><td class="cut">8</td><td class="cut"><code>rev-list --count HEAD..main</code></td><td class="cut"><code>lib/jobs.js:4805</code> (treeFitness)</td><td class="cut">how far behind the base the tree is (a refusal input)</td><td class="n cut">151</td></tr>
+    <tr><td class="cut">9</td><td class="cut"><code>rev-list --count main..HEAD</code></td><td class="cut"><code>lib/jobs.js:4805</code> (treeFitness)</td><td class="cut">how many commits of its own the tree carries</td><td class="n cut">139</td></tr>
+    <tr><td class="cut">10</td><td class="cut"><code>rev-parse HEAD</code></td><td class="cut"><code>lib/jobs.js:4694</code> (create's baseSha)</td><td class="cut">the commit the turn starts from, counted against at its settle</td><td class="n cut">139</td></tr>
+    <tr><td class="cut">11</td><td class="cut"><code>rev-parse --abbrev-ref HEAD</code></td><td class="cut"><code>lib/jobs.js:4679</code> (parentBranchFor)</td><td class="cut">the branch whose cut record and upstream name the parent</td><td class="n cut">144</td></tr>
+    <tr><td>12</td><td><code>rev-parse --abbrev-ref main@{upstream}</code></td><td><code>lib/jobs.js:4679</code> (parentBranchFor)</td><td>git's own claim about the parent, when the cut book has none</td><td class="n">141</td></tr>
+    <tr><td class="muted">13</td><td class="muted"><code>status --porcelain --untracked-files=normal</code></td><td class="muted"><code>lib/jobs/tree-record.js:148</code> (the settle, not the start)</td><td class="muted">what the finished turn left untracked</td><td class="n muted">159</td></tr>
+    <tr><td class="muted">14</td><td class="muted"><code>rev-parse --abbrev-ref HEAD</code></td><td class="muted"><code>lib/jobs/tree-record.js:273</code> (the settle, not the start)</td><td class="muted">the branch the finished turn's tree is on</td><td class="n muted">144</td></tr>
+  </table>
+  <p>Rows 13 and 14 are the child's own <em>settle</em>, which the test's window also catches because the stub gateway
+  completes the child's run instantly. They start inside the window and are not the start, so the count this row is about
+  is <strong>twelve</strong> children in <code>create()</code>, and the window carries fourteen.</p>
+
+  <h2>3. The eight children, after the cut</h2>
+  <table>
+    <tr><th>#</th><th>git child</th><th>started by</th><th>replaces</th><th class="n">ms</th></tr>
+    <tr><td>1</td><td><code>rev-parse --absolute-git-dir --git-common-dir --show-toplevel</code></td><td><code>lib/own-tree.js:47</code></td><td>itself (one child for three questions)</td><td class="n">149</td></tr>
+    <tr><td>2</td><td><code>rev-parse --verify --quiet HEAD</code></td><td><code>lib/features/spawn.js:82</code></td><td>itself</td><td class="n">141</td></tr>
+    <tr><td>3</td><td><code>rev-parse --show-toplevel</code></td><td><code>lib/features/spawn.js:92</code></td><td>itself</td><td class="n">140</td></tr>
+    <tr><td>4</td><td><code>status --porcelain</code></td><td><code>lib/jobs.js:4761</code> (treeFitness)</td><td>itself</td><td class="n">148</td></tr>
+    <tr><td>5</td><td><code>rev-parse HEAD --abbrev-ref HEAD</code></td><td><code>lib/jobs.js:4790</code> (treeFitness)</td><td>rows 5, 10 and 11 of the old table - the branch and the commit in one child, handed to <code>create</code> and <code>parentBranchFor</code></td><td class="n">145</td></tr>
+    <tr><td>6</td><td><code>for-each-ref --format=%(refname) %(objectname) refs/remotes/origin/main refs/heads/main</code></td><td><code>lib/jobs.js:4719</code> (mainRefOf)</td><td>rows 6 and 7 - both candidates in one process, the preference unchanged</td><td class="n">134</td></tr>
+    <tr><td>7</td><td><code>rev-list --left-right --count HEAD...main</code></td><td><code>lib/jobs.js:4805</code> (treeFitness)</td><td>rows 8 and 9 - left is <code>ahead</code>, right is <code>behind</code></td><td class="n">140</td></tr>
+    <tr><td>8</td><td><code>rev-parse --abbrev-ref main@{upstream}</code></td><td><code>lib/jobs.js:4679</code> (parentBranchFor)</td><td>itself (the branch half now arrives from row 5)</td><td class="n">140</td></tr>
+    <tr><td class="muted">9</td><td class="muted"><code>status --porcelain --untracked-files=normal</code></td><td class="muted"><code>lib/jobs/tree-record.js:148</code> (the settle)</td><td class="muted">itself</td><td class="n muted">131</td></tr>
+    <tr><td class="muted">10</td><td class="muted"><code>rev-parse --abbrev-ref HEAD</code></td><td class="muted"><code>lib/jobs/tree-record.js:273</code> (the settle)</td><td class="muted">itself</td><td class="n muted">137</td></tr>
+  </table>
+
+  <h2>4. Wall time</h2>
+  <table>
+    <tr><th></th><th class="n">before</th><th class="n">after</th><th class="n">change</th></tr>
+    <tr><td>start window, median of five</td><td class="n">1874 ms</td><td class="n">1225 ms</td><td class="n">-649 ms (35%)</td></tr>
+    <tr><td>start window, five samples</td><td class="n">1789, 1874, 1891, 1816, 2075</td><td class="n">1173, 1081, 1387, 1272, 1225</td><td class="n"></td></tr>
+    <tr><td>git children in the window</td><td class="n">14</td><td class="n">10</td><td class="n">-4</td></tr>
+    <tr><td>of those, the start itself (<code>create()</code>)</td><td class="n">12</td><td class="n">8</td><td class="n">-4</td></tr>
+    <tr><td>their durations, summed (median)</td><td class="n">2090 ms</td><td class="n">1385 ms</td><td class="n">-705 ms</td></tr>
+    <tr><td>median cost of one git child</td><td class="n">144 ms</td><td class="n">140 ms</td><td class="n">unchanged - the host's price</td></tr>
+  </table>
+  <p>The four removed children were worth 598 ms of that 649 ms by their own medians (151 + 149 replaced by 134; 151 + 139
+  replaced by 140; 144 and 139 removed outright, plus 1 ms for the read that absorbed them). The rest is host noise between
+  the two samples.</p>
+
+  <h2>5. What the cut was</h2>
+  <ul>
+    <li><strong>One main ref, read once.</strong> <code>mainRefOf</code> (<code>lib/jobs.js:4719</code>) asks
+      <code>for-each-ref</code> for both candidates in one child. It prints only the refs that exist and exits 0 either way,
+      so a checkout with neither answers nothing, exactly as the two <code>rev-parse --verify</code> calls did. Origin/main is
+      still preferred over the local branch, and the refname is compared exactly, so a <code>mainline</code> branch cannot
+      answer for <code>main</code>.</li>
+    <li><strong>Both counts, read once.</strong> <code>treeFitness</code> (<code>lib/jobs.js:4805</code>) takes
+      <code>rev-list --left-right --count HEAD...base</code>: the left number is the commits HEAD has that the base does not
+      (<code>ahead</code>), the right is the commits the base has that HEAD does not (<code>behind</code>) - the same two
+      numbers, in one process. A count that cannot be read stays <code>null</code>, which is still "could not measure" and
+      still not a refusal.</li>
+    <li><strong>One read shared by its three callers.</strong> <code>rev-parse HEAD --abbrev-ref HEAD</code> prints the tip
+      and then the branch in one child (<code>lib/jobs.js:4790</code>). <code>create</code> records that tip as
+      <code>j.baseSha</code> (<code>lib/jobs.js:5781</code>) and hands that branch to <code>parentBranchFor</code>
+      (<code>lib/jobs.js:5893</code>), so the landing paragraph no longer asks git for a branch the start already read. The
+      reuse is scoped to ONE start: <code>fitnessRead</code> is a local of <code>create</code>, nothing between the read and
+      its use moves the tree, and nothing survives the call - there is no cache that could outlive a fetch.</li>
+  </ul>
+
+  <h2>6. What was not cut, and why</h2>
+  <ul>
+    <li><strong>The status read stays</strong> (<code>lib/jobs.js:4761</code>). Its count is a refusal input and its file
+      names are what the reader is shown; the settle reads the tree again for a different question ("what did this turn
+      leave"), at a different moment, and a later main is a different answer.</li>
+    <li><strong><code>lib/fresh-base.js</code> makes no read on this path at all.</strong> That is measured, not assumed: no
+      child in either table comes from it. The command the row's list attributed to <code>fresh-base.js:83</code>
+      (<code>status --porcelain --untracked-files=normal</code>) is <code>lib/jobs/tree-record.js:148</code>, an identical
+      command with a different owner, which is why it was attributed to the wrong module. A fresh-base read belongs to a
+      CUT, and this start spawns into a tree that already exists.</li>
+    <li><strong>The start's own header is two more children nobody in this row owns.</strong> <code>ownTree</code> already
+      prints <code>--show-toplevel</code>, which the spawner asks again (<code>lib/features/spawn.js:92</code>), and the
+      spawner's <code>rev-parse --verify --quiet HEAD</code> could ride the same process. Both live outside this row's lane
+      (<code>lib/own-tree.js</code>, <code>lib/features/spawn.js</code>), so they are named here rather than changed: a
+      separate row could cut a start to six.</li>
+    <li><strong>Inside <code>fresh-base.js</code>, the one read that cannot decide anything</strong> is the dirt read on a
+      checkout that is ahead of its upstream: <code>decideFreshBase</code> answers <code>ahead</code> whatever the dirt is,
+      and that answer quotes no files. It is left in place because it is not on this start's path and changing it would need
+      a test in a file this row does not own.</li>
+  </ul>
+
+  <h2>7. Proof the start is the same start</h2>
+  <p>The old code (this tree's <code>HEAD</code>, extracted with <code>git archive</code>) and the new code were run through
+  the same first case, each with the trace and a dump of what the start recorded. Per run:</p>
+  <pre>base   baseSha 8951e244338e3dd8c2e486a1d568374921e41f64   head 8951e244...   first 8951e244... seed
+after  baseSha 336b9e96803a4b60ff6cceb1285547a2501fd9f6   head 336b9e96...   first 336b9e96... seed</pre>
+  <p>In both runs the recorded base <em>is</em> the tree's HEAD and <em>is</em> its first commit, whose subject is
+  <code>seed</code> - the same commit the start began from, from the one read that now answers it. And the child's run input,
+  the text that carries the tree, the branch's landing paragraph and the parent line, is byte-identical between the two once
+  the run's own temporary directory name is normalized:</p>
+  <pre>within-run baseSha == HEAD:            True / True
+within-run HEAD == first commit:       True / True
+first commit subject:                  seed | seed
+child input, normalized, identical:    True   (13,075 characters each)</pre>
+  <p>Same base, same branch, same first commit, same brief.</p>
+
+  <h2>8. What was run</h2>
+  <table>
+    <tr><th>command</th><th>answer</th></tr>
+    <tr><td><code>node --test test/assistant-attachment-spawn.test.js</code></td><td>5 pass, 0 fail (its bound now priced from 8 children)</td></tr>
+    <tr><td><code>node --test test/spawn-check.test.js test/spawn-line-dry-run.test.js test/cut-refusal.test.js test/fresh-base.test.js</code></td><td>48 pass, 0 fail</td></tr>
+    <tr><td><code>node --test test/branch-policy.test.js test/brief-follows-the-policy.test.js test/landing-policy.test.js test/tree-repoint.test.js test/tree-scan-stamp.test.js test/worktree-census.test.js test/dead-tree-liveness.test.js</code></td><td>49 pass, 0 fail</td></tr>
+    <tr><td><code>node --test test/paths.test.js</code></td><td>47 pass, 0 fail</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
+    <tr><td><code>npm run verify:landing-gates</code></td><td>PASS - all six checks</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>refused to run: the set is 212 files, 24 to 41 minutes, past the twenty-minute ceiling; the tool says so itself. The files above are the targeted set it selected that touch this change.</td></tr>
+  </table>
+
+  <h2>9. What this leaves</h2>
+  <p>Eight children is the start's remaining cost, and six of the eight are reads a decision depends on. The two that are not
+  are the spawner's (a repository check and a top level) and they are one row of work away: <code>ownTree</code>'s combined
+  <code>rev-parse</code> already answers the top level, and the same process could answer the HEAD question the spawner asks
+  separately. That is a different row's lane, not this one's.</p>
+</main>
+</body>
+</html>
