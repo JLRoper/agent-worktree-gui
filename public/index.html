@@ -1897,6 +1897,10 @@
   <!-- The Clarify history's pure half: the three states, the order, the honest cap. No DOM; imported by
        test/clarify-history.test.js. -->
   <script src="/core/clarify-history.js"></script>
+  <!-- The OPEN list's freeze: a list that accepts no insertion, removal or reordering, counts the cards asked while it
+       is open and tags the rows that settled elsewhere. No DOM; test/clarify-frozen.test.js imports this same file,
+       and the popup (public/clarify-history.js) reads it by name at paint time. -->
+  <script src="/core/clarify-frozen.js"></script>
   <!-- The clarify CARDS both surfaces read: which store cards no turn on this console draws, and the label naming the
        turn a boxed-out card belongs to. No DOM; test/clarify-cards.test.js imports this same file, and
        public/board/conversation.js calls it at render time. -->

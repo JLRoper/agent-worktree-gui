@@ -103,6 +103,16 @@ const clarifyHist = {
   answering: new Set(),
   refusals: new Map(),
   localAnswered: new Map(),
+  // THE WARM HEAD. The newest page as the LIGHT summary the count tick carries (`/api/clarify/history?cards=1&head=50`,
+  // routes/clarify-history.js): one object per question with only the fields a row is drawn from. It is what an open
+  // paints from BEFORE any history read, so the popup is never blank while a page is in flight. Refreshed by the same
+  // tick that keeps the button's number, whether or not the popup is open.
+  warm: { head: [], total: 0, at: 0 },
+  // THE FREEZE. While the popup is open its list accepts no insertion, removal or reordering (public/core/clarify-frozen.js):
+  // `frozen` is the held list, `newSince` is how many cards were asked since the open, and a row whose card settled
+  // elsewhere wears `sinceOpened`. Closing drops both: the next open re-freezes what the store holds then.
+  frozen: null,
+  newSince: 0,
 };
 
 // The popup's place and size: LAYOUT lengths are written as styles, but every number read back from the page
@@ -129,6 +139,9 @@ const chCore = () => window.wtClarifyHistory;
 // The ONE answer both surfaces share: the body a choice posts, the choices drawn beside it, the verdict a refusal
 // is, and the receipt a row shows. public/core/clarify-answer-card.js owns it; this file only draws with it.
 const chAnswer = () => window.wtClarifyAnswerCard;
+// The freeze arithmetic: a list that accepts no insert, remove or reorder, counts what arrived and tags what
+// resolved. public/core/clarify-frozen.js owns it and this file only holds its state.
+const chFrozen = () => window.wtClarifyFrozen;
 
 // ---- the popup: one panel, built once --------------------------------------------------------------------------
 function clarifyHistoryPopEl() {
@@ -145,6 +158,7 @@ function clarifyHistoryPopEl() {
       <span class="ch-dot" aria-hidden="true">?</span>
       <span class="ch-title">Clarify</span>
       <span class="ch-count mono" id="ch-count"></span>
+      <span class="ch-count mono" data-ch-new hidden title="cards asked while this list has been open: they are counted here and on the header button, and they join the list when it is closed and opened again"></span>
       <button id="ch-close" class="ch-close" type="button" title="close (Esc)" aria-label="close the clarify history">✕</button>
     </div>
     <div class="ch-shapes mono" id="ch-shapes" hidden></div>
@@ -259,9 +273,14 @@ function chRowShell(entry, index, cls, body) {
   const C = chCore();
   const active = index === clarifyHist.active;
   const question = C.questionLine(entry) || "(the question was not recorded)";
+  // A ROW THAT SETTLED SOMEWHERE ELSE KEEPS ITS PLACE AND SAYS SO. While the list is frozen nothing moves, so a card
+  // answered, cancelled or timed out on its own turn is tagged here instead of leaving the list under the reader. The
+  // tag is written onto the row by public/core/clarify-frozen.js, so this only draws it.
+  const tag = String(entry?.sinceOpened || "");
   return `
     <div class="ch-row ${cls}${active ? " is-active" : ""}" data-seq="${Number(entry.seq) || 0}" role="option" aria-selected="${active ? "true" : "false"}" tabindex="-1" title="${chEsc(question)}">
       ${body}
+      ${tag ? `<span class="ch-when mono" data-ch-since>${chEsc(tag)}</span>` : ""}
       ${chAttemptsHtml(entry)}
     </div>`;
 }
@@ -528,6 +547,14 @@ function paintClarifyHistory() {
   more.hidden = !(held > shown && !(failed && !store));
   if (!more.hidden) more.textContent = `show all ${held}`;
   count.textContent = clarifyHist.loading ? "reading…" : store ? `${store} question${store === 1 ? "" : "s"}` : "";
+  // THE HEAD'S SECOND COUNT: what was asked while this list has been open. It is not a row and it does not become
+  // one - the list is frozen - so it is said here, beside the badge that carries the same cards.
+  const fresh = pop.querySelector("[data-ch-new]");
+  if (fresh) {
+    const n = Math.max(0, Number(clarifyHist.newSince) || 0);
+    fresh.hidden = !n;
+    fresh.textContent = n ? `${n} new since you opened` : "";
+  }
   chPaintSearch(pop, matching.length, store);
   // The four-direction count: the denominator the rule needs. It is drawn from the ROUTE's summary (counted over every
   // kept item, not the page this popup chose to draw), and it hides rather than printing a number it does not have.
@@ -616,6 +643,39 @@ function chMergeOlder(page, held) {
   return older.length ? [...page, ...older] : page;
 }
 
+// ---- the freeze, applied -----------------------------------------------------------------------------------------
+// EVERY READ LANDS HERE. While the popup is open the rows it drew are held by public/core/clarify-frozen.js: a read
+// updates a row in place, tags the one that settled elsewhere, re-baselines a row that was ASKED BEFORE the open (a
+// warm head that is a few seconds stale, or the older rows Show all asks for) - and counts, but never inserts, a card
+// asked since. `except` names the rows the reader answered from this popup, which are theirs and are never tagged.
+function chLocallyAnsweredKeys() {
+  const out = new Set();
+  const receipts = clarifyHist.localAnswered;
+  const F = chFrozen();
+  if (!F || typeof F.keyOf !== "function" || !receipts || !receipts.size) return out;
+  const ids = new Set([...receipts.keys()].map((id) => String(id || "").trim()).filter(Boolean));
+  if (!ids.size) return out;
+  for (const row of Array.isArray(clarifyHist.entries) ? clarifyHist.entries : []) {
+    const rid = String(row?.requestId || "").trim();
+    const key = String(row?.key || "").trim();
+    if ((rid && ids.has(rid)) || (key && ids.has(key))) out.add(F.keyOf(row));
+  }
+  return out;
+}
+
+function chApplyRows(rows) {
+  const F = chFrozen();
+  if (!clarifyHist.frozen || !F || typeof F.reconcile !== "function") {
+    clarifyHist.entries = rows;
+    return { changed: true };
+  }
+  const out = F.reconcile(clarifyHist.frozen, rows, { now: Date.now(), except: chLocallyAnsweredKeys() });
+  clarifyHist.frozen = out.state;
+  clarifyHist.entries = out.state.rows;
+  clarifyHist.newSince = F.arrivals(out.state);
+  return out;
+}
+
 // `recent` is the poll's read: the newest page, merged into the rows the reader already has. Everything else asks for
 // the page the popup is drawing (`clarifyHist.limit`, or one page).
 async function clarifyHistoryFetch({ recent = false } = {}) {
@@ -637,13 +697,16 @@ async function clarifyHistoryFetch({ recent = false } = {}) {
     // popup draws items - drawing entries is what put an ANSWERED row and a "closed unanswered" row for the same
     // question side by side.
     const page = Array.isArray(body.items) ? body.items : Array.isArray(body.entries) ? body.entries : [];
-    const rows = recent ? chMergeOlder(page, clarifyHist.entries) : page;
+    // WHILE THE LIST IS FROZEN THE READ RECONCILES, IT DOES NOT REBUILD: a row it carries is updated in place and one
+    // whose card settled is tagged, but nothing is inserted, removed or reordered (public/core/clarify-frozen.js).
+    // Outside the freeze the poll keeps the older rows a previous Show all loaded, exactly as before.
+    const rows = recent && !clarifyHist.frozen ? chMergeOlder(page, clarifyHist.entries) : page;
     // An answer this popup just landed stays a RECEIPT until the store's own record says the card is settled: a read
     // that reaches the panel between the route's ok and the store's write must not put a live box back in front of
     // the reader (public/core/clarify-answer-card.js `withReceipts`).
     const A = chAnswer();
-    clarifyHist.entries = A && typeof A.withReceipts === "function" ? A.withReceipts(rows, clarifyHist.localAnswered) : rows;
-    clarifyHist.total = Number(body.total) || rows.length;
+    chApplyRows(A && typeof A.withReceipts === "function" ? A.withReceipts(rows, clarifyHist.localAnswered) : rows);
+    clarifyHist.total = Number(body.total) || clarifyHist.entries.length;
     clarifyHist.kept = Number(body.kept) || rows.length;
     clarifyHist.loaded = true;
     clarifyHist.asked = want;
@@ -824,11 +887,23 @@ function clarifyCardsAnswered(requestId) {
 async function clarifyHistoryRefreshCount() {
   try {
     // `cards=1` is the console's read as well as the button's count: the open cards and the leftovers, from the
-    // same derivation the popup lists. One request keeps both surfaces current.
-    const res = await apiFetch("/api/clarify/history?cards=1", { headers: { accept: "application/json" } }, { timeoutMs: 8000 });
+    // same derivation the popup lists. `head=<page>` rides the SAME request and carries the newest page as the light
+    // summary an open paints from, so warming it costs no second request (routes/clarify-history.js `?head=`).
+    const res = await apiFetch(`/api/clarify/history?cards=1&head=${encodeURIComponent(chPageSize())}`, { headers: { accept: "application/json" } }, { timeoutMs: 8000 });
     if (!res.ok) return;
     const body = await res.json().catch(() => ({}));
     clarifyCardsApply(body);
+    if (Array.isArray(body.head)) {
+      clarifyHist.warm = { head: body.head, total: Number(body.total) || body.head.length, at: Date.now() };
+      // WHILE THE POPUP IS OPEN THIS IS A RECONCILE, NEVER A LIST. The freeze holds the rows and decides: a card that
+      // arrived is counted (here and on the badge), one that settled is tagged, and only a row that existed before the
+      // reader opened - or one Show all asks for - joins the list.
+      if (clarifyHist.open && clarifyHist.frozen) {
+        const out = chApplyRows(body.head);
+        if (Number.isFinite(Number(body.total)) && Number(body.total) >= 0) clarifyHist.total = Number(body.total);
+        if (out && out.changed) paintClarifyHistory();
+      }
+    }
     if (Number.isFinite(Number(body.outstanding))) setClarifyPending(Number(body.outstanding));
   } catch {
     // A count is not worth a banner: the next tick asks again, and the last number stays on the button.
@@ -878,6 +953,24 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   // property this read exists for is that OPENING it is cheap: the first request asks for one page, and the rows beyond
   // it are the press they were before.
   clarifyHist.limit = 0;
+  clarifyHist.newSince = 0;
+  // THE OPEN PAINTS FROM MEMORY, BEFORE ANY HISTORY READ. The count tick already holds the newest page as the light
+  // summary (`clarifyHist.warm`), so the list is drawn from THAT on this same call; the page read that follows
+  // reconciles those rows in place. A cold panel - no tick has landed yet - keeps the old behaviour and says it is
+  // reading instead of inventing a list.
+  const F = chFrozen();
+  const warm = clarifyHist.warm.at && Array.isArray(clarifyHist.warm.head) ? clarifyHist.warm.head : [];
+  const A = chAnswer();
+  const base = warm.length ? (A && typeof A.withReceipts === "function" ? A.withReceipts(warm, clarifyHist.localAnswered) : warm) : clarifyHist.entries;
+  if (warm.length) {
+    clarifyHist.entries = base;
+    clarifyHist.total = Math.max(Number(clarifyHist.warm.total) || 0, base.length);
+    clarifyHist.loaded = true;
+  }
+  // AND FROM THIS MOMENT THE LIST IS FROZEN: no insertion, no removal, no reordering until it is closed
+  // (public/core/clarify-frozen.js). Every later read lands in `chApplyRows`, which reconciles against this.
+  clarifyHist.frozen = F && typeof F.freeze === "function" ? F.freeze(base, { openedAt: Date.now() }) : null;
+  if (clarifyHist.frozen) clarifyHist.entries = clarifyHist.frozen.rows;
   pop.hidden = false;
   btn?.setAttribute("aria-expanded", "true");
   btn?.classList.add("is-open");
@@ -907,6 +1000,10 @@ function clarifyHistoryOpen({ focus = true } = {}) {
 function clarifyHistoryClose({ focus = false } = {}) {
   const pop = clarifyHistoryPopEl();
   clarifyHist.open = false;
+  // CLOSING ENDS THE FREEZE. The next open freezes what the store holds then, which is how a card counted in the head
+  // line joins the list: close and open again, and it is a row.
+  clarifyHist.frozen = null;
+  clarifyHist.newSince = 0;
   pop.hidden = true;
   document.getElementById("btn-clarify")?.setAttribute("aria-expanded", "false");
   document.getElementById("btn-clarify")?.classList.remove("is-open");
