@@ -670,6 +670,16 @@
   // at both ends, and docs/assistant-search-keys.md states it for the reader.
   const SEARCH_DEBOUNCE = 200;
   const SEARCH_LIMIT = 10;
+  // THE CEILING IS MEASURED, NOT A ROUND NUMBER (queue row 1639). This fetch carried a fixed 8,000 ms while a COLD
+  // search with the page's own parameters (q=turn&scope=all&limit=30) measured 8,464 ms on this host against a warm
+  // 1,716 ms - so the box declared a failure for a query the panel was answering, six percent outside its own bound.
+  // 20,000 ms is the bound this read states and keeps: above twice the worst cold arm this row reproduced, still
+  // BOUNDED rather than an infinite wait, and the popover prints the elapsed seconds against it while it waits
+  // (public/core/search-popover.js `waitText`), so a slow answer is visible progress rather than a dead box.
+  const SEARCH_TIMEOUT_MS = 20000;
+  const SEARCH_WAIT_TICK_MS = 250;
+  // A wait shorter than this is not drawn at all: the answer that beats it clears the note before it is painted.
+  const SEARCH_WAIT_FIRST_MS = 300;
   let searchTimer = null;
   let searchSeq = 0;
   let searchHits = [];
@@ -941,6 +951,9 @@
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+    // A cleared search is not waiting on anything: the tick that would have painted progress against a question the
+    // reader has since withdrawn stops with it (queue row 1639).
+    endSearchWait();
     const pop = as$("as-search-pop");
     if (pop) {
       const bar = searchBar();
@@ -981,6 +994,49 @@
     }
   }
 
+  // THE WAIT, DRAWN WHILE IT HAPPENS (queue row 1639). The popover used to hold nothing until an answer or a timeout,
+  // so a long wait read as a dead box and the timeout read as a broken panel. One note line, ticking against the bound
+  // the read really uses, is the whole change: it is cleared by the answer's own `show` (which clears the note), by a
+  // new keystroke's `clearSearch`, and by the failure sentence below.
+  let searchWait = null;
+  function beginSearchWait() {
+    endSearchWait();
+    const pop = as$("as-search-pop");
+    if (!pop) return;
+    const startedAt = Date.now();
+    const draw = () => {
+      const mod = globalThis.wtSearchPopover;
+      const line = mod && typeof mod.waitText === "function" ? mod.waitText(Date.now() - startedAt, SEARCH_TIMEOUT_MS) : `searching... ${Math.floor((Date.now() - startedAt) / 1000)}s`;
+      const bar = searchBar();
+      if (bar) {
+        // A popover that is CLOSED is opened on the wait: the reader asked a question, and the line that says the
+        // question is being worked on belongs where the answer will land.
+        if (!bar.isOpen()) bar.show("");
+        bar.note(line);
+      } else {
+        pop.innerHTML = `<div class="as-search-more mono">${esc(line)}</div>`;
+        pop.hidden = false;
+        placeSearchPop();
+      }
+    };
+    // NOTHING IS DRAWN FOR THE FIRST THIRD OF A SECOND: a warm answer lands in about 2 ms (measured 1,716 ms cold, 8 ms
+    // warm behind the panel's read cache), and a progress line that flashes on every keystroke is churn the reader did
+    // not ask for. Past that, the wait is real and it is drawn, once, then once a tick.
+    searchWait = { startedAt, first: null, timer: null };
+    searchWait.first = setTimeout(() => {
+      if (!searchWait) return;
+      searchWait.first = null;
+      draw();
+      searchWait.timer = setInterval(draw, SEARCH_WAIT_TICK_MS);
+    }, SEARCH_WAIT_FIRST_MS);
+  }
+  function endSearchWait() {
+    if (!searchWait) return;
+    if (searchWait.first) clearTimeout(searchWait.first);
+    if (searchWait.timer) clearInterval(searchWait.timer);
+    searchWait = null;
+  }
+
   // One read. `seq` is the whole guard against a slow answer for `app` landing after a fast one for `app.js`: the
   // answer that is not the latest keystroke's is dropped, not drawn over the newer one.
   async function runSearch() {
@@ -998,10 +1054,13 @@
     const params = new URLSearchParams({ q, scope: searchScope, limit: String(SEARCH_LIMIT) });
     let out = null;
     try {
-      const r = await apiFetch(`/api/assistant/search?${params.toString()}`, {}, { timeoutMs: 8000 });
+      beginSearchWait();
+      const r = await apiFetch(`/api/assistant/search?${params.toString()}`, {}, { timeoutMs: SEARCH_TIMEOUT_MS });
+      endSearchWait();
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       out = await r.json();
     } catch (err) {
+      endSearchWait();
       if (seq !== searchSeq) return null;
       searchHits = [];
       searchItems = [];
@@ -1013,13 +1072,22 @@
       paintSearchCurrent();
       const pop = as$("as-search-pop");
       if (pop) {
-        pop.innerHTML = `<div class="as-search-more mono">search failed: ${esc(String(err?.message || err))}</div>`;
+        // A TIMEOUT SAYS WHAT IT IS (queue row 1639). "it may be restarting" was the transport's wording for every
+        // slow route, and it sent the reader looking for a bounce that never happened: the measured cause is the panel
+        // answering its own multi-megabyte reads on the same loop. The sentence names the bound this read used and
+        // the one press that retries, and any other failure keeps its own words.
+        const words = String(err?.message || err);
+        const why = /did not answer within/.test(words)
+          ? `no answer in ${Math.round(SEARCH_TIMEOUT_MS / 1000)}s - the panel is still answering its own board reads; press Enter to ask again`
+          : words;
+        pop.innerHTML = `<div class="as-search-more mono">search failed: ${esc(why)}</div>`;
         pop.hidden = false;
         placeSearchPop();
       }
       paintSearchCount();
       return null;
     }
+    endSearchWait();
     if (seq !== searchSeq) return null;
     const answered = Array.isArray(out.hits) ? out.hits : [];
     // The server's order is the CAP's preference (what survives ten rows), not the walk's: order the list here, by

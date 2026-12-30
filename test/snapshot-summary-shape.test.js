@@ -75,7 +75,9 @@ function fixture() {
     "utf8",
   );
   // Two job records, and the long one carries every field boardJob drops: 45 console lines (inside the store's own 60
-  // line tail, so the 40-line cap is what `linesOmitted` has to account for), tool timings, and a settle payload.
+  // line tail, so the 40-line cap is what `linesOmitted` has to account for), tool timings, and a settle payload. It
+  // also carries the records the pane no longer ships at all (queue row 1639) beside the ones a surface still reads,
+  // so the assertions below can tell a field that was cut from a field that was kept.
   writeFileSync(
     path.join(logs, "jobs.json"),
     JSON.stringify({
@@ -101,6 +103,18 @@ function fixture() {
             { tool: "read_file", ms: 12 },
           ],
           completion: { outcome: { word: "normal", exitCode: 0 }, finalMessage: "done" },
+          // Never drawn by the board (audited in server.js BOARD_JOB_DROPS): each must be absent from the pane.
+          answerSalvage: { at: at(6), why: "the answer arrived twice", chars: 12, how: "salvaged" },
+          clarifyUnavailable: true,
+          reapHeld: { at: at(7), why: "the gateway was still moving it" },
+          streamReset: { at: at(8), why: "a reset at line 0", dropped: 4, kept: 0 },
+          resolvedWithoutStream: { at: at(5), runStatus: "done", status: "done", why: "found already finished" },
+          // Still read by a surface, so still shipped: the queue's requeue reason and the standing rule a manager
+          // follows both read these (`lastLine` and `lastEvent` are DERIVED on the card by lib/jobs.js summary, so the
+          // fixture seeds the record's own fields and the assertions read the card's).
+          lastLine: "the last thing it said",
+          lastEventName: "tool.completed",
+          workerAt: Date.parse(at(5)),
           artifacts: [],
           approval: null,
           label: null,
@@ -219,11 +233,22 @@ test("the snapshot's row carries the todo summary, and the jobs pane its cheap h
   const job = (snap.jobs || []).find((j) => j.id === "job-boarded");
   assert.ok(job, "the seeded job record travels on the snapshot");
   assert.equal(typeof job.linesOmitted, "number", "job.linesOmitted is a NUMBER");
+  assert.equal(job.lineCount, 45, "and the count of everything the record holds travels beside it (queue row 1639)");
   assert.equal(job.lines.length, 40, "the console tail is capped at 40 lines on the snapshot");
   assert.equal(job.lines.length + job.linesOmitted, 45, "linesOmitted accounts for every line the cap left out");
   assert.equal(job.completion, undefined, "the settle payload is not sent on every board poll");
   assert.equal(job.toolTimings, undefined, "the completed tool calls are not sent on every board poll");
   assert.equal(job.toolCallCount, 45, "the count the turn head draws IS still sent");
+  // THE FIELDS NO SCRIPT DRAWS (queue row 1639): each was on the polled pane and read by nothing under public/.
+  for (const key of ["answerSalvage", "clarifyUnavailable", "reapHeld", "streamReset", "resolvedWithoutStream", "projectPath"]) {
+    assert.equal(job[key], undefined, `the board pane does not ship ${key}: nothing under public/ reads it`);
+  }
+  // AND THE ONES A SURFACE DOES READ STAY: cutting a drawn field to save bytes is the regression this row was told to
+  // refuse, so the two fields a reader's rule depends on are asserted present rather than assumed.
+  assert.equal(job.lastLine, "console line 45", "the queue's requeue reason still reads the last line (built from the tail, so it names the newest one)");
+  assert.equal(job.lastEvent?.name, "tool.completed", "the standing rule a manager follows still reads the last event");
+  assert.equal(job.lastEvent?.completedTool, true, "and the fact the rule turns on is stated by the panel, not parsed");
+  assert.equal(job.prompt, "a long console", "and the card still carries the brief it was given");
   const short = (snap.jobs || []).find((j) => j.id === "job-short");
   assert.ok(short, "the short job record is on the snapshot too");
   assert.equal(short.lines.length, 3, "a job under the cap keeps every line");

@@ -143,6 +143,24 @@
   }
 
   /**
+   * THE WAIT, IN THE READER'S OWN UNITS (queue row 1639). The assistant's search fetch carried a fixed 8,000 ms ceiling
+   * while a COLD search measured 8,464 ms on this host, so a query with 20+ hits drew "the panel server did not answer
+   * within 8s - it may be restarting; try again": a failure for a question the panel was answering. Two numbers decide
+   * this line - how long the reader has waited, and the bound the read will really wait - and both are printed, so a
+   * wait that is long is a wait the reader can see rather than a box that looks dead.
+   *
+   * It stays ONE sentence and it never claims the panel is restarting: a busy panel rebuilding its own board is the
+   * measured cause, and a progress line that guesses gets the reason wrong.
+   *
+   * @returns {string} `searching... 3s of a 20s wait`
+   */
+  function waitText(elapsedMs, ceilingMs) {
+    const secs = Math.max(0, Math.floor((Number(elapsedMs) || 0) / 1000));
+    const bound = Math.max(1, Math.round((Number(ceilingMs) || 0) / 1000));
+    return `searching... ${secs}s of a ${bound}s wait`;
+  }
+
+  /**
    * Where the popover goes, from the BOX's own rectangle and the window's size.
    *
    * `box` is `{ left, right, bottom }` in viewport coordinates (what `getBoundingClientRect` answers); the answer
@@ -596,5 +614,5 @@
     return api;
   }
 
-  root.wtSearchPopover = { keyIntent, placeGeometry, dragGeometry, mount, PLACE_DEFAULTS };
+  root.wtSearchPopover = { keyIntent, placeGeometry, dragGeometry, mount, waitText, PLACE_DEFAULTS };
 })(globalThis);
