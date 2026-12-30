@@ -23,9 +23,10 @@
 //   5. THE POPUP HOLDS THE TEXT AND SAYS SO. The shipped re-ask handler, driven against a stub page, pushes the
 //      route's text into the reply queue through `queueReply(thread, text, files)`, says queued, and names the
 //      running turn; the shipped row draws "queued" with that turn named.
-//   6. THE QUEUED TURN IS STILL A RE-ASK, NOT AN ANSWER. The entry carries the clarify record's origin, so the turn
-//      the drain starts is skipped by `readerReplies` and the question stays honestly missed - and the queue tells
-//      the store it went out (`sent`), or releases the record when the session is gone (`abandon`).
+//   6. THE QUEUED TURN IS STILL A RE-ASK, NOT AN ANSWER. No turn on a thread answers a clarify card - a queued
+//      message delivered after a restart least of all - so the question stays honestly missed whatever the drain
+//      starts; the entry's origin keeps that turn attributable to the record, and the queue tells the store it went
+//      out (`sent`), or releases the record when the session is gone (`abandon`).
 //
 // Everything is the SHIPPED code: routes/clarify-history.js against the store in lib/clarify-history.js, the queue
 // functions sliced out of public/board/replies.js, and the popup's own `clarifyHistoryReask` and `chReaskHtml`
@@ -37,7 +38,7 @@ import path from "node:path";
 import test from "node:test";
 import { readRepliesSource } from "./replies-source.js";
 import vm from "node:vm";
-import { ClarifyHistory, clarifyItems, readerReplies, reaskText } from "../lib/clarify-history.js";
+import { ClarifyHistory, clarifyItems, reaskText } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -305,10 +306,11 @@ test("a queued entry whose session is gone releases its clarify record instead o
   assert.deepEqual(h.clar, [{ action: "abandon", key: KEY, seq: 1 }], "and the clarify record is released with it");
 });
 
-test("a clarify-reask turn is never counted as the reader answering the question", () => {
-  // The defect the queued path reintroduced: a plain reply turn (origin held-reply) on the asking thread softens the
-  // missed row into "answered in a reply", pointing at the very turn that asked the question again. The queued press
-  // names itself `clarify-reask`, and readerReplies skips exactly that kind.
+test("no turn on the asking thread answers the card, held reply or re-ask alike", () => {
+  // The defect this replaces: a reply turn on the asking thread - a held reply the queue delivered, or the re-ask's own
+  // turn - softened the missed row into "answered in a reply", the queued message held up as the card's answer. A queued
+  // message is never a card's answer, so the derivation does not read the job list at all: a row is settled by what the
+  // store recorded (an answer, and the reply turn that answer landed on) and nothing else.
   const at = Date.UTC(2026, 11, 9, 10);
   const store = new ClarifyHistory({ file: null });
   store.ask({
@@ -322,13 +324,18 @@ test("a clarify-reask turn is never counted as the reader answering the question
   });
   store.closed(KEY, { why: "timed out", at: new Date(at + 60_000).toISOString() });
   const text = reaskText(store.find(KEY));
-  const plain = { id: "j2", thread: THREAD, reply: true, startedAt: new Date(at + 120_000).toISOString(), origin: { kind: "held-reply", by: "reader" }, prompt: text };
-  const reask = { ...plain, origin: { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 } };
-  const softened = clarifyItems(store.list().entries, { replies: readerReplies([plain]) });
-  assert.equal(softened[0].state, "replied", "a plain held reply WOULD flip the row (the defect this pins)");
-  const kept = clarifyItems(store.list().entries, { replies: readerReplies([reask]) });
-  assert.equal(kept[0].state, "closed", "the re-ask's own turn leaves the question honestly missed");
-  assert.equal(kept[0].reply, undefined, "and points at no answer turn");
+  const turns = [
+    { id: "j2", thread: THREAD, reply: true, startedAt: new Date(at + 120_000).toISOString(), origin: { kind: "held-reply", by: "reader" }, prompt: "I have a question about another row - give me an update" },
+    { id: "j3", thread: THREAD, reply: true, startedAt: new Date(at + 180_000).toISOString(), origin: { kind: "clarify-reask", by: "reader", clarifyKey: KEY, seq: 1 }, prompt: text },
+  ];
+  assert.equal(turns.length, 2, "both turns exist on the board, which is the whole point");
+  const items = clarifyItems(store.list().entries);
+  assert.equal(items[0].state, "closed", "two later turns on the thread leave the question honestly missed");
+  assert.ok(!items[0].reply, "and it points at no answer turn");
+  assert.equal(items[0].answer, "", "and adopts no answer text");
+  const row = store.find(KEY);
+  assert.equal(row.status, "closed", "and the store row is untouched by the read");
+  assert.equal(row.answer, "");
 });
 
 test("the queue's two write-backs: `sent` ends the queued record, `abandon` releases it and the press is fresh", async () => {

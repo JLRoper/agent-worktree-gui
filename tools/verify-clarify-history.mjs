@@ -258,8 +258,9 @@ const history = {
       closedWhy: "cancelled",
       closedAt: iso(now - 60 * MIN + 16 * MIN),
     }),
-    // A GENUINE MISS: closed with no answer, and nothing but an older question on the thread before it, so no reply
-    // can be read into it. It must keep saying "closed unanswered" while the replied row below stops saying it.
+    // A GENUINE MISS: closed with no answer and no record that one landed. A reader's reply turn (t2) does exist LATER
+    // on this same thread, which is exactly what the popup must never pair with it: a later turn is not an answer, so
+    // this row keeps saying "closed unanswered" while the replied row below says how its answer actually arrived.
     entry(4, {
       seq: 57,
       key: "clarify:t4:p4",
@@ -275,9 +276,10 @@ const history = {
       closedWhy: "closed unanswered",
       closedAt: iso(now - 110 * MIN),
     }),
-    // ANSWERED IN A REPLY: closed unanswered at 85m, and the reader's own reply turn (t2, below) started at 80m, which
-    // is after this ask and before the next question on this thread. The panel cannot prove the reply answered it, so
-    // the row says "answered in a reply" and points at t2 instead of calling it missed.
+    // ANSWERED IN A REPLY: the panel delivered the answer as a turn, and the store RECORDED it - status answered,
+    // `via: "reply"`, and the reply turn (t2) it landed on. That record is the only thing that may draw this row: the
+    // popup no longer pairs a closed card with the next turn on its thread, so without these fields this row would
+    // (correctly) read closed unanswered.
     entry(5, {
       seq: 56,
       key: "clarify:t5:p5",
@@ -286,12 +288,14 @@ const history = {
       question: "Was the tag pushed for the docs pair?",
       choices: ["push it", "leave it"],
       askedAt: iso(now - 90 * MIN),
-      status: "closed",
-      answer: "",
-      answeredBy: "",
-      answeredAt: null,
-      closedWhy: "closed unanswered",
-      closedAt: iso(now - 85 * MIN),
+      status: "answered",
+      answer: "yes, push it once the docs pair lands",
+      answeredBy: "reader",
+      answeredAt: iso(now - 80 * MIN),
+      via: "reply",
+      reply: { jobId: "t2", thread: THREAD, at: iso(now - 80 * MIN), text: "yes, push it once the docs pair lands" },
+      closedWhy: "",
+      closedAt: iso(now - 80 * MIN),
     }),
     // THE SAME QUESTION TWICE: closed unanswered at 35m, then asked again at 26m and answered. These two rows are ONE
     // item, and it must read ANSWERED - never one answered row beside a "closed unanswered" one.
@@ -589,9 +593,10 @@ try {
     await page.screenshot({ path: shot("02-rows-1440.png") });
 
     section("2b. one row per question: the fold, a reply, and a real miss");
-    // THE ROW'S OWN CASES. A question asked, closed and asked again; a question the reader answered in the reply box
-    // after its card closed unanswered; and a question nobody answered at all. The first must read ANSWERED once, the
-    // second "answered in a reply" with the way to the turn, and only the third may still read missed.
+    // THE ROW'S OWN CASES. A question asked, closed and asked again; a question the panel RECORDED as answered in a
+    // reply (the store names the turn); and a question nobody answered while a later reply turn sat on its thread. The
+    // first must read ANSWERED once, the second "answered in a reply" with the way to the turn, and the third must still
+    // read missed - a later turn is never evidence about a card.
     const COLLAPSED = "Should the runner skip the cached build when the tree is clean?";
     const collapsedRows = r0.rows.filter((x) => x.question === COLLAPSED);
     is("a question asked twice is drawn ONCE", collapsedRows.length, 1);

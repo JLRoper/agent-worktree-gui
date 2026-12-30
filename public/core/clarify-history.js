@@ -20,8 +20,9 @@
 
   /** Rows drawn before the reader asks for the rest. The footer names the total either way. */
   const RENDER_CAP = 50;
-  // Four states: the store writes three (open, answered, closed) and the READ resolves a fourth (replied) when the
-  // reader's own reply is the only evidence of an answer. An unknown status reads as closed, never as an answer.
+  // Four states: the store writes three (open, answered, closed) and the READ resolves a fourth (replied) only for a
+  // row the store holds closed while the panel RECORDED the reply turn an answer landed on - a record, never a turn
+  // that merely came next on the thread. An unknown status reads as closed, never as an answer.
   const STATES = ["open", "answered", "replied", "closed"];
 
   const MIN = 60 * 1000;

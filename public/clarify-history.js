@@ -18,6 +18,12 @@
 // colour rather than green) while the question box itself is centred and ringed. A question from a previous turn is
 // therefore opened as that turn, not merely as that agent.
 //
+// AN ANSWER IS ONLY WHAT THE STORE RECORDED. A turn on a thread is never evidence about a card, so a later message -
+// a queued input delivered after the panel restarted, a re-ask, the reader starting something else - cannot answer one
+// and cannot put "answered in a reply" on a row. That sentence is drawn from the record the panel wrote when the
+// answer landed as a reply (`via`, and the reply turn it names), and a card that closed unanswered keeps saying so
+// however many turns its thread has since grown.
+//
 // A MISSED ROW ALSO CARRIES THE RE-ASK. A row whose state is `closed` (the card timed out, was cancelled or went away
 // with no answer) draws one extra button: one press sends "Can you please re-ask this clarify question if it is still
 // valid?" and the question quoted IN FULL - from the STORED record on the server, never from this popup's
@@ -413,8 +419,11 @@ function clarifyHistoryRowHtml(entry, index) {
     );
   }
   if (state === "replied") {
-    // The reader answered this in the reply box, and the card itself never saw it. Saying "closed unanswered" here is
-    // the lie the whole collapse exists to stop, so the row says what happened and the press lands on the turn.
+    // THE STORE RECORDED THE REPLY TURN THE ANSWER LANDED ON (`reply`, written by Assistant.noteAnswerByReply), and the
+    // card's own box never saw it. Saying "closed unanswered" here is the lie the whole collapse exists to stop, so the
+    // row says what happened and the press lands on that recorded turn. Nothing is inferred: a later turn on the thread
+    // that no record names - a queued message delivered after a restart, a new question about another row - is not an
+    // answer and never puts this row here.
     const said = C.replyText(entry) || "(the reader's reply is in the turn)";
     const when = entry.reply?.at ? C.ageText({ askedAt: entry.reply.at }) : "";
     return chRowShell(
@@ -1496,11 +1505,10 @@ function chQueueReask(thread, text, record = null) {
   const replies = typeof window !== "undefined" && window.WMApp ? window.WMApp.replies : null;
   const queue = replies && typeof replies.queueReply === "function" ? replies.queueReply : typeof queueReply === "function" ? queueReply : null;
   if (!queue) return false;
-  // THE RECORD TRAVELS WITH THE TEXT. A plain reply would start a turn whose origin is `held-reply`, and
-  // `readerReplies` would then count the re-ask as evidence that the reader ANSWERED the question - the row would
-  // flip from missed to "answered in a reply" pointing at the very turn that asked it again. The origin names the
-  // clarify record, so the turn is skipped as a re-ask wherever it is actually sent from (this tab, another one, or
-  // the panel's replay of the held record).
+  // THE RECORD TRAVELS WITH THE TEXT, so the turn this re-ask starts names the clarify record it is about (this tab,
+  // another one, and the panel's replay of the held record all send the same origin). That origin keeps the turn
+  // attributable in the journal and on the board; it is NOT what stops the card being read as answered - the popup does
+  // not pair any turn with a card, so the re-ask turn could never answer the question even without it.
   const origin = {
     kind: "clarify-reask",
     by: "reader",
