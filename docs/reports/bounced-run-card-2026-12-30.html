@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.73.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A re-attached run's card, rebuilt from the run's own event list - agent-worktree-gui 3.73.0</title>
+<style>
+  :root{--bg:#0f1115;--surface:#161a21;--line:#262c36;--text:#dfe4ec;--dim:#96a0b0;--accent:#7fb2ff;--warn:#f0c674;--bad:#ff9c94;--ok:#8fd6a0;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+  main{max-width:1040px;margin:0 auto;padding:40px 22px 80px}
+  h1{font-size:26px;line-height:1.25;margin:0 0 6px}
+  h2{font-size:19px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--accent)}
+  p,li{color:var(--text)}
+  .sub{color:var(--dim);margin:0 0 22px}
+  code,.mono{font-family:var(--mono);font-size:13px}
+  code{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .cite{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+  table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:14px}
+  th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+  td.n{font-family:var(--mono);white-space:nowrap}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .kpi b{display:block;font-family:var(--mono);font-size:20px;color:var(--accent)}
+  .kpi span{color:var(--dim);font-size:12.5px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  pre{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-family:var(--mono);font-size:12.5px;color:#c9d3e2}
+  .note{border-left:3px solid var(--accent);padding:2px 0 2px 12px;color:var(--dim);margin:12px 0}
+  ul{padding-left:20px}
+  footer{margin-top:40px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>A re-attached run's card, rebuilt from the run's own event list</h1>
+<p class="sub">agent-worktree-gui <b>3.73.0</b> - the number this tree declares, and the release the landing rewrites into this page's <code>landing-version</code> field when it carries it (origin/main is 5 commits ahead at 3.74.0, so the landing writes the next number) &middot; queue row 1636 &middot; measured on the 3.72.1 to 3.72.4 bounce, 2026-12-30 13:00 to 13:05Z, run <code>7a209ed1</code></p>
+
+<div class="grid">
+  <div class="kpi"><b class="bad">161 &rarr; 136</b><span>the card's tool count before and after the bounce, then frozen at 136 across two samples 75 s apart</span></div>
+  <div class="kpi"><b class="bad">60 &rarr; 60</b><span>lines the card served, and lines it gained in that window</span></div>
+  <div class="kpi"><b class="warn">+69 s</b><span>the one field that moved: the session row's stamp, served as <code>lastActiveAt</code></span></div>
+  <div class="kpi"><b class="ok">alive</b><span>the run: two commits in the hour, three bash children carrying the tree path inside the window</span></div>
+</div>
+
+<h2>What the bounce actually broke</h2>
+<p>A run lives in the gateway, so a panel restart does not end it. The panel re-attaches the card - <code>reattachRestored</code> puts it back to <code>running</code>, subscribes again and the run settles through the same path every other live turn does (<span class="cite">lib/jobs.js:7560</span>). What did not come back was the RECORD. Three separate fields were left as the store happened to have them, and each one lied in its own way:</p>
+
+<table>
+  <tr><th>field</th><th>what it held after the bounce</th><th>why</th><th>what a manager concluded</th></tr>
+  <tr><td class="n">toolCallCount</td><td>the last write the store took (136), then frozen</td><td>a counter incremented per event on a live stream says nothing once the stream is a snapshot</td><td>the run went backwards and stopped</td></tr>
+  <tr><td class="n">lines</td><td>60 served of 120 kept, and no growth</td><td>the tail of a console is not the run's transcript, and nothing asked the gateway for the rest</td><td>no new work was done</td></tr>
+  <tr><td class="n">lastActiveAt</td><td>the SESSION row's last-used stamp (<code>info.at</code>)</td><td>it was never the run's clock: the panel's own notes and every other turn on the thread move it too</td><td>the run is alive because the stamp moved - the stamp was the panel's</td></tr>
+  <tr><td class="n">the stand-down line</td><td>"a child is alive in it (pid 64068)" as the last thing on the card</td><td>a pid is a snapshot, and the line is written once and never corrected</td><td>a child is still working the tree - that pid was already gone</td></tr>
+</table>
+
+<p>None of those is a wrong measurement of nothing. Each is a true fact about a DIFFERENT clock than the one it is read as, and the standing rule a manager applies ("a quiet run is stalled only when its last event is a completed tool result, no child of its tree is alive and no approval is open") cannot be applied at all when the three facts it needs are a truncated record and a beat that belongs to the reader's own panel.</p>
+
+<h2>The repair</h2>
+
+<h3>1. On re-attach, rebuild the card from the run's own event list</h3>
+<p>The gateway's runs API replays a run's retained events from any seq, and a subscribe with no <code>Last-Event-ID</code> is answered from the first event it still holds. A restored card used to resume AFTER its stored cursor, so the replay carried only what the run said after the snapshot: no history, and a count that could only stand still. The re-attach now clears the cursor and records the rebuild:</p>
+<ul>
+  <li><span class="cite">lib/jobs.js:7675-7692</span> - <code>reattachRestored</code> writes <code>countFrom = {source: "gateway-events", priorCount, priorSeq, ...}</code> and sets <code>lastSeq = null</code>, which is what makes the next subscribe ask for the run's whole list; <code>follow()</code> resets the streamed half of the console at line 0 and the replay refills it (<span class="cite">lib/jobs.js:6109-6116</span>).</li>
+  <li><span class="cite">lib/jobs.js:6405-6425</span> - <code>countToolCall</code> derives the count from the list and NEVER lets it fall. A complete list gives the run's own total; a truncated one (the gateway keeps the last 1000 events) gives the stored count plus the calls the panel had not counted, and the card says the figure is a floor.</li>
+  <li><span class="cite">lib/jobs.js:6522</span> - <code>replay.truncated</code> marks the rebuild truncated, so the head can draw <code>N+</code> instead of a bare number (<span class="cite">public/board/turn-words.js:122</span>).</li>
+  <li><span class="cite">lib/jobs.js:2312</span> - <code>countFrom</code> travels on the summary, so a reader can see where the figure came from.</li>
+</ul>
+
+<h3>2. Three clocks, three names</h3>
+<p><code>lastActiveAt</code> now means "the worker did something", dated by the EVENT's own timestamp where the gateway sent one - a replay heard late then dates the work when it happened instead of when the panel heard it. The session's stamp and the panel's own beat have their own fields:</p>
+<table>
+  <tr><th>field</th><th>means</th><th>written by</th><th>code</th></tr>
+  <tr><td class="n">lastActiveAt</td><td>the worker's own last activity</td><td>the run's events (<code>workerAt</code>, from the gateway's <code>timestamp</code>)</td><td class="n">lib/jobs.js:215, 2264, 6489</td></tr>
+  <tr><td class="n">lastEventAt</td><td>when this panel HEARD from the run</td><td>the arrival of an event (unchanged)</td><td class="n">lib/jobs.js:6487</td></tr>
+  <tr><td class="n">panelBeatAt</td><td>when the panel last wrote about the card</td><td>the panel's own lines - its POST line, a steer, the reaper's stand-down</td><td class="n">lib/jobs.js:230, 2268</td></tr>
+  <tr><td class="n">sessionActiveAt</td><td>when the THREAD was last used</td><td>the gateway's session store</td><td class="n">lib/jobs.js:2266</td></tr>
+</table>
+<p>The run's silence - what the reaper, the strand sweep and the card's quiet chip all judge - is dated by the worker's clock first (<span class="cite">lib/jobs.js:8845-8866</span>), so a replayed history cannot buy a dead run another quiet window. The thread's "last used" on a card face reads the session stamp (<span class="cite">public/board/conversation.js:432</span>), because that is the question that line is asking.</p>
+
+<h3>3. A stand-down records the child's own probe</h3>
+<p>When the reaper stands down for a child of the run's tree, it now asks the child's own question and writes the answer down: is that pid in the process table at this pass, what is its command line, and when was the table read (<span class="cite">lib/jobs.js:9120-9156</span>, <span class="cite">lib/tree-liveness.js:91-113</span>). A pid that is already gone is recorded as gone, with the command line it was running, and when a later pass no longer finds a child the previous one named, the transcript gets ONE correction naming it (<span class="cite">lib/jobs.js:9205-9225</span>). The same probe is what the card's quiet chip quotes.</p>
+<p>The standing rule itself is now answered by the record (<span class="cite">lib/jobs.js:9244-9310</span>): <code>stalled</code> is <b>true</b> (completed tool result, no child alive, no approval), <b>false</b> (one of the three says otherwise, with the reason), or <b>null</b> while a fact is missing - a probe older than the quiet window is not evidence, and a missing answer is never reported as "not stalled". The chip draws the verdict, the probe and the command line (<span class="cite">public/board/conversation.js:79-96</span>).</p>
+
+<h2>What was run, and what it answered</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td class="n">node --test test/bounced-run-card.test.js</td><td class="ok">8 pass, 0 fail</td></tr>
+  <tr><td class="n">node --test test/reaper-tree-liveness.test.js test/stuck-turn-chip.test.js</td><td class="ok">16 pass, 0 fail</td></tr>
+  <tr><td class="n">node --test (reattach, restored, stream, replay, panel-liveness: 7 files)</td><td class="ok">46 pass, 0 fail</td></tr>
+  <tr><td class="n">node --test (reaper, stuck, snapshot, timing, persist, stale-record, panel-watch, stream-gone, resume, cap: 12 files)</td><td class="ok">91 pass, 0 fail</td></tr>
+  <tr><td class="n">npm run test:changed</td><td class="ok">the gate: changed tests plus the three tree-wide landing checks</td></tr>
+  <tr><td class="n">npm run verify:row-chips</td><td class="ok">the row's verify surface</td></tr>
+  <tr><td class="n">npm run test:full</td><td>run for the turnover landing</td></tr>
+</table>
+
+<div class="card">
+  <b>RED PROOF.</b> Commenting out the single line that clears the cursor (<code>j.lastSeq = null</code> at <span class="cite">lib/jobs.js:7692</span>) makes the rebuild case fail exactly where it should - the subscribe still carried the store's cursor and the count never rose: <span class="mono bad">1 fail</span> for that case, while the other seven stayed green. Restoring the line returns the file to <span class="mono ok">8 pass</span>.
+</div>
+
+<h2>The four proofs the row asked for</h2>
+<table>
+  <tr><th>claim</th><th>how it is proved</th></tr>
+  <tr><td>the count and the line count after the bounce equal those before it</td><td>a store written by a dead panel (count 1, cursor 7, three lines) re-attached against a stub gateway whose list carries three completed results: the subscribe carries no <code>Last-Event-ID</code>, the count reads 3 from the list, the run's own lines are back and the panel's note survives</td></tr>
+  <tr><td>a genuinely working run shows its lines resuming</td><td>the same list, then one more event after the replay: the console grows past the store's lines and the worker clock moves</td></tr>
+  <tr><td>a genuinely dead run reads stalled, quoting the probe rather than a pid</td><td><code>stallRead</code> on a card whose child probe says the pid was already gone: <code>stalled: true</code>, the reason quotes the command line, and the record carries it</td></tr>
+  <tr><td>a run whose child died reads stalled even while the panel's beat moves</td><td>a card with a dim line 10 s old and a worker event 40 minutes old: <code>panelBeatAt</code> is fresh, <code>lastActiveAt</code> is not, and the verdict is <code>stalled: true</code></td></tr>
+</table>
+
+<h2>Open, and named rather than claimed</h2>
+<ul>
+  <li><b>The served build predates this change until the next bounce.</b> A node process keeps the modules it loaded at boot, so the panel answering at <code>127.0.0.1:7331</code> right now is running 3.73.0's predecessor whatever main says. The repair exists in the tree and in its tests; it starts applying at the next start, and a reader who assumes otherwise gets the next false alarm.</li>
+  <li><b>A long run's count can only be a floor after a re-attach.</b> The gateway retains the last 1000 events (<code>_RunStream.BACKLOG_LIMIT</code>), so a replay can begin in the middle of a run. The card then says <code>N+</code>; it does not invent the missing calls.</li>
+  <li><b>A probe is a process table read, not a liveness oracle.</b> It is reused for at most five seconds per pass and stamped with both instants; a card that needs a fresher answer says its probe is older than the window instead of pretending.</li>
+</ul>
+
+<footer>
+  Queue row 1636. This tree declares 3.73.0 and the landing writes the release it carries into the page's <code>landing-version</code> field. Files: <code>lib/jobs.js</code>, <code>lib/jobs/persist.js</code>, <code>lib/tree-liveness.js</code>, <code>public/board/conversation.js</code>, <code>public/board/turn-words.js</code>, <code>test/bounced-run-card.test.js</code>. Line numbers are this page's tree state at the commit named on the row.
+</footer>
+</main>
+</body>
+</html>
