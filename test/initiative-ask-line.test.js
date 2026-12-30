@@ -25,7 +25,7 @@ const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url
 const row = sliceBetween(assistant, "function initAssistantRowHtml(init, a) {", "// The task rows for one fold");
 const chatBox = sliceBetween(assistant, "function chatBoxOf(own, thread) {", "// A SENTENCE THE READER HAS NOT FINISHED");
 const startLine = sliceBetween(assistant, "function startAssistantLine(box, line) {", "// THE WAVE BAR'S OWNER CHIP");
-const initiativePress = sliceBetween(assistant, "function focusInitiativeAssistant(id, thread, title) {", "// All three writes the tab makes");
+const initiativePress = sliceBetween(assistant, "function focusInitiativeAssistant(id, thread, title) {", "// THE PROMPT BUTTON IN A CARD'S HEAD");
 const pressHandler = sliceBetween(assistant, 'if (el.dataset.initAssistant) {', 'if (el.dataset.initEdit) {');
 
 test("the row carries the title the card shows, never the initiative's id", () => {

@@ -5,13 +5,16 @@
 // and Archive at its end. This file pins the halves that a later edit could quietly undo, with no browser involved
 // (the rendered proof is tools/capture-initiatives-card-controls.mjs):
 //
-//   1. THE MARKUP: one group inside `.init-head`, after the title button, four buttons in the order edit, up, down,
-//      archive, drawn on every card open or folded, with no words on the face and every data-* key intact.
+//   1. THE MARKUP: one group inside `.init-head`, after the title button, FIVE controls in the order prompts, edit, up,
+//      down, archive, drawn on every card open or folded, with no words on the four symbol faces and every data-* key
+//      intact. The prompts button (queue row 1618) is the group's fifth and first member: it is the card's own door to
+//      the pre-written prompts, it carries the word "prompts" rather than an icon because it is not one of the wave
+//      row's four symbols, and it is NEVER disabled - reading a prompt and sending a message is not a write on the map.
 //   2. THE NAMES: each button keeps an aria-label AND a title carrying its sentence, so the symbol is never the only
 //      carrier of what the press does.
 //   3. THE RULES: up disabled at the first place, down at the last, both disabled while pinned, edit while the form is
 //      already open, archive while the tier blocks writes - exactly the rules the old controls carried.
-//   4. THE FACTS ROW: none of the four is still drawn there, and the old word buttons and arrow pair are gone.
+//   4. THE FACTS ROW: none of the five is still drawn there, and the old word buttons and arrow pair are gone.
 //   5. THE SHEET: the group never shrinks (`flex: 0 0 auto`), its buttons are the wave rows' 22px control, and the
 //      narrow pane wraps the group to its own top line so the title keeps the width it has today.
 import assert from "node:assert/strict";
@@ -31,14 +34,18 @@ const head = sliceBetween(card, '<div class="init-head">', "${descHtml}", "the c
 const chips = sliceBetween(card, '<div class="init-chips">', "</div>", "the facts row");
 
 // One button per data key, in document order: the attribute the press, the focus restore and the route all key on.
-const KEYS = ["data-init-edit", "data-init-up", "data-init-down", "data-init-archive"];
+const KEYS = ["data-init-prompt", "data-init-edit", "data-init-up", "data-init-down", "data-init-archive"];
 const order = KEYS.map((key) => acts.indexOf(`${key}=`));
 const buttons = [...acts.matchAll(/<button[\s\S]*?<\/button>/g)].map((m) => m[0]);
+// BY KEY, NEVER BY POSITION: the disabled rules below name the control they are about, so a sixth control in the group
+// cannot silently shift the four this file pins onto each other's assertions.
+const byKey = Object.fromEntries(KEYS.map((key) => [key, buttons.find((b) => b.includes(`${key}=`)) || ""]));
 
-test("the group holds the four buttons in the order edit, up, down, archive", () => {
-  assert.equal(buttons.length, 4, `four controls, not ${buttons.length}`);
+test("the group holds the five controls in the order prompts, edit, up, down, archive", () => {
+  assert.equal(buttons.length, 5, `five controls, not ${buttons.length}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, "the keys are written in the asked order");
   buttons.forEach((button, i) => assert.ok(button.includes(`${KEYS[i]}=`), `button ${i + 1} routes ${KEYS[i]}`));
+  assert.equal(buttons[0], byKey["data-init-prompt"], "the prompts button is the group's first control");
 });
 
 test("the group sits in the head, after the title button, so a press on a control never folds the card", () => {
@@ -49,22 +56,29 @@ test("the group sits in the head, after the title button, so a press on a contro
   assert.equal(head.split("<button").length - 1, 1, "the title button is the only button written in the head's markup");
 });
 
-test("the four are drawn on every card, open or folded", () => {
+test("all five are drawn on every card, open or folded", () => {
   // No `open ?` guard in the group's own template and none around it in the card: the folded title card draws the same
   // four controls as the open plate.
   assert.ok(!acts.includes("${open ?"), "the group's template never asks whether the card is open");
   assert.ok(!/\$\{open \?[^`]*headActsHtml/.test(card), "the group is not conditional on the card being open");
 });
 
-test("the face carries no words, and the old word buttons and arrow pair are gone", () => {
+test("the four symbol faces carry no words, and the old word buttons and arrow pair are gone", () => {
   for (const word of [">Edit<", ">Archive<", ">▲<", ">▼<", "init-order", "init-arrow"]) {
     assert.ok(!card.includes(word), `${word} is not drawn by the card any more`);
   }
-  for (const button of buttons) {
-    // The symbol and the markup are the whole content: between the opening tag's last `>` and `</button>` there is one
-    // icon call and nothing else (the tag itself carries `>=` inside a ${...}, so the tail is the anchor, not a split).
+  // THE FOUR SYMBOLS: the markup is the whole content - one icon call between the tag and `</button>` and nothing else.
+  for (const key of ["data-init-edit", "data-init-up", "data-init-down", "data-init-archive"]) {
+    const button = byKey[key];
+    assert.ok(button, `${key} is drawn`);
+    // The tag itself carries `>=` inside a ${...}, so the tail is the anchor, not a split.
     assert.match(button, />\$\{icon\("WAVE_ICON_[A-Z]+"\)\}<\/button>$/, `button content is an icon call, not words: ${button.slice(-70)}`);
   }
+  // THE FIFTH IS THE ONE WORD IN THE GROUP, and it is the prompts label the reader presses - not an editor or an
+  // arrow in disguise. It opens a popup and writes nothing, so the face says what the press does.
+  const prompts = byKey["data-init-prompt"];
+  assert.match(prompts, />prompts<\/button>$/, `the prompts button's face is the word, not an icon: ${prompts.slice(-70)}`);
+  assert.ok(!prompts.includes("WAVE_ICON_"), "and it borrows none of the wave rows' symbols");
 });
 
 test("every button keeps its aria-label and its title", () => {
@@ -80,20 +94,24 @@ test("every button keeps its aria-label and its title", () => {
 });
 
 test("the disabled rules are the ones the old controls carried", () => {
-  const up = buttons[1];
-  const down = buttons[2];
-  const edit = buttons[0];
-  const archive = buttons[3];
+  const up = byKey["data-init-up"];
+  const down = byKey["data-init-down"];
+  const edit = byKey["data-init-edit"];
+  const archive = byKey["data-init-archive"];
   assert.ok(up.includes("blocked || pinned || position <= 1"), "up is disabled at the first place, while pinned and while blocked");
   assert.ok(down.includes("blocked || pinned || position >= total"), "down is disabled at the last place, while pinned and while blocked");
   assert.ok(edit.includes("blocked || editing"), "edit is disabled while blocked or already open");
   assert.ok(archive.includes("${blocked ?"), "archive is disabled while blocked");
+  // THE FIFTH IS NEVER DISABLED: the sheet reads the served file and the press sends a message, so no tier, no pin and
+  // no open form can take the reader's prompts away - the same reason the route is not gated on the writes tier.
+  const prompts = byKey["data-init-prompt"];
+  assert.ok(!prompts.includes("disabled"), "the prompts button carries no disabled rule at all");
   // Both arrows keep the Ctrl gesture: the route decides the jump from the same data keys the plain press uses.
   assert.ok(assistant.includes('closest("[data-init-up], [data-init-down]")'), "the arrow press still answers the two keys");
   assert.ok(assistant.includes("const ctrl = Boolean(e.ctrlKey || e.metaKey);"), "and still reads Ctrl as the jump");
 });
 
-test("the facts row no longer carries any of the four", () => {
+test("the facts row no longer carries any of the five", () => {
   for (const needle of ["data-init-edit", "data-init-up", "data-init-down", "data-init-archive", "init-order"]) {
     assert.ok(!chips.includes(needle), `${needle} is not on the facts row`);
   }
