@@ -113,7 +113,11 @@ test("the head carries one page of summary rows and the store's own item total",
     // THE OPEN ROWS ARE STILL OPEN IN THE PROJECTION: the head and the page are one derivation.
     assert.deepEqual(seqs(head.body.head.slice(0, 3)), [400, 399, 398], "the three open rows are the newest");
     for (const row of head.body.head.slice(0, 3)) assert.equal(row.state, "open", `row ${row.seq} reads open`);
-    assert.equal(head.body.outstanding, 3, "and the waiting count is the three of them");
+    // THE CARD LISTS ARE `cards=1`'S ANSWER, NOT THIS READ'S (queue row 1667): `?head` alone is the head, the item total
+    // and the read's own stamp, and the test below proves the cards pass is not even made.
+    assert.equal(head.body.open, undefined, "a head-only read carries no card list");
+    assert.equal(head.body.outstanding, undefined, "nor the waiting count the cards read owns");
+    assert.equal(typeof head.body.at, "string", "but it keeps a stamp of the read that answered it");
 });
 
 test("the head is a small fraction of the page read and of the unbounded read", async () => {
@@ -129,11 +133,13 @@ test("the head is a small fraction of the page read and of the unbounded read", 
     assert.ok(bytes(head) * 2 < bytes(page), `the head is under half the page: ${bytes(head)} against ${bytes(page)} bytes`);
     assert.ok(bytes(head) * 10 < bytes(whole), `and a tenth of the store: ${bytes(head)} against ${bytes(whole)} bytes`);
     // THE TICK'S ADDED COST, which is the number the row asks for: the same request with the head beside the cards.
-    const spread = bytes(head) - bytes(tick);
     const delta = bytes(withHead) - bytes(tick);
-    assert.equal(delta, spread, `the tick's growth is exactly the head it now carries: ${delta} bytes`);
+    assert.ok(delta > 0, `the tick carries the head beside the cards: +${delta} bytes`);
     assert.ok(delta < bytes(page) / 2, `and under half the page the open used to wait for: ${delta} against ${bytes(page)} bytes`);
     assert.ok(bytes(withHead) < bytes(page), `the whole tick read is still smaller than that page: ${bytes(withHead)} against ${bytes(page)} bytes`);
+    // A HEAD-ONLY READ IS NOW SMALLER THAN THE TICK, because it no longer pays for card lists it did not ask for
+    // (queue row 1667): the tick is the cards PLUS the head, and the head-only read is the head alone.
+    assert.ok(bytes(head) < bytes(withHead), `the head alone is under the tick that carries it: ${bytes(head)} against ${bytes(withHead)} bytes`);
 });
 
 test("one request carries both the card lists and the same head", async () => {
@@ -147,6 +153,39 @@ test("one request carries both the card lists and the same head", async () => {
     assert.deepEqual(seqs(both.body.open), [400, 399, 398], "and they are the three open rows");
     assert.equal(Array.isArray(both.body.reasked), true, "with the store's re-ask records, as the console's read always had");
     assert.equal(typeof both.body.at, "string", "and the read's own stamp");
+});
+
+test("a head-only read is the head and the total: no card lists, and the cards pass is never made", async () => {
+  const t = T;
+  // THE PROOF IS THE CALL, NOT THE SHAPE (queue row 1667): a head-only read that still DERIVED the card lists would
+  // have paid the CPU the bytes no longer show, so this counts the derivation itself.
+  const real = t.store.cards.bind(t.store);
+  let cardsPasses = 0;
+  t.store.cards = (...args) => {
+    cardsPasses += 1;
+    return real(...args);
+  };
+  try {
+    const head = await t.read("/api/clarify/history?head=50");
+    for (const field of ["open", "unplaced", "reasked", "outstanding"]) {
+      assert.equal(field in head.body, false, `a ?head read carries no \`${field}\``);
+    }
+    assert.equal(head.body.head.length, 50, "the head is what it asked for");
+    assert.equal(head.body.total, 400, "with the store's total");
+    assert.equal(typeof head.body.at, "string", "and the read's own stamp");
+    assert.equal(cardsPasses, 0, "and the cards derivation was not run at all");
+
+    const both = await t.read("/api/clarify/history?cards=1&head=50");
+    assert.equal(cardsPasses, 1, "the tick's own read still makes the cards pass once");
+    assert.equal(both.body.open.length, 3, "and carries the cards it asked for");
+    assert.equal(both.body.outstanding, 3, "with the waiting count");
+
+    const cardsOnly = await t.read("/api/clarify/history?cards=1");
+    assert.equal(cardsPasses, 2, "and the console's cards-only read makes it once");
+    assert.equal("head" in cardsOnly.body, false, "without paying for a head it did not ask for");
+  } finally {
+    t.store.cards = real;
+  }
 });
 
 test("the console's own read does not grow: ?cards=1 carries no head", async () => {
