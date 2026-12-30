@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<meta name="landing-version" content="3.67.5">
+<title>Top-level structure of agent-worktree-gui at 3.67.3</title>
+<style>
+:root{--ink:#1d1d1b;--muted:#5d5a53;--line:#d9d3c7;--paper:#faf8f3;--card:#fff;--accent:#8a2f1d;--good:#2f6b3a;--warn:#8a5a12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Georgia,"Times New Roman",serif}
+.wrap{max-width:1040px;margin:0 auto;padding:36px 26px 64px}
+.kicker{font:12px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:31px;line-height:1.2;margin:10px 0 14px;font-weight:normal}
+h2{font-size:21px;margin:38px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px;font-weight:normal}
+h3{font-size:16px;margin:22px 0 6px}
+p{margin:10px 0}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;background:#f2efe8;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.prov{font-size:13px;color:var(--muted);border-left:3px solid var(--line);padding-left:12px}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--accent);padding:16px 18px;margin:22px 0}
+.verdict b{font-size:17px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}
+.card{background:var(--card);border:1px solid var(--line);padding:10px 12px}
+.card .v{font:22px/1.2 ui-monospace,Consolas,monospace}
+.card .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+table{border-collapse:collapse;width:100%;margin:14px 0;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f2efe8;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+td.n,th.n{text-align:right;font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:nowrap}
+tr.total td{font-weight:bold;background:#f7f4ec}
+.note{font-size:13px;color:var(--muted)}
+.bar{margin:16px 0 4px}
+.bar figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.box{background:#f7f4ec;border:1px solid var(--line);padding:12px 16px;margin:16px 0}
+.box h3{margin-top:0}
+ul{margin:8px 0 8px 22px;padding:0}
+li{margin:4px 0}
+pre{background:#23211c;color:#efece3;padding:12px 14px;overflow-x:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+footer{margin-top:40px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
+@media print{body{background:#fff}.wrap{padding:0}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+<div class="kicker">Structure analysis - research tree agent-237304</div>
+<h1>The top level of agent-worktree-gui is a small panel around a very large record</h1>
+<p class="prov"><b>Measured against</b> commit <code>a0c4feed</code> (package version <code>3.67.3</code>) on branch <code>wtgui/agent-237304</code>, 2026-12-30. The branch stood 0 commits ahead and 0 behind <code>origin/main</code> and the working tree was clean when the counts were taken. Apart from the repository's own patch bump, this page is the only change the run adds.</p>
+</header>
+
+<section class="verdict">
+<p><b>The answer.</b> The repository is a zero-dependency local panel served by one Node process, and its own product code is 12.7% of its text lines. The other 87.3% is the machinery that proves and records the panel: 23.8% verify tools and tests, 62.0% the ledger captures and docs, 1.5% seeds and config. There is no build step and no package dependency, so the tree is the program: 4,243 tracked files, 2,981 of them text, 1,994,576 text lines. The code seam is small and legible (one 12,133-line server entry, 28 route modules, one 9,220-line page script, a 310-file lib); the weight of the tree is the record of proving that seam, 334 <code>verify-*.mjs</code> harnesses and 820 top-level test files.</p>
+</section>
+
+<section class="nums">
+<div class="card"><div class="v">4,243</div><div class="k">tracked files</div></div>
+<div class="card"><div class="v">1,994,576</div><div class="k">text lines</div></div>
+<div class="card"><div class="v">12.7%</div><div class="k">product code</div></div>
+<div class="card"><div class="v">62.0%</div><div class="k">ledger + docs</div></div>
+</section>
+
+<section id="map">
+<h2>1. The map</h2>
+<p>Counts are tracked text files by extension, and lines are newline counts over those files. Binary assets (1,231 tracked files, mostly PNG shots and two vendored JS bundles) are excluded from the line totals and counted in the first table only.</p>
+
+<table>
+<thead><tr><th>Top-level entry</th><th class="n">Text files</th><th class="n">Text lines</th><th class="n">Share</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>ledger/</code></td><td class="n">100</td><td class="n">779,088</td><td class="n">39.06%</td><td>Measurement evidence: <code>gui-improve</code> before/after captures, review records, patch files, comparison JSON</td></tr>
+<tr><td><code>docs/</code></td><td class="n">991</td><td class="n">456,806</td><td class="n">22.90%</td><td>Architecture and design notes, 572 HTML reports under <code>docs/reports/</code>, reviews, rounds, snapshots, runbooks</td></tr>
+<tr><td><code>tools/</code></td><td class="n">507</td><td class="n">238,829</td><td class="n">11.97%</td><td>334 <code>verify-*.mjs</code> harnesses, measure and capture tools, test runner, landing gates</td></tr>
+<tr><td><code>test/</code></td><td class="n">849</td><td class="n">235,400</td><td class="n">11.80%</td><td>820 top-level <code>*.test.js</code> files, one file per surface, run as one Node process each</td></tr>
+<tr><td><code>lib/</code></td><td class="n">310</td><td class="n">125,796</td><td class="n">6.31%</td><td>The server's modules: assistant 33 files, jobs 9, http 3, features 2, hot-agent 1, and the rest at the top</td></tr>
+<tr><td><code>public/</code></td><td class="n">162</td><td class="n">107,089</td><td class="n">5.37%</td><td>The page: <code>app.js</code> plus independent JS and CSS modules served as-is, no build</td></tr>
+<tr><td>top-level files</td><td class="n">18</td><td class="n">37,846</td><td class="n">1.90%</td><td> <code>server.js</code>, <code>CHANGELOG.md</code>, <code>README.md</code>, seeds, launchers, <code>package.json</code></td></tr>
+<tr><td><code>routes/</code></td><td class="n">28</td><td class="n">8,964</td><td class="n">0.45%</td><td>One module per API surface: assistant, jobs, state, settings, initiatives, pipelines, collisions, waves</td></tr>
+<tr><td><code>data/</code></td><td class="n">3</td><td class="n">2,080</td><td class="n">0.10%</td><td>Seeded state shipped with the panel</td></tr>
+<tr><td><code>matrix-bridge/</code></td><td class="n">7</td><td class="n">1,707</td><td class="n">0.09%</td><td>The Matrix chat bridge</td></tr>
+<tr><td><code>harness/</code></td><td class="n">2</td><td class="n">551</td><td class="n">0.03%</td><td>Browser harness helper</td></tr>
+<tr><td><code>.agents/</code></td><td class="n">1</td><td class="n">211</td><td class="n">0.01%</td><td>Agent-facing metadata</td></tr>
+<tr><td><code>docker/</code></td><td class="n">3</td><td class="n">209</td><td class="n">0.01%</td><td>Container packaging</td></tr>
+<tr class="total"><td>Total</td><td class="n">2,981</td><td class="n">1,994,576</td><td class="n">100%</td><td>4,243 tracked files in all</td></tr>
+</tbody>
+</table>
+<p class="note">Line counts are sums over the tracked files whose extension is in a text set (<code>.js .mjs .cjs .md .html .css .json .sh .cmd .txt .yml .yaml .py .toml</code>), read as bytes and counted by newline. CRLF checkouts count the same as LF.</p>
+</section>
+
+<section id="shape">
+<h2>2. The shape: 13% product, 24% proof, 62% record</h2>
+
+<figure class="bar">
+<svg viewBox="0 0 900 46" width="100%" height="46" role="img" aria-label="Share of text lines: product code 12.7 percent, proof 23.8 percent, record 62.0 percent, config 1.5 percent">
+<rect x="0" y="8" width="114.6" height="26" fill="#8a2f1d"><title>product 12.7%</title></rect>
+<rect x="114.6" y="8" width="214.0" height="26" fill="#8a5a12"><title>proof 23.8%</title></rect>
+<rect x="328.6" y="8" width="557.6" height="26" fill="#2f6b3a"><title>record 62.0%</title></rect>
+<rect x="886.2" y="8" width="13.8" height="26" fill="#5d5a53"><title>config 1.5%</title></rect>
+<text x="57" y="26" font-size="12" font-family="Consolas,monospace" fill="#fff" text-anchor="middle">product</text>
+<text x="221" y="26" font-size="12" font-family="Consolas,monospace" fill="#fff" text-anchor="middle">proof</text>
+<text x="607" y="26" font-size="12" font-family="Consolas,monospace" fill="#fff" text-anchor="middle">record</text>
+</svg>
+<figcaption>Product code is <code>lib/</code> plus <code>public/</code> plus <code>routes/</code> plus <code>server.js</code> (253,982 lines). Proof is <code>tools/</code> plus <code>test/</code> (474,229 lines). Record is <code>ledger/</code> plus <code>docs/</code> (1,235,894 lines). Config is the rest (30,471 lines).</figcaption>
+</figure>
+
+<table>
+<thead><tr><th>Band</th><th>Contents</th><th class="n">Lines</th><th class="n">Share</th></tr></thead>
+<tbody>
+<tr><td>Product</td><td> <code>lib/</code>, <code>public/</code>, <code>routes/</code>, <code>server.js</code></td><td class="n">253,982</td><td class="n">12.73%</td></tr>
+<tr><td>Proof</td><td> <code>tools/</code>, <code>test/</code></td><td class="n">474,229</td><td class="n">23.78%</td></tr>
+<tr><td>Record</td><td> <code>ledger/</code>, <code>docs/</code></td><td class="n">1,235,894</td><td class="n">61.96%</td></tr>
+<tr><td>Config</td><td>seed JSON, launchers, <code>data/</code>, <code>docker/</code>, <code>harness/</code>, <code>matrix-bridge/</code>, <code>.agents/</code></td><td class="n">30,471</td><td class="n">1.53%</td></tr>
+</tbody>
+</table>
+
+<p>The ratio is the finding. This is not a codebase that happens to have documentation. It is a documentation and proof apparatus that carries a small program. Two consequences are visible in the tree itself: the largest single "source" files are not code but a changelog (18,331 lines, 1,501 release headings), two 5 MB CSS captures under <code>ledger/gui-improve/settings-panel-board/compare/</code>, and a 2.6 MB vendored <code>mermaid.min.js</code>; and the code directory with the most files after docs and tests is <code>tools/</code>, not <code>lib/</code>.</p>
+</section>
+
+<section id="code">
+<h2>3. The code seam: one server, 28 route modules, one page script</h2>
+<p>The server is a single file at the top level. It imports Node's HTTP server (<code>server.js:4</code>), constructs it at <code>server.js:7750</code>, and dispatches on the parsed pathname at <code>server.js:7752</code>. Every API surface is a module imported at the top of that file; <code>server.js:95</code> is one example, pulling <code>createCollisionsRoutes</code> out of <code>routes/collisions.js</code>. The 28 files in <code>routes/</code> are named after the thing they serve, and the names read as the panel's own vocabulary: assistant-queue, jobs, state, settings, initiatives, pipelines, collisions, waves, project-gate, project-landing.</p>
+<p>The page is the mirror of it. <code>public/app.js</code> is 9,220 lines of classic script, served with sibling modules (<code>public/board/</code>, <code>public/core/</code>, <code>public/assistant/</code>) and 23 CSS sheets. There is no bundler in the tree and no dependency to bundle: <code>package.json:294</code> declares <code>"dependencies": {}</code>, <code>package.json:291</code> requires <code>node &gt;= 22.5</code>, and <code>README.md:6</code> states the zero-dependency, no-install rule. Together <code>server.js</code> and <code>public/app.js</code> are 21,353 lines, 8.4% of the product code, which is a normal concentration for an app that keeps its seams in modules rather than in frameworks.</p>
+<p><code>lib/</code> is where the seams actually live: 310 files and 125,796 lines, with <code>lib/assistant/</code> (33 files, 19,231 lines) larger than the next four subpackages combined. That is consistent with the product: the panel watches worktrees and runs agents, so the assistant and job state machines are the domain.</p>
+</section>
+
+<section id="proof">
+<h2>4. The proof seam: 334 harnesses and 820 test files</h2>
+<p><code>tools/</code> holds 334 files named <code>verify-*.mjs</code>, and <code>package.json</code> exposes 281 npm scripts, of which 209 are <code>verify:*</code> and 19 are <code>test*</code>. <code>README.md:56-59</code> describes the intent: one harness per claim, each one boots what it needs, prints what it measured, and exits non-zero on failure. The README's own "50+" is a conservative round number against the 334 files on disk.</p>
+<p>The test tree is flat and wide: 820 files under <code>test/</code> at the top level, 849 in the directory. The runner is Node's own (<code>package.json:271</code> runs <code>node --test --test-concurrency=4 test/*.test.js</code>), and <code>npm test</code> itself is a guard (<code>package.json:270</code>), not the suite. That matches the brief's warning: the full suite is one process per file and takes minutes, so the working gate is <code>test:changed</code> (<code>package.json:272</code>) plus the row's own verify script. <code>AGENTS.md:41-46</code> caps a suite run at twenty minutes.</p>
+<p>This is also why the proof band is 24% of the tree: a claim in this repository is expected to arrive with a program that can fail, not a sentence.</p>
+</section>
+
+<section id="record">
+<h2>5. The record seam: 62% of the tree is what was measured and written down</h2>
+<p><code>ledger/</code> is 251 tracked files, 100 of them text, and 779,088 text lines - 39% of the repository on its own. The biggest entries are machine captures, not prose: a before/after pair of <code>css.json</code> under <code>ledger/gui-improve/settings-panel-board/compare/</code> is about 5 MB each. The directory layout tells the story: <code>gui-improve</code> (baseline, change-set, comparison, review verdict), plus <code>author-review</code>, <code>github-force-merge</code>, <code>ping-pong</code>, <code>verify</code>, <code>investigate</code>, <code>local</code>. Each is an evidence bundle for a round of work.</p>
+<p><code>docs/</code> is the written half: 2,092 tracked files, 991 of them text, and 456,806 text lines. <code>docs/reports/</code> alone carries 572 HTML pages and 663 entries at its top level; <code>docs/reviews/</code> carries 225 files; 153 Markdown documents sit directly in <code>docs/</code>. The page-level documentation for the panel is <code>docs/using-the-board.md</code> (1,560 lines), which <code>README.md:22-23</code> names as the reference for every control and gesture.</p>
+<p>The changelog is the same habit at the release level: <code>CHANGELOG.md</code> is 18,331 lines and holds 1,501 version headings, regenerated from git history by <code>npm run changelog</code>.</p>
+</section>
+
+<section id="reading">
+<h2>6. What the structure says about working here</h2>
+<ul>
+<li><b>The landing rule is narrow.</b> <code>AGENTS.md:6-11</code> says only a turnover branch lands, a child tree is merged up into its parent, and the row's LANDING block governs the mode. A <code>wtgui/*</code> research tree like this one is not a landing target: it is copied out or released.</li>
+<li><b>The gate is three readings plus the row's own verify.</b> <code>AGENTS.md:41-61</code> lists <code>test:changed</code>, the absolute-paths check, the CSS split pin and the anchor gate, and says a refusal belongs in the commit that makes the change.</li>
+<li><b>Evidence outlives prose.</b> A 779k-line ledger beside a 457k-line docs tree means the durable artifact of a round is the capture and the comparison, not the paragraph that describes it.</li>
+<li><b>The code is deliberately un-frameworked.</b> No dependencies, no build, Node stdlib plus three static file types. That is what makes a 12k-line server and a 9k-line classic script reviewable at all.</li>
+<li><b>Per-file tests imply batching.</b> 820 test files and a 20-minute ceiling are the reason <code>test:changed</code>, <code>test:module</code> and four <code>test:batchN</code> scripts exist beside the full suite.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>7. What this does not do</h2>
+<div class="box">
+<h3>Scope and limits</h3>
+<ul>
+<li>It measures size and placement, not quality. A large <code>test/</code> or <code>tools/</code> tree does not prove those harnesses pass; no suite was run for this page.</li>
+<li>Line counts are newline counts over extension-filtered files. A generated or vendored file counts the same as a hand-written one; <code>tools/vendor/mermaid.min.js</code> sits inside the tools total.</li>
+<li>Binary assets are counted as files only. The 1,231 image, font and archive files under <code>ledger/</code> and <code>docs/assets/</code> carry no line figure.</li>
+<li>Ownership, churn and age are not measured. A directory's line count says nothing about how often it changes or who reviews it.</li>
+<li>The four band shares rest on the extension set above; a file with no extension or an unusual one falls into "config" by omission.</li>
+</ul>
+</div>
+</section>
+
+<section id="method">
+<h2>Method</h2>
+<p>All counts were produced from the tracked file list, not from a directory walk, so untracked and ignored files are excluded.</p>
+<pre>git ls-files | wc -l
+git ls-files | grep -Eic '\.(png|jpg|jpeg|gif|ico|webp|woff2?|ttf|eot|jar|zip|mp4|pdf)$'
+python -c "sum newline counts per first path component over tracked text files"
+node -e "require('./package.json').scripts" | count
+ls tools/verify-*.mjs | wc -l
+ls test/*.test.js | wc -l
+find docs/reports -name '*.html' | wc -l
+grep -c '^## ' CHANGELOG.md
+wc -l server.js public/app.js CHANGELOG.md README.md</pre>
+<p class="note">The per-directory sums were also cross-checked against the total: the thirteen directory rows add to 1,994,576, the same figure the whole-tree pass prints.</p>
+</section>
+
+<section id="evidence">
+<h2>Evidence</h2>
+<table>
+<thead><tr><th>Claim</th><th>Where it is read</th></tr></thead>
+<tbody>
+<tr><td>What the panel is</td><td> <code>README.md:3-4</code></td></tr>
+<tr><td>Zero dependencies, Node 22.5 or newer, no install</td><td> <code>README.md:6</code>, <code>package.json:291</code>, <code>package.json:294</code></td></tr>
+<tr><td>Page documentation is <code>docs/using-the-board.md</code></td><td> <code>README.md:22-23</code></td></tr>
+<tr><td>One harness per claim, exits non-zero on failure</td><td> <code>README.md:56-59</code></td></tr>
+<tr><td>HTTP server constructed and dispatched in one place</td><td> <code>server.js:4</code>, <code>server.js:7750</code>, <code>server.js:7752</code></td></tr>
+<tr><td>Route module import pattern</td><td> <code>server.js:95</code>, <code>routes/collisions.js</code></td></tr>
+<tr><td>Only a turnover branch lands; child trees merge up</td><td> <code>AGENTS.md:6-11</code></td></tr>
+<tr><td>Gate: <code>test:changed</code>, absolute paths, CSS split, anchors</td><td> <code>AGENTS.md:41-61</code></td></tr>
+<tr><td>Full suite invocation and the guard on <code>npm test</code></td><td> <code>package.json:270-272</code></td></tr>
+<tr><td>Suite ceiling of twenty minutes</td><td> <code>AGENTS.md:45-46</code></td></tr>
+<tr><td>Changelog regenerated from git history</td><td> <code>CHANGELOG.md:3-4</code></td></tr>
+<tr><td>Version measured</td><td> <code>package.json:3</code> at <code>a0c4feed</code>, branch <code>wtgui/agent-237304</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<footer>
+<p>Structure analysis of <code>agent-worktree-gui</code> at version 3.67.3, commit <code>a0c4feed</code>, written 2026-12-30 on <code>wtgui/agent-237304</code>. Self-contained page: inline CSS, no script, no external request. A later main is a new report, not an edit to this one.</p>
+</footer>
+
+</main>
+</body>
+</html>
