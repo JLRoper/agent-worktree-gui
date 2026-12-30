@@ -1390,8 +1390,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
         const page = d.queue?.page || {};
         const rows = Array.isArray(d.queue?.tasks) ? d.queue.tasks : [];
+        // THE PAGE ANSWERS THE OPEN SET TOO (queue row 1649), and this record holds the ARCHIVE: a page's open row is
+        // a snapshot of a row the head already carries, and holding it here would keep drawing it as open after it
+        // settled and fell off the head's page. The archive record takes finished rows only; the head stays the one
+        // source of what is open.
+        const archive = rows.filter((row) => row && row.state === "done");
         const held = new Set(rec.rows.map((t) => String(t && t.id)));
-        for (const row of rows) {
+        for (const row of archive) {
           const key = String(row && row.id);
           if (!key || held.has(key)) continue;
           held.add(key);
