@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.75.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1519 releases from v0.1.0 (2026-10-20) to v3.75.2 (2026-12-30), 4294 commits listed between the tags. The landing's own version bump
+1520 releases from v0.1.0 (2026-10-20) to v3.75.3 (2026-12-30), 4298 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.75.3 — 2026-12-30 · 4 commits
+
+[`47f007d`](https://github.com/JLRoper/agent-worktree-gui/commit/47f007d358854d19da9324511a784734871452a8) · [compare v3.75.2...v3.75.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.2...v3.75.3)
+
+### Fixed
+
+- fix: the approvals dock gets a Settings corner, and a card keeps the room it needs (row 1640) ([`2160044`](https://github.com/JLRoper/agent-worktree-gui/commit/21600445840514104614dbc0f4265888bd90cea7))
+
+### Docs & tests
+
+- docs: render the changelog - 1519 releases ([`489d452`](https://github.com/JLRoper/agent-worktree-gui/commit/489d452f93b6def2a15d3e4deafb8ec014daf6aa))
+- docs: the four corners measured, one screenshot each and the evidence behind them (row 1640) ([`4c438a2`](https://github.com/JLRoper/agent-worktree-gui/commit/4c438a293d81e94e16c5a86f007c0ed960800bd2))
+- docs: the css split re-pinned for the dock's eight rules, and the corner evidence re-measured (row 1640) ([`998dedd`](https://github.com/JLRoper/agent-worktree-gui/commit/998dedd5cf7ded3454b4e5422e964ae2273da788))
 
 ## v3.75.2 — 2026-12-30 · 2 commits
 
