@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.80.0">
+<title>A worker start's header: three git children cut to one (row 1671)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .cut { color: #e0b36a; }
+  ul { margin: 6px 0; padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A worker start's header: three git children cut to one</h1>
+  <p class="sub">Queue row 1671, measured 2026-12-30 on this host (Windows 11, git 2.56.1.windows.1, node v26.15.1) against base <code>6c8dab17</code>. The frozen version this page describes is the landing it rides, 3.80.0.</p>
+
+  <div class="callout">
+    <strong>Row 1642 named exactly one thing it did not cut, with the reason:</strong> the start's header still ran
+    <code>ownTree</code> plus the spawner's <em>two</em> reads, and <code>ownTree</code> could already answer both.
+    Measured here, the header was <strong>3 git children and a median 1,066 ms</strong> of a start; it is now
+    <strong>1 child and 423 ms</strong>. The start's own window fell from a median <strong>2,841 ms over 8 git
+    children to 2,186 ms over 6</strong>. No decision input moved: the two refusal sentences are untouched code, asserted by their words, the
+    owner path is the same string, and the answer agrees with what the three reads produced on all seven directory
+    shapes tested.
+  </div>
+
+  <h2>1. What was measured, and how</h2>
+  <p>The start path was instrumented without editing the product: a preload shim (<code>--require</code>) wraps
+  <code>node:child_process</code> and appends one JSON line per child - the tool, its full argv, its working
+  directory, its start and its duration - with a stack sample naming the file and line that started it, so a child is
+  attributed to a call site rather than guessed at from its command. It keeps <code>util.promisify.custom</code>, so
+  the <code>promisify(execFile)</code> call sites behave exactly as before.</p>
+  <p>The start measured is the one this row's test drives: <code>test/assistant-attachment-spawn.test.js</code>,
+  first case, the reader's message with two attached files, the assistant's SPAWN line, and the child from that
+  turn's settle until its card stops reading <em>starting</em> or <em>running</em>. Five starts before the change and
+  five after, each a separate <code>node --test</code> process. The host was NOT idle - six other rows were live -
+  so the per-child price moved between the two samples; section 4 reports both the wall figures and the isolated
+  measurement that removes that drift.</p>
+  <p class="muted">The shim, its logs and the comparison harness live under the run's scratch directory and are not
+  part of the landing. Every number on this page is quoted from them.</p>
+
+  <h2>2. The header, before</h2>
+  <p>Three children, in the order one start ran them. The millisecond figure is the median over the five starts.</p>
+  <table>
+    <tr><th>#</th><th>git child</th><th>started by</th><th>what it decides</th><th class="n">ms</th></tr>
+    <tr><td>1</td><td><code>rev-parse --absolute-git-dir --git-common-dir --show-toplevel</code></td><td><code>lib/own-tree.js:47</code> (via <code>lib/spawn-target.js:133</code>)</td><td>is this directory a tree of its own, or a leftover that walks up to another checkout</td><td class="n">371</td></tr>
+    <tr><td class="cut">2</td><td class="cut"><code>rev-parse --verify --quiet HEAD</code></td><td class="cut"><code>lib/features/spawn.js:82</code> (<code>spawnBlocker</code>)</td><td class="cut">can this repository host a run at all - an unborn HEAD cannot host a worktree (a refusal)</td><td class="n cut">385</td></tr>
+    <tr><td class="cut">3</td><td class="cut"><code>rev-parse --show-toplevel</code></td><td class="cut"><code>lib/features/spawn.js:92</code> (<code>topLevel</code>)</td><td class="cut">the owner path the child attaches to</td><td class="n cut">325</td></tr>
+  </table>
+  <p>The rest of the start reads, none of which this row touched: <code>status --porcelain</code>
+  (<code>lib/jobs.js:4761</code>, the dirt), <code>rev-parse HEAD --abbrev-ref HEAD</code> (<code>lib/jobs.js:4790</code>,
+  the commit and the branch), <code>for-each-ref</code> for both main candidates (<code>lib/jobs.js:4719</code>), the
+  left-right count (<code>lib/jobs.js:4805</code>) and <code>main@{upstream}</code> (<code>lib/jobs.js:4679</code>).</p>
+
+  <h2>3. The header, after</h2>
+  <p>One child, four questions, in the order <code>rev-parse</code> prints them. It prints one line per flag and STOPS
+  at the first it cannot answer, so a short answer is the question that failed rather than an empty one.</p>
+  <table>
+    <tr><th>#</th><th>git child</th><th>started by</th><th>replaces</th><th class="n">ms</th></tr>
+    <tr><td>1</td><td><code>rev-parse --absolute-git-dir --git-common-dir --show-toplevel --verify --quiet HEAD</code></td><td><code>lib/own-tree.js:61</code></td><td>rows 1, 2 and 3 - the tree's identity, its top level and whether HEAD resolves, in one process</td><td class="n">423</td></tr>
+  </table>
+  <p>The answer carries <code>top</code> (the third line as git printed it) and <code>head</code>
+  (<code>{ ok, sha }</code>). An unborn repository prints three lines and exits 1: the first three questions were
+  answered and HEAD did not resolve. A directory outside git prints nothing and exits 128, which is the existing
+  fallback path unchanged. <code>head</code> is <code>null</code> only where the child stopped before that question -
+  a bare repository, say - and there the spawner still makes its own read, exactly as before.</p>
+
+  <h2>4. Wall time</h2>
+  <table>
+    <tr><th></th><th class="n">before</th><th class="n">after</th><th class="n">change</th></tr>
+    <tr><td>header: median of five</td><td class="n">1,066 ms (3 children)</td><td class="n">423 ms (1 child)</td><td class="n">-643 ms</td></tr>
+    <tr><td>header: five samples</td><td class="n">1430, 1368, 1066, 1047, 847</td><td class="n">436, 296, 423, 442, 381</td><td class="n"></td></tr>
+    <tr><td>start window, median of five</td><td class="n">2,841 ms</td><td class="n">2,186 ms</td><td class="n">-655 ms (23%)</td></tr>
+    <tr><td>start window, five samples</td><td class="n">3872, 3626, 2841, 2631, 2248</td><td class="n">2186, 2098, 2448, 2610, 1894</td><td class="n"></td></tr>
+    <tr><td>git children in the start</td><td class="n">8</td><td class="n">6</td><td class="n">-2</td></tr>
+    <tr><td>their span, median of five</td><td class="n">2,642 ms</td><td class="n">2,047 ms</td><td class="n">-595 ms</td></tr>
+    <tr><td>header isolated, alternating in one process</td><td class="n">863 ms</td><td class="n">304 ms</td><td class="n">-559 ms</td></tr>
+    <tr><td>that measurement, five samples</td><td class="n">863, 1099, 771, 661, 1240</td><td class="n">281, 304, 256, 367, 395</td><td class="n"></td></tr>
+  </table>
+  <p>The last two rows are the honest comparison: the host's own price per git child moved between the two five-start
+  samples (187-607 ms before, 225-340 ms after), so the isolated measurement runs the old three-child shape and the
+  new one-child shape alternately inside ONE process, on the same directory, and the drift lands on both. Two
+  children removed are worth 559 to 643 ms depending on the host's mood; the start's window shows 655 ms.</p>
+
+  <h2>5. What the cut was</h2>
+  <ul>
+    <li><strong>One child, four questions</strong> (<code>lib/own-tree.js:61</code>). <code>--verify --quiet HEAD</code>
+      is appended to the existing combined <code>rev-parse</code>. It is LAST on purpose: the three answers before it
+      are printed before an unborn HEAD fails the call, so the line count says which question was refused, and a
+      repository whose git dir cannot even be printed still prints nothing (the existing three-call fallback covers
+      that, and HEAD is never worth a fallback call there).</li>
+    <li><strong>The answer is handed on, not cached.</strong> <code>ownTree</code> returns <code>top</code> and
+      <code>head</code> beside <code>ok</code>; <code>resolveExistingTarget</code> returns the answer it made for the
+      path it resolved (<code>lib/spawn-target.js</code>); <code>spawnBlocker</code> and <code>topLevel</code>
+      (<code>lib/features/spawn.js</code>) read it. It is an argument, made and used inside one spawn - nothing
+      survives the call, so no answer can outlive a fetch or a cut.</li>
+    <li><strong>Three guards keep the decision identical.</strong> The answer is used only when
+      <code>ownTree.dir</code> is the same directory the spawner asks about; only where <code>ownTree</code> reached
+      the question; and both refusal sentences are the same code as before, down to their punctuation (the test
+      asserts each by its words). A bare repository (where
+      <code>rev-parse</code> stops before HEAD) and a directory outside git keep their old reads.</li>
+  </ul>
+
+  <h2>6. What was not cut, and the decision each remaining read is</h2>
+  <ul>
+    <li><strong>The dirt</strong> (<code>status --porcelain</code>, <code>lib/jobs.js:4761</code>) is a refusal input -
+      an unfit tree is refused by name - and its file names are what the reader is shown. The settle reads the tree
+      again at a different moment ("what did this turn leave"), and a reuse measurement reads it before a cut; those
+      are different answers, not this one.</li>
+    <li><strong>The base ref</strong> (<code>lib/jobs.js:4719</code>) is a different question - which of
+      <code>origin/main</code> and <code>main</code> this project calls its base - and both counts
+      (<code>lib/jobs.js:4805</code>) are taken against that answer, so neither can be folded into the header.</li>
+    <li><strong><code>main@{upstream}</code></strong> (<code>lib/jobs.js:4679</code>) is git's own claim about the
+      parent branch, asked once after the cut's record was consulted. It is not the branch the header's own child
+      answered.</li>
+    <li><strong>The runner-up in the header itself: HEAD's object name.</strong> The child prints it, and this landing
+      carries it on the answer, but the start still reads HEAD in the fitness child
+      (<code>rev-parse HEAD --abbrev-ref HEAD</code>) because THAT read also answers the branch, and the base SHA is
+      recorded from it (row 1642). Folding the two would be a different row's question - which children the start
+      can hand on to which - and is not claimed here.</li>
+  </ul>
+
+  <h2>7. Proof the decisions did not move</h2>
+  <p>The old code (the base logger, extracted with <code>git archive</code>) and the new code were asked about the same
+  seven directories, and the answer the spawner builds was compared field by field: <code>ok</code>,
+  <code>notRepo</code>, <code>outer</code>, the top level and HEAD.</p>
+  <table>
+    <tr><th>directory</th><th>old</th><th>new</th><th>agrees</th></tr>
+    <tr><td>a linked worktree (this tree)</td><td><code>ok</code>, top = itself, HEAD <code>6c8dab17</code></td><td><code>ok</code>, top = itself, HEAD <code>6c8dab17</code></td><td>yes</td></tr>
+    <tr><td>a primary checkout</td><td><code>ok</code>, top = itself, HEAD <code>fc717046</code></td><td><code>ok</code>, top = itself, HEAD <code>fc717046</code></td><td>yes</td></tr>
+    <tr><td>a directory inside a tree</td><td><code>ok</code>, top = the tree root</td><td><code>ok</code>, top = the tree root</td><td>yes</td></tr>
+    <tr><td>a repository with an unborn HEAD</td><td><code>ok</code>, top = itself, HEAD absent</td><td><code>ok</code>, top = itself, HEAD absent</td><td>yes</td></tr>
+    <tr><td>a bare repository</td><td>not ok, top null, HEAD unknown</td><td>not ok, top null, HEAD unknown (read again by the spawner)</td><td>yes</td></tr>
+    <tr><td>a directory outside git</td><td>not ok, <code>notRepo</code></td><td>not ok, <code>notRepo</code></td><td>yes</td></tr>
+    <tr><td>a path that is not there</td><td>not ok, not <code>notRepo</code></td><td>not ok, not <code>notRepo</code></td><td>yes</td></tr>
+  </table>
+  <p>And on the real start, in the row's own test file:</p>
+  <pre>the child's baseSha      == the tree's HEAD            (asserted, passes)
+the child's ownerPath    == the tree's git top level   (asserted, passes - the top level is what the
+                                                        fitness read runs in, so a wrong one would read
+                                                        another tree's dirt and counts)
+the child's branch       == the tree's branch, after the settle
+the tree's first commit  unmoved by the start
+a SPAWN IN on an unborn repository   refused, "has no commits yet (unborn HEAD)", and no job is written
+a SPAWN IN on a non-repository       refused, "is not a git repository", and no job is written</pre>
+  <p>The last two are new cases in the test file: they pin the two facts this landing moved the source of. They
+  passed BEFORE the change as well, which is the point - they assert the decision, not the cut.</p>
+
+  <h2>8. What was run</h2>
+  <table>
+    <tr><th>command</th><th>answer</th></tr>
+    <tr><td><code>node --test test/assistant-attachment-spawn.test.js</code></td><td>7 pass, 0 fail (5 cases before the change, 2 refusals added)</td></tr>
+    <tr><td><code>node --test test/spawn-check.test.js test/spawn-line-dry-run.test.js test/cut-refusal.test.js test/fresh-base.test.js</code></td><td>48 pass, 0 fail</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>64 files, 1 batch, 1196.8 s, exit 0 - 635 tests, 634 pass, 1 skipped, 0 fail; the six tree-wide gates green</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
+  </table>
+
+  <h2>9. The lane, said plainly</h2>
+  <p>The row's file list named <code>lib/own-tree.js</code>, <code>lib/jobs.js</code> and the spawn test. The two reads
+  themselves live in <code>lib/features/spawn.js</code> - that IS the spawner the row names - and the answer has to
+  travel from <code>ownTree</code> to the spawner through <code>lib/spawn-target.js</code>, which is the resolver that
+  makes the <code>ownTree</code> call. Both files are in this landing, and no live row held either of them tonight
+  (the queue's `files` fields were read before the first edit). <code>lib/jobs.js</code> made no read on this path and
+  is untouched: a row's file list that names a module the header does not visit is a stale claim, not a scope
+  boundary, and stopping to re-ask it was forbidden by the brief.</p>
+</main>
+</body>
+</html>
