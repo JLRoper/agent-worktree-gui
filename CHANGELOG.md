@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.78.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.79.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1538 releases from v0.1.0 (2026-10-20) to v3.78.3 (2026-12-30), 4356 commits listed between the tags. The landing's own version bump
+1539 releases from v0.1.0 (2026-10-20) to v3.79.0 (2026-12-30), 4358 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.79.0 — 2026-12-30 · 2 commits
+
+[`41f83f9`](https://github.com/JLRoper/agent-worktree-gui/commit/41f83f95a7c74e519cb20554a7ed47dae458a5cd) · [compare v3.78.3...v3.79.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.3...v3.79.0)
+
+### Added
+
+- feat: the activity memo cache is bounded by the rows the panel serves, and the size report carries the bound (row 1644) ([`c311c87`](https://github.com/JLRoper/agent-worktree-gui/commit/c311c8799e3bb9ef53ce26841d83de742b2c12a6))
+
+### Docs & tests
+
+- docs: render the changelog - 1538 releases ([`fc71704`](https://github.com/JLRoper/agent-worktree-gui/commit/fc717046d77374a08b7ec3cc6fd1c1510b996f6c))
 
 ## v3.78.3 — 2026-12-30 · 3 commits
 
