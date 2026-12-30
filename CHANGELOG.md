@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.79.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.79.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1541 releases from v0.1.0 (2026-10-20) to v3.79.2 (2026-12-30), 4362 commits listed between the tags. The landing's own version bump
+1542 releases from v0.1.0 (2026-10-20) to v3.79.3 (2026-12-30), 4364 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.79.3 — 2026-12-30 · 2 commits
+
+[`b4167cb`](https://github.com/JLRoper/agent-worktree-gui/commit/b4167cbe5258d4224d433e2ff2debf9c86e9bf33) · [compare v3.79.2...v3.79.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.2...v3.79.3)
+
+### Performance
+
+- perf(clarify): one derivation for the 4 s tick, head-shaped queue writes, a warm paint that says its age, and an include press (row 1675) ([`cba24c9`](https://github.com/JLRoper/agent-worktree-gui/commit/cba24c9d79bdf9015faf85524c548c04cdbab5d0))
+
+### Docs & tests
+
+- docs: render the changelog - 1541 releases ([`e213216`](https://github.com/JLRoper/agent-worktree-gui/commit/e213216dbdd4a5f43ace532f1737292bbb67c851))
 
 ## v3.79.2 — 2026-12-30 · 2 commits
 
