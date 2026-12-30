@@ -140,6 +140,30 @@ import { landingOwnedPaths, resolveStateDir } from "../lib/landing-receipt.js";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
+// THE PRE-FLIGHT'S OWN BOUNDS, AND WHY THE LANDER PASSES THEM (queue row 1601).
+//
+// verify-landing.mjs's defaults - 600 s for one file, 900 s for the whole phase - were sized for a touched set of
+// small files, and its 600 is that tool's per-FILE number. This repository's lander fixtures are not small:
+// test/land-pr-repo.test.js runs its heavy cases in ten lanes, drives a real `git` and a real landing child per
+// case, and its wall time has grown landing by landing as each new fixture joined it. Measured from this host's own
+// receipts under `.wag/state/landing-receipts`, one row per landing:
+//
+//   #1655 161 s    #1656 212 s    #1658 255 s    #1659 249 s    #1664 320 s, killed at its 300 s bound
+//   #1676 370 s    #1678 425 s    #1685 615 s, green with 15 s of the 20 s grace left    #1687 620 s, killed
+//
+// The file is progressing, not wedged - every killed run had already printed its landings - so a whole-file bound
+// under its measured cost is a red about the host, which is the same defect that file's own header records for its
+// per-case bounds. 900 s puts the file bound above the measured cost with room for the fixture or two a later
+// landing will add; each case still carries its own ceiling, so a wedged case is killed and named rather than
+// hanging the run.
+//
+// The phase budget buys the rest of the set: the first file is followed by test/land-pr.test.js (~25 s) and
+// test/land-version-collision.test.js (~250 to 300 s), and the last of them is only reached with what the first
+// left. 1500 s covers the three with room, and a landing that does burn it is still a bounded stop, not a turn
+// spent waiting.
+const RECEIPT_FILE_BOUND_S = 900;
+const RECEIPT_BUDGET_S = 1500;
+
 function run(cmd, args, { cwd, timeout = 120000 } = {}) {
   const r = execFileSync(cmd, args, {
     cwd,
@@ -2066,7 +2090,7 @@ function main(argv) {
       // A stand-in host (--gh-script) is handed to the receipt, so a fixture's landing proves its base against the
       // fixture's own origin instead of declining to prove anything: the pre-flight is a git read plus the tests, and
       // the only thing the stand-in supplies is the pull request's record.
-      const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false, gh: opt.gh ? gh : null });
+      const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false, gh: opt.gh ? gh : null, timeoutS: RECEIPT_FILE_BOUND_S, budgetS: RECEIPT_BUDGET_S });
       for (const line of preflight.lines) console.log(line);
       // A RED PRE-FLIGHT REFUSES THE MERGE HERE, BEFORE THE BASE IS READ AGAIN (queue row 1601, bug #15). The
       // receipt is the proof of the content main would carry; a red one - the branch that no longer rebases cleanly,
@@ -2440,7 +2464,7 @@ function main(argv) {
   //    pull request that only exists in a fixture.
   const receipt = opt.gh
     ? { lines: ["landing-receipt: not produced - this run landed through a stand-in gh (--gh-script), so there is no origin/main to verify against"] }
-    : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "post", fetch: false });
+    : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "post", fetch: false, timeoutS: RECEIPT_FILE_BOUND_S, budgetS: RECEIPT_BUDGET_S });
   for (const line of receipt.lines) console.log(line);
 
   return finish();
