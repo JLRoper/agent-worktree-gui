@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.77.3">
+<title>The warm heads' 4 s ticks: the external review verified, the two contract fixes, and what a tick costs (2026-12-30)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; --bad:#e08d8d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  .bad { border-left-color: var(--bad); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  .v { font-weight: 700; }
+  .v.c { color: var(--warn); }
+  .v.m { color: #9ecbff; }
+  .v.i { color: var(--bad); }
+  a { color: #9ecbff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The warm heads' 4 s ticks: the external review verified, the two contract fixes, and what a tick costs</h1>
+  <p class="sub">Queue row 1667, frozen at the state this run measured, 2026-12-30. Measured on branch
+  <code>20261230_1435_ASSISTANT-3_warmHeadAudit</code> cut from <code>50744ec</code>; the landing this report rides is
+  v3.77.3. A later main is a new report, never an edit to this one.</p>
+
+  <div class="callout">
+    <strong>The row in one line.</strong> The warm heads shipped fewer <em>bytes</em> and were taken as a win; this
+    slice asks what they cost in <em>work</em>. Two contract defects were real and are fixed with tests (the clarify
+    route's <code>?head</code>-only shape, and the queue's denylist of dropped fields plus its cursor receipt). Every
+    cache, TTL and write-response change stayed out, as the row directs, and is listed at the end with the number that
+    justifies it.
+  </div>
+
+  <h2>1. What was verified, and where it moved</h2>
+  <p>Each finding from the external brief is marked against <strong>current HEAD</strong>, with the confidence label it
+  carried. <span class="v c">CONFIRMED</span> means the code does what the brief says at the line cited;
+  <span class="v m">MOVED</span> means it is real but the line numbers had drifted (the brief's are from an earlier
+  tree); <span class="v i">INVALIDATED</span> means the evidence disagrees.</p>
+
+  <h3>Clarify</h3>
+  <table>
+    <tr><th>Finding (confidence)</th><th>Verdict</th><th>Evidence at HEAD</th></tr>
+    <tr>
+      <td>Every 4 s tick computes <code>store.cards()</code> and <code>store.head()</code> over the whole store, no cache (75%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>routes/clarify-history.js:428-447</code> calls both derivations on every <code>cards=1&amp;head=N</code>
+      read; <code>lib/clarify-history.js:1138-1142</code> (<code>head</code>) and <code>:1144-1152</code> (<code>cards</code>)
+      each run <code>list()</code> + <code>clarifyItems</code> + <code>resolveCard</code> over the store. Measured: the
+      tick costs more than the page read it replaced - 2.37 ms/read against 1.56 ms/read at 400 rows, 5.65 against 4.55
+      at 1000 (batch of 20).</td>
+    </tr>
+    <tr>
+      <td>Route/comment mismatch: the comment says <code>?head</code> alone returns head+total, the branch ships the card lists (95% behaviour / 60% impact)</td>
+      <td class="v c">CONFIRMED, fixed</td>
+      <td>The comment said "no card lists it did not ask for" at <code>routes/clarify-history.js:422-426</code>; the branch
+      on <code>:428</code> built <code>store.cards(...)</code> whenever <code>cards</code> <em>or</em> <code>head</code> was
+      present and always sent <code>open/unplaced/reasked/outstanding/at</code>. <code>?head=50</code> and
+      <code>?cards=1&amp;head=50</code> answered the same shape.</td>
+    </tr>
+    <tr>
+      <td>Two pollers overlap while the popup is open: the 4 s cards+head tick and a 5 s page poll (90% design / 60% impact)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>public/clarify-history.js:990-996</code> (<code>CH_POLL_MS = 5000</code>, line 135) plus the count tick on
+      the jobs frame; measured in a real tab: 15 clarify reads/min with the popup closed, 21/min with it open (45 s window).</td>
+    </tr>
+    <tr>
+      <td>Stale warm paint: <code>warm.at</code> is stored but no TTL and no staleness indicator (85%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>public/clarify-history.js:905-906</code> stores <code>{head,total,at}</code>; the open at <code>:968-982</code>
+      paints from it without reading <code>at</code>. Not fixed here: the warm TTL is the row's second slice.</td>
+    </tr>
+    <tr>
+      <td>A question asked while open is counted, not inserted, until close/reopen (80%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>public/core/clarify-frozen.js:96-98,130-154</code> routes a post-open row into <code>arrived</code> and never
+      into <code>rows</code>. Design as intended; the "N new - include" control is the second slice.</td>
+    </tr>
+    <tr>
+      <td><code>drawnSig</code> covers only seq/state/answer/sinceOpened/closedWhy, so a changed question or choices may not repaint (70%)</td>
+      <td class="v m">CONFIRMED, moved, fixed</td>
+      <td>At <code>public/core/clarify-frozen.js:55-58</code> (the brief had no line). The popup repaints only when
+      <code>reconcile(...).changed</code> is true (<code>public/clarify-history.js:911-914</code>), and <code>changed</code>
+      is <code>sig !== prev.sig</code> (<code>clarify-frozen.js:173-179</code>): a reworded question kept the old words
+      until the list was reopened.</td>
+    </tr>
+  </table>
+
+  <h3>Queue</h3>
+  <table>
+    <tr><th>Finding (confidence)</th><th>Verdict</th><th>Evidence at HEAD</th></tr>
+    <tr>
+      <td><code>QUEUE_HEAD_DROP</code> is a denylist, so a new heavy field leaks into head and page payloads silently (85%)</td>
+      <td class="v m">CONFIRMED, moved, fixed</td>
+      <td><code>lib/assistant/queue-ops.js:227-239</code> (brief: no line) is the eleven-field drop list, and
+      <code>queueHeadRow</code> carries every other key. The live 200-row store carries 59 distinct fields; 48 ride the
+      head.</td>
+    </tr>
+    <tr>
+      <td>Write paths still call full <code>queueView(rec.id)</code>, so an action on a big queue returns the whole store (90%)</td>
+      <td class="v m">CONFIRMED, moved, deferred</td>
+      <td><code>lib/assistant/queue-ops.js:2043</code> (add) and <code>:2456</code> (edit/transition); the brief said
+      2018/2431. A full read is 464,497 bytes / 13.28 ms CPU on the 200-row fixture against the head's 40,076 / 1.24.
+      The head-shaped POST response is explicitly out of this slice.</td>
+    </tr>
+    <tr>
+      <td>The cursor stamp is cosmetic: <code>parseQueueBefore</code> takes <code>&lt;stamp&gt;~&lt;id&gt;</code> but slicing filters by id only (95% fact / 40% impact)</td>
+      <td class="v m">CONFIRMED, moved, partly fixed</td>
+      <td><code>lib/assistant/queue-ops.js:345-356</code> parsed the stamp and dropped it;
+      <code>queueArchiveSlice</code> (<code>:386-412</code>) cut on <code>id</code> alone. The impact is low because the
+      id is the right cut; what was missing was any check that a stamp is one the read could have printed.</td>
+    </tr>
+    <tr>
+      <td>Loaded older pages live only in the client's <code>queueOlder</code>; a head refresh does not update them (75%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>public/board/queue-detail.js:1255-1498</code> keeps <code>queueOlder</code> beside the head cache and merges
+      at paint; no head read rewrites it. Second slice.</td>
+    </tr>
+    <tr>
+      <td>Every head read still builds <code>queueContext()</code> and decorates ~35 rows with tree/todo checks (75%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>lib/assistant/queue-ops.js:576</code> (<code>queueContext()</code>) and <code>:586-605</code>
+      (<code>decorateTasks</code> with <code>todoCountsOf</code>). Measured 1.24 ms CPU/read at 200 rows, 1.4 ms warm.</td>
+    </tr>
+    <tr>
+      <td>All non-done rows always ship in the head (70%)</td>
+      <td class="v c">CONFIRMED</td>
+      <td><code>queueHeadKeep</code> (<code>lib/assistant/queue-ops.js:253-265</code>) keeps every row whose state is not
+      <code>done</code>. The live head carried 40 rows (10 open + 30 done), 69,818 bytes; a parked backlog grows it.</td>
+    </tr>
+    <tr>
+      <td>Client state is complex across <code>queueCache</code>, <code>queueOlder</code>, <code>queueSeen</code>, signature (65%)</td>
+      <td class="v i">NOT A DEFECT ON THE EVIDENCE</td>
+      <td>Real complexity, no measured failure: the slice's own tests drive the pane through head, page, write and
+      backstop. It is a review concern, not something this row can confirm or fix.</td>
+    </tr>
+  </table>
+
+  <h3>Two measurement premises the code refuses</h3>
+  <div class="callout bad">
+    <p><strong>The 400 and 1000 row asks cannot both be met by the shipped stores.</strong> The clarify history keeps
+    <strong>400</strong> entries (<code>lib/clarify-history.js:58</code>, <code>CLARIFY_HISTORY_KEEP = 400</code>, applied
+    on ask and on load) and a queue file is capped at <strong>200</strong> rows on the way in <em>and</em> on the way out
+    (<code>lib/assistant/queue.js:112</code>, <code>TASK_CAP = 200</code>; <code>capTasks</code> runs inside
+    <code>readQueueFile</code>). So:</p>
+    <ul>
+      <li><strong>Clarify:</strong> 400 is the shipped ceiling; 1000 was seeded with <code>keep: 1000</code> and measures
+      <em>scaling only</em>, not a store the panel can hold.</li>
+      <li><strong>Queue:</strong> a 1000-row file is read as <strong>200 rows</strong> - proved in the table below
+      (1000 written, 200 accepted) - so the queue's figures are at its cap, and there is no larger queue to measure.</li>
+    </ul>
+  </div>
+
+  <h2>2. The two fixes</h2>
+  <h3>2.1 Clarify: a read that asks for the head gets the head</h3>
+  <p><code>routes/clarify-history.js:419-456</code>: the card lists are now built only when <code>cards</code> is in the
+  query. A <code>?head</code>-only read answers <code>{ head, total, at }</code> and makes <strong>no card pass at all</strong>
+  (<code>store.cards</code> is never called); <code>?cards=1</code> and <code>?cards=1&amp;head=N</code> are byte-for-byte
+  what they were. The route's header comment (<code>:8</code>) and the block comment (<code>:421-434</code>) now describe
+  the code that runs.</p>
+  <p>Pinned by <code>test/clarify-history-head.test.js</code>: "a head-only read is the head and the total: no card lists,
+  and the cards pass is never made" counts the <code>store.cards</code> calls - 0 for <code>?head</code>, 1 for the tick,
+  1 for <code>?cards=1</code>.</p>
+
+  <h3>2.2 Queue: the drop list is now half of a contract, and the cursor's stamp is checked</h3>
+  <p><code>lib/assistant/queue-ops.js</code> gains <code>QUEUE_HEAD_KEEP</code> (65 named fields), <code>queueHeadUnclassified()</code>
+  and <code>QUEUE_HEAD_ROW_BUDGET</code>. The runtime still carries what the drop list leaves - so no card field is ever
+  lost - but a field that is on <strong>neither</strong> list is now a red that names it and says which list to add it to,
+  and one carried row must stay under 1400 bytes on the pinned fixture.</p>
+  <pre>clean row   unclassified: []                head row bytes: 1068
+leaked row  unclassified: ["transcript"]    head row bytes: 2084  budget 1400 -&gt; RED</pre>
+  <p class="muted">That "leaked" row is the fixture's own first row with one unclassified 1000-character body added; before
+  this slice it would have ridden every head, page and 4 s poll with nothing said.</p>
+  <p>The cursor (<code>:431-472</code>): the <strong>id still cuts</strong> - a row may be rewritten by a settle or removed by
+  the cap between two pages, and its id is still the row's name - but a composite whose stamp is not a timestamp is now
+  refused by name, and a row whose own stamp is not a date makes the read print a bare id cursor, so the read never issues
+  a cursor it would refuse. Pinned by "the cursor a read answers is one it takes back, and the id is the cut" and "an old id
+  with the newest stamp is still carried by a page, exactly once".</p>
+
+  <h3>2.3 Clarify: a reworded held row repaints</h3>
+  <p><code>public/core/clarify-frozen.js:55-71</code>: <code>drawnSig</code> now includes the question and the choices.
+  Pinned by <code>test/clarify-frozen.test.js</code> "a held row whose question or choices change is a repaint, not a
+  silent no-op", which also keeps the negative: a read that changes nothing is still not a repaint.</p>
+
+  <h2>3. What a tick costs, before and after</h2>
+  <p>Instrument: <code>tools/bench-warm-heads.mjs</code> (new, committed). One sample is one answered request through the
+  real route over a real store; five samples each, the <strong>first COLD</strong> and the rest WARM (median of the warm
+  shown); a <strong>batch</strong> of twenty back-to-back reads divides, because this host's timer is quantised to 16 ms and
+  one read can land inside a tick. "Before" is this tree at <code>50744ec</code> with no edit; "after" is this tree with the
+  three fixes. Every read below is the same process-wide fixture shape, so before and after compare like with like.</p>
+
+  <h3>400 rows (clarify: its shipped ceiling; queue: 200 accepted of 400 written)</h3>
+  <table>
+    <tr><th>Read</th><th class="n">bytes before</th><th class="n">bytes after</th><th class="n">warm ms before</th><th class="n">warm ms after</th><th class="n">batch ms/read before</th><th class="n">batch ms/read after</th></tr>
+    <tr><td>clarify tick <code>?cards=1&amp;head=50</code></td><td class="n">55,612</td><td class="n">55,612</td><td class="n">4.51</td><td class="n">3.63</td><td class="n">2.20</td><td class="n">2.37</td></tr>
+    <tr><td>clarify head only <code>?head=50</code></td><td class="n">55,612</td><td class="n"><strong>48,954</strong></td><td class="n">1.84</td><td class="n"><strong>1.47</strong></td><td class="n">1.99</td><td class="n"><strong>1.62</strong></td></tr>
+    <tr><td>clarify page <code>?limit=50</code></td><td class="n">155,830</td><td class="n">155,830</td><td class="n">1.45</td><td class="n">1.40</td><td class="n">1.84</td><td class="n">1.56</td></tr>
+    <tr><td>queue head <code>?head=30</code> (50 rows carried)</td><td class="n">55,855</td><td class="n">55,854</td><td class="n">1.45</td><td class="n">1.54</td><td class="n">2.04</td><td class="n">1.65</td></tr>
+    <tr><td>queue full read</td><td class="n">481,802</td><td class="n">481,800</td><td class="n">5.03</td><td class="n">5.51</td><td class="n">4.94</td><td class="n">6.48</td></tr>
+  </table>
+
+  <h3>1000 rows (clarify seeded at <code>keep:1000</code> to measure scaling; queue 200 accepted of 1000 written)</h3>
+  <table>
+    <tr><th>Read</th><th class="n">bytes before</th><th class="n">bytes after</th><th class="n">warm ms before</th><th class="n">warm ms after</th><th class="n">batch ms/read before</th><th class="n">batch ms/read after</th></tr>
+    <tr><td>clarify tick <code>?cards=1&amp;head=50</code></td><td class="n">55,644</td><td class="n">55,644</td><td class="n">6.00</td><td class="n">5.85</td><td class="n">5.81</td><td class="n">5.65</td></tr>
+    <tr><td>clarify head only <code>?head=50</code></td><td class="n">55,644</td><td class="n"><strong>48,966</strong></td><td class="n">6.43</td><td class="n"><strong>4.11</strong></td><td class="n">5.63</td><td class="n"><strong>4.48</strong></td></tr>
+    <tr><td>clarify page <code>?limit=50</code></td><td class="n">155,865</td><td class="n">155,865</td><td class="n">3.86</td><td class="n">4.82</td><td class="n">3.81</td><td class="n">4.55</td></tr>
+    <tr><td>queue head <code>?head=30</code> (80 rows carried of 200)</td><td class="n">84,148</td><td class="n">84,149</td><td class="n">3.98</td><td class="n">4.26</td><td class="n">3.73</td><td class="n">4.18</td></tr>
+    <tr><td>queue full read (200 rows of 1000 written)</td><td class="n">460,508</td><td class="n">460,508</td><td class="n">9.26</td><td class="n">10.57</td><td class="n">9.34</td><td class="n">9.40</td></tr>
+  </table>
+  <p class="muted">Cold first samples are in the tool's output and JSON; they are dominated by module and JIT warm-up
+  (13.17 ms for the first tick at 400 rows, 25.63 ms for the first queue head) and are not the steady cost.</p>
+
+  <h3>What the fixes moved, and what they did not</h3>
+  <ul>
+    <li><strong>The clarify head-only read</strong>: 55,612 &rarr; 48,954 bytes (-12%), 1.99 &rarr; 1.62 ms/read at 400 rows
+    (-19%), 5.63 &rarr; 4.48 at 1000 (-20%) - one derivation instead of two. The verify tool's own CPU medians agree on its
+    fixture: <code>?head=50</code> at 2.50 ms CPU against the tick's 3.59 ms (100 reads each, 48,216 bytes against 54,229).</li>
+    <li><strong>The clarify tick is unchanged</strong>, as the row intended: it still derives both card lists and head, and its
+    before/after difference is run noise (2.20 vs 2.37 at 400; 5.81 vs 5.65 at 1000). This is the number the second slice
+    has to move.</li>
+    <li><strong>The queue head is unchanged in bytes and time</strong>: the fix is a contract guard, not a payload cut. Its
+    numbers stand where the earlier row left them - see the live and fixture readings below.</li>
+  </ul>
+
+  <h3>The queue read at the store's own cap, and on the live panel</h3>
+  <table>
+    <tr><th>Sample</th><th class="n">Rows carried</th><th class="n">bytes</th><th class="n">warm ms</th><th class="n">CPU ms/read</th></tr>
+    <tr><td>fixture, 200 rows, 5 open (<code>verify-queue-head --no-browser</code>)</td><td class="n">35</td><td class="n">40,076</td><td class="n">1.4</td><td class="n">1.24</td></tr>
+    <tr><td>fixture, full read, same store</td><td class="n">200</td><td class="n">464,497</td><td class="n">12.6</td><td class="n">13.28</td></tr>
+    <tr><td>live panel, assistant-3, 200 rows, 10 open + 30 done</td><td class="n">40</td><td class="n">69,818</td><td class="n">1.45 (median of 2 warm; 2.4 to 15.2 cold)</td><td class="n">-</td></tr>
+    <tr><td>live panel, full read, same store</td><td class="n">200</td><td class="n">1,036,791</td><td class="n">-</td><td class="n">-</td></tr>
+  </table>
+  <p>The live head is the fixture's 1.6x because real rows carry <code>agentRows</code>, <code>reason</code> and
+  <code>sessionSpend</code>: 1,840 bytes a row on average, 4,544 at the worst. The live full read carries 242 KB of
+  assistant state the head omits, which is where most of its 1,036,791 bytes go.</p>
+
+  <h2>4. Calls per minute per tab</h2>
+  <p>Measured in a real headless Chromium against a panel on its own port and its own data directory, counting the
+  requests the page made (not timers in a stub):</p>
+  <table>
+    <tr><th>Window</th><th class="n">/api/assistant/queue</th><th class="n">/api/clarify/history</th></tr>
+    <tr><td>60.0 s, Queue tab open, popup closed</td><td class="n">15 reads (15.0/min)</td><td class="n">15 reads (15.0/min)</td></tr>
+    <tr><td>45.0 s, Queue tab open, clarify popup open</td><td class="n">12 reads (16.0/min)</td><td class="n">21 reads (28.0/min)</td></tr>
+  </table>
+  <p>So one tab with the queue on screen reads the queue 15 times a minute, and the clarify button's count tick runs 15
+  times a minute whether or not the popup is open - 30 requests a minute before anything is clicked. Opening the popup adds
+  its own 5 s page poll (nominal 12/min, which is the 21 measured over 45 s). At the measured costs that is:</p>
+  <table>
+    <tr><th>Poller</th><th class="n">Reads/min</th><th class="n">bytes/min</th><th class="n">CPU ms/min</th></tr>
+    <tr><td>queue head, live 200-row store (40 rows, 69,818 B, 1.45 ms)</td><td class="n">15</td><td class="n">~1.02 MB</td><td class="n">~22 ms</td></tr>
+    <tr><td>clarify count tick, 400-row store (55,612 B, 2.37 ms batch)</td><td class="n">15</td><td class="n">~0.85 MB</td><td class="n">~36 ms</td></tr>
+    <tr><td>clarify count tick, 1000-row store (55,644 B, 5.65 ms batch)</td><td class="n">15</td><td class="n">~0.85 MB</td><td class="n">~85 ms</td></tr>
+    <tr><td>clarify popup page poll while open (155,830 B, 1.56 ms)</td><td class="n">12</td><td class="n">~1.78 MB</td><td class="n">~19 ms</td></tr>
+  </table>
+  <p class="muted">The bytes a minute are the part the earlier rows already cut; the milliseconds a minute are what this
+  row exists to put a number on. They are fractions of one 16 ms frame each - but they are paid per tab, forever, on a
+  panel that may hold several.</p>
+
+  <h2>5. Not fixed here: the second slice, sized by these numbers</h2>
+  <table>
+    <tr><th>Deferred change</th><th>Why it is the next slice, in numbers</th></tr>
+    <tr><td>A short-TTL cache for <code>cards+head</code>, or one derivation serving both</td><td>The tick is 2.37 ms/read at 400 rows and 5.65 at 1000 against a page read's 1.56/4.55: it does the store's work twice, and that is ~36 to ~85 ms of CPU a minute per tab.</td></tr>
+    <tr><td>Warm TTL and a staleness indicator</td><td><code>warm.at</code> is already stored; nothing reads it. A stale first paint is a correctness question, not a byte one.</td></tr>
+    <tr><td>The "N new - include" control</td><td>Counted arrivals are 21 reads/min while open; the fix is an affordance, not a read.</td></tr>
+    <tr><td>Head-shaped POST responses</td><td><code>queueView(rec.id)</code> on a write returns 464,497 bytes / 13.28 ms where the head answers 40,076 / 1.24.</td></tr>
+    <tr><td>Older-page invalidation on a head refresh</td><td>Client-only, <code>queueOlder</code>; no server number moves.</td></tr>
+  </table>
+
+  <h2>6. Gates run on this tree</h2>
+  <table>
+    <tr><th>Command</th><th>Answer</th></tr>
+    <tr><td><code>npm run test:changed</code></td><td>35 test files, 1 batch, 435 tests: 434 pass, 1 skipped, 0 fail, 443 s</td></tr>
+    <tr><td><code>npm run verify:row-chips</code> (project verify gate)</td><td>178 checks, 0 failed</td></tr>
+    <tr><td><code>node tools/verify-clarify-head.mjs</code></td><td>27/27 checks passed</td></tr>
+    <tr><td><code>node tools/verify-queue-head.mjs --no-browser</code></td><td>40/40 checks passed (browser half not run)</td></tr>
+    <tr><td><code>node tools/bench-warm-heads.mjs --rows 400,1000 --samples 5</code></td><td>the tables above; exits 0, asserts nothing</td></tr>
+  </table>
+
+  <p class="muted">Files this slice touched: <code>routes/clarify-history.js</code>,
+  <code>lib/assistant/queue-ops.js</code>, <code>public/core/clarify-frozen.js</code>,
+  <code>test/clarify-history-head.test.js</code>, <code>test/assistant-queue-head.test.js</code>,
+  <code>test/clarify-frozen.test.js</code>, <code>tools/bench-warm-heads.mjs</code>, and this report. Nothing under
+  <code>lib/jobs.js</code>, <code>routes/jobs.js</code>, the server entry, the search popover, the snapshot or the sync
+  modules was touched.</p>
+</main>
+</body>
+</html>
