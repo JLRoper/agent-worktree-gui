@@ -61,7 +61,7 @@ const DRIVE = "C:";
 const TREES = `${DRIVE}/ProjectDevelopment/agent-worktree-gui/.worktrees/`;
 
 /** A queue of `ROWS` rows: the newest OPEN ones open, every other one done, each carrying prose and a tree history. */
-function seedTasks() {
+function seedTasks({ oldOpen = 0 } = {}) {
   const tasks = [];
   for (let i = 1; i <= ROWS; i += 1) {
     const id = i;
@@ -89,10 +89,22 @@ function seedTasks() {
       notice: false,
     });
   }
+  // AN OLD ROW STILL IN HAND: a parked or queued row can carry an id from long before the rows above it, and it is the
+  // one shape that can settle BETWEEN two pages with an id the walk has already passed (queue row 1616).
+  if (oldOpen) {
+    const row = tasks.find((x) => x.id === oldOpen);
+    if (row) {
+      row.state = "queued";
+      row.doneAt = null;
+      row.startedAt = null;
+      row.doneBy = null;
+      row.runId = null;
+    }
+  }
   return tasks;
 }
 
-async function seat(t) {
+async function seat(t, { oldOpen = 0 } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-head-"));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
@@ -103,7 +115,7 @@ async function seat(t) {
     onLog: () => {},
   });
   const queueFile = path.join(dir, "assistants", "assistant-1", "queue.json");
-  writeQueueFile(queueFile, seedTasks(), ROWS + 1);
+  writeQueueFile(queueFile, seedTasks({ oldOpen }), ROWS + 1);
   t.after(async () => {
     for (const timer of [assistant?.persistTimer, assistant?.wakeTimer, assistant?.timer, assistant?.settleTimer]) clearTimeout(timer);
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -175,6 +187,12 @@ test("the head is every open row plus the newest 30 finished, carries no detail,
   assert.equal(head.queue.stamp, full.queue.stamp, "and the file's stamp is the stamp that was read");
   assert.equal(head.assistant, undefined, "a head carries no copy of the assistant's state: the board's frames carry it");
   assert.deepEqual(head.queue.digest, [], "and no digest - no turn reads a pane's paint");
+  // WHERE THE ARCHIVE UNDER IT BEGINS (queue row 1616): the cursor for the first page below the head, and how many
+  // finished rows are under it. The pane's press sends that cursor back and never invents one.
+  assert.match(String(head.queue.page.next), /~166$/, "the cursor names the head's oldest finished row");
+  assert.equal(head.queue.page.remain, ROWS - OPEN - QUEUE_HEAD_DONE, "and says how many finished rows are under it");
+  assert.equal(head.queue.page.more, true, "with more of them to come");
+  assert.equal(full.queue.page, undefined, "the full read carries no page: it IS the whole archive");
 });
 
 test("a page of 60 is 60 rows, ?head with no number is the default page, and the ceiling is clamped", async (t) => {
@@ -225,6 +243,124 @@ test("the head is smaller than the full read by the measured order, not by a few
   assert.ok(bytes(withDetail) > bytes(head) * 2, `the same 35 rows with their prose are ${(bytes(withDetail) / bytes(head)).toFixed(1)}x the head`);
 });
 
+// ---- 3b. THE ARCHIVE'S PAGES (queue row 1616) ------------------------------------------------------
+// THE ONE THING A PAGE MUST NOT DO is lose a row or send one twice across its boundary, and the boundary is exactly where
+// both are possible: a row can settle between two reads, and a stamp can be shared by several rows. These four tests walk
+// the real route over a real queue file and check the walk by set arithmetic - every finished id exactly once - rather
+// than against numbers typed a second time.
+const settle = (queueFile, id, state = "done") => {
+  const store = readQueueFile(queueFile);
+  const row = store.tasks.find((x) => Number(x.id) === Number(id));
+  assert.ok(row, `the fixture carries #${id}`);
+  row.state = state;
+  row.doneAt = state === "done" ? new Date().toISOString() : null;
+  row.doneBy = state === "done" ? "reader" : null;
+  writeQueueFile(queueFile, store.tasks, store.nextId);
+};
+
+test("two pages of the archive walk it with no gap and no repeat, and the last page says plainly there is no more", async (t) => {
+  // #40 IS STILL IN HAND when the walk starts, and it settles between page 1 and page 2: an OLD id going done below a
+  // cursor the walk has already passed, which is the case a stamp-only cursor gets wrong in one direction or the other.
+  const { assistant, queueFile } = await seat(t, { oldOpen: 40 });
+  const { read } = routeFor(assistant);
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  assert.ok(head.tasks.some((row) => row.id === 40 && row.state === "queued"), "the old row is still in hand when the walk starts");
+  assert.equal(head.page.remain, ROWS - OPEN - 1 - QUEUE_HEAD_DONE, "the head says how many finished rows are under its page");
+
+  const seen = new Map(head.tasks.filter((row) => row.state === "done").map((row) => [row.id, "head"]));
+  let lowest = Math.min(...seen.keys());
+  let cursor = head.page.next;
+  const pages = [];
+  let last = null;
+  while (cursor && pages.length < 20) {
+    const answer = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(cursor)}`)).body.queue;
+    const ids = answer.tasks.map((row) => row.id);
+    const cursorId = Number(String(cursor).split("~").pop());
+    assert.ok(ids.length > 0 && ids.length <= QUEUE_HEAD_DONE, `page ${pages.length + 1} carries at most one page of rows (${ids.length})`);
+    assert.ok(ids.every((id) => id < cursorId), `page ${pages.length + 1} is entirely under its cursor`);
+    assert.equal(ids[0], lowest - 1, `page ${pages.length + 1} joins the one above it with no gap (${ids[0]} after ${lowest})`);
+    for (const id of ids) {
+      assert.equal(seen.has(id), false, `row #${id} came back twice`);
+      seen.set(id, `page ${pages.length + 1}`);
+    }
+    lowest = ids[ids.length - 1];
+    pages.push(answer.page);
+    last = answer;
+    cursor = answer.page.next;
+    // THE SETTLE, between the first page and the second: it is below the cursor, so a later page owes it.
+    if (pages.length === 1) {
+      assert.equal(seen.has(40), false, "the row that is about to settle is not on the page read so far");
+      settle(queueFile, 40);
+    }
+    if (!answer.page.more) break;
+  }
+
+  // THE LAST PAGE SAYS PLAINLY THERE IS NO MORE.
+  assert.equal(last.page.more, false, "the last page says there is nothing under it");
+  assert.equal(last.page.next, null, "and carries no cursor to ask from");
+  assert.equal(last.page.remain, 0, "and no rows left over");
+  // NO GAP, NO REPEAT: every finished row of the store, exactly once, and the settled one among them.
+  assert.equal(seen.size, ROWS - OPEN, `every finished row was carried once (${seen.size} of ${ROWS - OPEN})`);
+  for (let id = 1; id <= ROWS - OPEN; id += 1) assert.ok(seen.has(id), `row #${id} was carried`);
+  assert.match(String(seen.get(40)), /^page \d+$/, `the row that settled mid-walk was carried by a page (${seen.get(40)})`);
+  // AND THE COUNTS WERE THE STORE'S ALL ALONG, so a page never read as a smaller queue.
+  assert.equal(last.counts.total, ROWS);
+  assert.equal(last.counts.done, ROWS - OPEN, "the counts moved with the row that settled");
+});
+
+test("a row that settles above the cursor is the head's, and no page carries it", async (t) => {
+  const { assistant, queueFile } = await seat(t);
+  const { read } = routeFor(assistant);
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  const page1 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(head.page.next)}`)).body.queue;
+  assert.ok(page1.tasks.some((row) => row.id === 165), "page 1 begins exactly under the head's oldest row");
+  assert.equal(head.page.next, "2026-12-27T11:00:00.000Z~166", "the cursor is that row's own stamp and id");
+  assert.ok(!page1.tasks.some((row) => row.id === 166), "and the page does not send that row again: the head has it");
+
+  // #196 WAS OPEN, and it is above every cursor this walk has reached. It settles now: it is one of the newest finished
+  // rows, so the HEAD carries it - and asking the page under page 1 for it would be the repeat this read must not make.
+  settle(queueFile, 196);
+  const after = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  assert.ok(after.tasks.some((row) => row.id === 196 && row.state === "done"), "the head carries the row that settled above the cursor");
+  assert.equal(Math.min(...after.tasks.filter((row) => row.state === "done").map((row) => row.id)), 167, "and dropped the row the page below it already carries");
+  assert.equal(after.page.next, "2026-12-28T11:00:00.000Z~167", "so the cursor under the head moved UP with it");
+  const page2 = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(page1.page.next)}`)).body.queue;
+  assert.ok(page2.tasks.every((row) => row.id !== 196), "no page carries #196: it is above the cursor, and the head has it");
+  assert.ok(!page2.tasks.some((row) => page1.tasks.some((old) => old.id === row.id)), "and page 2 repeats nothing page 1 carried");
+  // THE ONE ROW THE HEAD DROPPED IS REACHABLE FROM THE HEAD'S NEW CURSOR - which is what the pane sends: it asks each
+  // page from the head's own `page.next` when its own cursor is above it, and #166 is the first row of that page.
+  const pageUnder = (await read(`/api/assistant/queue?assistantId=assistant-1&done=3&before=${encodeURIComponent(after.page.next)}`)).body.queue;
+  assert.deepEqual(pageUnder.tasks.map((row) => row.id), [166, 165, 164], "the row the head dropped is the first row under its new cursor");
+});
+
+test("a page is smaller than the full read by the measured order, and its counts are the store's", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const full = (await read("/api/assistant/queue?assistantId=assistant-1")).body;
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body;
+  const page = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(head.queue.page.next)}`)).body;
+  const ratio = bytes(full) / bytes(page);
+  assert.ok(ratio > 8, `a page is ${ratio.toFixed(1)}x smaller than the full read (${bytes(page)} bytes against ${bytes(full)})`);
+  assert.equal(page.queue.page.done, QUEUE_HEAD_DONE, "and it is the page that was asked for");
+  assert.deepEqual(page.queue.counts, full.queue.counts, "its counts are the store's, not the page's");
+  assert.equal(page.assistant, undefined, "a page carries no assistant state either");
+  assert.equal(page.queue.digest, undefined, "and no digest - no turn reads a pane's paint");
+  assert.ok(page.queue.tasks.every((row) => row.detail === undefined && row.trees === undefined && row.summary === true), "drawing fields only");
+  assert.ok(page.queue.tasks.every((row) => row.state === "done"), "every row on a page is finished");
+});
+
+test("a before= that is not a cursor is refused, and the refusal says what one is", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const bad = await read("/api/assistant/queue?assistantId=assistant-1&done=30&before=2026-12-27T11:00:00.000Z");
+  assert.equal(bad.status, 400, "a stamp on its own is not a page boundary");
+  assert.match(bad.body.error, /before= is not a page cursor/, "the refusal names the parameter");
+  assert.match(bad.body.error, /a stamp alone cannot cut a page/, "and says why: two rows can share one");
+  // A ROW ID IS A CURSOR, and it is the same cut the composite makes.
+  const byId = (await read("/api/assistant/queue?assistantId=assistant-1&done=3&before=100")).body.queue;
+  assert.deepEqual(byId.tasks.map((row) => row.id), [99, 98, 97], "a bare id asks for the rows under it");
+});
+
 // ---- the pane, run whole against stubs ------------------------------------------------------------
 const cards = queueCardsSource();
 const region = sliceRegions(cards, "the queue sub-tab");
@@ -246,6 +382,8 @@ const headView = (tasks, extra = {}) => ({
   stamp: "1000:200",
   head: QUEUE_HEAD_DONE,
   done: tasks.filter((row) => row.state === "done").length,
+  // THE ARCHIVE UNDER THE HEAD (queue row 1616): the cursor the first press sends back, and how many rows are under it.
+  page: { next: "166", remain: 165, more: true },
   counts: { total: 200, queued: 2, running: 3, ready: 0, parked: 0, done: 195, notice: 0, stale: 0, conflict: 0 },
   digest: [],
   tasks,
@@ -329,8 +467,9 @@ function pane({ read, scrollTop = 0, html = "" } = {}) {
     "getComputedStyle",
     `${region}
 return { renderAssistantQueue, loadQueue, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf,
-  queueDoneWindow, queueIsHead, queueSeen, QUEUE_HEAD_DONE, taskCardHtml, loadQueueRow, queueHeadRefresh,
-  queueHeadToggle, queueHeadStart, queueAnchorTake, queueAnchorRestore, queueMoreHtml, queueViewSig };`,
+  queueDoneWindow, queueIsHead, queueSeen, QUEUE_HEAD_DONE, QUEUE_HEAD_PAGE, taskCardHtml, loadQueueRow, queueHeadRefresh,
+  queueHeadToggle, queueHeadStart, queueAnchorTake, queueAnchorRestore, queueMoreHtml, queueViewSig,
+  loadQueueOlder, queueOlder, queueOlderOf, queueOlderCursor, queueOlderMerged, queuePagesWanted };`,
   )(
     esc,
     () => ["assistant-1", "assistant-2"],
@@ -390,23 +529,166 @@ test("the pane asks for the head and never for the store, and it paints while a 
   assert.match(p.html(), /3 running/, "the counts line is the store's");
 });
 
-test("the head draws its own page without cutting it again, and the press asks for 30 more", async (t) => {
-  const p = pane({ read: () => Promise.resolve(reply({ queue: headView(headRows(60), { head: 60, done: 60 }) })) });
+test("a press buys one page of the archive and appends it, and the head read never grows", async (t) => {
+  // THE ARCHIVE UNDER A HEAD OF 30: 165 finished rows, newest id first, served the way the route serves them - a page
+  // under the cursor, its `next`, and `more`.
+  const finished = (from, n) => Array.from({ length: n }, (_, i) => ({ id: from - i, title: `done ${from - i}`, state: "done", files: [], summary: true, threads: [] }));
+  const open = Array.from({ length: 5 }, (_, i) => ({ id: 200 - i, title: `open ${200 - i}`, state: i < 3 ? "running" : "queued", files: [], summary: true, threads: [] }));
+  const head = [...open, ...finished(195, 30)];
+  const older = finished(165, 165);
+  const served = [];
+  const counts = { total: 200, queued: 2, running: 3, ready: 0, parked: 0, done: 195, notice: 0, stale: 0, conflict: 0 };
+  const read = (url) => {
+    const text = String(url);
+    if (!/[?&]done=/.test(text)) return Promise.resolve(reply({ queue: headView(head) }));
+    const cursor = Number((/[?&]before=(\d+)/.exec(text) || [])[1] || 196);
+    const pool = older.filter((row) => row.id < cursor);
+    const page = pool.slice(0, 30);
+    const lastRow = page[page.length - 1];
+    const below = lastRow ? pool.filter((row) => row.id < lastRow.id).length : 0;
+    served.push({ cursor, n: page.length });
+    return Promise.resolve(
+      reply({
+        queue: {
+          assistantId: "assistant-1",
+          found: true,
+          stamp: "1000:200",
+          page: { done: page.length, asked: 30, before: cursor, next: below ? String(lastRow.id) : null, remain: below, more: below > 0 },
+          tasks: page,
+          counts,
+        },
+      }),
+    );
+  };
+  const p = pane({ read });
   p.api.renderAssistantQueue("assistant-1", true);
   await p.api.queueInflight.get("assistant-1");
   await tick();
-  assert.equal(rowIds(p.html()).length, 65, "a page of 60 finished rows is drawn whole");
-  // THE PRESS (public/assistant.js) RAISES THE PANE'S OWN WINDOW; the head maps that onto its page of 30.
-  assert.equal(p.api.queueDoneWindow("assistant-1"), 30, "the first paint asks for 30");
+  assert.equal(rowIds(p.html()).length, 35, "the head drew its own page");
+  assert.equal(served.length, 0, "and asked the archive for nothing: nobody has pressed anything");
+
+  // THE BACKSTOP IS NOT A PRESS, nor is a jobs frame: a read that repaints the head buys no page.
+  await p.api.loadQueue("assistant-1", { quiet: true });
+  await tick();
+  await p.api.loadQueue("assistant-1", { quiet: false });
+  await tick();
+  assert.equal(served.length, 0, `two head reads, no page read (${p.calls.join(" ")})`);
+  assert.equal(rowIds(p.html()).length, 35, "and the pane is still the head's page");
+  assert.ok(p.calls.every((url) => !/[?&]done=/.test(url)), "no request the pane made named a page");
+
+  // ONE PRESS, ONE PAGE. The press (public/assistant.js) raises the pane's window by QUEUE_MORE and repaints.
+  assert.equal(p.api.queuePagesWanted("assistant-1"), 0, "no page is wanted yet");
   p.api.queueShown.set("assistant-1", p.api.queueWindowOf("assistant-1") + 50);
-  assert.equal(p.api.queueDoneWindow("assistant-1"), 60, "one press, one more page of 30");
+  assert.equal(p.api.queuePagesWanted("assistant-1"), 1, "one press wants one page");
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueOlderOf("assistant-1").inflight;
+  await tick();
+  assert.deepEqual(served, [{ cursor: 166, n: 30 }], "the press asked for the page under the head's cursor, and one page of it");
+  let ids = rowIds(p.html());
+  assert.equal(ids.length, 65, "and the page is appended under the head's rows");
+  assert.deepEqual(ids.slice(0, 5), [198, 199, 200, 196, 197], "the open rows still lead, running before queued, each bucket by id");
+  assert.deepEqual(ids.slice(5, 8), [195, 194, 193], "then the head's finished rows, newest first");
+  assert.deepEqual(ids.slice(35, 38), [165, 164, 163], "then the page, in the same order, under them");
+
+  // A HEAD RE-READ REPLACES THE VIEW AND KEEPS THE PAGE: the appended rows are the pane's, not the cache's.
+  await p.api.loadQueue("assistant-1", { quiet: false });
+  await tick();
+  assert.equal(served.length, 1, "the head read bought no second page");
+  assert.equal(rowIds(p.html()).length, 65, "and the page it already had is still drawn");
+
+  // A SECOND PRESS BUYS THE PAGE UNDER THE FIRST, and only that one.
+  p.api.queueShown.set("assistant-1", p.api.queueWindowOf("assistant-1") + 50);
+  assert.equal(p.api.queuePagesWanted("assistant-1"), 2, "two presses want two pages");
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueOlderOf("assistant-1").inflight;
+  await tick();
+  assert.deepEqual(served, [{ cursor: 166, n: 30 }, { cursor: 136, n: 30 }], "the second page asked from the first page's own cursor");
+  assert.equal(rowIds(p.html()).length, 95, "95 rows drawn: 5 open, 30 from the head and 60 from two pages");
+  // AND THE HEAD IS STILL THE HEAD'S PAGE: the read behind the press never grew past it.
+  assert.ok(p.calls.filter((url) => /[?&]head=/.test(url)).every((url) => /head=30$/.test(url)), `every head read asked for 30: ${p.calls.filter((url) => /head=/.test(url)).join(" ")}`);
+});
+
+test("an appended page leaves the reader where they were, and a row the head drops is kept rather than lost", async (t) => {
+  // THE SEAM BETWEEN THE HEAD'S PAGE AND THE FIRST PAGE UNDER IT. A head read replaces its own page, so a row on its
+  // tail can fall off it between two reads (the newest 30 finished rows move up when a row above them settles). The
+  // pane must neither lose that row nor draw it twice, and an append must not move the reader.
+  const open = Array.from({ length: 5 }, (_, i) => ({ id: 200 - i, title: `open ${200 - i}`, state: i < 3 ? "running" : "queued", files: [], summary: true, threads: [] }));
+  const doneRows = (from, n) => Array.from({ length: n }, (_, i) => ({ id: from - i, title: `done ${from - i}`, state: "done", files: [], summary: true, threads: [] }));
+  const older = doneRows(165, 165);
+  const counts = { total: 200, queued: 2, running: 3, ready: 0, parked: 0, done: 195, notice: 0, stale: 0, conflict: 0 };
+  let headNow = [...open, ...doneRows(195, 30)];
+  let page = { next: "166", remain: 165, more: true };
+  const p = pane({
+    scrollTop: 500,
+    read: (url) => {
+      const text = String(url);
+      if (!/[?&]done=/.test(text)) return Promise.resolve(reply({ queue: headView(headNow, { counts, page }) }));
+      const cursor = Number((/[?&]before=(\d+)/.exec(text) || [])[1] || 196);
+      const rows = older.filter((row) => row.id < cursor).slice(0, 30);
+      const lastRow = rows[rows.length - 1];
+      const below = rows.filter((row) => row.id < lastRow.id).length;
+      return Promise.resolve(
+        reply({ queue: { assistantId: "assistant-1", found: true, stamp: "1:1", page: { done: rows.length, asked: 30, before: cursor, next: below ? String(lastRow.id) : null, remain: below, more: below > 0 }, tasks: rows, counts } }),
+      );
+    },
+  });
   p.api.renderAssistantQueue("assistant-1", true);
   await p.api.queueInflight.get("assistant-1");
   await tick();
-  assert.ok(/head=60$/.test(p.calls[p.calls.length - 1]), `the press's read asked for the bigger page: ${p.calls[p.calls.length - 1]}`);
-  // THE ONE CONTROL SAYS WHAT THE STORE HOLDS, and retires when the page has reached it.
-  assert.match(p.html(), /Load 30 more/, "the control offers the head's own page");
-  assert.match(p.html(), /showing 65 of 200 - 135 older tasks not shown/, "and counts the store against the page");
+  const anchor = p.api.queueAnchorTake(p.host);
+  assert.ok(anchor, "the reader is scrolled into the list");
+  const scrollBefore = p.scroller.scrollTop;
+
+  // THE APPEND: the reader is not moved by thirty rows arriving under them.
+  p.api.queueShown.set("assistant-1", p.api.queueWindowOf("assistant-1") + 50);
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueOlderOf("assistant-1").inflight;
+  await tick();
+  assert.equal(rowIds(p.html()).length, 65, "the page is drawn");
+  assert.equal(p.scroller.scrollTop, scrollBefore, `the scroll did not jump (${scrollBefore} to ${p.scroller.scrollTop})`);
+  const held = p.api.queueAnchorTake(p.host);
+  assert.equal(held.id, anchor.id, `the row at the top of the viewport is the one that was there (#${anchor.id})`);
+  assert.ok(Math.abs(held.offset - anchor.offset) < 1, `at the same offset (${held.offset} against ${anchor.offset})`);
+
+  // AND THE HEAD DROPS ITS TAIL: #196 settles, so the head's page is 196 to 167 and #166 - which the pane drew a moment
+  // ago - is no longer on it. It must still be drawn: what the reader has already seen is not taken away by a re-read.
+  headNow = [...open.filter((row) => row.id !== 196), { id: 196, title: "settled", state: "done", files: [], summary: true, threads: [] }, ...doneRows(195, 29)];
+  page = { next: "167", remain: 164, more: true };
+  p.api.queueCache.set("assistant-1", { view: headView(headNow, { counts: { ...counts, queued: 1, done: 196 }, page }), at: Date.now(), error: null, loading: false });
+  p.api.renderAssistantQueue("assistant-1", true);
+  const ids = rowIds(p.html());
+  assert.ok(ids.includes(196), "the row that settled is drawn, from the head");
+  assert.equal(ids.filter((id) => id === 196).length, 1, "exactly once");
+  assert.ok(ids.includes(166), "and the row the head dropped is kept, from the rows the pane had appended");
+  assert.equal(ids.filter((id) => id === 166).length, 1, "exactly once, not twice");
+  assert.equal(ids.length, 65, "nothing else moved: 4 open, 30 from the head, the kept row and the page");
+});
+
+test("the last page says plainly there is no more, and the control retires", async (t) => {
+  const open = Array.from({ length: 5 }, (_, i) => ({ id: 40 - i, title: `open ${40 - i}`, state: i < 3 ? "running" : "queued", files: [], summary: true, threads: [] }));
+  const finished = Array.from({ length: 35 }, (_, i) => ({ id: 35 - i, title: `done ${35 - i}`, state: "done", files: [], summary: true, threads: [] }));
+  const head = [...open, ...finished.slice(0, 30)];
+  const tail = finished.slice(30);
+  const counts = { total: 40, queued: 2, running: 3, ready: 0, parked: 0, done: 35, notice: 0, stale: 0, conflict: 0 };
+  const p = pane({
+    read: (url) =>
+      /[?&]done=/.test(String(url))
+        ? Promise.resolve(reply({ queue: { assistantId: "assistant-1", found: true, stamp: "1:1", page: { done: tail.length, asked: 30, before: 6, next: null, remain: 0, more: false }, tasks: tail, counts } }))
+        : Promise.resolve(reply({ queue: headView(head, { counts, page: { next: "6", remain: 5, more: true } }) })),
+  });
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueInflight.get("assistant-1");
+  await tick();
+  assert.match(p.html(), /Load 5 more/, "the control offers what is under the head");
+  p.api.queueShown.set("assistant-1", p.api.queueWindowOf("assistant-1") + 50);
+  p.api.renderAssistantQueue("assistant-1", true);
+  await p.api.queueOlderOf("assistant-1").inflight;
+  await tick();
+  const html = p.html();
+  assert.equal(rowIds(html).length, 40, "every row is drawn");
+  assert.doesNotMatch(html, /Load \d+ more/, "and the control retires: there is nothing left to ask for");
+  assert.match(html, /data-as-qmore-end="1"/, "with a line that says so");
+  assert.match(html, /every finished task is shown/, "in plain words, not by silence");
 });
 
 // ---- 5. a task filed mid-open ----------------------------------------------------------------------
@@ -448,19 +730,23 @@ test("a task filed mid-open is drawn at its place, marked new, and the counts mo
 
 // ---- 6. the reader's place -------------------------------------------------------------------------
 test("a row settling to done does not move the reader's scroll", async (t) => {
-  // A pane scrolled 500px into the list, then a running row above the reader settles to done and moves below them.
+  // A pane scrolled 500px into the list, and an OPEN row whose id sits BELOW the row the reader is on: it settles to
+  // done, so it leaves the open block at the top and lands in the finished block at its own id - one row the reader is
+  // not looking at moves out from above them, and everything under it would shift up if the pane did not put it back.
   const open = [
     { id: 200, title: "still running", state: "running", files: [], summary: true, threads: [] },
-    { id: 199, title: "settles now", state: "running", files: [], summary: true, threads: [] },
+    { id: 199, title: "still running", state: "running", files: [], summary: true, threads: [] },
     { id: 198, title: "waiting", state: "queued", files: [], summary: true, threads: [] },
+    { id: 100, title: "an old row that settles now", state: "queued", files: [], summary: true, threads: [] },
   ];
   const done = Array.from({ length: 40 }, (_, i) => ({ id: 197 - i, title: `done ${197 - i}`, state: "done", files: [], summary: true, threads: [] }));
   const before = [...open, ...done];
   const after = [
-    { ...open[0] },
-    { ...open[2] },
-    { ...open[1], state: "done" }, // the settle: it leaves the open bucket and lands in the finished one
-    ...done,
+    ...open.slice(0, 3),
+    // the settle: #100 leaves the open bucket and lands in the finished one, at its own id - below the reader
+    ...done.slice(0, 38),
+    { ...open[3], state: "done" },
+    ...done.slice(38),
   ];
   const p = pane({ read: () => Promise.resolve(reply({ queue: headView(before) })), scrollTop: 500 });
   p.api.renderAssistantQueue("assistant-1", true);
@@ -471,6 +757,7 @@ test("a row settling to done does not move the reader's scroll", async (t) => {
   const anchor = p.api.queueAnchorTake(p.host);
   assert.ok(anchor, "the pane has an anchor to hold");
   assert.equal(anchor.id, String(drawn[Math.floor(500 / ROW_H)]), `the top of the viewport is row ${anchor.id}`);
+  assert.ok(Number(anchor.id) > 100, `the row that settles has a lower id, so it lands under the anchor (${anchor.id})`);
   const anchorOffset = anchor.offset;
   const scrollBefore = p.scroller.scrollTop;
 

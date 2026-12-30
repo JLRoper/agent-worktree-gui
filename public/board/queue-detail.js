@@ -90,6 +90,57 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // repaint of another pane cannot show one assistant's offer on another's queue.
   const queueWaveSuggest = new Map(); // assistantId -> { taskId, title, suggest, loading, error }
 
+  // ---- THE ARCHIVE'S PAGES (queue row 1616) ---------------------------------------------------------
+  //
+  // WHAT THE PRESS DOES NOW. The head carries the newest 30 finished rows; everything under them is the ARCHIVE, and it
+  // is read one page at a time (`GET /api/assistant/queue?done=30&before=<cursor>`), appended to the pane, and never
+  // re-read as a bigger head. The press itself is the one the pane already had: public/assistant.js raises the pane's
+  // window by QUEUE_MORE and repaints, and that file is outside this row's list - so this paint reads the raised window
+  // as "the reader has asked for this many finished rows" and buys the difference with page reads. One press, one read,
+  // thirty more rows; a jobs frame or the 4 s backstop buys nothing, because no window moved.
+  //
+  // WHY THE ROWS ARE HELD HERE AND NOT IN THE CACHE. The cache holds ONE answer - the head - and every read replaces it.
+  // A page is a different fact: a slice of one moment, only ever appended to, and it has to survive the head read that
+  // replaces the view. So the pages live in their own per-assistant record and the paint merges them UNDER the head's
+  // rows, keeping one copy of a row that is in both - the head's, because that is the fresher read - which is what
+  // stops a row that settled between two pages from being drawn twice.
+  const queueOlder = new Map(); // assistantId -> { rows, cursor, more, remain, pages, attempts, loading, error, inflight, at }
+  function queueOlderOf(id) {
+    const key = String(id || "");
+    let rec = queueOlder.get(key);
+    if (!rec) {
+      rec = { rows: [], drawn: [], cursor: null, more: null, remain: null, pages: 0, attempts: 0, loading: false, error: null, inflight: null, at: 0 };
+      queueOlder.set(key, rec);
+    }
+    return rec;
+  }
+  // HOW MANY PAGES THE READER HAS ASKED FOR: the pane's own window, in the head's page arithmetic (QUEUE_HEAD_DONE to
+  // start, QUEUE_HEAD_PAGE per press). It is read from `queueDoneWindow` so a press means here exactly what it means
+  // everywhere else in the pane, and nothing here keeps a press count of its own that could drift from it.
+  const queuePagesWanted = (id) => Math.max(0, Math.round((queueDoneWindow(id) - QUEUE_HEAD_DONE) / QUEUE_HEAD_PAGE));
+  // THE CURSOR THE NEXT PAGE ASKS FROM: the row this pane's own pages stopped at, else the cursor the head's answer
+  // carried under its page (`queue.page.next`), else the id of the head's oldest finished row - which the route accepts
+  // as a cursor on its own, so a server that predates `page` still pages instead of failing.
+  function queueOlderCursor(id, view) {
+    const rec = queueOlderOf(id);
+    if (rec.cursor) return rec.cursor;
+    const next = String(view?.page?.next || "");
+    if (next) return next;
+    const done = (Array.isArray(view?.tasks) ? view.tasks : []).filter((t) => t && t.state === "done");
+    if (!done.length) return null;
+    const oldest = done.reduce((a, b) => (Number(a.id) <= Number(b.id) ? a : b));
+    return String(oldest.id);
+  }
+  // THE LIST A HEAD PAINTS: the view's own rows, then every page row the pane holds that the view does not already
+  // carry. A row that settled between two pages can be in both, and the head's copy wins.
+  function queueOlderMerged(id, view, rows) {
+    const rec = queueOlderOf(id);
+    const list = Array.isArray(rows) ? rows : [];
+    if (!rec.rows.length) return list;
+    const held = new Set(list.map((t) => String(t && t.id)));
+    return [...list, ...rec.rows.filter((t) => !held.has(String(t && t.id)))];
+  }
+
   // The chip's press: one read (GET /api/assistant/queue/suggest) and the block. A refused read is drawn as its own
   // sentence rather than as "no wave matches", which is the one answer this must never invent.
   async function openQueueWaveSuggest(own, taskId) {
@@ -820,12 +871,22 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // line forever. Every open row is drawn ABOVE it, so what this hides is history - and the note leads with "showing N
   // of M" because a list that hides a row without saying so is exactly how this tab came to read as one agent working
   // while five were running. The count after the dash is what the label does not spell out when fewer than 50 are left.
-  function queueMoreHtml(id, hidden, drawn = 0, total = 0, page = QUEUE_MORE) {
+  function queueMoreHtml(id, hidden, drawn = 0, total = 0, page = QUEUE_MORE, older = null) {
     const left = Number(hidden) || 0;
-    if (left <= 0) return "";
+    const rec = older && typeof older === "object" ? older : null;
+    // A PAGE IN FLIGHT AND A PAGE THAT FAILED both say so on this line: the control must not look inert while it is
+    // reading, and a refused read must be visible rather than silently drawing the list the pane already had.
+    const loading = rec && rec.loading ? '<span class="as-qmore-note" data-as-qmore-loading="1">reading the next page…</span>' : "";
+    const failed = rec && rec.error ? `<span class="as-qmore-note is-bad" data-as-qmore-error="1">the next page could not be read - ${esc(rec.error)}</span>` : "";
+    if (left <= 0) {
+      // THE END OF THE ARCHIVE SAYS SO (queue row 1616). A control that merely disappears leaves the reader guessing
+      // whether the list ended or the pane stopped; a reader who has paged to the bottom is told this is the bottom.
+      if (!rec || !(Number(rec.pages) > 0)) return "";
+      return `<div class="as-qmore" data-as-qmore-end="1"><span class="as-qmore-note">every finished task is shown</span>${failed}</div>`;
+    }
     const step = Number(page) > 0 ? Number(page) : QUEUE_MORE;
     const more = Math.min(step, left);
-    return `<div class="as-qmore"><button type="button" class="as-qmore-btn" data-as-qact="more" data-as-qown="${esc(id)}" title="append the next ${more} older task${more === 1 ? "" : "s"} - the list opens at the newest ${QUEUE_FIRST} FINISHED tasks (every queued, running and parked row is always drawn), and this control goes away when every task is shown">Load ${more} more</button><span class="as-qmore-note">showing ${Number(drawn) || 0} of ${Number(total) || 0} - ${left} older task${left === 1 ? "" : "s"} not shown</span></div>`;
+    return `<div class="as-qmore"><button type="button" class="as-qmore-btn" data-as-qact="more" data-as-qown="${esc(id)}" title="append the next ${more} older task${more === 1 ? "" : "s"} - the list opens at the newest ${QUEUE_FIRST} FINISHED tasks (every queued, running and parked row is always drawn), and this control goes away when every task is shown">Load ${more} more</button><span class="as-qmore-note">showing ${Number(drawn) || 0} of ${Number(total) || 0} - ${left} older task${left === 1 ? "" : "s"} not shown</span>${loading}${failed}</div>`;
   }
   function renderAssistantQueue(id = activeSessionId(), force = false) {
     const host = hostFor(id, "queue");
@@ -875,16 +936,34 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         ? "loading…"
         : "not loaded yet";
     const rows = Array.isArray(view?.tasks) ? view.tasks : [];
-    // The pane's order: state bucket first, then the reader's `order` (the place a card was dragged to), then id.
-    const sorted = queueSorted(rows);
-    const byId = new Map(sorted.map((t) => [Number(t.id), t]));
     // THE WINDOW IS THE SERVER'S, WHEN THE VIEW IS A HEAD (queue row 1615). A head already carries exactly the page the
     // reader asked for - every open row plus the newest `head` finished ones - so cutting it again here would hide rows
     // the read had paid for. The one control under the list still counts what the STORE holds against what is drawn, so
-    // "showing N of M" stays honest over a page, and its press (public/assistant.js) raises the pane's own window, which
-    // is the number the next head read asks for.
+    // "showing N of M" stays honest over a page, and its press asks the ARCHIVE for the next page (queue row 1616),
+    // which is appended under these rows.
     const headView = queueIsHead(view);
-    const visible = headView ? sorted : queueWindowRows(sorted, queueWindowOf(id));
+    const older = queueOlderOf(id);
+    // A HEAD READ REPLACES ITS OWN PAGE, so a row it used to carry can fall off its tail between two reads: the newest
+    // 30 finished rows move up when a row above them settles. A row the pane has ALREADY DRAWN is never dropped by that
+    // - it moves into the appended rows, where the list only ever grows - which is what closes the one seam the route
+    // cannot see: the boundary between the head's page and the first page under it. (The other half of that seam is the
+    // page read itself, which asks for ids strictly under its cursor, so no page ever sends a row twice.)
+    if (headView && older.drawn.length) {
+      const now = new Set(rows.map((t) => String(t && t.id)));
+      for (const row of older.drawn) {
+        const key = String(row && row.id);
+        if (!key || now.has(key) || older.rows.some((t) => String(t && t.id) === key)) continue;
+        older.rows.push(row);
+      }
+    }
+    if (headView) older.drawn = rows.slice();
+    const merged = headView ? queueOlderMerged(id, view, rows) : rows;
+    const sorted = queueSorted(merged);
+    const byId = new Map(sorted.map((t) => [Number(t.id), t]));
+    // THE ORDER IS THE PANE'S, HEAD OR NOT: every open row first, then the finished ones NEWEST first - the order the
+    // full view has always drawn and the order an appended page belongs UNDER. Drawing a head in the view's own order
+    // instead put the page's OLDEST row at the top of the finished block, which is not a list a page can be appended to.
+    const visible = headView ? queueWindowRows(sorted, sorted.length) : queueWindowRows(sorted, queueWindowOf(id));
     const finishedDrawn = visible.filter((t) => t && t.state === "done").length;
     const hidden = headView
       ? Math.max(0, (Number(counts.done) || 0) + (Number(counts.notice) || 0) - finishedDrawn)
@@ -894,6 +973,15 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const fresh = new Set();
     for (const t of visible) if (queueNewSincePaint(id, t)) fresh.add(String(t.id));
     queueMarkSeen(id, sorted);
+    // A PRESS BUYS ONE PAGE, AND NOTHING ELSE DOES (queue row 1616). `queuePagesWanted` moves only when the pane's own
+    // window moves - which only a press does - so a repaint from a jobs frame or from the 4 s backstop buys nothing.
+    // `attempts` (not `pages`) is what the window is compared against, so a page that answered nothing and a page that
+    // could not be read are both already bought: the next paint does not retry either. `more === false` is the archive
+    // itself saying there is nothing under it.
+    if (headView) {
+      const wanted = queuePagesWanted(id);
+      if (wanted > older.attempts && !older.loading && older.more !== false && queueOlderCursor(id, view)) void loadQueueOlder(id);
+    }
     // A FIRST FILL IS A PANE WITH NO CARD ON SCREEN: the reader's first Queue switch, or the first paint after an error
     // that left the pane empty. A REPAINT over a list already drawn keeps the synchronous path it has always had, so
     // the pane a board tick redraws is drawn whole and nothing here changes what a repaint costs.
@@ -960,7 +1048,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         ${queueStateHtml(pane, { id, n, view, rows: sorted })}
         ${dropNote ? `<div class="as-qdrop" data-as-qdrop="${esc(id)}" role="status">${esc(dropNote)}</div>` : ""}
         ${visible.slice(0, drawnNow).map(cardHtml).join("")}
-        ${queueMoreHtml(id, hidden, visible.length, headView ? Number(counts.total) || sorted.length : sorted.length, headView ? QUEUE_HEAD_PAGE : QUEUE_MORE)}
+        ${queueMoreHtml(id, hidden, visible.length, headView ? Number(counts.total) || sorted.length : sorted.length, headView ? QUEUE_HEAD_PAGE : QUEUE_MORE, headView ? older : null)}
       </div>`;
     // THE ANCHOR IS PAID HERE, in this same synchronous task: the browser has not painted the new list yet, so moving the
     // scroll now is not something the reader sees happen.
@@ -1232,9 +1320,10 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const fresh = () => seq === (queueSeq.get(id) || 0);
     const prior = queueCache.get(id);
     queueCache.set(id, { ...prior, loading: true, error: null });
-    // THE HEAD, NOT THE STORE. The page of finished rows is the pane's own window (one press, thirty more), and the
-    // answer carries its counts, so the caption over the list is the store's and the rows are the page's.
-    const head = queueDoneWindow(id);
+    // THE HEAD, NOT THE STORE, AND THE HEAD DOES NOT GROW (queue row 1616). The page of finished rows the pane draws is
+    // the head's 30 plus whatever pages the reader has asked the archive for; the head read stays at its own page, so a
+    // press re-reads 35 rows and one page instead of re-sending the queue at 60, 90, 200.
+    const head = QUEUE_HEAD_DONE;
     // The pane is painted by the caller; this only refreshes the cache and asks for one repaint of the pane the reader
     // is looking at. A second tab's answer repaints nothing.
     const read = apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(id)}&head=${encodeURIComponent(head)}`)
@@ -1271,6 +1360,56 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         if (view && view.subTab === "queue" && view.assistant === id) renderAssistantQueue(id);
       });
     queueInflight.set(id, read);
+    return read;
+  }
+
+  // ONE PAGE OF THE ARCHIVE (queue row 1616), asked for by a press and nothing else. It answers drawing fields only, so a
+  // page row is a head row - it carries `summary: true` and its fold asks for the record - and it is APPENDED: a row the
+  // pane already holds is not added twice, which is what keeps a row that settled between two pages (and so is in the
+  // head's page as well as in a page beneath it) drawn exactly once.
+  function loadQueueOlder(id = activeSessionId()) {
+    const rec = queueOlderOf(id);
+    if (rec.loading) return rec.inflight || Promise.resolve();
+    const view = queueCache.get(id)?.view;
+    const cursor = queueOlderCursor(id, view);
+    if (!cursor) {
+      rec.more = false;
+      return Promise.resolve();
+    }
+    rec.loading = true;
+    rec.error = null;
+    rec.attempts += 1;
+    const read = apiFetch(`/api/assistant/queue?assistantId=${encodeURIComponent(id)}&done=${QUEUE_HEAD_PAGE}&before=${encodeURIComponent(cursor)}`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        const page = d.queue?.page || {};
+        const rows = Array.isArray(d.queue?.tasks) ? d.queue.tasks : [];
+        const held = new Set(rec.rows.map((t) => String(t && t.id)));
+        for (const row of rows) {
+          const key = String(row && row.id);
+          if (!key || held.has(key)) continue;
+          held.add(key);
+          rec.rows.push(row);
+        }
+        rec.pages += 1;
+        rec.cursor = page.next ? String(page.next) : null;
+        rec.more = page.more === true;
+        rec.remain = Number.isFinite(Number(page.remain)) ? Number(page.remain) : null;
+        rec.at = Date.now();
+      })
+      .catch((err) => {
+        rec.error = String((err && err.message) || err);
+      })
+      .finally(() => {
+        rec.loading = false;
+        rec.inflight = null;
+        // The answer is a page appended to the pane the reader is looking at, so that pane is repainted; another
+        // assistant's pane is untouched, and a paint here starts no read of its own (attempts already paid for it).
+        const seen = state.assistantView;
+        if (seen && seen.subTab === "queue" && isAssistant(seen.assistant)) renderAssistantQueue(seen.assistant);
+      });
+    rec.inflight = read;
     return read;
   }
 
@@ -1468,5 +1607,9 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // through a page's timers.
     loadQueueRow, queueHeadWire, queueHeadToggle, queueHeadRefresh, queueHeadStart,
     queueAnchorTake, queueAnchorRestore, queueHeadVisibleId, QUEUE_HEAD_DONE, QUEUE_HEAD_BACKSTOP_MS,
+    // THE ARCHIVE'S PAGES (queue row 1616): the one read a press buys, the record it appends to, the cursor it asks
+    // from, the window arithmetic behind the press, and the control that draws the page's state.
+    loadQueueOlder, queueOlder, queueOlderOf, queueOlderCursor, queueOlderMerged, queuePagesWanted, queueMoreHtml,
+    QUEUE_HEAD_PAGE,
   };
 };

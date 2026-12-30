@@ -16,6 +16,13 @@
 //   GET  /api/assistant/queue?assistantId=<id>&row=1601
 //                                                ONE row, in full - what a head row's disclosure asks for when it is
 //                                                opened (the head carries no `detail`).
+//   GET  /api/assistant/queue?assistantId=<id>&done=30&before=<cursor>
+//                                                ONE PAGE OF THE ARCHIVE (queue row 1616): at most 30 finished rows
+//                                                older than the cursor, drawing fields only, with the store's counts,
+//                                                the cursor for the page below it (`next`) and how many rows remain.
+//                                                The cursor is `<the row's own stamp>~<its id>` - the head's answer
+//                                                carries the first one as `page.next` - or a row id on its own. A page
+//                                                read carries no assistant state and no digest, exactly like a head.
 //   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
 //                                                `steer` is the ONE action here that writes no queue file: it names a thread (or a jobId)
@@ -77,6 +84,16 @@ function headOf(params) {
   return Math.max(1, Math.min(want, QUEUE_HEAD_MAX));
 }
 
+/**
+ * The page the read is asking the ARCHIVE for (queue row 1616). `?done=<n>` present means this is a page read, and
+ * `before` is the cursor it asks from - the `<stamp>~<id>` a page answer carried as `next`, or a row id on its own.
+ * `null` means the read is not a page, so every caller that does not send `done` is exactly what it was.
+ */
+function pageOf(params) {
+  if (!params.has("done")) return null;
+  return { done: params.get("done"), before: params.get("before") };
+}
+
 export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, authorised } = {}) {
   if (!assistant) throw new Error("createQueueRoutes needs the Assistant instance");
   // The transport helpers travel in from the composition root rather than being imported here: this module then owns
@@ -127,6 +144,10 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       //   ?row=<id>     ONE row, in full (the row a head's disclosure opened asks for its detail and bodies).
       const head = headOf(params);
       const rowId = String(params.get("row") || "").trim();
+      // THE ARCHIVE'S PAGE (queue row 1616) is a third option on the same read, and the one the "load older" press asks
+      // for: `?done=<n>&before=<cursor>` answers at most n finished rows under the cursor, drawing fields only, with the
+      // store's counts, the cursor for the page below it and how many rows remain.
+      const page = pageOf(params);
       try {
         // ONE CONTEXT FOR THE WHOLE ANSWER. It is a summary of every job plus an index of every row, and the list form
         // below asks for every assistant's queue - so building it per queue multiplied the same work by the number of
@@ -141,6 +162,20 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             if (!one.queue) return null;
             if (wanted) one.profile = profileReport();
             return { ...one, row: Number(rowId) };
+          }
+          // THE ARCHIVE'S PAGE (queue row 1616). It is answered like a head - no assistant state, no digest - because it
+          // is the same kind of read: a pane's paint, bought by a press. A `before` that is not a cursor is a 400 with
+          // the sentence that says what one looks like; answering the first page instead would be a page nobody asked
+          // for, and a caller walking the archive would read it as a repeat.
+          if (id && page) {
+            const answered = assistant.queuePageView(id, page, context);
+            if (!answered || answered.ok === false) {
+              return { refusal: String((answered && answered.error) || "the page was refused"), recipe: "page" };
+            }
+            const { ok: _answered, ...view } = answered;
+            const one = { queue: view };
+            if (wanted) one.profile = profileReport();
+            return one;
           }
           if (id) {
             const one = {
@@ -162,6 +197,11 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
         if (!answer) {
           // The one row read that named nothing: the sentence names the queue that was read, as every refusal here does.
           sendJson(res, 404, { error: `no task #${rowId} in ${String(assistant.assistantRecord?.(id)?.name || id)}'s queue` });
+          return true;
+        }
+        if (answer.refusal) {
+          // A page asked from a `before` that is not a cursor: 400, with the sentence naming the shape a cursor has.
+          sendJson(res, 400, { error: answer.refusal });
           return true;
         }
         sendJson(res, 200, answer);
