@@ -42,8 +42,10 @@ const RETAINED_NAMES = [
   "collisionRegisteredCache",
   "clientRowPrints",
 ];
-// The two entries with a cap the panel can state, so the two that can answer in the bounded shape.
-const BOUNDED_RETAINED = new Set(["activity.memo", "activity.touched"]);
+// The three entries whose bound the panel can state, so the three that answer in the bounded shape. `jobs.store` is
+// deliberately not one of them: nothing bounds that Map in memory (KEEP_JOBS caps the file it persists), so it keeps
+// the flat figure rather than a cap nobody could derive.
+const BOUNDED_RETAINED = new Set(["activity.memo", "activity.touched", "clientRowPrints"]);
 
 function assertRetainedEntry(name, value) {
   if (typeof value === "number") {
@@ -81,6 +83,41 @@ test("the real panel reports the heap split and the sizes of what it retains", a
   assert.equal(typeof body.activityCaches.touched.sessionCap, "number");
   assert.equal(body.memoryWatch.warned, false);
   assert.equal(typeof body.memoryWatch.thresholdBytes, "number");
+});
+
+// EVERY BOUNDED STRUCTURE REPORTS ONE SHAPE, AND THE UNBOUNDED ONE SAYS SO (queue row 1689).
+// A byte figure cannot answer "is this map bounded, and how close is it?": the clientRowPrints ledger read 4.78 MB on
+// the live board with no entry count, so a reader could not tell a 604-row fleet from a leak. The structures held to a
+// bound therefore travel as { bytes, count, cap } - the shape lib/memory-watch.js prints as "N entries, K over the M
+// bound" - and the store's map, which no bound holds in memory, keeps the flat byte figure instead of a cap nobody
+// could derive. test/memory-watch.test.js pins the same rule one layer down, on the sentinel's own input.
+test("every retained structure with a bound reports its entries against it, and the unbounded one reports bytes alone", async (t) => {
+  const panel = await startPanel();
+  t.after(() => panel.stop());
+  const body = await (await fetch(`${panel.base}/api/diagnostics`)).json();
+
+  for (const name of BOUNDED_RETAINED) {
+    const entry = body.retained[name];
+    assert.ok(entry && typeof entry === "object", `${name} is measured as { bytes, count, cap }, not bytes alone`);
+    assert.equal(typeof entry.bytes, "number", `${name}.bytes`);
+    assert.equal(typeof entry.count, "number", `${name}.count`);
+    assert.equal(typeof entry.cap, "number", `${name}.cap`);
+  }
+
+  // THE LEDGER'S BOUND IS THE BOARD IT SERVES: one print per row, rebased wholesale by each frame, so on an empty
+  // sandbox it reads zero of zero. A fabricated cap would be a number nothing here could derive.
+  assert.equal(body.retained.clientRowPrints.count, 0);
+  assert.equal(body.retained.clientRowPrints.cap, 0);
+  // The memo's cap is derived from those same rows (6 global keys plus 2 per row), so it is a real number even on an
+  // empty board, and the touched map carries the session cap its read is held to.
+  assert.ok(body.retained["activity.memo"].cap > 0, "the memo's derived cap is reported");
+  assert.equal(body.retained["activity.touched"].cap, 300, "the touched read's session cap");
+
+  // THE ONE WITHOUT A BOUND: nothing evicts a job card from memory (KEEP_JOBS caps the file the store persists), so
+  // jobs.store keeps the flat figure, and the sentinel that sees it claims no count and no cap for it.
+  assert.equal(typeof body.retained["jobs.store"], "number");
+  const sentinel = body.memoryWatch.retained["jobs.store"];
+  assert.ok(!sentinel || (sentinel.count === null && sentinel.cap === null), "the unbounded map claims no bound");
 });
 
 test("the real panel serves a decodable compressed state snapshot", async (t) => {
