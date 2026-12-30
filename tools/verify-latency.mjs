@@ -3,8 +3,9 @@
 //
 // The row this answers (1648) was decided with one word: MEASURE FIRST. The responsiveness initiative carries five
 // waves and its claim - 100x on interaction latency - has never been put against a clock, so nothing says which of
-// those waves still matter. This file is the clock. It changes no product code and asserts nothing: it prints a table,
-// writes a JSON payload on request, and exits 0.
+// those waves still matter. This file is the clock. Report mode changes no product code and asserts nothing: it prints
+// a table, writes a JSON payload on request, and exits 0. `--gate` is the one mode that judges, and the three
+// thresholds it judges against live in this file (`GATE_THRESHOLDS` below) so a target change is one edit.
 //
 // WHAT IT MEASURES, in three parts:
 //
@@ -24,9 +25,10 @@
 //      build or a commit that finished inside its own window - the difference between "the read is expensive" and
 //      "the read waited behind the panel's own synchronous work".
 //
-// WHAT IT IS NOT: a gate, a fix, or a pass/fail. It never writes to the reader's panel: the live arm is GETs only,
+// WHAT REPORT MODE IS NOT: a fix, or a pass/fail. It never writes to the reader's panel: the live arm is GETs only,
 // and every interaction runs on a sandbox panel on its own free port over a COPY of the store named by --state. It
-// never touches server.js, lib/jobs.js, routes/jobs.js or a page file; rows 1639 and 1641 own those.
+// never touches server.js, lib/jobs.js, routes/jobs.js or a page file; rows 1639 and 1641 own those. Report mode keeps
+// every number it always measured and its exit 0; the gate below is a separate read, never a change to this one.
 //
 //   node tools/verify-latency.mjs                       # the sandbox arm (reads + interactions), then the live reads
 //   node tools/verify-latency.mjs --samples 5 --rounds 3
@@ -37,6 +39,16 @@
 //   node tools/verify-latency.mjs --no-probe            # skip the finder's canary (the two deliberate 600 ms blocks)
 //   node tools/verify-latency.mjs --keep                # leave the sandbox store and panel behind
 //   node tools/verify-latency.mjs --base http://127.0.0.1:7331 --state ~/.wag/state
+//   node tools/verify-latency.mjs --gate                # the wave's exit gate: exit 0 only when all three pass
+//
+// THE GATE (queue row 1686), AND WHAT MOVING THE THRESHOLD INTO THE TOOL FIXES. W17's numbers - loop max <= 250 ms,
+// zero stalls over 1 s, every hold >= 500 ms naming a phase - used to live in the wave's TITLE as prose: a worker
+// measured them with this file's report arm, quoted them, and an agent decided pass or fail. Two agents reading a
+// borderline number can disagree, the panel cannot audit either answer, and a wave that closes on that decision is
+// closed on an opinion. `--gate` reads the same panel's own account (GET /api/diagnostics, which carries the sampler's
+// loop stats and the hold finder's holds) a few times, judges the three numbers against `GATE_THRESHOLDS` below, and
+// answers with its exit code: 0 when all three pass, 1 when one fails, 2 when it refuses to measure at all. Report mode
+// is untouched - the same reads, the same payloads, the same exit 0 - because a measurement has to stay a measurement.
 //
 // THE HOLDS (queue row 1661). Every arm also reports what the panel's hold finder recorded: each gap at or over 500 ms
 // with the synchronous phase open when it began, how much of it any phase covered, the sampler's classification and
@@ -50,6 +62,7 @@
 // and the read half still runs.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -146,6 +159,269 @@ const head = (() => {
     return "unknown";
   }
 })();
+
+// ---- the gate (queue row 1686) ------------------------------------------------------------------------------------
+// THE WAVE'S THREE NUMBERS LIVE HERE, IN THE TOOL, SO THE VERDICT IS REPEATABLE (queue row 1686). W17's exit gate names
+// one command - `npm run verify:latency -- --gate` - and the command is this file. What makes the gate machine-checked
+// is that the thresholds are here: nothing above or below judges a number, and no agent's reading of "about four
+// seconds" decides anything.
+//
+// ONE PLACE FOR THE TARGET. A threshold that changes is one edit here and nowhere else:
+const GATE_THRESHOLDS = Object.freeze({
+  // The wave's own number. A keystroke waits behind whatever holds the panel's only thread, and 250 ms is the most a
+  // reader may wait before the panel stops feeling instant.
+  loopMaxMs: 250,
+  // Past a second the panel reads as frozen, so ZERO gaps over one second is the only count that passes.
+  stallMs: 1_000,
+  // The hold finder's own floor. Every hold it records at or over 500 ms has to name the synchronous phase that held
+  // the loop; an unnamed one is a cost nobody can move.
+  holdMs: 500,
+});
+
+// A GATE THAT READS PASS OFF ONE SAMPLE IS GREEN AND WRONG. Three usable samples is the floor; the gate prints the
+// count beside every number so a reader can see what the number rests on, and refuses to pass below it.
+const GATE_MIN_SAMPLES = 3;
+const GATE_SAMPLES = Math.max(1, Math.floor(Number(opt("gate-samples", 5)) || 5));
+const GATE_GAP_MS = Math.max(0, Math.floor(Number(opt("gate-gap", 1_000)) || 0));
+const GATE_READ_TIMEOUT_MS = Math.max(1_000, Number(opt("gate-timeout", 10_000)) || 10_000);
+// THE HOST IS SHARED WHEN IT IS BUSY WITH OTHER WORK (queue row 1686). This host runs several assistants' trees at
+// once, and a stall measured while the box sat at 60% CPU says less about the panel than the same stall on a quiet one.
+// The share is read from os.cpus() deltas over the gate's own window - no spawn, no guess - and it rides beside every
+// number rather than changing a verdict: a shared host makes the numbers an upper bound, not a failure.
+const GATE_SHARED_CPU_PCT = 40;
+const GATE = flag("gate");
+
+function cpuCounters() {
+  let idle = 0;
+  let total = 0;
+  for (const cpu of os.cpus()) {
+    const t = cpu.times || {};
+    idle += Number(t.idle) || 0;
+    total += (Number(t.user) || 0) + (Number(t.nice) || 0) + (Number(t.sys) || 0) + (Number(t.idle) || 0) + (Number(t.irq) || 0);
+  }
+  return { idle, total };
+}
+
+// Whole-host CPU busy share between two reads of os.cpus(), in percent. Null when the counters did not move: a share
+// computed over zero elapsed CPU time is not a measurement, and the gate says "unknown" rather than "quiet".
+function hostBusyPct(before, after) {
+  const total = after.total - before.total;
+  const idle = after.idle - before.idle;
+  if (!(total > 0)) return null;
+  return Math.max(0, Math.min(100, Math.round((1 - idle / total) * 100)));
+}
+
+const asNumber = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+// One read of the panel's own account. GET-only, like the live arm, and bounded by the gate's own timeout rather than
+// the report's 60 s one: a wave gate that waits a minute for a dead panel is a gate nobody can use.
+//
+// IT IS NODE:HTTP, NOT fetch, and the gate mode is the only caller. A gate exits the moment its summary is written, and
+// the global fetch dispatcher's keep-alive sockets are still closing at that instant: on this host an exit taken there
+// trips a libuv assertion (uv_async_send on a closing handle) and the process dies with a Windows fast-fail status
+// instead of the gate's own code. One socket per read, `agent: false`, closed by the answer - so nothing is in flight
+// when the exit is taken, and the exit code is the verdict.
+//
+// `raw` carries the two floors diagSummary does not keep - the sampler's warning threshold and the finder's own floor -
+// because the gate has to know them to say whether its numbers mean what the wave's prose meant. They are read off
+// this response only; diagSummary and every report-mode payload stay exactly as they were.
+function gateSample(base) {
+  const t0 = performance.now();
+  const at = new Date().toISOString();
+  return new Promise((resolve) => {
+    let settled = false;
+    const answer = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    let url = null;
+    try {
+      url = new URL("/api/diagnostics", base);
+    } catch {
+      answer({ at, ms: 0, status: 0, error: `not a URL: ${base}`, diag: null, raw: null });
+      return;
+    }
+    const req = http.get(
+      { hostname: url.hostname, port: url.port || 80, path: url.pathname, headers: {}, agent: false, timeout: GATE_READ_TIMEOUT_MS },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let body = null;
+          try {
+            body = JSON.parse(text);
+          } catch {
+            body = null;
+          }
+          const raw = body ? { warnMs: asNumber(body.loopLag?.warnMs), finderFloorMs: asNumber(body.holds?.thresholdMs) } : null;
+          answer({ at, ms: round(performance.now() - t0), status: res.statusCode, diag: body ? diagSummary(body) : null, raw });
+        });
+        res.on("error", (err) => answer({ at, ms: round(performance.now() - t0), status: 0, error: String((err && err.message) || err), diag: null, raw: null }));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error(`no answer in ${GATE_READ_TIMEOUT_MS} ms`)));
+    req.on("error", (err) => answer({ at, ms: round(performance.now() - t0), status: 0, error: String((err && err.message) || err), diag: null, raw: null }));
+  });
+}
+
+// THE JUDGEMENT, apart from the printing so a test can hand it the samples a panel would have answered. Every number
+// carries its own usable-sample count, and a number the panel did not report is never read as a pass. `refusals` are
+// the questions the gate will not answer at all (no panel, no hold finder, a sampler that warns above a second, fewer
+// than three usable samples): each one is a REFUSED gate, never a green one.
+function gateReading(samples, { thresholds = GATE_THRESHOLDS, minSamples = GATE_MIN_SAMPLES } = {}) {
+  const answered = samples.filter((s) => s.diag);
+  const values = (pick) => samples.map((s) => asNumber(pick(s.diag))).filter((n) => n !== null);
+  const loop = values((d) => d?.loop?.maxMs10m);
+  const loopLife = values((d) => d?.loop?.maxMs);
+  const stalls = values((d) => d?.loop?.stalls);
+  const unnamed = values((d) => (d?.holds && d.holds.gate ? d.holds.gate.unnamed : null));
+  const warned = samples.map((s) => asNumber(s.raw?.warnMs)).filter((n) => n !== null);
+  const floors = samples.map((s) => asNumber(s.raw?.finderFloorMs ?? s.diag?.holds?.thresholdMs)).filter((n) => n !== null);
+  const sampling = values((d) => d?.loop?.samples);
+  const running = samples.map((s) => s.diag?.loop?.running).filter((v) => typeof v === "boolean");
+  const worst = (list) => (list.length ? Math.max(...list) : null);
+  const loopMax = worst(loop);
+  const stallCount = worst(stalls);
+  const unnamedCount = worst(unnamed);
+  const numbers = [
+    {
+      key: "loop",
+      // THE TEN-MINUTE MAX IS THE NUMBER, not the lifetime one: lib/loop-lag.js counts a machine suspend in `maxMs`, so
+      // a laptop that slept once would keep a gate red for the life of the process. The lifetime value is printed
+      // beside it as context, and the panel's uptime is printed with the header, so the basis is never a guess.
+      label: "loop max",
+      value: loopMax,
+      samples: loop.length,
+      limit: `<= ${thresholds.loopMaxMs} ms`,
+      met: loopMax !== null && loopMax <= thresholds.loopMaxMs,
+      note: loopLife.length ? `lifetime ${worst(loopLife)} ms` : "",
+    },
+    {
+      key: "stalls",
+      label: "stalls over 1 s",
+      value: stallCount,
+      samples: stalls.length,
+      limit: "== 0",
+      met: stallCount !== null && stallCount === 0,
+      note: "",
+    },
+    {
+      key: "holds",
+      label: `unnamed holds >= ${thresholds.holdMs} ms`,
+      value: unnamedCount,
+      samples: unnamed.length,
+      limit: "== 0",
+      met: unnamedCount !== null && unnamedCount === 0,
+      note: "",
+    },
+  ];
+  const refusals = [];
+  if (!answered.length) {
+    refusals.push(`no panel answered /api/diagnostics (${samples.length} read(s) tried)`);
+  } else {
+    for (const one of numbers) {
+      if (one.samples < minSamples) refusals.push(`${one.label} rests on ${one.samples} usable sample(s) of ${samples.length}; ${minSamples} is the floor`);
+    }
+    const warn = worst(warned);
+    if (warn === null) refusals.push("the panel reports no stall warning threshold, so its stall count cannot be read as 'over 1 s'");
+    else if (warn > thresholds.stallMs) refusals.push(`the panel's sampler warns at ${warn} ms, so its count is not 'stalls over 1 s'`);
+    const floor = worst(floors);
+    if (floor === null) refusals.push(`the panel reports no hold finder (the read that would name a ${thresholds.holdMs} ms hold is missing)`);
+    else if (floor > thresholds.holdMs) refusals.push(`the panel's hold finder records from ${floor} ms, so it cannot see a ${thresholds.holdMs} ms hold`);
+    if (running.length && running.every((v) => v === false)) refusals.push("the panel's loop sampler is not running, so nothing measured the loop");
+  }
+  const failed = refusals.length ? [] : numbers.filter((n) => !n.met);
+  const entry = answered[0]?.diag || null;
+  const samplerAdvance = sampling.length > 1 ? sampling[sampling.length - 1] - sampling[0] : 0;
+  return {
+    numbers,
+    refusals,
+    failed,
+    samplerAdvance,
+    panel: entry
+      ? { version: entry.version, uptimeSeconds: entry.uptimeSeconds, warnMs: worst(warned), finderFloorMs: worst(floors), samplerSamples: sampling.length ? sampling[sampling.length - 1] : null }
+      : null,
+  };
+}
+
+// THE THREE LINES, THE SUMMARY, AND THE EXIT CODE - one function so the reading and the printing cannot disagree.
+function printGate({ base, samples, read, host, windowMs }) {
+  const sharedWord = host.shared === null ? "unknown" : host.shared ? "yes" : "no";
+  const answered = samples.filter((s) => s.diag).length;
+  const panel = read.panel;
+  say(`panel     ${base}${panel ? ` - ${panel.version || "unknown version"}, up ${panel.uptimeSeconds ?? "?"} s (the counters below are since that boot)` : " - nothing answered"}`);
+  say(`samples   ${samples.length} read(s) ${GATE_GAP_MS} ms apart over ${windowMs} ms, ${answered} answered${read.samplerAdvance ? `, the sampler advanced ${read.samplerAdvance} sample(s)` : ""}`);
+  say(`host      shared: ${sharedWord} - ${host.busyPct === null ? "the cpu counters did not move" : `${host.busyPct}% whole-host cpu busy over the window`}; the line is ${GATE_SHARED_CPU_PCT}%`);
+  for (const [i, one] of read.numbers.entries()) {
+    const value = one.value === null ? "not reported" : `${one.value}${one.key === "loop" ? " ms" : ""}`;
+    say(
+      `  ${i + 1}  ${one.label.padEnd(24)} ${String(value).padStart(12)}  samples ${one.samples}/${samples.length}  host shared ${sharedWord}  ` +
+        `${one.limit.padEnd(9)}  ${one.met ? "PASS" : "FAIL"}${one.note ? `  (${one.note})` : ""}`,
+    );
+  }
+  // THE UNNAMED HOLDS THEMSELVES, so a failing third number is auditable from this output alone:
+  const lines = [];
+  for (const sample of samples) {
+    for (const hold of sample.diag?.holds?.recent || []) {
+      if (hold && !hold.named && asNumber(hold.ms) !== null && Number(hold.ms) >= GATE_THRESHOLDS.holdMs && hold.line && !lines.includes(hold.line)) lines.push(hold.line);
+    }
+  }
+  if (lines.length) {
+    say(`     ${lines.length} unnamed hold(s) at or over ${GATE_THRESHOLDS.holdMs} ms: no synchronous phase was open when they began`);
+    for (const line of lines.slice(0, 5)) say(`     ${line}`);
+  }
+  if (read.refusals.length) {
+    say(`GATE REFUSED - ${read.refusals.join("; ")} - nothing is claimed from ${answered} answered read(s), host shared: ${sharedWord}`);
+    return 2;
+  }
+  if (read.failed.length) {
+    const detail = read.failed.map((n) => `${n.label} ${n.value}${n.key === "loop" ? " ms" : ""} (limit ${n.limit})`).join("; ");
+    say(`GATE FAIL - ${read.failed.length} of 3 numbers fail: ${detail} - ${samples.length} samples, host shared: ${sharedWord}`);
+    return 1;
+  }
+  const detail = read.numbers.map((n) => `${n.label} ${n.value}${n.key === "loop" ? " ms" : ""} ${n.limit}`).join(", ");
+  say(`GATE PASS - all three numbers hold: ${detail} - ${samples.length} samples, host shared: ${sharedWord}`);
+  return 0;
+}
+
+async function runGate() {
+  say(`verify-latency --gate - ${version} at ${head} - ${new Date().toISOString()} - ${os.cpus().length} cpu(s), ${round(os.freemem() / 1e9)} GB free`);
+  if (!LIVE_BASE) {
+    say("GATE REFUSED - --gate reads a live panel, and --no-live names none; a gate over no panel is green and wrong");
+    return 2;
+  }
+  if (GATE_SAMPLES < GATE_MIN_SAMPLES) {
+    say(`GATE REFUSED - --gate-samples ${GATE_SAMPLES} is below the floor of ${GATE_MIN_SAMPLES}: a gate over fewer than ${GATE_MIN_SAMPLES} samples is refused, whatever the numbers say`);
+    return 2;
+  }
+  const before = cpuCounters();
+  const started = performance.now();
+  const samples = [];
+  for (let i = 0; i < GATE_SAMPLES; i += 1) {
+    if (i > 0 && GATE_GAP_MS) await sleep(GATE_GAP_MS);
+    samples.push(await gateSample(LIVE_BASE));
+  }
+  const windowMs = Math.round(performance.now() - started);
+  const busyPct = hostBusyPct(before, cpuCounters());
+  const host = { busyPct, shared: busyPct === null ? null : busyPct >= GATE_SHARED_CPU_PCT };
+  return printGate({ base: LIVE_BASE, samples, read: gateReading(samples), host, windowMs });
+}
+
+// THE GATE IS A SEPARATE DOOR FROM THE REPORT, and it leaves by it before a single arm is set up: no sandbox, no store
+// copy, no browser, no 40-request table. Nothing below this block can run on a gate run, so report mode is byte for
+// byte the measurement it was.
+if (GATE) {
+  const code = await runGate();
+  // A summary line truncated by process.exit is a gate nobody can read, so the write is drained first.
+  await new Promise((resolve) => process.stdout.write("", resolve));
+  process.exit(code);
+}
 
 // ---- the store the sandbox is handed --------------------------------------------------------------------------
 // NAMED FILES, not the folder: the live state carries hundreds of stale job temp files and journals no read here
