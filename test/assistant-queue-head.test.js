@@ -42,7 +42,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
-import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
+import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX, QUEUE_HEAD_DROP, QUEUE_HEAD_KEEP, QUEUE_HEAD_ROW_BUDGET, queueHeadUnclassified, queuePageCursor } from "../lib/assistant/queue-ops.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 import { queueCardsSource, sliceRegions } from "../tools/panel-testkit.mjs";
@@ -955,4 +955,103 @@ test("a backstop read that answers the picture already on screen does not repain
   await p.api.loadQueue("assistant-1", { quiet: false });
   await tick();
   assert.equal(p.paints.n, paints + 1, "the frame's read repaints");
+});
+
+// ---- 9. THE HEAD'S FIELDS ARE A CONTRACT, NOT A DENYLIST (queue row 1667) ------------------------------------------
+// `QUEUE_HEAD_DROP` alone was a guess that aged badly: a field somebody adds to a queue row next month rode into every
+// head, page and 4 s read without a word, because "not on the drop list" meant "send it". These two tests make the pair
+// of lists the contract and give the payload a ceiling of its own, so the failure is a red that names the field - never
+// a leak nobody sees.
+test("a new field on a queue row is a named red, not a silent leak into every head", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const full = (await read("/api/assistant/queue?assistantId=assistant-1")).body.queue;
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+
+  // EVERY FIELD A FULL ROW CARRIES IS CLASSIFIED: dropped as a body, or kept because a card draws it. A field neither
+  // list names is the next `detail`, and this line is where its author is told so.
+  for (const row of full.tasks) {
+    const unknown = queueHeadUnclassified(row);
+    assert.deepEqual(
+      unknown,
+      [],
+      `row #${row.id} carries ${unknown.map((k) => `\`${k}\``).join(", ")} - add it to QUEUE_HEAD_KEEP if a card draws it, or to QUEUE_HEAD_DROP if it is a body`,
+    );
+  }
+  // AND A HEAD ROW CARRIES only classified fields plus its own `summary` flag.
+  for (const row of head.tasks) {
+    const stray = Object.keys(row).filter((k) => k !== "summary" && !QUEUE_HEAD_KEEP.includes(k));
+    assert.deepEqual(stray, [], `head row #${row.id} carries ${stray.map((k) => `\`${k}\``).join(", ")}, which no list names`);
+  }
+  // THE DROP LIST AND THE KEEP LIST DO NOT OVERLAP: a field on both is a contradiction, and the runtime would drop it
+  // while the test said the card draws it.
+  assert.deepEqual(QUEUE_HEAD_KEEP.filter((k) => QUEUE_HEAD_DROP.includes(k)), [], "no field is both dropped and kept");
+
+  // THE PAYLOAD BUDGET: one carried row may not cost more than the ceiling, measured on the rows this fixture read.
+  const perRow = head.tasks.map((row) => bytes(row));
+  const worst = Math.max(...perRow);
+  const average = perRow.reduce((n, b) => n + b, 0) / perRow.length;
+  assert.ok(
+    average <= QUEUE_HEAD_ROW_BUDGET,
+    `a head row costs ${Math.round(average)} bytes on average, over the ${QUEUE_HEAD_ROW_BUDGET} byte budget: a body has leaked past QUEUE_HEAD_DROP`,
+  );
+  assert.ok(worst <= QUEUE_HEAD_ROW_BUDGET * 3, `the worst head row costs ${worst} bytes - a field with a body is riding on it`);
+});
+
+test("the cursor a read answers is one it takes back, and the id is the cut", async (t) => {
+  const { assistant } = await seat(t);
+  const { read } = routeFor(assistant);
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+
+  // THE READ'S OWN CURSOR: `<the row's stamp>~<its id>`, and the stamp is one it will accept back.
+  const [stamp, id] = String(head.page.next).split("~");
+  assert.ok(Number.isFinite(Date.parse(stamp)), `the cursor's stamp is a timestamp: ${stamp}`);
+  assert.equal(Number(id), 166, "and the id is the row the head stopped on");
+
+  // A COMPOSITE WHOSE STAMP IS NOT A TIMESTAMP IS REFUSED BY NAME - the shape this read never issues.
+  const junk = await read(`/api/assistant/queue?assistantId=assistant-1&done=5&before=${encodeURIComponent("not-a-stamp~166")}`);
+  assert.equal(junk.status, 400, "a junk stamp in a composite is refused");
+  assert.match(junk.body.error, /not the row's stamp/, "and the refusal says which half is wrong");
+
+  // A STALE STAMP OVER A REAL ID STILL CUTS AT THE ID: the row can be rewritten or capped away between two pages, and
+  // its id is still the cut - so the answer is the same page a bare id asks for.
+  const stale = (await read(`/api/assistant/queue?assistantId=assistant-1&done=5&before=${encodeURIComponent("1999-01-01T00:00:00.000Z~166")}`)).body.queue;
+  const bare = (await read("/api/assistant/queue?assistantId=assistant-1&done=5&before=166")).body.queue;
+  assert.deepEqual(
+    stale.tasks.filter((row) => row.state === "done").map((row) => row.id),
+    bare.tasks.filter((row) => row.state === "done").map((row) => row.id),
+    "a stale receipt cuts where the id cuts",
+  );
+
+  // AND A ROW WHOSE OWN STAMP IS NOT A TIMESTAMP GETS A BARE ID, so the read never prints a cursor it would refuse.
+  assert.equal(queuePageCursor({ id: 7, doneAt: "yesterday" }), "7", "a hand-edited stamp makes an id-only cursor");
+  assert.equal(queuePageCursor({ id: 7, doneAt: "2026-12-30T11:00:00.000Z" }), "2026-12-30T11:00:00.000Z~7", "a real one rides along");
+});
+
+test("an old id with the newest stamp is still carried by a page, exactly once: the stamp never steers the cut", async (t) => {
+  // #10 IS THE NON-MONOTONIC ROW: an id far BELOW the head's page, settled with the NEWEST stamp of all. A cut that
+  // followed the stamp would place it above the cursor and lose it; the id cut places it under the cursor, where a page
+  // owes it.
+  const { assistant, queueFile } = await seat(t, { oldOpen: 10 });
+  const { read } = routeFor(assistant);
+  const head = (await read(`/api/assistant/queue?assistantId=assistant-1&head=${QUEUE_HEAD_DONE}`)).body.queue;
+  settle(queueFile, 10);
+  const settled = readQueueFile(queueFile).tasks.find((row) => Number(row.id) === 10);
+  assert.ok(settled.doneAt > head.page.next.split("~")[0], "the settled row's stamp is newer than the cursor's");
+
+  const seen = new Map(head.tasks.filter((row) => row.state === "done").map((row) => [row.id, "head"]));
+  let cursor = head.page.next;
+  let pages = 0;
+  while (cursor && pages < 20) {
+    const page = (await read(`/api/assistant/queue?assistantId=assistant-1&done=${QUEUE_HEAD_DONE}&before=${encodeURIComponent(cursor)}`)).body.queue;
+    pages += 1;
+    for (const row of page.tasks.filter((x) => x.state === "done")) {
+      assert.equal(seen.has(row.id), false, `row #${row.id} came back twice`);
+      seen.set(row.id, `page ${pages}`);
+    }
+    cursor = page.page.next;
+    if (!page.page.more) break;
+  }
+  assert.equal(seen.size, ROWS - OPEN, `every finished row was carried once (${seen.size} of ${ROWS - OPEN})`);
+  assert.match(String(seen.get(10)), /^page \d+$/, `the old id with the newest stamp was carried by a page (${seen.get(10)})`);
 });
