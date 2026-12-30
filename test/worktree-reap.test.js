@@ -39,6 +39,9 @@ import {
 } from "../tools/worktree-reap.mjs";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
+// The one clock this file measures from: the fixture's dates are placed around it and every run is handed it - the
+// in-process calls as `now:`, and the one case that runs the tool as a CLI as `--now`. A run that leaves it unset
+// measures its rows against the wall clock instead, so a green assertion ages into a red one as the calendar moves.
 const NOW = new Date("2026-12-18T03:00:00.000Z");
 const OLD = { GIT_AUTHOR_DATE: "2026-11-28T09:00:00-05:00", GIT_COMMITTER_DATE: "2026-11-28T09:00:00-05:00" };
 const OLDER = { GIT_AUTHOR_DATE: "2026-11-18T09:00:00-05:00", GIT_COMMITTER_DATE: "2026-11-18T09:00:00-05:00" };
@@ -308,6 +311,10 @@ function buildFixture() {
 
 test("the dry run writes nothing, prints one anchored line per tree, and names the counts", () => {
   const fixture = buildFixture();
+  // `--now` is not decoration: this is the only case that spawns the tool as the CLI, and the tool measures every age
+  // from `now`. Without the flag the young row (YOUNG, two days before NOW) is aged against the wall clock, crosses
+  // the 14-day cutoff as the calendar moves, and the counts below go red with nothing wrong in the code they guard -
+  // it did exactly that on 2026-12-30. The seam was already here; this caller was the one that left it unset.
   const out = execFileSync(
     process.execPath,
     [
@@ -321,6 +328,8 @@ test("the dry run writes nothing, prints one anchored line per tree, and names t
       "--no-prs",
       "--older-than-days",
       "14",
+      "--now",
+      NOW.toISOString(),
     ],
     { encoding: "utf8", env: { ...GIT_TEST_ENV } },
   );
