@@ -21,7 +21,7 @@
 // Plus the runtime promises: a PR that touches NO test file cuts no worktree and starts no process, and a repeated
 // check of the same content starts none either.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -700,13 +700,17 @@ test("the landing hook never throws, whatever it is handed", () => {
  * (a no-ff merge, the tag on the merge commit) and publishes main, so every read below is compared with a real
  * origin/main.
  */
-function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, declare = null, mergeSubject = null, extraFiles = null }) {
+function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, declare = null, mergeSubject = null, extraFiles = null, baseFiles = null }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), `wag-verify-${name}-`));
   const origin = path.join(dir, "origin.git");
   const repo = path.join(dir, "repo");
   git(dir, "init", "-q", "--bare", origin);
   git(dir, "init", "-q", repo);
   configureRepo(repo);
+  // THE FIXTURE'S LINE ENDINGS ARE THE FIXTURE'S, not the host's: a global core.autocrlf=true turns a one-line change
+  // written by a test into a whole-file change on the next checkout, which is how a rebase fixture conflicts over a
+  // line nobody changed.
+  git(repo, "config", "core.autocrlf", "false");
   const write = (rel, text) => {
     mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
     writeFileSync(path.join(repo, rel), text, "utf8");
@@ -721,6 +725,7 @@ function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, d
   write("test/pass.test.js", "import assert from 'node:assert/strict';\nimport test from 'node:test';\ntest('one', () => assert.equal(1, 1));\n");
   write("lib/thing.js", "export const thing = 'v1';\n");
   write("docs/reports/fixture-page.html", versionless ? prose("base") : page("1.0.0"));
+  for (const [rel, text] of Object.entries(baseFiles || {})) write(rel, text);
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "base");
   git(repo, "branch", "-M", "main");
@@ -764,7 +769,41 @@ function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, d
       git(repo, "fetch", "-q", "origin");
       return merge;
     },
-    prJson(files, mergeCommit, { url = "https://example.invalid/pull/4242", repo: repoName = null } = {}) {
+    /**
+     * A SECOND landing, straight on main, while this branch is still open (bug 21's shape: two landings minutes
+     * apart). It touches `rel` and lands before this branch is rebased, so the rebase replays this branch's change on
+     * top of it.
+     */
+    mainMove(rel, text, message = "a parallel landing") {
+      git(repo, "checkout", "-q", "main");
+      write(rel, text);
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", message);
+      const sha = git(repo, "rev-parse", "HEAD");
+      git(repo, "push", "-q", "origin", "main:main");
+      git(repo, "fetch", "-q", "origin");
+      return sha;
+    },
+    /** The rebase the lander does onto the moved base: the branch tip gets a NEW sha, and is force-pushed. */
+    rebasePr() {
+      git(repo, "checkout", "-q", "pr");
+      git(repo, "rebase", "-q", "origin/main");
+      const sha = git(repo, "rev-parse", "HEAD");
+      git(repo, "push", "-q", "-f", "origin", "pr:pr");
+      git(repo, "checkout", "-q", "main");
+      return sha;
+    },
+    /** The merge a linear-history landing makes: main fast-forwards to the rebased commit. */
+    landRebased({ tag = "v1.1.0" } = {}) {
+      git(repo, "checkout", "-q", "main");
+      git(repo, "merge", "-q", "--ff-only", "pr");
+      const merge = git(repo, "rev-parse", "HEAD");
+      if (tag) git(repo, "tag", "-a", tag, "-m", tag);
+      git(repo, "push", "-q", "origin", "main:main", ...(tag ? ["--tags"] : []));
+      git(repo, "fetch", "-q", "origin");
+      return merge;
+    },
+    prJson(files, mergeCommit, { url = "https://example.invalid/pull/4242", repo: repoName = null, head = tip } = {}) {
       const file = path.join(dir, `pr-${PR_NUMBER}.json`);
       writeFileSync(
         file,
@@ -777,7 +816,7 @@ function fixture({ name, testBody = "assert.equal(1, 1)", versionless = false, d
             mergeCommit: mergeCommit ? { oid: mergeCommit } : null,
             baseRefName: "main",
             headRefName: "pr",
-            headRefOid: tip,
+            headRefOid: head,
             files: files.map((p) => ({ path: p })),
           },
           null,
@@ -1299,3 +1338,163 @@ async function doorPanel(t, receiptsStateDir) {
   const add = (payload) => assistant.queueMutate("assistant-1", "add", payload, { by: "reader" }).task;
   return { assistant, call, row, add };
 }
+
+// ---------- bug 21: a legitimate rebase under a parallel landing (queue row 1631) ----------
+//
+// THE SHAPE, WITHOUT RACING TWO REAL LANDINGS. A branch's pre-flight proves its content on the base as it reads. A
+// PARALLEL landing then moves that base, the branch is rebased onto the moved base (required_linear_history rewrites
+// the sha), and the merge carries BOTH changes. The receipt must read the rebase as a rebase - the same diff on a new
+// base - and never as content the landing lost. The three cases below are the three answers it owes:
+//   1. the parallel landing touched OTHER files: GREEN, every compared blob identical, quoted;
+//   2. it touched the SAME file: the whole-file blobs differ, so the receipt proves the PR's own change by applying
+//      it onto the merge parent, reads GREEN, and NAMES the file and the landing;
+//   3. the same file and the PR's own change really is missing: RED, naming the file and the landing.
+// And the fourth: the pre-flight's commit is a THROWAWAY rebase, so git may collect it; a receipt that reds because a
+// remembered sha was pruned is a receipt that reds on real history.
+
+test("a parallel landing on an UNRELATED file cannot red a rebased landing, and the blob comparison is quoted (bug 21)", { timeout: 240000 }, () => {
+  const box = fixture({ name: "bug21-other" });
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const pre = run(box, box.prJson(TOUCHED, null), stateDir, "pre");
+    assert.equal(pre.code, 0, `the pre-flight must be green: ${JSON.stringify(pre.receipt && pre.receipt.reds)}`);
+    assert.ok(pre.receipt.verified_blobs && /^[0-9a-f]{40,64}$/.test(String(pre.receipt.verified_blobs["lib/thing.js"])), "the pre-flight records the blob it verified for every touched file");
+
+    const parallel = box.mainMove("lib/other.js", "export const other = 'o2 by the parallel landing';\n");
+    assert.notEqual(parallel, box.tip, "the parallel landing is a real commit on main");
+    const rebased = box.rebasePr();
+    assert.notEqual(rebased, box.tip, "the rebase REWROTE the branch tip, as a linear-history base requires");
+    const merge = box.landRebased();
+    assert.equal(merge, rebased, "a linear-history landing fast-forwards main to the rebased commit");
+
+    const post = run(box, box.prJson(TOUCHED, merge, { head: rebased }), stateDir, "post");
+    assert.equal(post.code, 0, `a parallel landing on an unrelated file is not a failure: ${JSON.stringify(post.receipt && post.receipt.reds)}`);
+    // THE BLOB COMPARISON, QUOTED: each touched file's verified blob IS the blob the merge carries, and the file the
+    // parallel landing touched is not one of the PR's, so it is not judged at all.
+    for (const f of post.receipt.files.filter((one) => !one.excluded)) {
+      assert.equal(f.tip, f.merge, `${f.path} is blob ${String(f.tip).slice(0, 7)} at the merge commit and at the tested content`);
+    }
+    assert.deepEqual(post.receipt.files.map((one) => one.path), TOUCHED, "the parallel landing's own file is never judged");
+    assert.equal(post.receipt.verified_blobs["lib/thing.js"], pre.receipt.verified_blobs["lib/thing.js"], "the verified blobs are content shas, carried from the pre-flight");
+    assert.equal(post.receipt.compare.verified, "the blobs an earlier receipt verified");
+    assert.equal(post.receipt.counts.files_resolved, 0, "nothing needed the parallel proof");
+    assert.match(reqLines(post), /every compared touched blob matches the tested commit/);
+  } finally {
+    box.done();
+  }
+});
+
+test("a parallel landing on a TOUCHED file is proved by applying the PR's own change, read GREEN, and NAMED (bug 21)", { timeout: 240000 }, () => {
+  const base = "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
+  const box = fixture({
+    name: "bug21-same",
+    baseFiles: { "lib/shared.js": base },
+    extraFiles: { "lib/shared.js": base.replace("one = 1", "one = 10") },
+  });
+  const files = [...TOUCHED, "lib/shared.js"];
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const pre = run(box, box.prJson(files, null), stateDir, "pre");
+    assert.equal(pre.code, 0, JSON.stringify(pre.receipt && pre.receipt.reds));
+
+    // THE SAME FILE, DIFFERENT LINES: main appends a fourth line, the branch changes the first, so the rebase replays
+    // cleanly and the merge legitimately carries both.
+    const parallel = box.mainMove("lib/shared.js", `${base}export const four = 4;\n`);
+    const rebased = box.rebasePr();
+    const merge = box.landRebased();
+    const post = run(box, box.prJson(files, merge, { head: rebased }), stateDir, "post");
+    assert.equal(post.code, 0, `the PR's change is intact, so this is not a red landing: ${JSON.stringify(post.receipt && post.receipt.reds)}`);
+
+    const f = post.receipt.files.find((one) => one.path === "lib/shared.js");
+    assert.notEqual(f.tip, f.merge, "the whole-file blobs really differ - the parallel landing's bytes are in the merge");
+    assert.equal(f.ok, true, "the file is proved, not red");
+    assert.ok(f.resolved, "the receipt says HOW it was proved");
+    assert.match(String(f.resolved.how), /three-way apply/);
+    assert.equal(f.parallel.length, 1, "the receipt names the landing that touched the same file");
+    assert.equal(f.parallel[0].sha, parallel);
+    assert.match(String(f.parallel[0].subject), /a parallel landing/);
+    assert.equal(post.receipt.counts.files_resolved, 1);
+    // AND THE READER IS TOLD, NOT LEFT TO INFER IT: the line names the file and the landing, and says the PR's own
+    // change is present.
+    const said = reqLines(post);
+    assert.match(said, /parallel - lib\/shared\.js: commit [0-9a-f]{7} \("a parallel landing"\)/);
+    assert.ok(said.includes(parallel.slice(0, 7)), "the landing's sha is quoted");
+    assert.match(said, /the PR's own change to it is present/);
+    assert.match(said, /1 file resolved over a parallel landing/);
+  } finally {
+    box.done();
+  }
+});
+
+test("a parallel landing plus a dropped change is RED naming the file AND the landing, never a bare RED (bug 21)", { timeout: 240000 }, () => {
+  const base = "export const one = 1;\nexport const two = 2;\n";
+  const box = fixture({
+    name: "bug21-drop",
+    baseFiles: { "lib/shared.js": base },
+    extraFiles: { "lib/shared.js": base.replace("one = 1", "one = 10") },
+  });
+  const files = [...TOUCHED, "lib/shared.js"];
+  try {
+    const stateDir = path.join(box.dir, "state");
+    const pre = run(box, box.prJson(files, null), stateDir, "pre");
+    assert.equal(pre.code, 0, JSON.stringify(pre.receipt && pre.receipt.reds));
+
+    // The same line, changed on both sides, then a merge that resolves it to main's side: the landing did not carry
+    // the PR's own change, and the parallel landing is why the whole-file blob differs.
+    const parallel = box.mainMove("lib/shared.js", base.replace("one = 1", "one = 99"));
+    git(box.repo, "checkout", "-q", "main");
+    git(box.repo, "merge", "-q", "--no-ff", "-X", "ours", "pr", "-m", "Merge pull request #4242");
+    const merge = git(box.repo, "rev-parse", "HEAD");
+    git(box.repo, "tag", "-a", "v1.1.0", "-m", "v1.1.0");
+    git(box.repo, "push", "-q", "origin", "main:main", "--tags");
+    git(box.repo, "fetch", "-q", "origin");
+
+    const post = run(box, box.prJson(files, merge), stateDir, "post");
+    assert.equal(post.code, 1, "content the merge dropped is still a red landing");
+    const red = post.receipt.reds.filter((one) => one.kind === "blob");
+    assert.equal(red.length, 1, "exactly the file that genuinely differs");
+    assert.equal(red[0].path, "lib/shared.js");
+    assert.match(red[0].message, /lib\/shared\.js is blob [0-9a-f]{7} at the merge commit [0-9a-f]{7}/);
+    assert.ok(red[0].message.includes(parallel.slice(0, 7)), `the RED names the landing that touched the same file: ${red[0].message}`);
+    assert.match(red[0].message, /parallel landing/);
+    assert.match(red[0].message, /this landing's own change to it is not what the merge carries/);
+    const f = post.receipt.files.find((one) => one.path === "lib/shared.js");
+    assert.equal(f.ok, false);
+    assert.equal(f.parallel[0].sha, parallel);
+  } finally {
+    box.done();
+  }
+});
+
+test("the verified blobs outlive the throwaway rebase: a clone without it cannot red a real landing (bug 21)", { timeout: 240000 }, () => {
+  const box = fixture({ name: "bug21-clone" });
+  const fresh = path.join(box.dir, "fresh");
+  try {
+    const stateDir = path.join(box.dir, "state");
+    // THE BASE MOVES FIRST, so the pre-flight's rebase is a real replay and not a no-op: its commit exists nowhere
+    // but this clone.
+    box.mainMove("lib/other.js", "export const other = 'o2 by the parallel landing';\n");
+    const pre = run(box, box.prJson(TOUCHED, null), stateDir, "pre");
+    assert.equal(pre.code, 0, JSON.stringify(pre.receipt && pre.receipt.reds));
+    const tested = pre.receipt.tested_sha;
+    assert.ok(tested && tested.length >= 40, "the tested sha is recorded");
+    assert.notEqual(tested, box.tip, "the tested commit is the throwaway rebase, not the branch tip");
+    const merge = box.land();
+    // THE PRE-FLIGHT'S REBASE IS NEVER PUSHED. A second clone of the same origin carries main, the branch and the
+    // merge - and NOT the throwaway commit. This is the shape that reds on real history: a proof that reads the
+    // tested commit's blobs back by sha has nothing to read in a clone that never had it.
+    git(box.dir, "clone", "-q", box.origin, fresh);
+    const gone = spawnSync("git", ["-C", fresh, "cat-file", "-e", `${tested}^{commit}`]);
+    assert.notEqual(gone.status, 0, "the fresh clone does not have the throwaway rebase");
+
+    const post = verifyLanding({ repo: fresh, prJson: box.prJson(TOUCHED, merge), stateDir, fetch: true, timeoutS: 90, budgetS: 300, row: 1576, phase: "post" });
+    assert.equal(post.code, 0, `a receipt that reds because a remembered sha is absent is the defect: ${JSON.stringify(post.receipt && post.receipt.reds)}`);
+    for (const f of post.receipt.files.filter((one) => !one.excluded)) assert.equal(f.tip, f.merge, `${f.path} is proved by its verified blob, not by a commit the clone lacks`);
+    assert.equal(post.receipt.verified_blobs["lib/thing.js"], pre.receipt.verified_blobs["lib/thing.js"]);
+    assert.equal(post.receipt.compare.verified, "the blobs an earlier receipt verified");
+    assert.equal(post.receipt.compare.tip, tested, "the receipt still names the tested commit, and says whether it could be read");
+    assert.equal(post.receipt.compare.tip_exists, false);
+  } finally {
+    box.done();
+  }
+});
