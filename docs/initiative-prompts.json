@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "about": "Pre-written prompts for an initiative's card head. Served by routes/initiative-prompts.js at GET /api/initiative-prompts and read once by public/initiative-prompts.js when the sheet opens, so a prompt is edited here without a rebuild and the list grows without touching the card. Each entry is {id, label, group, template}; a template may use exactly these placeholders: {initiative} (the card's title), {initiativeId}, {waves} (its wave count), {openCards} (how many of its cards are still open) and {stamp} (the moment of the press, ISO 8601 UTC). A template carries no wave title, project name or row id: it is filled from the live record at press time, so a literal here would be stale as soon as it was written. An unknown or unclosed placeholder, or a template with no placeholder at all, is refused by the route and again by the fill rather than sent half-filled. Every seeded template ends with the same sentence, because nothing here files, changes or starts work until the reader answers the clarify card.",
+  "placeholders": ["initiative", "initiativeId", "waves", "openCards", "stamp"],
+  "prompts": [
+    {
+      "id": "cleanup",
+      "label": "Clean up and organise",
+      "group": "Tidy up",
+      "template": "Clean up and organise the initiative {initiative} ({initiativeId}). It carries {waves} waves and {openCards} open cards. Look for the housework its cards imply: tasks a landed card mentions that nobody ever filed, and waves that are empty, forgotten or superseded by later work. Put everything you found into one clarify card, one item per finding, with what you recommend for each. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "resume",
+      "label": "Where we left off",
+      "group": "Resume",
+      "template": "Where did we leave off on {initiative} ({initiativeId}) as of {stamp}? It carries {waves} waves and {openCards} open cards. Read the open cards, the parked ones and the last settled card, say in one sentence where that settled card stopped, and recommend the next steps as choices in a clarify card. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "hygiene",
+      "label": "Hygiene sweep",
+      "group": "Sweeps",
+      "template": "Hygiene sweep on {initiative} ({initiativeId}), which carries {waves} waves and {openCards} open cards. Read every card filed on this initiative's worktrees and name the ones that lie: a row whose pull request reads MERGED while the row is still open, a parked row whose named blocker is finished, and a row that carries no wave. Report each finding in one clarify card with what you would do about it. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "waves",
+      "label": "Untended waves",
+      "group": "Tidy up",
+      "template": "Untended waves on {initiative} ({initiativeId}): check all {waves} waves, with {openCards} open cards on the initiative, and name every wave that has no members or no exit gate. Propose close, merge or retitle for each of them in a clarify card. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "bugs",
+      "label": "Bug sweep",
+      "group": "Sweeps",
+      "template": "Bug sweep for {initiative} ({initiativeId}), which carries {waves} waves and {openCards} open cards. Read the open entries in the bug tracker and find the ones that name a file this initiative's cards touch; quote the entry, the file and the card that touches it in one clarify card. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "cost",
+      "label": "What the rest costs",
+      "group": "Cost",
+      "template": "What does the rest of {initiative} ({initiativeId}) cost as of {stamp}? It still carries {waves} waves and {openCards} open cards. Give a realistic view of how many more sessions that is, what is most likely to go wrong, and the single biggest risk, and put the next steps as choices in one clarify card. File, change and start NOTHING until I answer your clarify card."
+    },
+    {
+      "id": "retitle",
+      "label": "Retitle to reality",
+      "group": "Tidy up",
+      "template": "Judge the wave titles of {initiative} ({initiativeId}) against their cards: all {waves} waves, {openCards} open cards. Say which titles no longer describe the work under them and what each one should say instead, in one clarify card. File, change and start NOTHING until I answer your clarify card."
+    }
+  ]
+}
