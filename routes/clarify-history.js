@@ -5,7 +5,7 @@
 //   GET  /api/clarify/history?cards=1    -> { open, unplaced, reasked, outstanding, at }
 //   GET  /api/clarify/history?cards=1&head=50
 //                                        -> { open, unplaced, reasked, outstanding, at, head, total }
-//   GET  /api/clarify/history?head=50    -> { head, total, at-ish } (the card lists, without `cards`, are still sent)
+//   GET  /api/clarify/history?head=50    -> { head, total, at } (the head alone: no card lists, no card pass)
 //   POST /api/clarify/reask              { seq }            -> { ok, thread, job, reask, text }
 //                                                              or, while the thread is turning, the queue receipt
 //                                                              { ok, queued, thread, text, running, reask }
@@ -421,25 +421,35 @@ export function createClarifyHistoryRoutes({
     //
     // `head=N` is THE WARM HEAD and rides the same request: the newest N rows as the light summary the popup's list
     // draws (lib/clarify-history.js `head`), so the button's count tick also keeps the rows an open paints from. It
-    // is NOT the page read: no `entries`, no `attempts`, no card bodies, and no `unplaced` - a head that carried them
-    // would be the store by the back door, which is the defect the page's own bound exists to stop. A read that asks
-    // for `head` alone gets the head and the item total, and no card lists it did not ask for.
+    // is NOT the page read: no `entries`, no `attempts`, no card bodies.
+    //
+    // AND THE CARD LISTS ARE `cards=1`'S ANSWER, never the head's. Both derivations walk the whole store
+    // (`store.cards` and `store.head` each build every item and resolve every card), so a `?head`-only read that also
+    // built the card lists paid for work it never sent: `?head=50` answered the same shape as `?cards=1&head=50`, and
+    // the one read the comment above describes did not exist. A read that asks for `head` alone now gets the head, the
+    // item total and the read's own stamp, and makes no card pass at all; a read that asks for `cards` gets the card
+    // lists it always had, and the tick's `cards=1&head=N` gets both.
     const head = headOf(params);
-    if (params.get("cards") || head) {
-      const cards = store.cards({ replies, jobOf, settled });
-      const body = {
-        open: cards.open.map(rename),
-        unplaced: cards.unplaced.map(rename),
+    const wantsCards = Boolean(params.get("cards"));
+    if (wantsCards || head) {
+      const body = {};
+      if (wantsCards) {
+        const cards = store.cards({ replies, jobOf, settled });
+        body.open = cards.open.map(rename);
+        body.unplaced = cards.unplaced.map(rename);
         // The store's re-ask records: the console folds a card with one of these to a single line, and the same
         // record is what the popup's row draws. One read, both surfaces.
-        reasked: cards.reasked || [],
-        outstanding: cards.outstanding,
-        at: cards.at,
-      };
+        body.reasked = cards.reasked || [];
+        body.outstanding = cards.outstanding;
+        body.at = cards.at;
+      }
       if (head) {
         const warm = store.head({ count: head, replies, jobOf, settled });
         body.head = warm.head.map(rename);
         body.total = warm.total;
+        // The head carries its own stamp; a read that asked for no card lists takes the stamp from the derivation it
+        // did make rather than paying for the one it did not.
+        if (!wantsCards) body.at = warm.at;
       }
       sendJson(res, 200, body);
       return true;
