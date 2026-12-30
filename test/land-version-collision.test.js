@@ -107,7 +107,13 @@ appendFileSync(state.log, argv.join(" ") + "\\n");
 const gitOut = (cwd, ...args) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
-  console.log(JSON.stringify(state.view));
+  // THE HOST REPORTS THE HEAD IT HAS NOW (queue row 1601, bug #15). The lander aligns the branch - rewriting its
+  // commits - and pushes it BEFORE the receipt proves the content, and GitHub's record carries the new head from that
+  // push. A stand-in that kept the pre-alignment sha made the receipt rebase a tip that is not the one being merged,
+  // which went red over a conflict the real merge does not have; that red used to be reported and merged over, and it
+  // is now an unconditional refusal, so the stand-in has to answer the way the host does.
+  const head = gitOut(state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
+  console.log(JSON.stringify({ ...state.view, headRefOid: head }));
   process.exit(0);
 }
 if (argv[0] === "pr" && argv[1] === "merge") {
@@ -302,7 +308,10 @@ test(
       assert.equal(two.status, 0, twoText);
       assert.match(twoText, /land-pr: the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main \(1\.1\.0\)/, twoText);
       assert.match(twoText, /land-pr: step the version and the changelog entry: done - wrote 1\.2\.0 into package\.json; 1 entry placed in CHANGELOG\.md under v1\.2\.0; v1\.2\.0 is tagged at [0-9a-f]{7}/, twoText);
-      assert.doesNotMatch(twoText, /CONFLICT|not mergeable|rebase/i, twoText);
+      // THE LANDING NEEDED NO REBASE, read off the LANDING's own lines: the receipt's proof line names the rebase it
+      // ran to prove the content ("0/0 touched tests pass on the rebase of the branch onto <base>"), so its own
+      // vocabulary is not this assertion's subject.
+      assert.doesNotMatch(twoText.replace(/^landing-receipt:.*$/gm, ""), /CONFLICT|not mergeable|rebase/i, twoText);
 
       // ONE NUMBER AT THE TIP, in both places that carry it.
       assert.equal(JSON.parse(git(box.work, ["show", "main:package.json"])).version, "1.2.0");

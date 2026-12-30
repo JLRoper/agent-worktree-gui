@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -551,4 +551,45 @@ test("a base that moved between the receipt and the merge is re-aligned and re-p
   assert.equal(unproved.action, "merge");
   assert.match(unproved.why, /no receipt named the base it proved/);
   assert.match(unproved.why, /not compared against a proof it never took/);
+});
+
+// BUG #15 (queue row 1601): THE RED PRE-FLIGHT IS JUDGED BEFORE THE BASE IS READ AGAIN, and there is no answer it can
+// give that turns into a merge. Measured on PR #1685 attempt 1, where the re-read saw a quiet base - because the
+// receipt had already read the base the merge landed on - and the lander merged on the red. The end-to-end half is in
+// the repository file: a base that really moves between the alignment's read and the receipt's rebase.
+test("a red pre-flight refuses the merge whatever the base re-read then says, and a receipt that could not be taken is the same refusal", () => {
+  // GREEN IS THE ONLY MERGE. No line to print, exactly the single pass it always was.
+  const green = preflightVerdict({ ok: true, receipt: { ok: true, reds: [] }, path: "state/landing-receipts/pr-7-jtest-sandbox.json" });
+  assert.equal(green.action, "proceed");
+  assert.equal(green.why, null, "a green pre-flight prints nothing");
+
+  // RED REFUSES, names the finding, and says the re-read cannot overturn it.
+  const red = preflightVerdict({
+    ok: false,
+    receipt: { ok: false, reds: [{ kind: "rebase", message: "the branch does not rebase cleanly onto origin/main" }] },
+    path: "state/landing-receipts/pr-7-jtest-sandbox.json",
+  });
+  assert.equal(red.action, "refuse");
+  assert.match(red.why, /the pre-flight is RED on 1 finding/);
+  assert.match(red.why, /the branch does not rebase cleanly onto origin\/main/);
+  assert.match(red.why, /a red pre-flight is never merged on, whatever the base re-read then says/);
+  assert.match(red.why, /nothing was merged/);
+  assert.match(red.why, /pr-7-jtest-sandbox\.json/, "the refusal names the receipt on disk");
+
+  // TWO FINDINGS ARE COUNTED, not collapsed into one.
+  const two = preflightVerdict({ ok: false, receipt: { reds: [{ message: "one" }, { message: "two" }] } });
+  assert.equal(two.action, "refuse");
+  assert.match(two.why, /RED on 2 findings \(one\)/);
+
+  // NO RECEIPT IS AN UNPROVED TREE: the same refusal, with the reason the step could not produce one.
+  const none = preflightVerdict({ ok: false, receipt: null, error: "the worktree could not be created" });
+  assert.equal(none.action, "refuse");
+  assert.match(none.why, /produced no receipt \(the worktree could not be created\)/);
+  assert.match(none.why, /an unproved tree is not merged/);
+
+  // A RECEIPT THAT SAYS NOTHING IS STILL NOT A GREEN ONE, and a caller that forgot every field is refused rather
+  // than read as the proceed the default `ok = false` would otherwise be argued out of.
+  const bare = preflightVerdict({});
+  assert.equal(bare.action, "refuse");
+  assert.match(bare.why, /produced no receipt/);
 });
