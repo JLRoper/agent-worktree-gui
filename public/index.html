@@ -2424,6 +2424,13 @@
        block, because a comment belongs to the tag under it and a second file's comment over this tag would mislabel
        one of the two. -->
   <script src="/assistant/task-pipeline-window.js"></script>
+  <!-- THE FOCUS WALK's ledger and its arithmetic (queue row 1606): the stops Ctrl+P and Ctrl+Shift+P walk, most
+       recently focused first, deduped, capped at 100 and kept in this browser. ONE reading of the walk, so the press
+       cannot disagree with the order it reads - and no DOM in the file at all, which is why test/focus-history.test.js
+       can pin every rule (record, dedupe, cap, back without reorder, promotion on stop, wrap both ways) without a
+       page. Loaded immediately before assistant.js, which records a stop on every focusin and drives the two chords
+       from the panel's own keys listener. -->
+  <script src="/core/focus-history.js"></script>
   <!-- The assistant's floating panel. Loaded after app.js on purpose: it reads that file's own state and card
        renderer, so the assistant's card is a real card rather than a second implementation of one. -->
   <script src="/assistant.js"></script>

@@ -11701,6 +11701,242 @@
     if (bar) new ResizeObserver(() => { if (state.assistantOpen) applyFrame(true); }).observe(bar);
   }
 
+  // ---- the focus walk: Ctrl+P and Ctrl+Shift+P (queue row 1606) ---------------------------------
+  //
+  // WHAT THIS IS, in the reader's four decisions:
+  //
+  //   * a stop is every text box that took focus - input, textarea, contenteditable - most recent first, deduped;
+  //   * repeated Ctrl+P walks one stop FURTHER BACK through that ledger WITHOUT reordering it, and the box the walk
+  //     stops on becomes the head, so two boxes toggle on one press each way and a third is one press further;
+  //   * Ctrl+Shift+P walks forward toward the head, and both ends wrap;
+  //   * the ledger is this browser's, under `wtgui.focusWalk`, capped at 100.
+  //
+  // The arithmetic and the ledger are public/core/focus-history.js (no DOM there, unit-tested by
+  // test/focus-history.test.js); this file owns the two halves that need a page: WHAT a box's stable key is, and
+  // WHICH box a key still names.
+  //
+  // WHY THE ORDER AND THE CURSOR ARE TWO THINGS. `record` writes the ledger's order, and only a REAL focus calls it.
+  // A landing focuses a box too, and that focus must not be recorded as a new stop: re-recording it would put it
+  // back at the head, and three boxes would toggle between two of them forever. `landingKey` is the one focus this
+  // page ignores, and `walkAt` is the cursor a press moves - the order never moves with it.
+  //
+  // AND THE BOX MAY NOT BE ON SCREEN. A press that calls focus() on a node inside `display: none` moves nothing, so
+  // landing resolves the box first, then opens what holds it the way the panel's own jumps do - the float if it is
+  // closed, the assistant's tab if the box lives on another one, a folded card through the card's own book, a folded
+  // fixed card (the Unattached agents card boots folded) through its own press - and only then puts the caret in it.
+  // An entry whose box the page no longer draws is STEPPED OVER rather than landed nowhere, and so is a box that
+  // still has no layout once its containers are open. A box under a folded PROJECT row is one of those: the board's
+  // own jump would unfold the reader's whole tree to reach it, which is a bigger move than this chord makes, so the
+  // walk steps on and the press lands somewhere the reader can see.
+  const focusHistory = globalThis.wtFocusHistory || null;
+
+  // This browser's storage, or null when the browser refuses it: the walk still holds what it has in memory.
+  function focusStorage() {
+    try {
+      return globalThis.localStorage || null;
+    } catch {
+      return null;
+    }
+  }
+
+  // The ledger, read once at load; written on every real focus.
+  let focusStops = focusHistory ? focusHistory.read(focusStorage()) : [];
+  // The cursor the presses walk: 0 is the head (the most recently focused box) until a press moves it.
+  let walkAt = 0;
+  // The key a landing is focusing right now, so its own focusin is not recorded as a new stop.
+  let landingKey = "";
+
+  // The input types that hold a CARET. A checkbox, a radio and a range are controls that take focus and hold none;
+  // a walk that stopped on one would be a press that goes nowhere.
+  const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week"]);
+
+  /**
+   * The text box a node belongs to, or null when it is not one the reader can type in: the chipbox itself rather
+   * than the chip inside it (a chip carries contenteditable="false"), the OUTER contenteditable when one is nested in
+   * another, and nothing for a control with no caret, a disabled box or a read-only one (a reply box while its press
+   * is still in flight).
+   */
+  function textBoxOf(node) {
+    const el = node && node.nodeType === 1 ? node : null;
+    if (!el) return null;
+    let box = el.closest?.("input, textarea, [contenteditable]") || null;
+    while (box && box.getAttribute?.("contenteditable") === "false") {
+      box = box.parentElement?.closest?.("input, textarea, [contenteditable]") || null;
+    }
+    if (!box) return null;
+    while (box.parentElement?.isContentEditable) box = box.parentElement;
+    if (box.tagName === "INPUT" && !TEXT_INPUT_TYPES.has(String(box.type || "").toLowerCase())) return null;
+    if (box.disabled || box.readOnly) return null;
+    return box;
+  }
+
+  /** A box's ROLE in its card. It is half of a thread key, so two boxes in one card cannot share one stop. */
+  function boxRole(el) {
+    const data = el.dataset || {};
+    if (el.classList?.contains("reply-box") || data.reply) return "reply";
+    if (data.asDraft) return "draft";
+    if (data.asQtext) return "qtext";
+    if (data.asPadbox) return "pad";
+    if (data.initNotefield) return `init-${data.initNotefield}`;
+    if (data.initField) return `init-new-${data.initField}`;
+    if (data.waveField) return `wave-${data.waveField}`;
+    if (el.classList?.contains("tq-other")) return "question-other";
+    if (data.chipbox) return `chip-${data.chipbox}`;
+    return el.tagName === "TEXTAREA" ? "textarea" : "box";
+  }
+
+  /** The stop a box is: its stable key, the thread whose card drew it, and the assistant that thread belongs to. */
+  function stopOf(box) {
+    if (!box || !focusHistory) return null;
+    const card = box.closest?.(".job[data-thread]") || null;
+    const thread = card ? String(card.dataset.thread || "") : "";
+    const role = boxRole(box);
+    const key = focusHistory.stopKey({ id: box.id || "", thread, role });
+    if (!key) return null;
+    return { key, thread, role, assistant: thread ? assistantIdOfThread(thread) || "" : "" };
+  }
+
+  /** Does this node have a box on screen? A node inside `display: none` has no client rects at all. */
+  function hasLayout(el) {
+    return Boolean(el && el.isConnected && typeof el.getClientRects === "function" && el.getClientRects().length > 0);
+  }
+
+  /**
+   * The box a stop names, if the page still draws it. Two hosts can draw one thread (a reply box in the board's
+   * card and in the float's), so one that has a box on screen wins - landing should not have to open a panel for a
+   * thread the reader can already see.
+   */
+  function boxForStop(entry) {
+    if (!focusHistory || !entry) return null;
+    const parts = focusHistory.keyParts(entry.key);
+    if (parts.id) return document.getElementById(parts.id);
+    if (!parts.thread) return null;
+    const boxes = [];
+    for (const card of document.querySelectorAll(`.job[data-thread="${CSS.escape(parts.thread)}"]`)) {
+      for (const candidate of card.querySelectorAll("input, textarea, [contenteditable]")) {
+        const box = textBoxOf(candidate);
+        if (box && boxRole(box) === parts.role && !boxes.includes(box)) boxes.push(box);
+      }
+    }
+    return boxes.find(hasLayout) || boxes[0] || null;
+  }
+
+  /**
+   * A folded conversation card is opened through the book the card is drawn from, then repainted by the host that
+   * draws it. The card's own head press does the same thing (app.js toggleJob); the float's card needs the float's
+   * own repaint, because renderConversation would rebuild the BOARD's copy of a thread the float is drawing and the
+   * float's card would stay folded.
+   */
+  function openFoldedCard(el) {
+    const card = el.closest?.(".job");
+    if (!card || !card.classList.contains("collapsed")) return false;
+    const thread = String(card.dataset.thread || "");
+    if (!thread) return false;
+    const inFloat = Boolean(card.closest("#assistant"));
+    if (typeof toggleJob === "function") toggleJob(thread);
+    else if (state.collapsedJobs && typeof state.collapsedJobs.delete === "function") state.collapsedJobs.delete(thread);
+    if (inFloat) renderAssistantChat(assistantIdOfThread(thread) || activeSessionId());
+    return true;
+  }
+
+  /**
+   * A folded FIXED card is opened by its own press - app.js toggleFixed, which is what a click on its head runs. The
+   * Unattached agents card ships folded and is click-only (row 993), and that rule is about a JUMP not moving the
+   * reader into a card they did not ask for; this press is the reader asking, by name, for a box inside it.
+   */
+  function openFoldedSection(el) {
+    const sec = el.closest?.("section.project.fixed-collapsed");
+    if (!sec || !sec.id || typeof toggleFixed !== "function") return false;
+    toggleFixed(sec.id);
+    return true;
+  }
+
+  /**
+   * Put the caret in one stop, opening whatever holds it first. False means the box is not on the page any more (or
+   * still has no layout once its containers are open), and the walk steps over it.
+   */
+  function landStop(entry) {
+    if (!entry) return false;
+    let box = boxForStop(entry);
+    const own = String(entry.assistant || "").trim();
+    // ANOTHER ASSISTANT'S CARD may not be drawn at all until that tab is the one on screen, so the panel's own jump
+    // (setView through showAssistantPane) runs first and the box is looked for again.
+    if (!box && own && isAssistant(own)) {
+      if (!state.assistantOpen) toggleAssistant(true);
+      showAssistantPane(own, "chat");
+      box = boxForStop(entry);
+    }
+    if (!box) return false;
+    if (!hasLayout(box)) {
+      // Four different doors, and a box can need more than one of them: a reply box in a folded card inside the
+      // folded Unattached agents card. Each is the reader's own press, run by name.
+      let el = box;
+      if (el.closest("#assistant") && !state.assistantOpen) {
+        toggleAssistant(true);
+        el = boxForStop(entry) || el;
+      }
+      if (own && isAssistant(own) && (state.assistantView?.assistant !== own || (state.assistantView?.subTab || "chat") !== "chat")) {
+        showAssistantPane(own, "chat");
+        el = boxForStop(entry) || el;
+      }
+      if (openFoldedCard(el)) el = boxForStop(entry) || el;
+      if (openFoldedSection(el)) el = boxForStop(entry) || el;
+      box = el;
+    }
+    if (!box || !hasLayout(box)) return false;
+    // The caret goes where the reader can see it: the box is brought into the middle of the band first, then focused
+    // without letting the browser scroll a second time - the pair the panel's own prefilled composer uses.
+    box.scrollIntoView({ block: "center", behavior: "auto" });
+    const landing = entry.key;
+    landingKey = landing;
+    try {
+      box.focus({ preventScroll: true });
+    } finally {
+      if (landingKey === landing) landingKey = "";
+    }
+    return document.activeElement === box;
+  }
+
+  /**
+   * One press: the next stop that RESOLVES and can be landed on, one step further back (`dir` 1) or forward toward
+   * the head (`dir` -1). The cursor moves only when a box was really focused, so a press that lands nowhere does not
+   * lose the walk's place - and the order of the ledger is never touched here.
+   */
+  function walkFocus(dir) {
+    if (!focusHistory || !focusStops.length) return false;
+    let at = walkAt;
+    for (let tries = 0; tries < focusStops.length; tries += 1) {
+      const step = focusHistory.walk(focusStops, at, dir, (entry) => Boolean(boxForStop(entry)));
+      if (!step.entry) return false;
+      if (landStop(step.entry)) {
+        walkAt = step.at;
+        return true;
+      }
+      at = step.at;
+    }
+    return false;
+  }
+
+  // EVERY BOX THAT TAKES FOCUS IS A STOP, except the one a landing is focusing. Capture phase, so a handler that
+  // stops focusin on its way up cannot hide a stop from the ledger.
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      if (!focusHistory) return;
+      const box = textBoxOf(e.target);
+      if (!box) return;
+      const stop = stopOf(box);
+      if (!stop) return;
+      if (landingKey && stop.key === landingKey) {
+        landingKey = "";
+        return;
+      }
+      focusStops = focusHistory.write(focusStorage(), focusHistory.record(focusStops, stop));
+      walkAt = 0;
+    },
+    true,
+  );
+
   // ---- keys ------------------------------------------------------------------------------------
 
   window.addEventListener("keydown", (e) => {
@@ -11742,6 +11978,19 @@
       if (!focusSearch()) return;
       e.preventDefault();
       e.stopPropagation();
+      return;
+    }
+    // Ctrl+P and Ctrl+Shift+P ARE THE FOCUS WALK'S (queue row 1606), and they OVERRIDE the browser's print dialog:
+    // both are refused for the default and reported handled, so no print preview can open on top of a press that
+    // moved the caret. Ctrl+P walks one stop FURTHER BACK through the ledger, Ctrl+Shift+P walks forward toward the
+    // head, and both wrap (public/core/focus-history.js). The modifiers are exact and the shift is the direction. A
+    // HELD key lands one stop - `!e.repeat`, the same guard Ctrl+Shift+Q carries - because "repeated Ctrl+P" is the
+    // reader pressing again, not the keyboard autorepeating a walk across twenty boxes. Matched on the key AND the
+    // code so a layout that reports either one still answers.
+    if (!e.repeat && e.ctrlKey && !e.altKey && !e.metaKey && (e.key === "p" || e.key === "P" || e.code === "KeyP")) {
+      e.preventDefault();
+      e.stopPropagation();
+      walkFocus(e.shiftKey ? -1 : 1);
       return;
     }
     if (e.ctrlKey && e.shiftKey && !e.altKey && (e.key === "A" || e.key === "a")) {
