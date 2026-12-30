@@ -369,8 +369,7 @@ test("a fresh-base card says what it is: its own head and a body naming the chec
   assert.match(text, /base {6}main, compared with origin\/main/);
   assert.match(text, /why {7}the checkout is 2 commits behind origin\/main and carries 1 uncommitted file/);
   assert.match(text, /this card picks the commit the new tree starts from/);
-  assert.match(text, /writes nothing to origin\/main and touches no/);
-  assert.match(text, /branch, file or stash until you answer/);
+  assert.match(text, /it writes nothing to origin\/main and touches no branch, file or stash/);
   for (const [choice, line] of [
     ["stash-ff", "moves the checkout's uncommitted files into a git stash, fast-forwards main, then cuts"],
     ["cut-from-remote", "leaves the checkout and its files exactly as they are, and cuts from the remote's main"],

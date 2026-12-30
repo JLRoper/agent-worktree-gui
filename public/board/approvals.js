@@ -699,8 +699,8 @@ function freshBaseBoxHtml(r) {
     `base      ${base}, compared with ${upstream}`,
     ...(finding ? [`why       ${finding}`] : []),
     "",
-    `this card picks the commit the new tree starts from. it writes nothing to ${upstream} and touches no`,
-    "branch, file or stash until you answer.",
+    "this card picks the commit the new tree starts from.",
+    `it writes nothing to ${upstream} and touches no branch, file or stash.`,
   ].join("\n");
   const lines = offered
     .filter((c) => FRESH_BASE_LINE[c])
