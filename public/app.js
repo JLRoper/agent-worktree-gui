@@ -90,6 +90,7 @@ window.WMApp.turns = {
   turnKey, turnIsOpen, toggleTurn,
   originHtml, turnSource, watchdogPromptText, messagePromptText, sessionReplacedHtml, gatewayProfileChipHtml,
   turnHead, inlinePrompt, displayPrompt, turnAttachmentsHtml, turnPeekLine, firstSentence, peekHtml,
+  replyPinOf, replyTurnChipHtml,
   refreshTurnPeek,
   THINK_KEY, thinkDefault, thinkingOn, setThinking,
 };
