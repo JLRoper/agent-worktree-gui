@@ -41,7 +41,7 @@ function boardApi(steps) {
     () => ({ count: 1, cached: false }),
     { state: () => ({ records: [] }), view: () => ({ host: "127.0.0.1" }) },
     { projects: [{ name: "a", path: "/repos/a" }] },
-    { scanRoots: ["C:/ProjectDevelopment"] },
+    { scanRoots: ["/roots/projects"] },
     steps.map(([name, fn]) => [name, fn]),
     (step, snap) => {
       const out = step(snap);
@@ -70,7 +70,7 @@ test("a board build applies every core step, in order, to the same object it ser
   assert.deepEqual(Object.keys(board).sort(), ["generatedAt", "hosts", "projects", "scanRoots", "settings", "stats", "treeList"]);
   assert.deepEqual(board.settings, { threads: 8 });
   assert.equal(board.treeList.count, 1);
-  assert.deepEqual(board.scanRoots, ["C:/ProjectDevelopment"]);
+  assert.deepEqual(board.scanRoots, ["/roots/projects"]);
 });
 
 test("a board build with no steps is still the frame it always was", () => {
