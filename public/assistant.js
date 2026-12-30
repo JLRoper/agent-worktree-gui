@@ -11851,6 +11851,50 @@
     return true;
   }
 
+  // ---- the landing's flash: the box the walk lands in, not its card (queue row 1613) ---------------------------
+  //
+  // A Ctrl+P walk is followed with the eye, and the caret alone is a two-pixel mark in a wall of text: the box the
+  // press lands in flashes and fades once, so the eye finds it. This is the panel's OWN flash, not a new one - the
+  // class plus removal timer that public/feedback.css already draws for `.job.flash-clarify` (the flash-clarify-ring
+  // keyframe, 2px inset ring and a 12px glow fading to nothing) - put on the BOX (input, textarea, contenteditable)
+  // rather than on the card: the card is a place, the box is what took the caret.
+  //
+  // THE LENGTH IS THE READER'S, read the way the card's own flash reads it (initFlashMs above): `--flash-ring` is the
+  // property Settings > Board > Flash time writes onto the document root, and the sheet's animation runs at the same
+  // variable, so the timer and the animation cannot disagree. 1300 ms is the sheet's own fallback, not a second
+  // opinion about the number.
+  //
+  // AND IT IS ASKED FOR AFTER THE FOCUS, never before. landStop opens the float, the assistant's tab, a folded card or
+  // a folded fixed card first, so a box inside a card that was folded is flashed once it is VISIBLE: a class put on a
+  // node inside `display: none` animates where nobody can see it, and is gone before its card is painted.
+  const FOCUS_FLASH = "flash-focus";
+  const FOCUS_FLASH_MS = 1300;
+  function focusFlashMs() {
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--flash-ring").trim();
+      const ms = parseFloat(raw);
+      if (Number.isFinite(ms) && ms > 0) return ms;
+    } catch {
+      /* no computed style (a test harness): the fallback below */
+    }
+    return FOCUS_FLASH_MS;
+  }
+  /** Flash one box: the class on, the class back off when the reader's flash time is up. */
+  function flashLandedBox(box) {
+    if (!box || !box.classList) return;
+    // A box that is already flashing KEEPS the animation it has: re-adding the class restarts the fade under the
+    // reader's eye, and the timer it already carries is counting down to taking the class back (the guard
+    // clarify-history.js puts on the same flash).
+    if (box.classList.contains(FOCUS_FLASH)) return;
+    void box.offsetWidth; // a node that just arrived has no animation to restart, but the reflow makes it deterministic
+    box.classList.add(FOCUS_FLASH);
+    clearTimeout(box._focusFlashT);
+    box._focusFlashT = setTimeout(() => {
+      box.classList.remove(FOCUS_FLASH);
+      box._focusFlashT = null;
+    }, focusFlashMs() + 40);
+  }
+
   /**
    * Put the caret in one stop, opening whatever holds it first. False means the box is not on the page any more (or
    * still has no layout once its containers are open), and the walk steps over it.
@@ -11894,7 +11938,12 @@
     } finally {
       if (landingKey === landing) landingKey = "";
     }
-    return document.activeElement === box;
+    if (document.activeElement !== box) return false;
+    // THE FLASH GOES ON THE BOX THAT TOOK THE CARET, and it is asked for HERE rather than in walkFocus because this is
+    // the only place that knows the node the landing really focused - after every door it had to open to make the box
+    // visible. The caret stays where it is: the flash is a class, never a second focus.
+    flashLandedBox(box);
+    return true;
   }
 
   /**
