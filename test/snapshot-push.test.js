@@ -50,9 +50,9 @@ const BINDINGS = [
   "stateSequence",
   "logger",
   "log",
-  // NO TAB ATTACHED IS A CORE PASS, NOT A BUILD (queue row 1641): the write with nobody listening runs the decorators
-  // onto the store's own rows and assembles no pane, so the block names the core half and the timing wrapper it is
-  // measured through. Without these two the slice cannot be driven at all - they are the panel's own calls.
+  // NO TAB ATTACHED IS NO CORE PASS AT ALL (queue rows 1641 and 1655): the write pays its own commit and nothing else,
+  // and the board frame decorates where it is built (test/board-decoration.test.js). The binding stays so this file
+  // fails if the pass ever comes back onto the write's turn.
   "snapshotCore",
   "syncTiming",
 ];
@@ -284,16 +284,16 @@ test("the push lands in one turn, as the write path always did: the frame is wri
   assert.equal(h.calls.builds, 1);
 });
 
-test("with no tab attached the board object is still built, and nothing is stringified", async () => {
+test("with no tab attached a write runs no core pass and stringifies nothing", async () => {
   const h = harness([]);
   await h.api.broadcastSnapshot();
-  // THE DECORATORS STILL RUN, THE PANES DO NOT (queue row 1641). What the first paint needs is the per-row overlay on
-  // the store's OWN row objects - todos, initiatives, collisions, the owner, the round - which is the core pass. The
-  // job cards, approvals, assistant state, hosts, tree list and spawn block are the other half of the payload, and no
-  // frame carries them to a tab that does not exist: the next read or attach builds the whole board through the cache.
-  assert.equal(h.calls.cores, 1, "the decorators run onto the store's rows - the board frame reads them");
+  // THE PASS MOVED TO THE FRAME THAT NEEDS IT (queue row 1655). The first paint's rows used to be decorated by a core
+  // pass on the write's own turn - 547 ms p50 of it on the landing's arm - because the board frame is built straight
+  // from the store's rows. The board build now applies those steps itself (test/board-decoration.test.js holds that
+  // half), so a write with nobody listening costs its commit and nothing else.
+  assert.equal(h.calls.cores, 0, "no core pass on the write's turn");
   assert.equal(h.calls.builds, 0, "and the panes are never assembled for nobody");
-  assert.equal(h.calls.stringifies, 0, "but the megabytes are never written for nobody");
+  assert.equal(h.calls.stringifies, 0, "and the megabytes are never written for nobody");
   assert.equal(h.calls.frames.length, 0);
 });
 

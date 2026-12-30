@@ -2069,22 +2069,27 @@ function stateFrameText({ since = null, full = false } = {}) {
   return stamped;
 }
 
-// THE BOARD FRAME. Projects, their rows, the settings the page draws them with, the tree list and the hosts - and
-// none of the decorators `snapshotBody` applies, which is where the per-row todos, collisions, descriptions and the
-// job, assistant and approval panes come from. Those are the other ~2 MB and none of them is needed to draw a
-// section or a row, so the stream sends this first (lib/http/transport.js) and the page can be clicked while the
-// full snapshot is still being built.
+// THE BOARD FRAME. Projects, their rows, the settings the page draws them with, the tree list and the hosts - every
+// per-row OVERLAY the page reads on a row (todos, collisions, initiatives, descriptions, the owner, the round), and
+// none of the PANES (the job cards, approvals, assistant state, spawn block), which are the other half of the payload
+// and none of which a row reads. So the stream sends this first (lib/http/transport.js) and the page can be clicked
+// while the full snapshot is still being built.
 function boardSnapshot() {
-  // The owner overlay rides the BOARD frame too. The first paint is built straight from the store's rows, and without
-  // this a row the reader just handed to Assistant #2 read #1 until the full snapshot landed behind it — the page
-  // reads the board frame first, and test/worktree-assistant.test.js reads it on purpose. Same helper the full
-  // snapshot uses.
-  return withTurnoverRefs(withAssistantOwners({
+  // THE ROW OVERLAYS ARE APPLIED HERE, ONCE PER BOARD BUILD (queue row 1655). They used to be applied by a core pass on
+  // the WRITE's own turn (`broadcastSnapshot`, clients.size === 0), because the first paint is built straight from the
+  // store's rows and a board frame with no todo lines and no initiative chips is the defect that pass existed to stop.
+  // The write turn no longer pays it: the frame that needs the decorators builds them itself, so a write with nobody
+  // attached costs its own commit and nothing else, and a page that opens pays one decoration for its first paint.
+  // The order is SNAPSHOT_CORE_STEPS' own, and the two overlays this function used to apply by name (the owner, the
+  // turnover ref) are on that list - so the bytes are the ones the old path produced after its write-turn pass.
+  let snap = {
     ...store.snapshot({ settings: settingsOut() }),
     treeList: treeListInfo(),
     hosts: { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) },
     scanRoots: config.scanRoots || [],
-  }));
+  };
+  for (const [, step] of SNAPSHOT_CORE_STEPS) snap = drainStep(step, snap) || snap;
+  return snap;
 }
 
 function boardText() {
@@ -2189,7 +2194,7 @@ function broadcastSnapshot() {
   // first /api/state read after the press (the worktree owner read Assistant #1 while the store held #2 and the
   // route answered #2). A write that changes a drawn value belongs here, not on a bare broadcast.
   dropBoardText();
-  // NO TAB ATTACHED: THE DECORATORS RUN, THE PANES ARE NOT BUILT (queue row 1641).
+  // NO TAB ATTACHED: THE WRITE PAYS ITS OWN COMMIT AND NOTHING ELSE (queue rows 1641 and 1655).
   //
   // The object used to be built on every write whether anyone was listening or not, and that was load-bearing: the
   // decorators (todos, collisions, initiatives, descriptions, the live agents) write onto the store's OWN row objects,
@@ -2197,16 +2202,12 @@ function broadcastSnapshot() {
   // Skipping the build here left a board frame with no todo lines and no initiative chips until the full snapshot
   // landed behind it (measured by test/initiatives-route.test.js, which reads a board answer on purpose).
   //
-  // What that defence does not need is the PANES. Nothing about a row overlay reads the job cards, the approvals, the
-  // assistant's state, hosts, the tree list or the spawn block - they are the other half of the payload, and with no
-  // client attached no frame carries them: the drop above has already ended the answerable text, so the next read or
-  // attach builds the whole board through the cache anyway. So the core pass still runs (the decorators keep their
-  // promise to the first paint, and the row objects the board frame reads are the ones it decorates) and the panes are
-  // left to whoever asks for a frame. Measured on this store, the panes are most of the build.
-  if (!clients.size) {
-    syncTiming.measure("snapshot core (no client)", snapshotCore);
-    return;
-  }
+  // What that defence did not need is the pass itself on THIS turn. The drop above has already ended the answerable
+  // text and armed the write's commit, and the frame that draws the rows is now decorated where it is built
+  // (`boardSnapshot` runs the core steps once per board build), so a write with nobody attached spends no core pass at
+  // all: what remains is the coalesced commit every write already shares. Measured on the landing's arm, that pass was
+  // 547 ms p50 of the write's turn.
+  if (!clients.size) return;
   const buildStartedAt = process.hrtime.bigint();
   const snap = snapshot();
   const buildMs = msSince(buildStartedAt);
@@ -6716,18 +6717,35 @@ function withRefreshJournal(snap) {
 // payload (measured on the live panel before this cut, 497 lists over 699 worktrees), so the snapshot carries the
 // summary and the two lengths, and GET /api/todos?project=&path= answers the list itself when a strip is unfolded.
 // A tree with no list carries no `todo` field at all, so the section is simply absent rather than an empty box.
-function withTodos(snap) {
+//
+// ONE SLICE AT A TIME (queue row 1655). This pass is a generator, not a plain function: on the landing's own arm it was
+// ONE synchronous 587 ms p50 / 1,181 ms p95 turn over every tree, 80 to 90 percent of the core construction, and a
+// yield BETWEEN two decorators can never bound a loop that lives inside one of them. It now yields after each project
+// and every TODOS_SLICE_ROWS trees; `drainStep` runs it to the end where the caller cannot await, and `drainStepAsync`
+// hands the loop back between slices where it can. The fleet is resolved through ONE index built per pass
+// (todos.treeIndex) instead of treeFor asking the provider for the whole fleet once per row - that walk, not the lists
+// themselves, is what the 587 ms was made of.
+const TODOS_SLICE_ROWS = 100;
+function* withTodos(snap) {
+  const index = todos.treeIndex();
+  let rowsSinceYield = 0;
   for (const project of snap.projects || []) {
     for (const row of project.worktrees || []) {
-      const rec = todos.forRow(project.name, row.path);
+      const rec = todos.forRow(project.name, row.path, { index });
       if (!rec) {
         delete row.todo;
-        continue;
+      } else {
+        row.todo = todoRow(rec);
       }
-      row.todo = todoRow(rec);
+      rowsSinceYield += 1;
+      if (rowsSinceYield >= TODOS_SLICE_ROWS) {
+        rowsSinceYield = 0;
+        yield snap;
+      }
     }
+    rowsSinceYield = 0;
+    yield snap;
   }
-  return snap;
 }
 
 // What a row keeps of its list: everything but the items and the journal, with their lengths said out loud so a page
@@ -7808,10 +7826,11 @@ function boardJobs(list) {
 // expression, which is one unbroken hold on the loop from the store's board to the last overlay; the repairs that matter
 // here are not the total (688-924 ms measured) but the single stretch, and nothing inside a nested expression can give
 // the loop a turn. As a list, the async build can await between two steps, so a request that arrived during the build is
-// answered after the next step instead of after the whole assembly. The ORDER is the nested call's own, step for step:
-// live agents, tree names, locks, descriptions, todos, releases, the refresh journal, then the row overlays from the
-// tree's kind to the review lane (applied last of all, so a row's delivery is on the row whenever a snapshot leaves
-// here - nothing above can strip the field).
+// answered after the next step instead of after the whole assembly. A step that is long INSIDE ITSELF yields its own
+// slices instead (withTodos is a generator, queue row 1655; drainStep and drainStepAsync below are the two drivers).
+// The ORDER is the nested call's own, step for step: live agents, tree names, locks, descriptions, todos, releases, the
+// refresh journal, then the row overlays from the tree's kind to the review lane (applied last of all, so a row's
+// delivery is on the row whenever a snapshot leaves here - nothing above can strip the field).
 const SNAPSHOT_CORE_STEPS = [
   ["live agents", withLiveAgents],
   ["tree names", withTreeNames],
@@ -7849,9 +7868,32 @@ function snapshotCoreBase() {
   };
 }
 
+// A STEP MAY BE A GENERATOR (queue row 1655). A decorator whose own loop over every tree is long cannot give the loop
+// back from BETWEEN two steps, so a step that knows it is long yields its own slices instead. The synchronous path
+// drains the iterator to the end; the asynchronous one (snapshotBodyAsync, below) hands the loop back between slices
+// through the same yield budget every other step pays. A plain step returns the snapshot itself and is unchanged.
+function drainStep(step, snap) {
+  const out = step(snap);
+  if (!out || typeof out.next !== "function") return out;
+  // The decorators write onto the store's OWN row objects, so a slice carries no value the caller needs: what a yield
+  // buys here is a turn of the loop, not a partial snapshot.
+  for (const _ of out) {
+    /* one slice, applied in place */
+  }
+  return snap;
+}
+async function drainStepAsync(step, snap, yieldTo) {
+  const out = step(snap);
+  if (!out || typeof out.next !== "function") return out;
+  for (const _ of out) {
+    await yieldTo();
+  }
+  return snap;
+}
+
 function snapshotCore() {
   let snap = snapshotCoreBase();
-  for (const [, step] of SNAPSHOT_CORE_STEPS) snap = step(snap);
+  for (const [, step] of SNAPSHOT_CORE_STEPS) snap = drainStep(step, snap) || snap;
   return snap;
 }
 
@@ -7932,11 +7974,14 @@ async function snapshotBodyAsync() {
   const yieldTo = createBuildYielder();
   const coreStartedAt = performance.now();
   let snap = snapshotCoreBase();
-  // ONE STEP AT A TIME, WITH THE LOOP HANDED BACK BETWEEN TWO (queue row 1641, item 4). Each step is measured on its
-  // own so /api/diagnostics answers "which overlay grew" with a p95 rather than a total, and the yields are the ones a
-  // slow step earns: a step under the budget runs back to back, a step over it ends the turn.
+  // ONE STEP AT A TIME, WITH THE LOOP HANDED BACK BETWEEN TWO (queue row 1641, item 4), AND INSIDE THE ONE LONG ONE
+  // (queue row 1655). A plain step is measured through measure(); a generator step (withTodos) is drained slice by
+  // slice here, with a turn handed back after each, and the phase is timed by hand because no single measure() call can
+  // hold a phase that awaits inside itself (syncTiming.note is documented for exactly that).
   for (const [name, step] of SNAPSHOT_CORE_STEPS) {
-    snap = syncTiming.measure(`snapshot step ${name}`, () => step(snap));
+    const startedAt = performance.now();
+    snap = (await drainStepAsync(step, snap, yieldTo)) || snap;
+    syncTiming.note(`snapshot step ${name}`, performance.now() - startedAt);
     await yieldTo();
   }
   syncTiming.note("snapshot core", performance.now() - coreStartedAt);
