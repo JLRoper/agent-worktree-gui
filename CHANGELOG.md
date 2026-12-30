@@ -4,18 +4,26 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.64.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.65.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1495 releases from v0.1.0 (2026-10-20) to v3.64.1 (2026-12-30), 4231 commits listed between the tags. The landing's own version bump
+1496 releases from v0.1.0 (2026-10-20) to v3.65.0 (2026-12-30), 4232 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.65.0 — 2026-12-30 · 1 commit
+
+[`e253117`](https://github.com/JLRoper/agent-worktree-gui/commit/e253117773ddbb8b27b910f301559067b5ad21ab) · [compare v3.64.1...v3.65.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.64.1...v3.65.0)
+
+### Added
+
+- **Ctrl+P and Ctrl+Shift+P walk the reader's recent input boxes, and the browser's print dialog is refused** (queue row 1606). Ctrl+P steps one box further back through a ledger of every text box that took focus - input, textarea or contenteditable - and Ctrl+Shift+P steps forward toward the most recently focused one; both wrap at both ends. The ledger is this browser's own (`wtgui.focusWalk`), most recent first, deduped and capped at 100, and it is `public/core/focus-history.js`, a pure module with no DOM. A walk stop is not reordered into the head, so repeated presses keep walking back while two boxes still toggle on one press each way. A box in a folded card, inside the closed panel, or on another assistant's tab is opened before it takes the caret, and an entry the page no longer draws is stepped over rather than landing nowhere. Proven in a real Chromium by `tools/verify-focus-walk.mjs` and pinned without a page by `test/focus-history.test.js`.
 
 ## v3.64.1 — 2026-12-30 · 3 commits
 
