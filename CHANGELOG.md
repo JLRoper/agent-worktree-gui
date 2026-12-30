@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.8 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.76.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1525 releases from v0.1.0 (2026-10-20) to v3.75.8 (2026-12-30), 4311 commits listed between the tags. The landing's own version bump
+1526 releases from v0.1.0 (2026-10-20) to v3.76.0 (2026-12-30), 4313 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.76.0 — 2026-12-30 · 2 commits
+
+[`5d2ad8a`](https://github.com/JLRoper/agent-worktree-gui/commit/5d2ad8ada210a48dcf5c12edad065bbe4f128146) · [compare v3.75.8...v3.76.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.8...v3.76.0)
+
+### Added
+
+- feat: a latency meter for the panel - ten reads, seven presses and the panel's own self-report, as the baseline no wave had named (row 1648) ([`6c1b1cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6c1b1cb799b255263e62bb67ade6a5d44c1cc4a1))
+
+### Docs & tests
+
+- docs: render the changelog - 1525 releases ([`d5ee4e1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5ee4e1899260d97f04747f2b2481bd09e379a92))
 
 ## v3.75.8 — 2026-12-30 · 2 commits
 
