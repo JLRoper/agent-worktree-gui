@@ -1,8 +1,9 @@
 // The landing's DECISIONS, pinned where they are made: what the arguments mean, what a PR's view reduces to, which
 // states refuse before anything is merged, how the merged tree is proved, and how a salvage commit is folded.
 //
-// This is the PURE half of the gate. It touches no repository: no spawn, no temp directory, no fixture. It is the
-// half a developer runs on every edit, and on this host it is about a second: `node --test test/land-pr.test.js`.
+// This is the PURE half of the gate. It spawns no git and builds no repository: the one case that touches the disk
+// writes a temporary directory with a stand-in index file, to pin the guard that puts an index back. It is the half a
+// developer runs on every edit, and on this host it is about a second: `node --test test/land-pr.test.js`.
 // The repository half - the 16 cases that need a real repository, a linked worktree, a stand-in gh and a landing -
 // lives in test/land-pr-repo.test.js. node --test runs each FILE in its own process and in parallel, so the two
 // halves overlap instead of queueing; that split is the whole point.
@@ -12,8 +13,11 @@
 // The fix is one command that does both, and the refusals are the part that has to happen FIRST: a merge that
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -80,13 +84,15 @@ test("changelogLine reads the file's own line out of the check's output, with no
 const ok = {
   pr: { number: 7, state: "OPEN", base: "main", merged: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" },
   base: "main",
+  // THE PRIMARY CHECKOUT'S FACTS, kept in the fixture so the cases below can hand them to the plan and prove they are
+  // NOT read (bug 20): a checkout's branch, its tracked changes and its own commits used to be three refusals.
   primaryBranch: "main",
   tracked: 0,
   ahead: 0,
   behind: 2,
 };
 
-test("landPrPlan merges only a checkout it could then render, and every refusal names the reason", () => {
+test("landPrPlan decides on the pull request, the base and the route, and every refusal names the reason", () => {
   assert.equal(landPrPlan(ok).action, "merge");
   assert.match(landPrPlan(ok).why, /--rebase --admin/);
   // A squash route is named as itself, and its conflict fix is a merge of the base into the branch, not a rebase:
@@ -106,16 +112,116 @@ test("landPrPlan merges only a checkout it could then render, and every refusal 
   const otherBase = landPrPlan({ ...ok, pr: { number: 7, state: "OPEN", base: "release", merged: false } });
   assert.match(otherBase.why, /targets release, not main/);
 
-  const onBranch = landPrPlan({ ...ok, primaryBranch: "wtgui/somewhere" });
-  assert.match(onBranch.why, /primary checkout is on wtgui\/somewhere, not main/);
-
-  const tracked = landPrPlan({ ...ok, tracked: 2, dirtyLines: [" M package.json", "M lib/x.js"] });
-  assert.match(tracked.why, /2 tracked changes \( M package\.json; M lib\/x\.js\)/);
-
-  const ahead = landPrPlan({ ...ok, ahead: 1 });
-  assert.match(ahead.why, /1 commit main does not have/);
-
   assert.equal(landPrPlan({ pr: null }).action, "refuse");
+});
+
+// BUG 20 (queue rows 1626 and 1632): A LANDING IS DECIDED BY THE BRANCH, THE PULL REQUEST AND THE REMOTE. The primary
+// checkout's working tree is not one of them. Three states that used to refuse a landing are handed to the plan here,
+// and none of them may: the post-merge half runs in a scratch clone the lander cuts for itself.
+test("a primary checkout on another branch, carrying tracked changes or carrying its own commits does not refuse a landing", () => {
+  const states = [
+    { primaryBranch: "wtgui/somewhere" },
+    { tracked: 2, dirtyLines: [" M package.json", "M  CHANGELOG.md"] },
+    { ahead: 3 },
+    { primaryBranch: "wtgui/somewhere", tracked: 9, ahead: 4 },
+  ];
+  for (const state of states) {
+    const plan = landPrPlan({ ...ok, ...state });
+    assert.equal(plan.action, "merge", `the plan refused over ${JSON.stringify(state)}: ${plan.why}`);
+    assert.equal(plan.code, undefined);
+  }
+});
+
+// What the primary checkout IS is reported by its own line, and that line names the paths and whose they are - the
+// sentence a manager reads instead of the refusal the row removed.
+test("the primary checkout's standing names the paths it carries and never reads as a refusal", () => {
+  const dirty = primaryStanding({ primary: "work", branch: "main", base: "main", tracked: 2, dirtyLines: [" M package.json", "M  CHANGELOG.md"] });
+  assert.equal(dirty.canFastForward, false);
+  assert.deepEqual(dirty.paths, ["package.json", "CHANGELOG.md"]);
+  assert.match(dirty.line, /2 tracked changes this landing did not stage \(package\.json; CHANGELOG\.md\)/);
+  assert.match(dirty.line, /they do not block it and it does not touch them/);
+  assert.doesNotMatch(dirty.line, /refus/i);
+
+  const offBranch = primaryStanding({ primary: "work", branch: "wtgui/somewhere", base: "main", ahead: 0 });
+  assert.equal(offBranch.canFastForward, false);
+  assert.match(offBranch.line, /is on wtgui\/somewhere, not main/);
+  assert.match(offBranch.line, /not a reason to refuse this one/);
+
+  const ahead = primaryStanding({ primary: "work", branch: "main", base: "main", ahead: 2, localOnly: ["a1b2c3d docs: the render another lane left unpushed", "e4f5a6b chore: 3.72.0 - the version this landing carries"] });
+  assert.match(ahead.line, /carries 2 commits main does not have/);
+  // NAMED BY SHA AND SUBJECT, not by a count: the third instance of the defect (row 1624) was one unpushed render on
+  // the primary's main, and a worker had to rescue it onto a stranded branch before the lander would run.
+  assert.match(ahead.line, /\(a1b2c3d docs: the render another lane left unpushed; e4f5a6b chore: 3\.72\.0/);
+  assert.match(ahead.line, /does not rewrite them/);
+  assert.match(ahead.line, /move them to a branch when convenient/);
+
+  const clean = primaryStanding({ primary: "work", branch: "main", base: "main", tracked: 0, ahead: 0 });
+  assert.equal(clean.canFastForward, true);
+  assert.match(clean.line, /fast-forwarded to the landing's tip at the end/);
+  assert.match(clean.line, /never works there/);
+});
+
+test("a refusal over a foreign path names the path and says this landing did not stage it", () => {
+  const one = foreignPathsRefusal({ paths: ["CHANGELOG.md"], where: "the primary checkout" });
+  assert.match(one, /the primary checkout carries 1 tracked change this landing did not stage \(CHANGELOG\.md\)/);
+  assert.match(one, /clear it and run this again/);
+
+  const many = foreignPathsRefusal({ paths: ["a.js", "b.js", "c.js"], where: "this tree", effect: "a rewritten branch would carry somebody else's work" });
+  assert.match(many, /3 tracked changes this landing did not stage \(a\.js; b\.js; c\.js\)/);
+  assert.match(many, /somebody else's work/);
+  assert.equal(foreignPathsRefusal({ paths: [] }), null);
+});
+
+// THE INDEX GUARD (bug 20, requirement 3): an abort must leave the index exactly as it found it, and the guard is what
+// proves it - it puts the bytes back when they moved under a run that was not moving the primary's HEAD.
+test("the index guard puts back the bytes a run found, and stands down once this run's own merge rewrote them", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-index-guard-"));
+  try {
+    const file = path.join(dir, "index");
+    const found = Buffer.from("the index as this run found it\n", "utf8");
+    writeFileSync(file, found);
+    const snapshot = { ok: true, dir: "work", file, bytes: found };
+
+    // UNCHANGED: nothing to put back, and nothing written.
+    assert.equal(restoreIndex(snapshot).restored, false);
+    assert.equal(readFileSync(file, "utf8"), "the index as this run found it\n");
+
+    // DRIFTED: the bytes go back, and the line says so.
+    writeFileSync(file, "somebody else's staged CHANGELOG.md\n");
+    const restored = restoreIndex(snapshot);
+    assert.equal(restored.restored, true);
+    assert.match(restored.why, /put back to the bytes this run found/);
+    assert.deepEqual(readFileSync(file), found);
+
+    // A RUN THAT MOVED THE PRIMARY'S HEAD owns the rewrite: git's own merge wrote it, so it is not drift.
+    const guard = primaryGuard(dir, { ...snapshot, dir });
+    assert.equal(guard.snapshot.ok, true);
+    guard.movedByThisRun();
+    writeFileSync(file, "the merged tree's index\n");
+    const settled = guard.settle();
+    assert.equal(settled.restored, false);
+    assert.match(settled.why, /fast-forwarded the primary checkout/);
+    assert.equal(readFileSync(file, "utf8"), "the merged tree's index\n");
+
+    // A RUN THAT NEVER WRITES THE INDEX REPORTS A DRIFT AND LEAVES IT ALONE - the correction of a measured mistake: on
+    // PR #1710 this guard put back the primary's index because ANOTHER lane's landing had moved it, throwing away a
+    // concurrent writer's staging. Nothing this landing does is in that index, so it is named, never reverted.
+    const watcher = primaryGuard(dir, { ...snapshot, dir });
+    writeFileSync(file, "another lane's staged entry\n");
+    const drifted = watcher.settle();
+    assert.equal(drifted.restored, false);
+    assert.equal(drifted.drifted, true);
+    assert.match(drifted.why, /changed while this run was landing, and this run only ever reads it/);
+    assert.equal(readFileSync(file, "utf8"), "another lane's staged entry\n", "a concurrent writer's index is not thrown away");
+
+    // A RUN THAT DID STAGE THERE licenses the restore, and only then.
+    const stager = primaryGuard(dir, { ...snapshot, dir });
+    stager.wroteIndex();
+    assert.equal(stager.settle().restored, true);
+    assert.deepEqual(readFileSync(file), found);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("GitHub's own mergeable answer decides the plan: MERGEABLE proceeds, CONFLICTING and DIRTY refuse by name, UNKNOWN refuses as unknown", () => {
@@ -151,10 +257,11 @@ test("GitHub's own mergeable answer decides the plan: MERGEABLE proceeds, CONFLI
   assert.equal(merged.action, "skip-merge");
 });
 
-test("an already-merged PR skips the merge and leaves only the fast-forward and the render", () => {
+test("an already-merged PR skips the merge and leaves only the version, the render and the tag", () => {
   const merged = landPrPlan({ ...ok, pr: { number: 7, state: "MERGED", base: "main", merged: true, mergeCommit: "abc1234def" } });
   assert.equal(merged.action, "skip-merge");
   assert.match(merged.why, /already MERGED at abc1234/);
+  assert.match(merged.why, /only the version, the render and the tag are left/);
 });
 
 test("the tree proof accepts byte identity with the branch tip, accepts the base-plus-tip merge when the base moved, and refuses anything else", () => {
@@ -502,11 +609,14 @@ test("the plan's conflict refusals carry a code, so the alignment can run before
   assert.equal(unknown.code, "unknown");
 
   // THE REFUSALS THAT ARE NOT ABOUT A CONFLICT KEEP THEIR OWN CODE, because none of them may be aligned away.
-  assert.equal(landPrPlan({ ...ok, primaryBranch: "feature" }).code, "primary-branch");
-  assert.equal(landPrPlan({ ...ok, tracked: 1, dirtyLines: ["M lib/x.js"] }).code, "tracked");
-  assert.equal(landPrPlan({ ...ok, ahead: 1 }).code, "ahead");
   assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, state: "CLOSED" } }).code, "closed");
   assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, base: "trunk" } }).code, "base");
+  // THE PRIMARY CHECKOUT'S OWN STATE IS NOT ONE OF THEM ANY MORE (bug 20): a dirty, staged, off-branch or ahead checkout
+  // used to answer "tracked", "primary-branch" and "ahead" here, and each one could stop a landing it had nothing to
+  // do with. The alignment must never be sent looking for a conflict that no longer exists.
+  assert.equal(landPrPlan({ ...ok, primaryBranch: "feature" }).action, "merge");
+  assert.equal(landPrPlan({ ...ok, tracked: 1, dirtyLines: ["M lib/x.js"] }).action, "merge");
+  assert.equal(landPrPlan({ ...ok, ahead: 1 }).action, "merge");
   // The decision that merges carries no code at all: it is not a refusal.
   assert.equal(landPrPlan(ok).code, undefined);
 });

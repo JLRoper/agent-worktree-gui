@@ -106,9 +106,32 @@
 // The render itself stays in tools/land.mjs - the incremental path, the one-file commit, the docs-only push and
 // the proof are already there, and a second implementation would drift from it. This tool's own output is the
 // landing's record: the merge commit, the tip the checkout moved to, and the release count the check printed.
+//
+// A LANDING MUST NOT DEPEND ON THE PRIMARY CHECKOUT (bug 20, queue rows 1626 and 1632), measured twice in one night.
+// `npm run land:pr` refused two pull requests because the PRIMARY checkout carried work the landing does not own:
+// first three dirty tracked files another run had left (lib/memory-watch.js, server.js, test/memory-watch.test.js),
+// then a STAGED CHANGELOG.md left by an earlier lander that staged it and aborted. Both times the worker fell back to
+// a hand REST merge, both merges are untagged, and the second produced a red receipt because a parallel landing had
+// touched the same files. One stale index entry in a checkout nobody was watching cost two landings their proof.
+//
+// THE RULE, and it is the whole of this change: a landing is decided by the BRANCH, the pull request and the REMOTE.
+// The primary checkout's working tree is not a fact about the landing, so it is never a reason to refuse one, and
+// nothing in this run writes its working tree or stages into its index. The post-merge half - the version write, the
+// changelog render, the tag move and the check - is the part that needs a clean checkout, so it runs in a SCRATCH
+// CLONE the lander cuts for itself (`openLandingTree`): a `git clone --shared` of the primary, which shares the
+// objects the landing has just fetched, checked out on the base at the merged tip. The primary is READ only - a
+// fetch, a fast-forward OFFERED at the very end when its tree is in the way of nothing, and one index snapshot taken
+// so that an abort can prove it put back exactly what it found (`primaryGuard`). A refusal that does name a foreign
+// path names THAT path and says this landing did not stage it, so a manager can clear it in one look.
+//
+// Every guarantee the command had is kept: the base is re-read between the receipt and the merge, a red pre-flight
+// refuses the merge, the number is written at the merged tip, the changelog is rendered there, the release tag is
+// moved onto the commit that first declares it, and the receipt is taken from origin/main. What changed is only
+// WHERE the working-tree half runs, and who may refuse whom.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { branchesHolding, findDeclaration, repoRoot } from "./release-history.mjs";
@@ -159,10 +182,18 @@ const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs
 //
 // The phase budget buys the rest of the set: the first file is followed by test/land-pr.test.js (~25 s) and
 // test/land-version-collision.test.js (~250 to 300 s), and the last of them is only reached with what the first
-// left. 1500 s covers the three with room, and a landing that does burn it is still a bounded stop, not a turn
+// left. 1800 s covers the three with room, and a landing that does burn it is still a bounded stop, not a turn
 // spent waiting.
-const RECEIPT_FILE_BOUND_S = 900;
-const RECEIPT_BUDGET_S = 1500;
+//
+// RAISED FOR BUG 20 (queue rows 1626 and 1632), measured: a landing now cuts a tree of its own, so each case in
+// test/land-pr-repo.test.js pays about twenty more git spawns, and this host currently pays one to two seconds per
+// spawn under load. Measured 2026-12-30 with the file's own lanes: 390 s for seven of its cases in flight and 444 s for
+// a single case that overran its old 300 s bound, and the whole file (30 cases, ten lanes) has taken 20 minutes or more
+// while other landings ran beside it. 1200 s was still under that on PR #1710, whose pre-flight went RED on the file's
+// bound alone with no failing test. 1800 s puts the file bound above the measured cost with room for the fixture or two
+// a later landing will add; each case still carries its own ceiling, so a wedged case is killed and named.
+const RECEIPT_FILE_BOUND_S = 1800;
+const RECEIPT_BUDGET_S = 2400;
 
 function run(cmd, args, { cwd, timeout = 120000 } = {}) {
   const r = execFileSync(cmd, args, {
@@ -291,10 +322,11 @@ export function readPullRequest(json) {
 }
 
 // The decision, every input named. It is made before anything is merged, so `why` is also the reason nothing was
-// touched. `tracked` is the count of TRACKED changes in the primary checkout: an untracked file cannot enter a
-// one-file commit (tools/land.mjs stages CHANGELOG.md and refuses when the index holds anything else), but a
-// modified tracked file means the tree the render would describe is not the tree HEAD says it is.
-export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines = [], method = "rebase" }) {
+// touched. The inputs are the pull request, its target and the route - NEVER the primary checkout (bug 20, rows 1626
+// and 1632). A checkout's dirty files, its staged index and the branch it happens to be on are facts about that
+// checkout; the landing renders and stages in a scratch clone of its own (`openLandingTree`), so none of them can
+// decide whether a pull request may land. `primaryStanding` is what reports them, in a line that is not a refusal.
+export function landPrPlan({ pr, base, method = "rebase" }) {
   // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
   // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
   // rebase route replays it, which is what GitHub's own rebase would produce).
@@ -337,35 +369,18 @@ export function landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, di
       };
     }
   }
-  if (primaryBranch !== base) {
-    return {
-      action: "refuse",
-      code: "primary-branch",
-      why: `the primary checkout is on ${primaryBranch || "a detached HEAD"}, not ${base} - the render belongs to ${base}'s own tip, so switch it there and run again`,
-    };
-  }
-  if (tracked > 0) {
-    const sample = dirtyLines.slice(0, 5).join("; ");
-    return {
-      action: "refuse",
-      code: "tracked",
-      why: `the primary checkout carries ${tracked} tracked change${tracked === 1 ? "" : "s"} (${sample}) - the render is one commit of one file, and a checkout somebody is editing cannot show that the commit is the whole of it`,
-    };
-  }
-  if (ahead > 0) {
-    return {
-      action: "refuse",
-      code: "ahead",
-      why: `the primary checkout carries ${ahead} commit${ahead === 1 ? "" : "s"} ${pr.base || base} does not have - the fast-forward would have to rewrite them, and a render made after that is not a render of the merged tip; move those commits to a branch first`,
-    };
-  }
+  // THE PRIMARY CHECKOUT'S STATE IS NOT ASKED HERE (bug 20, rows 1626 and 1632). It used to be three refusals - a
+  // checkout on another branch, a checkout carrying tracked changes, a checkout with commits the base does not have -
+  // and every one of them let a run that had nothing to do with this landing stop it. The working-tree half of a
+  // landing now happens in the lander's own scratch clone, so what is left is the fast-forward OFFERED at the end,
+  // which the primary's own state may decline without the landing being any less finished.
   if (pr.merged) {
-    return { action: "skip-merge", why: `PR #${pr.number} is already MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""} - only the fast-forward and the render are left` };
+    return { action: "skip-merge", why: `PR #${pr.number} is already MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""} - only the version, the render and the tag are left` };
   }
   const { mergeable, mergeStateStatus } = mergeRead(pr);
   return {
     action: "merge",
-    why: `PR #${pr.number} would be merged with ${via} (mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}), the primary checkout fast-forwarded ${behind || 0} commit${behind === 1 ? "" : "s"}, and the changelog rendered at the merged tip`,
+    why: `PR #${pr.number} would be merged with ${via} (mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}), the changelog rendered at the merged tip in a tree of the landing's own, and the primary checkout offered a fast-forward at the end`,
   };
 }
 
@@ -875,7 +890,7 @@ function foldSalvage({ root, baseRef, tipCommit, branch, remote, folds }) {
   if (dirty.length) {
     return {
       ok: false,
-      error: `this tree carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so a rewritten branch would carry somebody else's work`,
+      error: `${foreignPathsRefusal({ paths: dirty, where: "this tree", effect: "a rewritten branch would carry somebody else's work" })}`,
     };
   }
   const salvage = new Set(folds.flatMap((f) => f.commits.map((c) => c.sha)));
@@ -1139,18 +1154,18 @@ function runStep({ name, left = null, did = null }, fn) {
   }
 }
 
-// The render's state, read from the checkout the render ran in: the tip, the one file it may carry, whether the
-// base names it, whether the tree is clean, and what the renderer printed. Every question is asked of git, so a
-// renderer that said one thing and left another cannot decide the answer.
-function readRenderState({ primary, baseRef, mergeCommit, output }) {
-  const head = gitOk(primary, ["rev-parse", "HEAD"]);
-  const baseTip = gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]) || null;
+// The render's state, read from the checkout the render ran in - the landing's own tree, never the primary's: the tip,
+// the one file it may carry, whether the base names it, whether the tree is clean, and what the renderer printed.
+// Every question is asked of git, so a renderer that said one thing and left another cannot decide the answer.
+function readRenderState({ tree, baseRef, mergeCommit, output }) {
+  const head = gitOk(tree, ["rev-parse", "HEAD"]);
+  const baseTip = gitOk(tree, ["rev-parse", "--verify", "--quiet", baseRef]) || null;
   return renderState({
     head,
     mergeCommit,
-    files: (gitOk(primary, ["show", "--name-only", "--format=", "HEAD"]) || "").split("\n").filter(Boolean),
-    subject: gitOk(primary, ["log", "-1", "--format=%s", "HEAD"]) || "",
-    clean: (gitOk(primary, ["status", "--porcelain", "-uno"]) || "").trim() === "",
+    files: (gitOk(tree, ["show", "--name-only", "--format=", "HEAD"]) || "").split("\n").filter(Boolean),
+    subject: gitOk(tree, ["log", "-1", "--format=%s", "HEAD"]) || "",
+    clean: (gitOk(tree, ["status", "--porcelain", "-uno"]) || "").trim() === "",
     pushed: Boolean(baseTip) && baseTip === head,
     output,
   });
@@ -1158,18 +1173,18 @@ function readRenderState({ primary, baseRef, mergeCommit, output }) {
 
 // The anchor's state, read from the remote: the version HEAD declares, the commit whose patch first declared it,
 // and the tag origin publishes for it. Only used when the move did not confirm itself, because the move already
-// read the same two facts back.
-function readTagState({ primary, remote, ref = "HEAD" }) {
-  const version = versionFromRef(primary, ref);
+// read the same two facts back. `HEAD` is the landing tree's, which is the tip the landing published.
+function readTagState({ tree, remote, ref = "HEAD" }) {
+  const version = versionFromRef(tree, ref);
   let declared = null;
   if (version) {
     try {
-      declared = findDeclaration({ root: primary, ref, version }).declaration;
+      declared = findDeclaration({ root: tree, ref, version }).declaration;
     } catch {
       declared = null;
     }
   }
-  const read = readRemoteTagMap(primary, remote);
+  const read = readRemoteTagMap(tree, remote);
   const tag = read.kind === "remote" && version ? read.tags.get(`v${version}`) || null : null;
   return tagState({
     version,
@@ -1220,6 +1235,9 @@ export const RENDER_STEP = "the changelog render";
 export const TAG_STEP = "the release tag move";
 export const CHECK_STEP = "the changelog check";
 export const VERSION_STEP = "the version and the changelog entry";
+// The tree the post-merge half runs in (bug 20). It is a step because a merge with no tree to finish it in is a landing
+// with three steps still owed, and the record has to say which one stopped.
+export const LANDING_TREE_STEP = "the landing's own tree";
 
 // One step's line. DONE is decided by the state the step exists to produce, never by its command's exit code, and
 // the line says both when they disagree: a renderer that committed and pushed and then failed over the anchor has
@@ -1356,6 +1374,386 @@ export function trackedChanges(root) {
   return { count: lines.length, lines };
 }
 
+// One line out of a thrown command, for a sentence that has to stay one line. git writes its reason last (fatal:,
+// error:), and node's message is its first line.
+function oneLine(e) {
+  const text = `${(e && e.stderr) || ""}\n${(e && e.message) || ""}`.split("\n").map((l) => l.trim()).filter(Boolean);
+  return text[0] || "unknown error";
+}
+
+// THE PATH A `git status --porcelain` LINE NAMES, which is what a refusal has to print: the count alone sends a
+// manager looking through a whole checkout. A rename carries two paths and the first is the one that moved.
+export function porcelainPath(line) {
+  return String(line ?? "").replace(/^[ MADRCU?!]{1,2}\s+/, "").replace(/^"|"$/g, "").trim();
+}
+
+// ---------- the primary checkout: read, and never written (bug 20, queue rows 1626 and 1632) ----------
+
+// WHAT THE PRIMARY CHECKOUT IS, AS ONE SENTENCE AND ONE DECISION. This is everything a landing says about a checkout
+// it no longer uses: whether it can be offered the fast-forward at the end, and why it cannot when it cannot. It is a
+// REPORT - nothing here refuses a landing, which is the whole point of the rows above.
+export function primaryStanding({ primary = null, branch = null, base = "main", tracked = 0, dirtyLines = [], ahead = 0, localOnly = [] } = {}) {
+  const paths = (Array.isArray(dirtyLines) ? dirtyLines : []).map(porcelainPath).filter(Boolean);
+  const named = paths.slice(0, 6).join("; ");
+  if (branch !== base) {
+    return {
+      canFastForward: false,
+      paths,
+      why: `it is on ${branch || "a detached HEAD"}, not ${base}`,
+      line:
+        `land-pr: the primary checkout ${primary} is on ${branch || "a detached HEAD"}, not ${base}; a landing is decided by the branch, ` +
+        `the pull request and the remote, so that is not a reason to refuse this one and nothing here switches it`,
+    };
+  }
+  if (tracked > 0) {
+    return {
+      canFastForward: false,
+      paths,
+      why: `it carries ${tracked} tracked change${tracked === 1 ? "" : "s"} this landing did not stage (${named})`,
+      line:
+        `land-pr: the primary checkout ${primary} carries ${tracked} tracked change${tracked === 1 ? "" : "s"} this landing did not stage ` +
+        `(${named}); the landing works in a tree of its own, so they do not block it and it does not touch them`,
+    };
+  }
+  if (ahead > 0) {
+    // NAMED BY SHA AND SUBJECT, never by a count alone (the third instance of 2026-12-30: "the primary checkout carries 1
+    // commit main does not have" - another lane's unpushed CHANGELOG render - which sent a worker off to rescue the
+    // commits onto a stranded branch before the lander would run at all). The commits are nobody's problem: the landing
+    // publishes its own tree and never rewrites what a checkout carries.
+    const commits = (Array.isArray(localOnly) ? localOnly : []).map((c) => String(c || "").trim()).filter(Boolean);
+    const list = commits.slice(0, 3).join("; ");
+    return {
+      canFastForward: false,
+      paths,
+      localOnly: commits,
+      why: `it carries ${ahead} commit${ahead === 1 ? "" : "s"} ${base} does not have${list ? ` (${list})` : ""}`,
+      line:
+        `land-pr: the primary checkout ${primary} carries ${ahead} commit${ahead === 1 ? "" : "s"} ${base} does not have` +
+        `${list ? ` (${list}${commits.length > 3 ? ", ..." : ""})` : ""}; the landing publishes its own tree and does not rewrite them, ` +
+        `so they do not block it and it does not touch that checkout - move them to a branch when convenient`,
+    };
+  }
+  return {
+    canFastForward: true,
+    paths,
+    why: "it is on the base with no tracked changes",
+    line:
+      `land-pr: the primary checkout ${primary} is on ${base} with no tracked changes, so it is fast-forwarded to the landing's tip ` +
+      `at the end; the landing itself never works there`,
+  };
+}
+
+// THE SENTENCE A REFUSAL OWES A FOREIGN PATH (bug 20, requirement 2). A count is what made the two landings of
+// 2026-12-30 unreadable: "the primary checkout carries 1 tracked change". A refusal that stops over a path this
+// landing did not write now names the path and says so, in one line a manager can act on.
+export function foreignPathsRefusal({ paths = [], where = "the tree", effect = "the landing cannot show that its commit is the whole of the change" } = {}) {
+  const list = (Array.isArray(paths) ? paths : []).map((p) => String(p ?? "").trim()).filter(Boolean);
+  if (!list.length) return null;
+  const named = list.slice(0, 6).join("; ");
+  const more = list.length > 6 ? ` and ${list.length - 6} more` : "";
+  return (
+    `${where} carries ${list.length} tracked change${list.length === 1 ? "" : "s"} this landing did not stage (${named}${more}), ` +
+    `so ${effect} - clear ${list.length === 1 ? "it" : "them"} and run this again`
+  );
+}
+
+// THE INDEX'S BYTES, AND PUTTING THEM BACK (bug 20, requirement 3). The staged CHANGELOG.md of row 1632 was left by a
+// lander that staged it and then aborted, and it refused every landing after it. This run stages nothing in the
+// primary - the render and the version step both run in the landing tree - so the snapshot below is a PROOF that the
+// index it found is the index it left, taken on every exit path including a crash. It restores only when the index
+// moved while this run was not moving the primary's HEAD, and it says so when it has to.
+export function indexFileOf(dir) {
+  const at = gitOk(dir, ["rev-parse", "--git-path", "index"]);
+  if (!at) return null;
+  return path.isAbsolute(at) ? at : path.resolve(dir, at);
+}
+
+export function snapshotIndex(dir) {
+  const file = indexFileOf(dir);
+  if (!file) return { ok: false, dir, file: null, bytes: null, error: `the index of ${dir} could not be located` };
+  try {
+    return { ok: true, dir, file, bytes: readFileSync(file), error: null };
+  } catch (e) {
+    // A checkout whose index has never been written has nothing to put back, and that is not a failure of the landing.
+    return { ok: false, dir, file, bytes: null, error: oneLine(e) };
+  }
+}
+
+export function restoreIndex(snapshot) {
+  if (!snapshot || !snapshot.ok || !snapshot.bytes) return { restored: false, why: "there was no index to put back" };
+  let now = null;
+  try {
+    now = readFileSync(snapshot.file);
+  } catch {
+    now = null;
+  }
+  if (now && now.equals(snapshot.bytes)) return { restored: false, why: "unchanged" };
+  try {
+    writeFileSync(snapshot.file, snapshot.bytes);
+    return { restored: true, why: `the index of ${snapshot.dir} had moved, and was put back to the bytes this run found` };
+  } catch (e) {
+    return { restored: false, failed: true, why: `the index of ${snapshot.dir} could not be put back - ${oneLine(e)}` };
+  }
+}
+
+/**
+ * THE GUARD A LANDING RUNS UNDER, for the one checkout it must not disturb. `movedByThisRun()` is called before the
+ * fast-forward the lander offers the primary, because git's own merge rewrites the index and that is not drift;
+ * `settle()` runs on every exit path and answers what the index looks like now. `snapshot` is a seam for a caller that
+ * already took one (and for the case that pins the guard without building a repository).
+ *
+ * IT PUTS THE BYTES BACK ONLY FOR ITS OWN WRITE, and that is the correction of a measured mistake: on PR #1710 the guard
+ * restored the primary's index because ANOTHER lane's landing had moved it while this one was proving its base, which
+ * is a concurrent writer's staging thrown away by a landing that never writes there. Post-fix this run stages nothing in
+ * the primary, so a drift is somebody else's work: it is REPORTED, by path, and left alone. `wroteIndex()` is the one
+ * thing that licenses a restore, and no step of this landing calls it.
+ */
+export function primaryGuard(dir, snapshot = null) {
+  const taken = snapshot || snapshotIndex(dir);
+  let moved = false;
+  let wrote = false;
+  return {
+    dir,
+    snapshot: taken,
+    movedByThisRun() {
+      moved = true;
+    },
+    wroteIndex() {
+      wrote = true;
+    },
+    settle() {
+      if (moved) return { restored: false, why: "this run fast-forwarded the primary checkout, and git's own merge is what rewrote its index" };
+      if (wrote) return restoreIndex(taken);
+      // NOTHING OF THIS RUN IS IN THAT INDEX, so the only honest answer about a drift is the paths that moved it.
+      return driftedIndex(taken);
+    },
+  };
+}
+
+/** What to say about an index that moved under a run which never writes it: the paths, and whose they are. */
+export function driftedIndex(snapshot) {
+  if (!snapshot || !snapshot.ok || !snapshot.bytes) return { restored: false, drifted: false, why: "there was no index to compare" };
+  let now = null;
+  try {
+    now = readFileSync(snapshot.file);
+  } catch {
+    now = null;
+  }
+  if (now && now.equals(snapshot.bytes)) return { restored: false, drifted: false, why: "unchanged" };
+  const paths = (gitOk(snapshot.dir, ["status", "--porcelain", "-uno"]) || "")
+    .split("\n")
+    .map((line) => porcelainPath(line))
+    .filter(Boolean);
+  return {
+    restored: false,
+    drifted: true,
+    paths,
+    why:
+      `the index of ${snapshot.dir} changed while this run was landing, and this run only ever reads it, so it was left ` +
+      `alone${paths.length ? ` (${paths.slice(0, 6).join("; ")})` : ""} - nothing this landing did is in it`,
+  };
+}
+
+// The commits a checkout carries that the base does not, three at most, as `<short sha> <subject>`: the sentence a
+// manager needs to recognise an unpushed render left on the primary's own main (the third shape measured on
+// 2026-12-30) instead of a count that sends them rescuing commits a landing never needed.
+function localOnlyCommits(primary, baseRef, limit = 3) {
+  return (gitOk(primary, ["log", "--format=%h %s", "-n", String(limit), `${baseRef}..HEAD`]) || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+// ---------- the landing tree: a scratch clone the lander cuts for itself (bug 20) ----------
+
+// The prefix of every tree this tool cuts, so a leftover one is recognisable in a temp directory.
+export const LANDING_TREE_PREFIX = "wag-landing-";
+
+// THE CONFIG A LANDING TREE MUST INHERIT to behave like the checkout it was cut from: the identity its commits carry
+// (a clone does not copy local config, and a fixture's repository has no global one), the ignore file and line-ending
+// rules its checkout was made under, and the hooks the base push faces - the pre-push render gate is one of them.
+export const LANDING_TREE_CONFIG = [
+  "user.name",
+  "user.email",
+  "commit.gpgsign",
+  "core.autocrlf",
+  "core.excludesFile",
+  "core.hooksPath",
+  "core.symlinks",
+  "core.ignorecase",
+  "core.longpaths",
+];
+
+// Every tree this run cut, removed on every exit path: a scratch clone that outlives its landing is a checkout nobody
+// will ever look at again, and Windows keeps a handle on a directory a child process still sits in.
+const liveTrees = new Set();
+
+export function removeLandingTrees() {
+  for (const dir of [...liveTrees]) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      liveTrees.delete(dir);
+    } catch {
+      /* a temp directory left behind is not a failed landing; the next run cuts its own */
+    }
+  }
+}
+
+/**
+ * CUT A LANDING TREE: a `git clone --shared` of the primary - the objects are the ones the landing has just fetched,
+ * so this costs a checkout and not a copy of this repository's history - with every remote the primary carries, the
+ * config above, and the base checked out at the tip the primary's `refs/remotes/<remote>/<base>` names.
+ *
+ * It is CUT BEFORE THE MERGE on the landing path, which is what makes a tree that cannot be cut a refusal with
+ * nothing merged behind it. `refreshLandingTree` brings it to the base again after the merge, and a hard reset is the
+ * whole of that: nothing in this tree is anybody's work.
+ */
+export function openLandingTree({ primary = null, remote = "origin", base = "main", pr = null, timeout = 180000 } = {}) {
+  const fail = (error) => ({ ok: false, dir: null, error });
+  if (!primary) return fail("no primary checkout was named, so there is no repository to cut a landing tree from");
+  let dir = null;
+  try {
+    dir = mkdtempSync(path.join(os.tmpdir(), `${LANDING_TREE_PREFIX}pr${pr == null ? "" : String(pr)}-`));
+  } catch (e) {
+    return fail(`the landing tree's directory could not be made - ${oneLine(e)}`);
+  }
+  const scrap = () => {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* the exit hook retries; a handle on a temp directory is not a refusal */
+    }
+  };
+  try {
+    run("git", ["clone", "--shared", "--no-checkout", "--quiet", primary, dir], { timeout });
+    // THE REMOTES COME WITH IT. The render needs a GitHub remote for every section's links, and the push goes to the
+    // remote the caller named; a clone's own `origin` points at the primary's PATH, which is never where a landing
+    // publishes. Both lists are read in ONE spawn each: a landing is already ~60 git spawns, and on a loaded host a
+    // spawn is one to two seconds - the difference between a landing that fits its bound and one that is killed.
+    for (const [name, url] of primaryRemotes(primary)) {
+      try {
+        if (name === "origin") git(dir, ["remote", "set-url", "origin", url]);
+        else git(dir, ["remote", "add", name, url]);
+      } catch {
+        /* a name this clone already carries is set by the branch above on the next pass */
+      }
+    }
+    for (const [key, value] of primaryConfig(primary)) {
+      try {
+        git(dir, ["config", "--local", "--add", key, value]);
+      } catch {
+        /* a key this git does not accept is not a landing's business */
+      }
+    }
+    const tree = { ok: true, dir, primary, remote, base, error: null };
+    const brought = refreshLandingTree(tree);
+    if (!brought.ok) {
+      scrap();
+      return fail(brought.error);
+    }
+    tree.sha = brought.sha;
+    tree.remove = () => {
+      liveTrees.delete(dir);
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {
+        /* see removeLandingTrees */
+      }
+    };
+    liveTrees.add(dir);
+    return tree;
+  } catch (e) {
+    scrap();
+    return fail(`the landing tree could not be cut from ${primary} - ${oneLine(e)}`);
+  }
+}
+
+/** The primary's remotes as `[name, url]`, read in one `git remote -v`. */
+export function primaryRemotes(primary) {
+  const out = [];
+  const seen = new Set();
+  for (const line of (gitOk(primary, ["remote", "-v"]) || "").split("\n")) {
+    const m = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/.exec(line.trim());
+    if (!m || m[3] !== "fetch" || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    out.push([m[1], m[2]]);
+  }
+  return out;
+}
+
+/** The keys in LANDING_TREE_CONFIG the primary carries LOCALLY, as `[key, value]`, read in one spawn. */
+export function primaryConfig(primary) {
+  // GIT LOWERCASES A KEY IT PRINTS (`core.excludesfile`), so the allowlist is compared in the same case: matching
+  // `core.excludesFile` against it by eye is how the hooks path and the ignore file would silently not be copied.
+  const wanted = new Set(LANDING_TREE_CONFIG.map((key) => key.toLowerCase()));
+  const out = [];
+  for (const line of (gitOk(primary, ["config", "--local", "--get-regexp", "."]) || "").split("\n")) {
+    const at = line.indexOf(" ");
+    const key = (at < 0 ? line : line.slice(0, at)).trim().toLowerCase();
+    const value = at < 0 ? "" : line.slice(at + 1);
+    if (!wanted.has(key) || !value) continue;
+    out.push([key, value]);
+  }
+  return out;
+}
+
+/** Bring a landing tree's base to the tip the primary's own `refs/remotes/<remote>/<base>` names. */
+export function refreshLandingTree({ dir, primary, remote = "origin", base = "main" } = {}) {
+  if (!dir || !primary) return { ok: false, error: "a landing tree needs its own directory and the primary checkout to read the base from" };
+  const ref = `refs/remotes/${remote}/${base}`;
+  const sha = gitOk(primary, ["rev-parse", "--verify", "--quiet", ref]);
+  if (!sha) return { ok: false, error: `${remote}/${base} could not be read in ${primary}, so the landing tree cannot be brought to it` };
+  try {
+    git(dir, ["update-ref", ref, sha]);
+    // THE TAGS COME FROM THE PRIMARY, which is where every fetch of this repository lands: the landing tree's copy is
+    // otherwise frozen at the moment it was cloned, and a tag another landing published since would not be visible in
+    // it - which is a number this landing would then try to claim twice.
+    try {
+      git(dir, ["fetch", "--quiet", "--force", primary, "+refs/tags/*:refs/tags/*"]);
+    } catch {
+      /* a repository with no tags fetches nothing; the tag reads below still name what the tree carries */
+    }
+    const on = gitOk(dir, ["symbolic-ref", "--short", "-q", "HEAD"]);
+    if (on === base) git(dir, ["reset", "-q", "--hard", ref]);
+    else git(dir, ["checkout", "-q", "-B", base, ref]);
+  } catch (e) {
+    return { ok: false, error: `the landing tree could not be brought to ${short(sha)} - ${oneLine(e)}` };
+  }
+  return { ok: true, sha };
+}
+
+/**
+ * THE FAST-FORWARD THE LANDING OFFERS THE PRIMARY, and the sentence it prints either way. It is offered only when the
+ * checkout is on the base and its tree is in the way of nothing - the landing is already complete on the remote at
+ * that point, so a checkout that cannot take it is a note about the checkout, never a step the landing owes.
+ */
+export function fastForwardPrimary({ primary, base = "main", baseRef = "origin/main", remote = "origin", branch = null, timeout = 180000 } = {}) {
+  if (!primary) return { moved: false, why: "no primary checkout was named" };
+  const before = gitOk(primary, ["rev-parse", "HEAD"]);
+  if (!before) return { moved: false, why: `its HEAD cannot be read` };
+  try {
+    // `--force --tags` IS NOT DECORATION (measured): a fetch with an explicit refspec on the command line disables
+    // git's own tag auto-following, and a tag is never fast-forwarded, so without both flags a landing that MOVES
+    // `v<version>` in its own tree leaves the primary's local tag on the branch's pre-merge sha - which is exactly the
+    // sha a tag read there must not name any more.
+    run("git", ["-C", primary, "fetch", "--prune", "--force", "--tags", remote, base], { timeout });
+  } catch (e) {
+    return { moved: false, why: `the fetch of ${baseRef} failed - ${oneLine(e)}` };
+  }
+  const at = gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]);
+  if (!at) return { moved: false, why: `${baseRef} could not be read` };
+  if (at === before) return { moved: false, at, before, why: "already at the landing's tip" };
+  try {
+    // `--ff-only` is the whole of the promise: this never rewrites a commit the checkout carries, and it never touches
+    // a file the checkout has modified - git refuses that by itself, and the refusal is the note below.
+    git(primary, ["merge", "--ff-only", baseRef]);
+  } catch (e) {
+    return { moved: false, at, before, why: `the fast-forward was refused - ${oneLine(e)}` };
+  }
+  const after = gitOk(primary, ["rev-parse", "HEAD"]);
+  return { moved: after !== before, at, before, after, why: null };
+}
+
 // The salvage fold this landing would make, read from the branch's own commits: `{folds, alone, merges}`. Pure over
 // the range, so `--check` can report it without writing anything.
 function readSalvagePlan(root, baseRef, tipCommit) {
@@ -1367,10 +1765,13 @@ function readSalvagePlan(root, baseRef, tipCommit) {
 
 const USAGE = [
   "node tools/land-pr.mjs [<pr>] [--base main] [--remote origin] [--check] [--squash] [--no-fetch] [--gh-script <file>]",
-  "  land and render in one step: merge the PR (--rebase --admin, or --squash --admin with --squash), fast-forward",
-  "  the primary checkout, render CHANGELOG.md at the merged tip through tools/land.mjs's incremental path, move the",
-  "  release's tag onto the commit that first declared its number, and confirm the check. The merge is reported first,",
-  "  with its commit; each step after it is reported separately, by the state it leaves.",
+  "  land and render in one step: merge the PR (--rebase --admin, or --squash --admin with --squash), render CHANGELOG.md",
+  "  at the merged tip in a tree of the landing's own, move the release's tag onto the commit that first declared its",
+  "  number, and confirm the check. The merge is reported first, with its commit; each step after it is reported",
+  "  separately, by the state it leaves.",
+  "  The landing is decided by the branch, the pull request and the remote: the POST-MERGE HALF RUNS IN A SCRATCH CLONE",
+  "  the tool cuts for itself, so the primary checkout's dirty files and staged index cannot refuse a landing and are",
+  "  never written by one. The primary is offered a fast-forward at the end, when its own tree is in the way of nothing.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
   "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus, the primary checkout and the",
   "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
@@ -1421,6 +1822,22 @@ export function rereadMergeable({ gh, pr, tries = 6, waitMs = 5000, sleep = slee
 // leaves an operator unable to tell a good landing from a broken one.
 let landedMerge = null;
 
+// The guard over the primary checkout's index (bug 20, requirement 3). It is module-level because the exit hook below
+// has to find it after main() has returned - or after it never returned at all.
+let primaryGuardAtExit = null;
+
+// Every exit path, including a crash: the landing tree is removed and the primary's index is proved to be the index
+// this run found. Synchronous on purpose - an exit handler cannot await anything.
+function settleTheRun() {
+  removeLandingTrees();
+  if (!primaryGuardAtExit) return;
+  const settled = primaryGuardAtExit.settle();
+  primaryGuardAtExit = null;
+  if (settled.restored) console.log(`land-pr: ${settled.why}; the next landing cannot be blocked by this one`);
+  else if (settled.drifted) console.log(`land-pr: ${settled.why}`);
+  else if (settled.failed) console.error(`land-pr: ${settled.why}`);
+}
+
 function main(argv) {
   let opt;
   try {
@@ -1451,6 +1868,12 @@ function main(argv) {
     return 2;
   }
 
+  // THE PRIMARY CHECKOUT IS READ, AND ONLY READ (bug 20, rows 1626 and 1632). Its index's bytes are taken here, before
+  // any command runs, so that every exit path - a refusal, a thrown step, a crash - can put back exactly what this run
+  // found. Nothing below stages into it: the post-merge half runs in a tree of the landing's own.
+  const guard = primaryGuard(primary);
+  primaryGuardAtExit = guard;
+
   const remotes = (gitOk(primary, ["remote"]) || "").split("\n").filter(Boolean);
   const remote = opt.remote || (remotes.includes("origin") ? "origin" : remotes[0] || null);
   if (!remote) {
@@ -1461,7 +1884,7 @@ function main(argv) {
 
   if (opt.fetch) {
     try {
-      git(primary, ["fetch", "--prune", remote, base]);
+      git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
     } catch (e) {
       console.error(`land-pr: could not fetch ${remote} - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
       return 2;
@@ -1505,7 +1928,12 @@ function main(argv) {
   const ahead = remoteKnown ? Number(git(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
   const behind = remoteKnown ? Number(git(primary, ["rev-list", "--count", `HEAD..${baseRef}`]) || 0) : 0;
 
-  let plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+  // ONE LINE SAYS WHAT THE PRIMARY CHECKOUT IS, and none of it can refuse the landing (bug 20): its dirty files, its
+  // staged index, its own commits and its branch are facts about that checkout, and the landing does not work there.
+  const standing = primaryStanding({ primary, branch: primaryBranch, base, tracked, dirtyLines, ahead, localOnly: ahead > 0 ? localOnlyCommits(primary, baseRef) : [] });
+  console.log(standing.line);
+
+  let plan = landPrPlan({ pr, base, method: opt.method });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
   // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
@@ -1659,8 +2087,18 @@ function main(argv) {
       return 0;
     }
     const owed = [];
-    if (behind > 0) owed.push(`the checkout is ${behind} commit${behind === 1 ? "" : "s"} behind ${baseRef}, so the fast-forward is owed`);
-    if (!render.ok) owed.push("the render is owed");
+    if (!render.ok) {
+      // THE CHECKOUT'S OWN STATE IS NOT AN OWED LANDING STEP (bug 20, rows 1626 and 1632). `judgeChangelog` renders in
+      // the primary, so a primary behind the base cannot answer for what the base carries: that is a fact about the
+      // checkout, and the landing is complete when origin/main carries the render. Where the checkout IS at the base, a
+      // stale file is the render really owed, and the sentence names it as such.
+      if (behind > 0) {
+        console.log(
+          `land-pr: the changelog check ran in ${primary}, which is ${behind} commit${behind === 1 ? "" : "s"} behind ${baseRef}, ` +
+            `so its file cannot answer for the base; git -C ${primary} merge --ff-only ${baseRef} reads it there, and no landing step is owed`,
+        );
+      } else owed.push("the render is owed");
+    }
     if (owed.length) {
       console.error(
         `land-pr: not done - PR #${pr.number} is MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, but ${owed.join("; ")}; run npm run land:pr to finish it`,
@@ -1668,7 +2106,7 @@ function main(argv) {
       return 1;
     }
     console.log(
-      `land-pr: done - PR #${pr.number} is MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, the checkout carries it and the changelog is current; nothing is left to land`,
+      `land-pr: done - PR #${pr.number} is MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""}, ${baseRef} carries it and the changelog is current; nothing is left to land`,
     );
     return 0;
   }
@@ -1690,6 +2128,9 @@ function main(argv) {
   // BEFORE the merge - a number it cannot justify is not one it may write - and so does a branch that carries more
   // than one entry, or a tree that is not the pull request's own.
   let takeover = { ok: false, why: "the pull request is already merged, so the merge decided its number" };
+  // THE TREE THE POST-MERGE HALF RUNS IN (bug 20): cut for the landing, never the primary checkout. It is created on
+  // the landing path before the merge, and on a re-run for an already merged pull request just before the version step.
+  let landingTree = null;
   // The pages this landing carries, so the post-merge write touches its own report and no other page on disk.
   let pagePaths = [];
   // THE PAGE STAMP, in THIS scope because a landing can be aligned twice: once before the receipt, and once more
@@ -1856,7 +2297,7 @@ function main(argv) {
       }
       tipCommit = moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method });
       if (plan.action === "refuse") {
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -1952,7 +2393,7 @@ function main(argv) {
   const useSquash = () => {
     console.log(`land-pr: landing with --squash --admin instead, so the branch lands as one commit and no salvage subject reaches ${base}`);
     opt.method = "squash";
-    plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+    plan = landPrPlan({ pr, base, method: opt.method });
   };
   if (salvage.folds.length || salvage.alone.length || salvage.merges.length) {
     if (pr.merged) {
@@ -1992,7 +2433,7 @@ function main(argv) {
         );
         return 1;
       }
-      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method });
       if (plan.action === "refuse") {
         console.error(`land-pr: the fold was pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -2001,6 +2442,22 @@ function main(argv) {
   }
 
   if (plan.action === "merge") {
+    // THE LANDING'S OWN TREE IS CUT BEFORE THE MERGE (bug 20, rows 1626 and 1632). The version write, the render, the
+    // tag move and the check all need a clean checkout at the merged tip, and the primary's is not that checkout: one
+    // run's dirty tracked file or an earlier abort's staged CHANGELOG.md used to refuse the landing outright. The tree
+    // is cut HERE, before anything is merged, so a tree that cannot be cut is a refusal with nothing merged behind it
+    // rather than a merge with no render left to run behind it.
+    if (!landingTree) {
+      landingTree = openLandingTree({ primary, remote, base, pr: pr.number });
+      if (!landingTree.ok) {
+        console.error(`land-pr: refused - ${landingTree.error}; nothing was merged, and the primary checkout is untouched`);
+        return 1;
+      }
+      console.log(
+        `land-pr: the post-merge half runs in a tree of the landing's own (${landingTree.dir}), cut at ${short(landingTree.sha)}, ` +
+          `so no checkout of yours has to be clean for this to land`,
+      );
+    }
     // THE LANDING RECEIPT'S PRE-FLIGHT (queue row 1576), and the only test run this landing pays for. It rebases the
     // branch onto current origin/main in a THROWAWAY worktree that is never pushed, runs the touched test files there
     // whole (bounded, counts printed), records the tested sha and tree, and discards the worktree. That content is
@@ -2024,7 +2481,7 @@ function main(argv) {
     const baseNow = () => {
       if (opt.fetch) {
         try {
-          git(primary, ["fetch", "--prune", remote, base]);
+          git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
         } catch (e) {
           return { sha: null, why: `could not fetch ${remote} - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}` };
         }
@@ -2075,7 +2532,7 @@ function main(argv) {
       } catch {
         /* the merge below names its own reason */
       }
-      plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method });
       if (plan.action === "refuse") return { ok: false, error: plan.why };
       return { ok: true };
     };
@@ -2220,16 +2677,16 @@ function main(argv) {
     return finish();
   };
 
-  // 1. THE FETCH. The merged commit has to be here before the proof, the fast-forward, the render or the anchor can
+  // 1. THE FETCH. The merged commit has to be here before the proof, the landing tree, the render or the anchor can
   //    read it, so a fetch that fails leaves nothing knowable - and says that as its own step, after the merge.
   const fetched = runStep(
     { name: "the fetch of the merged tip", left: "check that the remote answers, then run npm run land:pr again; nothing below this step ran" },
-    () => git(primary, ["fetch", "--prune", remote, base]),
+    () => git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]),
   );
   if (!fetched.done) return stopAt(fetched);
 
-  // The proof that the merge carried the branch whole, made BEFORE the primary checkout moves. A rebase or a squash
-  // re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
+  // The proof that the merge carried the branch whole, made BEFORE anything in the landing tree moves. A rebase or a
+  // squash re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
   // tree is compared with the branch tip's, and with the tree of a merge between the base and that tip. A PROOF THAT
   // FAILS ONLY ON CHANGELOG.md is not a stopped landing: the render below rewrites that file from the merged
   // history, so the run carries on and repairs it. The tag move and the render are the steps that finish a landing,
@@ -2293,23 +2750,40 @@ function main(argv) {
     }
   }
 
-  const fastForwarded = runStep(
-    {
-      name: "the fast-forward",
-      left: `move ${primary} to ${baseRef} by hand (git merge --ff-only), then run npm run land:pr again; nothing was rendered or tagged`,
-    },
-    () => {
-      const before = git(primary, ["rev-parse", "HEAD"]);
-      git(primary, ["merge", "--ff-only", baseRef]);
-      return { before, after: git(primary, ["rev-parse", "HEAD"]) };
-    },
+  // 2. THE LANDING'S OWN TREE (bug 20, rows 1626 and 1632). Everything below - the version write, the render, the tag
+  //    move and the check - stages, commits and reads a working tree, so it runs HERE and not in the primary checkout:
+  //    one run's dirty tracked file or an earlier abort's staged CHANGELOG.md must not refuse a landing, and a landing
+  //    must not leave either behind. The tree was cut before the merge on the landing path; a re-run for an already
+  //    merged pull request cuts it now. It is brought to the base again, because the merge - and anything that landed
+  //    beside it - moved the base.
+  if (!landingTree) {
+    landingTree = openLandingTree({ primary, remote, base, pr: pr.number });
+    if (!landingTree.ok) {
+      return stopAt({
+        name: LANDING_TREE_STEP,
+        done: false,
+        said: landingTree.error,
+        left: `run npm run land:pr again from a host with room for a scratch clone; the merge at ${short(mergeCommit)} is not undone, and the version, the render and the tag are owed`,
+      });
+    }
+  }
+  const brought = refreshLandingTree(landingTree);
+  if (!brought.ok) {
+    return stopAt({
+      name: LANDING_TREE_STEP,
+      done: false,
+      said: brought.error,
+      left: `run npm run land:pr again; the merge at ${short(mergeCommit)} is not undone, and the version, the render and the tag are owed`,
+    });
+  }
+  const work = landingTree.dir;
+  console.log(
+    `land-pr: the post-merge half runs in a tree of the landing's own at ${short(brought.sha)} (${work}), ` +
+      `so the primary checkout's working tree is not part of this landing`,
   );
-  if (!fastForwarded.done) return stopAt(fastForwarded);
-  const { before, after } = fastForwarded.value;
-  console.log(`land-pr: ${primary} fast-forwarded ${before.slice(0, 7)} -> ${after.slice(0, 7)}`);
-  if (mergeCommit && after !== mergeCommit) {
+  if (mergeCommit && brought.sha !== mergeCommit) {
     console.log(
-      `land-pr: note - ${baseRef} is at ${after.slice(0, 7)}, past the merge commit ${mergeCommit.slice(0, 7)}; ` +
+      `land-pr: note - ${baseRef} is at ${short(brought.sha)}, past the merge commit ${short(mergeCommit)}; ` +
         `the render is made at the tip, which names every release that landed before it`,
     );
   }
@@ -2332,7 +2806,10 @@ function main(argv) {
       // ONE read of the local tags for this step, not one per number it tries: the question "did this number's tag
       // reach the base" is asked up to 64 times by versionFor's guard, and a release is a tag the base carries.
       const read = takeoverStep({
-        root: primary,
+        // THE WRITE RUNS IN THE LANDING'S OWN TREE (bug 20): the number, the entry and the page field are staged and
+        // committed there, and pushed from there, so no checkout of the reader's has to be clean - and none of them is
+        // left staged by an abort. The tag map it judges against is the PRIMARY's, which is where every fetch lands.
+        root: work,
         baseRef,
         remote,
         record: readRecord(stateDir, pr.number, repoId),
@@ -2366,13 +2843,14 @@ function main(argv) {
 
   // 4. THE CHANGELOG RENDER, its own step, in the order that makes its result knowable. tools/land.mjs is the whole
   //    of it (the incremental path, the one-file commit, the docs-only push, its own re-render proof) and it runs in
-  //    the primary checkout at the merged tip. Its exit code is not the step's result: a renderer that committed,
-  //    pushed and then failed over the anchor has still rendered the file, and `readRenderState` reads that from the
-  //    tree. This step runs BEFORE the tag move because land.mjs moves the tag inside its own render: the explicit
-  //    move below cannot then be racing a step that runs after it.
-  const renderLeft = `run npm run land in ${primary} (it renders, commits and pushes CHANGELOG.md), then run npm run land:pr again`;
+  //    THE LANDING'S OWN TREE at the merged tip - the same tools, the same commit, a checkout whose index nobody else
+  //    writes. Its exit code is not the step's result: a renderer that committed, pushed and then failed over the
+  //    anchor has still rendered the file, and `readRenderState` reads that from the tree. This step runs BEFORE the
+  //    tag move because land.mjs moves the tag inside its own render: the explicit move below cannot then be racing a
+  //    step that runs after it.
+  const renderLeft = `run npm run land:pr again - it renders in a tree of its own at the merged tip, so no checkout has to be clean for it`;
   const rendered = runStep({ name: RENDER_STEP, left: renderLeft }, () =>
-    run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--no-fetch"], { cwd: primary, timeout: 600000 }),
+    run(process.execPath, [path.join(work, "tools", "land.mjs"), "--no-fetch", "--base", base, "--remote", remote], { cwd: work, timeout: 600000 }),
   );
   const renderOut = rendered.done ? rendered.value : "";
   if (renderOut) for (const line of String(renderOut || "").split("\n").filter(Boolean)) console.log(`  ${line}`);
@@ -2380,7 +2858,7 @@ function main(argv) {
   // reads its own commit as the render's, and answers "it committed <the entry commit>" - a sentence that sends a
   // reader looking for a render that never happened. The tip the render began at is the comparandum.
   const renderStart = versionStep.done && versionStep.tip ? versionStep.tip : mergeCommit;
-  const renderRead = readRenderState({ primary, baseRef, mergeCommit: renderStart, output: rendered.done ? renderOut : rendered.output });
+  const renderRead = readRenderState({ tree: work, baseRef, mergeCommit: renderStart, output: rendered.done ? renderOut : rendered.output });
   const renderStep = {
     name: RENDER_STEP,
     done: renderRead.done,
@@ -2398,7 +2876,7 @@ function main(argv) {
   //    normally CONFIRMS the anchor and repairs it when that move failed; reading origin is what makes the outcome
   //    knowable, and the command's own answer is not consulted for it.
   const tagLeft = `re-point the tag with node tools/release-tag.mjs --ref ${baseRef} (it force-moves it where the base moved), then run npm run land:pr again`;
-  const tagRun = runStep({ name: TAG_STEP, left: tagLeft }, () => moveReleaseTag({ root: primary, ref: "HEAD", remote, push: true }));
+  const tagRun = runStep({ name: TAG_STEP, left: tagLeft }, () => moveReleaseTag({ root: work, ref: "HEAD", remote, push: true }));
   if (tagRun.done) for (const line of tagRun.value.notes) console.log(`land-pr: ${line}`);
   const anchorRead =
     tagRun.done && tagRun.value.ok
@@ -2408,7 +2886,7 @@ function main(argv) {
           commit: tagRun.value.commit,
           why: `v${tagRun.value.version} is an annotated tag at ${short(tagRun.value.commit)} on ${remote}, the commit that first declared it`,
         }
-      : readTagState({ primary, remote });
+      : readTagState({ tree: work, remote });
   const tagStep = {
     name: TAG_STEP,
     done: anchorRead.done,
@@ -2426,7 +2904,7 @@ function main(argv) {
   //    left stranded is still stranded, and the line says which of the three it is about.
   const checkLeft = `settle what the check names (node tools/release-tag.mjs --ref ${baseRef} re-points a tag the base moved; a tag of another branch's claim is deleted and the branch named), then run npm run land:pr again`;
   const checked = runStep({ name: CHECK_STEP, left: checkLeft }, () =>
-    run(process.execPath, [path.join(primary, "tools", "changelog.mjs"), "--check"], { cwd: primary, timeout: 600000 }),
+    run(process.execPath, [path.join(work, "tools", "changelog.mjs"), "--check"], { cwd: work, timeout: 600000 }),
   );
   const checkOut = checked.done ? checked.value : "";
   if (checkOut) for (const line of String(checkOut || "").split("\n").filter(Boolean)) console.log(`  ${line}`);
@@ -2451,8 +2929,8 @@ function main(argv) {
   //    says so - the one re-run the cost model allows.
   //
   //    IT REPORTS AND NEVER DECIDES THIS RUN. The merge cannot be undone, so a red receipt must not turn a landed
-  //    landing into a failed command: the exit code below is the landing's, decided by `finish()` from the merge,
-  //    the fast-forward, the render, the tag and the check. What acts on the receipt is the QUEUE: `state: "done"`
+  //    landing into a failed command: the exit code below is the landing's, decided by `finish()` from the merge, the
+  //    landing tree, the version, the render, the tag and the check. What acts on the receipt is the QUEUE: `state: "done"`
   //    on a row that names a PR is refused without a green post-merge receipt, and the refusal prints the command.
   //
   //    RECOMMENDATION 2 (the version/changelog takeover) ADDS ITS STEP DIRECTLY BELOW THIS BLOCK, as one more entry
@@ -2462,10 +2940,49 @@ function main(argv) {
   //    A STAND-IN HOST IS NOT A LANDING. `--gh-script` drives a merge through a test's own script, so there is no
   //    remote whose main could be compared and no receipt to write: the run says that rather than asking gh about a
   //    pull request that only exists in a fixture.
+  //
+  //    THE BASE IS READ AGAIN FIRST, because the landing's own commits were pushed from the landing tree (bug 20) and
+  //    the receipt compares what origin/main carries. A read that fails is said in one line, and the receipt then
+  //    reports on the base this clone already carries.
+  if (!opt.gh) {
+    try {
+      git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
+    } catch (e) {
+      console.log(`land-pr: the base could not be fetched again before the receipt - ${oneLine(e)}; the receipt reads the base this clone already carries`);
+    }
+  }
   const receipt = opt.gh
     ? { lines: ["landing-receipt: not produced - this run landed through a stand-in gh (--gh-script), so there is no origin/main to verify against"] }
     : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "post", fetch: false, timeoutS: RECEIPT_FILE_BOUND_S, budgetS: RECEIPT_BUDGET_S });
   for (const line of receipt.lines) console.log(line);
+
+  // 8. THE PRIMARY CHECKOUT IS OFFERED THE LANDING, AND THE LANDING NEVER NEEDED IT (bug 20, rows 1626 and 1632). The
+  //    landing is complete on the remote by now: this is a courtesy to the checkout, offered only when it is on the
+  //    base with nothing of its own in the way, and its answer - a refusal, a dirty tree, another branch - is a note
+  //    about the checkout rather than an owed step of the landing. That is the whole of the change: a manager clearing
+  //    a stale index entry is housekeeping, never the thing that unblocks a release.
+  const fresh = trackedChanges(primary);
+  const nowBranch = gitOk(primary, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  const nowAhead = remoteKnown ? Number(gitOk(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
+  if (nowBranch !== base || fresh.count > 0 || nowAhead > 0) {
+    const read = primaryStanding({ primary, branch: nowBranch, base, tracked: fresh.count, dirtyLines: fresh.lines, ahead: nowAhead, localOnly: nowAhead > 0 ? localOnlyCommits(primary, baseRef) : [] });
+    console.log(`land-pr: ${primary} was left alone - ${read.why}; the landing is complete at ${short(brought.sha)}, and no checkout of yours was a reason to refuse it`);
+  } else {
+    // git's own merge is the one thing in this run that may rewrite the primary's index, so the guard stops expecting
+    // the bytes it found from here.
+    guard.movedByThisRun();
+    const ff = fastForwardPrimary({ primary, base, baseRef, remote, branch: nowBranch });
+    if (ff.moved) console.log(`land-pr: ${primary} fast-forwarded ${short(ff.before)} -> ${short(ff.after)}`);
+    else if (ff.at && ff.at === ff.before) console.log(`land-pr: ${primary} already carries the landing at ${short(ff.before)}`);
+    else console.log(`land-pr: ${primary} was not fast-forwarded - ${ff.why}; the landing is complete at ${short(brought.sha)}, and the checkout being behind it is never a reason to refuse a landing`);
+  }
+
+  // THE TREE IS REMOVED AND THE INDEX IS PROVED UNTOUCHED, on this path and - through the exit hook - on every other,
+  // including a crash: the next landing cannot be blocked by this one.
+  landingTree.remove();
+  const settled = guard.settle();
+  if (settled.restored) console.log(`land-pr: ${settled.why}; the next landing cannot be blocked by this one`);
+  else if (settled.drifted) console.log(`land-pr: ${settled.why}`);
 
   return finish();
 }
@@ -2491,6 +3008,17 @@ export function invokedAsScript(argv1 = process.argv[1]) {
 }
 
 if (invokedAsScript()) {
+  // THE EXIT HOOK (bug 20, requirement 3): whatever brought this run to an end - a refusal, a step that failed, a crash
+  // before the merge - the landing tree is removed and the primary checkout's index is proved to be the index this run
+  // found. It is what makes "an abort leaves the index exactly as it found it" true of the CRASH path too, not only of
+  // the paths that reach a `return`.
+  process.on("exit", () => {
+    try {
+      settleTheRun();
+    } catch {
+      /* an exit handler that throws would swallow the exit code; nothing here is worth that */
+    }
+  });
   // The last resort, and the reason it exists: a landing that reached its merge must never end as a bare stack
   // trace. Every post-merge step already runs through runStep and reports its own line; this
   // catches what is left (a fault in this file itself, or in a line added later) and reports the same way. Before

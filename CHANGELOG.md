@@ -4,18 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.72.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.74.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1512 releases from v0.1.0 (2026-10-20) to v3.72.4 (2026-12-30), 4271 commits listed between the tags. The landing's own version bump
+1514 releases from v0.1.0 (2026-10-20) to v3.74.0 (2026-12-30), 4277 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.74.0 — 2026-12-30 · 3 commits
+
+[`dab2fec`](https://github.com/JLRoper/agent-worktree-gui/commit/dab2fecb7ec13503996dd622d78feb045d0713b4) · [compare v3.73.0...v3.74.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.73.0...v3.74.0)
+
+### Added
+
+- feat: Ctrl+Enter in the thread search presses the reply arrow of the turn the walk stands on (row 1633) ([`1769aeb`](https://github.com/JLRoper/agent-worktree-gui/commit/1769aebb09810273bace88a27ca378e7581d0a32))
+
+### Docs & tests
+
+- docs: render the changelog - 1513 releases ([`0009c9a`](https://github.com/JLRoper/agent-worktree-gui/commit/0009c9ad7812ee87d26bdf41467a96f2f0bbb71f))
+- docs: the Ctrl+Enter reply press, measured - 41/41 on 3.73.0 (row 1633) ([`3aa2128`](https://github.com/JLRoper/agent-worktree-gui/commit/3aa212864f692d3377a4bb33b27b02f4f6bdb9a1))
+
+## v3.73.0 — 2026-12-30 · 3 commits
+
+[`0e0140a`](https://github.com/JLRoper/agent-worktree-gui/commit/0e0140a3c1429cfbc08ddae03bb1e7668177be7f) · [compare v3.72.4...v3.73.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.72.4...v3.73.0)
+
+### Added
+
+- feat: every worker's brief carries the turn handle line, and the prompt budget counts the section it was missing (row 1630) ([`a986c1b`](https://github.com/JLRoper/agent-worktree-gui/commit/a986c1b014a65dc1e13bb605fd4c6ef8a2a64e94))
+
+### Docs & tests
+
+- docs: render the changelog - 1512 releases ([`94fc4d6`](https://github.com/JLRoper/agent-worktree-gui/commit/94fc4d6ffbd9ac8b0023ea7326a9129f444337d0))
+- test: the turn handle brief test boots through the kit's own door, so its panel cannot park the worker (row 1630) ([`ac01381`](https://github.com/JLRoper/agent-worktree-gui/commit/ac0138144a4c8391437299574a6f27fcd6b29aa4))
 
 ## v3.72.4 — 2026-12-30 · 2 commits
 
