@@ -397,10 +397,19 @@ raises this card (queue row 989): it warns by name and the SPAWN proceeds.
 Cards whose agent ran outside any scanned worktree: a directory the board does not know, or no directory at all
 (an agent started from somewhere else). The section header counts them:
 
-- `N unattached` · `N in worktrees` · `N turns` · `N running` · `N minimized` — each appears when it applies.
+- `N unattached` · `N released` · `N archived` · `N in worktrees` · `N turns` · `N running` · `N minimized` — each
+  appears when it applies, and each number is the count of cards in the group it names.
 - **Minimize all** folds every agent card on the board, not only these (it reads **Expand all** when they all are);
   **Clear finished** drops every finished turn the panel holds, keeping anything still running. Neither touches a
   worktree.
+- The list is grouped by what the agent is doing. The agents that want a person come first, card for card; a finished
+  agent whose worktree was **released** is folded into one `released` line carrying its count, which opens on your
+  click. A card whose tree still exists is never here at all - it is under that tree's row.
+- An agent in the released group whose last turn ended more than `archiveUnattachedDays` ago (2 by default, set in
+  `config.json`, `0` switches it off) leaves the list: the **Show archived (N)** control in the section header draws
+  it again, and **Hide archived** puts it away. Nothing is deleted, the record and the transcript are kept, and an
+  agent whose turn never finished (a panel restart interrupted it) is never archived by age - it stays in the open
+  list until you attach it or drop it.
 - The section ships **folded** and opens only on your click on its title line. A link into an agent, a search hit, an
   open-agent landing and the global **Expand all** keep it folded: the page scrolls to the collapsed card and flashes
   it green instead, so the move has a visible reason and the section never opens under you. Its open is a visit and

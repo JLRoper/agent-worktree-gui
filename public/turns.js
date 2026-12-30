@@ -58,7 +58,7 @@
 const turnOrder = (a, b) =>
   (Date.parse(a.startedAt || "") || 0) - (Date.parse(b.startedAt || "") || 0) || (a.turn || 0) - (b.turn || 0);
 
-function conversations() {
+function allConversations() {
   const groups = new Map();
   for (const j of state.jobs.values()) {
     const key = j.thread || j.id;
@@ -78,6 +78,20 @@ function conversations() {
   }
   out.sort((a, b) => String(b.latest.startedAt).localeCompare(String(a.latest.startedAt)));
   return out;
+}
+
+// Every conversation this page treats as an AGENT, which is every thread the store has not archived. An archived card
+// (queue row 1620: a released card whose last turn ended more than `archiveUnattachedDays` ago) is a RECORD THAT IS
+// KEPT, not a card on the board: it is out of every count, badge and list until the reader presses the Unattached
+// card's "show archived" control, and that is a fact of this browser (state.showArchived, public/app.js). The store
+// wrote the stamp and the page only reads it, so a row's agents and the unattached card cannot disagree about one.
+// `allConversations` is the same grouping with nothing dropped, for the list that has to count what is hidden.
+function conversations() {
+  const all = allConversations();
+  // A script that runs before app.js has executed has neither predicate yet (a classic page is one scope, and app.js
+  // declares both): nothing is filtered on that page, which is the behaviour every build before this one had.
+  if (typeof showArchivedAgents !== "function" || typeof agentArchived !== "function") return all;
+  return showArchivedAgents() ? all : all.filter((c) => !agentArchived(c.latest));
 }
 
 // The number a turn is drawn under (see `turnHead`): its place in the thread by the clock. The one-second clock tick

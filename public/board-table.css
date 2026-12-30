@@ -2610,6 +2610,15 @@ td.branch .branch-base.is-missing { color: #8a7448; }
 /* The "waiting for the first scan" group in the unattached panel: a caption and its cards, never counted as unattached. */
 .job-pending { border-left: 2px dashed #4a3a17; padding-left: 10px; margin-bottom: 10px; }
 .job-pending > p.empty { margin: 0 0 8px; color: var(--amber); }
+/* THE UNATTACHED CARD'S GROUPS (queue row 1620): the released and archived groups are ONE FOLD LINE each, so a card of
+   finished agents stops reading as a graveyard beside the live ones. Dashed and quiet like the pending group above, but
+   grey rather than amber - nothing in these wants attention - and the line is a real button, so it opens from the
+   keyboard like every other control. A folded group keeps its cards in the DOM and hides them, so a fold never throws
+   away a console the reader has scrolled. */
+.job-group { border-left: 2px dashed var(--line); padding-left: 10px; margin-bottom: 10px; }
+.job-group > .job-group-head { display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: var(--dimmer); cursor: pointer; }
+.job-group > .job-group-head:hover { color: var(--text); }
+.job-group[data-folded="1"] > .job { display: none; }
 
 /* The UNMERGED chip is a control, not a statement: it starts the merge agent for its row. It keeps the badge's own
    colours and shape (it is still a verdict), and only gains what a button needs - a pointer, a hover that is visibly
