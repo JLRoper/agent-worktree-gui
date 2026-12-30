@@ -302,7 +302,7 @@ const probeOf = (at = Date.now(), over = {}) => ({
   pid: 64068,
   exists: false,
   name: "node.exe",
-  commandLine: "node C:/ProjectDevelopment/agent-worktree-gui/.worktrees/x/tools/test-changed.mjs",
+  commandLine: "node .worktrees/x/tools/test-changed.mjs",
   at: new Date(at).toISOString(),
   ...over,
 });
@@ -373,14 +373,14 @@ test("a stood-down reap records the child's probe (existence and command line), 
     {
       // The tree read names a child; the probe is the fresh question about it.
       treeLivenessFor: async () => ({
-        live: [{ pid: 64068, name: "node.exe", startedAt: null, commandLine: "node C:/ProjectDevelopment/agent-worktree-gui/.worktrees/x/tools/test-changed.mjs" }],
+        live: [{ pid: 64068, name: "node.exe", startedAt: null, commandLine: "node .worktrees/x/tools/test-changed.mjs" }],
         fresh: null,
         newest: null,
         tableAt: Date.now() - 2_000,
       }),
       childProbeFor: async (pid) => {
         probes.push(pid);
-        return { pid, exists: false, name: "node.exe", commandLine: "node C:/ProjectDevelopment/agent-worktree-gui/.worktrees/x/tools/test-changed.mjs", at: new Date().toISOString() };
+        return { pid, exists: false, name: "node.exe", commandLine: "node .worktrees/x/tools/test-changed.mjs", at: new Date().toISOString() };
       },
     },
   );
