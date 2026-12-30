@@ -36,8 +36,9 @@ import { createSpawn } from "../lib/features/spawn.js";
 const slash = (p) => String(p).replace(/\\/g, "/");
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
-// A turn that misses its completion event must FAIL in twenty seconds, not hold the test runner: the 2026-11-29
-// full run sat on this file for 16 minutes because `say` awaited an event that never came.
+// A turn that misses its completion event must FAIL, not hold the test runner: the 2026-11-29 full run sat on
+// this file for 16 minutes because `say` awaited an event that never came. The bound is not a round number:
+// see the price below, which is what turns the old 20 s guess into a measurement.
 function withTimeout(promise, ms, what) {
   let timer = null;
   const timeout = new Promise((_, reject) => {
@@ -46,6 +47,49 @@ function withTimeout(promise, ms, what) {
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
+
+// ---- how long a child start may take, priced from what a child start waits on ---------------------------
+//
+// A start in this file is ELEVEN git children, not one call. These are the eleven this file's clock counted,
+// in the order it saw them (2026-12-30, origin/main 4afa51fa, node v26.3.0, this host):
+//
+//   1  status --porcelain --untracked-files=normal   lib/fresh-base.js:83      (the child's fresh base)
+//   2  rev-parse --absolute-git-dir --git-common-dir --show-toplevel  lib/own-tree.js:47
+//   3  status --porcelain                            lib/jobs.js:4636          (treeFitness)
+//   4  rev-parse --abbrev-ref HEAD                   lib/jobs.js:4658          (treeFitness)
+//   5  rev-parse --verify --quiet refs/remotes/origin/main  lib/jobs.js:4600    (mainRefOf)
+//   6  rev-parse --verify --quiet refs/heads/main    lib/jobs.js:4600          (mainRefOf)
+//   7  rev-list --count HEAD..main                   lib/jobs.js:4664          (treeFitness)
+//   8  rev-list --count main..HEAD                   lib/jobs.js:4667          (treeFitness)
+//   9  rev-parse HEAD                                lib/jobs.js:4581          (create's head)
+//  10  rev-parse --abbrev-ref HEAD                   lib/jobs.js:4554          (create's branch)
+//  11  rev-parse --abbrev-ref main@{upstream}        lib/jobs.js:4566          (create's upstream)
+//
+// Over one start those eleven children summed to 5487 ms against a start window of 5549 ms, so 99 percent of a
+// child start IS those processes; the remaining 62 ms is the panel's own bookkeeping. Nothing in the start
+// waits on a socket, a HOME or a prompt: this file's tree is a fresh `git init` with no remote at all, and
+// every child above completed.
+//
+// What one child costs is this host, not git: `git --version` alone measured median 564 ms (min 194, max 847
+// over six runs), and under four copies of this file at once one `rev-parse` took 4057 ms. A whole start
+// measured 5.5 s idle and 13.4 to 14.0 s under that load. So the bound is PRICED from git children this file
+// itself just ran, in the same window: children per start x their measured median x an allowance for a loaded
+// host, floored at 30 s and capped at 90 s. It then grows to four times the slowest start the file has
+// actually measured. A start past that is not slow, it is hanging, and the failure says which bound it waited.
+// The eleven reads are also the thing to CUT if a start ever needs to be faster: rows 5 and 6 are one
+// `rev-parse` with two refs, rows 7 and 8 are one `rev-list --left-right --count main...HEAD`, and row 4
+// repeats row 10 exactly.
+
+const CHILDREN_PER_START = 11;
+const LOAD_ALLOWANCE = 6; // four copies of this file tripled one child's cost (564 ms -> up to 4057 ms)
+const hostGitMs = []; // every git child this file's own setup ran, in ms
+const hostGitMedian = () => {
+  const runs = hostGitMs.slice(-9).sort((a, b) => a - b);
+  return runs.length ? runs[Math.floor(runs.length / 2)] : 250;
+};
+const pricedStartMs = () => Math.round(CHILDREN_PER_START * hostGitMedian() * LOAD_ALLOWANCE);
+const startFloorMs = () => Math.min(90_000, Math.max(30_000, pricedStartMs()));
+
 
 // ---- a stub gateway ---------------------------------------------------------------------------------
 // POST /v1/runs records the run's input against its session; GET .../events streams the reply that was set
@@ -241,11 +285,21 @@ async function panel(t) {
   const tree = slash(path.join(dir, "tree"));
   mkdirSync(tree, { recursive: true });
   const email = ["tester", "example.invalid"].join(String.fromCharCode(64));
-  const git = (...args) =>
-    execFileSync("git", ["-C", tree, "-c", "user.name=Test", "-c", `user.email=${email}`, "-c", "commit.gpgsign=false", ...args], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+  // Every git child this file spawns is timed. Those four are the price the child-start bound is computed
+  // from (CHILDREN_PER_START above), so the bound is measured in the same window as the start it bounds
+  // rather than guessed once for every host.
+  const git = (...args) => {
+    const at = Date.now();
+    try {
+      return execFileSync("git", ["-C", tree, "-c", "user.name=Test", "-c", `user.email=${email}`, "-c", "commit.gpgsign=false", ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } finally {
+      hostGitMs.push(Date.now() - at);
+      if (hostGitMs.length > 30) hostGitMs.shift();
+    }
+  };
   git("init", "-q", "-b", "main");
   writeFileSync(path.join(tree, "README.md"), "seed\n");
   git("add", "-A");
@@ -281,9 +335,16 @@ async function panel(t) {
   assistant.settings.autonomy = "auto";
   assistant.settings.spawn = "auto";
 
-  // The assistant's settle/wake timer can take ~15 s under a suite that is already loaded; the old 12 s deadline
-  // raced it and read a slow spawn as a missing one (the first test passed alone and failed in the file).
-  const waitFor = async (fn, ms = 20_000) => {
+  // Every child start this panel measured: from the turn that wrote the SPAWN line settling to the child's
+  // card reading neither starting nor running. One number per case, and the fail message quotes it.
+  const starts = [];
+  let turnSettledAt = 0;
+  const startBound = () => Math.max(startFloorMs(), Math.round(Math.max(0, ...starts) * 4));
+
+  // The assistant's settle/wake timer can take ~15 s under a suite that is already loaded; the old 12 s
+  // deadline raced it and read a slow spawn as a missing one (the first test passed alone and failed in the
+  // file). The bound here is the priced one above, so it grows with the host instead of with the clock.
+  const waitFor = async (fn, ms = startBound()) => {
     const until = Date.now() + ms;
     for (;;) {
       const got = await fn();
@@ -296,15 +357,20 @@ async function panel(t) {
     waitFor(() => {
       const j = jobs.jobs.get(id);
       return j && j.status !== "running" && j.status !== "starting" ? j : null;
-    });
+    }, startBound());
 
   // The child's record is written a moment AFTER `create()` returns (addAttachments runs there), and the job
   // appears in the store before `create()` has even posted its run — so "it exists" is not "it is finished".
-  const waitChild = () =>
-    waitFor(() => {
-      const child = [...jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
-      return child && child.status !== "starting" && child.status !== "running" ? child : null;
-    }, 20_000);
+  // This is the measurement the bound is reported against: the same window, the same way, every case.
+  const waitChild = async () => {
+    const from = turnSettledAt || Date.now();
+    const child = await waitFor(() => {
+      const kid = [...jobs.jobs.values()].find((j) => j.origin?.kind === "assistant-spawn");
+      return kid && kid.status !== "starting" && kid.status !== "running" ? kid : null;
+    }, startBound());
+    if (child) starts.push(Date.now() - from);
+    return child;
+  };
 
   t.after(async () => {
     await stopWriters(assistant, jobs);
@@ -316,8 +382,26 @@ async function panel(t) {
     if (!out.ok) t.diagnostic(out.error);
   });
 
-  return { dir, gw, attachmentsDir, tree, jobs, assistant, events, waitFor, settled, waitChild };
+  return {
+    dir,
+    gw,
+    attachmentsDir,
+    tree,
+    jobs,
+    assistant,
+    events,
+    waitFor,
+    settled,
+    waitChild,
+    starts,
+    startBound,
+    noteTurnSettled: () => {
+      turnSettledAt = Date.now();
+    },
+    price: () => ({ gitMs: hostGitMedian(), priced: pricedStartMs(), floor: startFloorMs() }),
+  };
 }
+
 
 // A file the panel "stored", and the line the page appends for it.
 function stored(attachmentsDir, name, { type = "text/plain", bytes = 2048 } = {}) {
@@ -329,11 +413,26 @@ function stored(attachmentsDir, name, { type = "text/plain", bytes = 2048 } = {}
 // One turn of the assistant: the reader's message, then the reply the stub streams back.
 async function turn(p, { message, reply }) {
   p.gw.setReply(reply);
-  const said = await withTimeout(p.assistant.say(message), 20_000, "assistant.say");
+  const said = await withTimeout(p.assistant.say(message), p.startBound(), "assistant.say");
   const done = await p.settled(said.id);
   assert.ok(done, "the assistant's turn finished");
+  // The clock the child start is measured from: the harvest runs from the moment this turn settles.
+  p.noteTurnSettled();
   return done;
 }
+
+// The measurement the bound is answerable to, printed with every case that starts a child: a green run
+// quotes its own start next to the price it was allowed, so a later slow host has a number to compare with.
+function reportStart(t, p) {
+  const measured = p.starts.at(-1);
+  const price = p.price();
+  t.diagnostic(
+    `child start measured ${measured} ms under a ${p.startBound()} ms bound ` +
+      `(priced ${price.priced} ms = ${price.gitMs} ms per git child x ${CHILDREN_PER_START} children x ${LOAD_ALLOWANCE}, floor ${price.floor} ms)`,
+  );
+  return measured;
+}
+
 
 // Every child the harvest started, oldest first.
 function spawnedChildren(jobs) {
@@ -354,6 +453,7 @@ test("an attached file on the reader's message reaches the worker the assistant 
 
   const child = await p.waitChild();
   assert.ok(child, "the SPAWN line started a child");
+  reportStart(t, p);
 
   // 1. the child's OWN record carries the turn's attachments.
   const recorded = (child.attachments || []).map((a) => slash(a.path)).sort();
@@ -393,6 +493,7 @@ test("an attachment outside the panel's attachments directory is dropped, and th
   });
   const child = await p.waitChild();
   assert.ok(child, "the SPAWN line still started a child");
+  reportStart(t, p);
 
   // Only the stored file is inherited.
   assert.deepEqual((child.attachments || []).map((a) => slash(a.path)), [slash(good.path)], "only the path the panel stored is inherited");
@@ -432,6 +533,7 @@ test("a SPAWN line cannot hand a worker a file by writing its own Attachment: li
   assert.ok(/SPAWN (?:KIND \w+ )?IN/.test(done.lines.map((l) => l.text).join("\n")), "the reply carried the SPAWN line");
   const child = await p.waitChild();
   assert.ok(child, "the child started");
+  reportStart(t, p);
 
   assert.deepEqual(child.attachments || [], [], "a SPAWN line's own Attachment: line is not an attachment");
   const input = p.gw.inputs.get(child.thread) || "";
@@ -448,6 +550,7 @@ test("a turn with no attachments produces the child input it always produced", a
   });
   const child = await p.waitChild();
   assert.ok(child, "the child started");
+  reportStart(t, p);
   const input = p.gw.inputs.get(child.thread) || "";
   assert.deepEqual(child.attachments || [], [], "no attachment is recorded");
   assert.ok(!/Attachment:/.test(input), "no attachment line is in the input");
