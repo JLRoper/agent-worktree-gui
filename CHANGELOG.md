@@ -4,18 +4,97 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.79.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.80.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1542 releases from v0.1.0 (2026-10-20) to v3.79.3 (2026-12-30), 4364 commits listed between the tags. The landing's own version bump
+1548 releases from v0.1.0 (2026-10-20) to v3.80.0 (2026-12-30), 4386 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.80.0 — 2026-12-30 · 7 commits
+
+[`17fe849`](https://github.com/JLRoper/agent-worktree-gui/commit/17fe8499b0be2bf168fb7f8ffe95e9bf77099751) · [compare v3.79.8...v3.80.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.8...v3.80.0)
+
+### Fixed
+
+- fix: a worker start's header is one git child, not three (row 1671) ([`2eee0e8`](https://github.com/JLRoper/agent-worktree-gui/commit/2eee0e8440ac1eab10f53c26ab6c15c583fb9ce9))
+
+### Docs & tests
+
+- docs: render the changelog - 1547 releases ([`0910fa8`](https://github.com/JLRoper/agent-worktree-gui/commit/0910fa833f97b8e14b81415b673adb2b74036a84))
+- docs(reports): the header cut measured - 3 children and 1,066 ms to 1 child and 423 ms (row 1671) ([`c4a5c06`](https://github.com/JLRoper/agent-worktree-gui/commit/c4a5c06db4cf2b4f133ee9e080b43b6c6ee559f9))
+- docs(reports): the page names the number this landing writes, 3.81.0 ([`ae28a32`](https://github.com/JLRoper/agent-worktree-gui/commit/ae28a32fe17afa059e73092d5360a4e2f3118fb5))
+- docs: the landing version the page now names ([`a3e0fba`](https://github.com/JLRoper/agent-worktree-gui/commit/a3e0fbaa6be4026888b3223b2e85ac74fc9ecbb1))
+- docs: the landing version the page now names, and the empty-band page repaired to the release that carries it ([`283ad5b`](https://github.com/JLRoper/agent-worktree-gui/commit/283ad5b40da4c02c2198c132f03717c4aa0268ed))
+- docs: the landing version the page now names ([`085c611`](https://github.com/JLRoper/agent-worktree-gui/commit/085c611221decde8d6da3f2c2310d075eece5b99))
+
+## v3.79.8 — 2026-12-30 · 2 commits
+
+[`63fa0d7`](https://github.com/JLRoper/agent-worktree-gui/commit/63fa0d7818685fb9579acfccf62c629340415d1e) · [compare v3.79.7...v3.79.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.7...v3.79.8)
+
+### Fixed
+
+- fix: a killed landing's scratch tree is recorded and swept by name (row 1643) ([`d0dea7e`](https://github.com/JLRoper/agent-worktree-gui/commit/d0dea7e72e13577f499e5fa50c53e5d1af6e3f16))
+
+### Docs & tests
+
+- docs: render the changelog - 1546 releases ([`5b101fc`](https://github.com/JLRoper/agent-worktree-gui/commit/5b101fc60783ba0202b21c972ae0c98c7af7dd50))
+
+## v3.79.7 — 2026-12-30 · 2 commits
+
+[`e4cdcc4`](https://github.com/JLRoper/agent-worktree-gui/commit/e4cdcc42c65b13ed3bea498b0d2f8f51942927d9) · [compare v3.79.6...v3.79.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.6...v3.79.7)
+
+### Fixed
+
+- fix: the empty-band report names 3.79.5, the release that carries it ([`689fb7e`](https://github.com/JLRoper/agent-worktree-gui/commit/689fb7e562471d61e4149ae12a4be5068c1b8436))
+
+### Docs & tests
+
+- docs: render the changelog - 1545 releases ([`55d802a`](https://github.com/JLRoper/agent-worktree-gui/commit/55d802ac80fb0c772126c93a5b861117206c818b))
+
+## v3.79.6 — 2026-12-30 · 3 commits
+
+[`ea79840`](https://github.com/JLRoper/agent-worktree-gui/commit/ea79840f3a768856ede70c9653f295663b49e074) · [compare v3.79.5...v3.79.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.5...v3.79.6)
+
+### Docs & tests
+
+- docs: render the changelog - 1544 releases ([`27b5768`](https://github.com/JLRoper/agent-worktree-gui/commit/27b5768d2ea04954f8342b4634d2474b4484b564))
+- test: assert the retained map by the names and shapes the panel serves (row 1687) ([`5758a04`](https://github.com/JLRoper/agent-worktree-gui/commit/5758a04fa2de694ec0805c0b91ab3f0cf1ad7217))
+- docs: name the release that carried the empty-band page, so the lander can run ([`56919c3`](https://github.com/JLRoper/agent-worktree-gui/commit/56919c326ed304026a1bf24e57ce47e93d08cb31))
+
+## v3.79.5 — 2026-12-30 · 2 commits
+
+[`b7b95f3`](https://github.com/JLRoper/agent-worktree-gui/commit/b7b95f3f0abb81c57e4211ebc8f9e349d71a6f7e) · [compare v3.79.4...v3.79.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.4...v3.79.5)
+
+### Fixed
+
+- fix: the collision sweep files 41 notices in one queue write and names its own stretches (row 1681) ([`841a4ec`](https://github.com/JLRoper/agent-worktree-gui/commit/841a4ec6c14966ab59589f50641700d099ee20b4))
+
+### Docs & tests
+
+- docs: render the changelog - 1543 releases ([`a35f975`](https://github.com/JLRoper/agent-worktree-gui/commit/a35f9754f3307d2d0c33fcfe4a97dd7d0e471ff7))
+
+## v3.79.4 — 2026-12-30 · 6 commits
+
+[`4d28af2`](https://github.com/JLRoper/agent-worktree-gui/commit/4d28af2072b30b2a149efeeba6867ccec19a10fc) · [compare v3.79.3...v3.79.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.3...v3.79.4)
+
+### Fixed
+
+- fix: a card claims no room for the approvals dock, so no empty band under its footer (row 1673) ([`20680f1`](https://github.com/JLRoper/agent-worktree-gui/commit/20680f1540e4676ae6d5890fbeac923e63dd9048))
+
+### Docs & tests
+
+- docs: render the changelog - 1542 releases ([`ff9c9bb`](https://github.com/JLRoper/agent-worktree-gui/commit/ff9c9bbdfb0399f4cc490bd001bdee469f6e31bf))
+- docs: the landing version the empty-band report now names (row 1673) ([`38a9aed`](https://github.com/JLRoper/agent-worktree-gui/commit/38a9aedfb635d0771b86cd3e8d10614d49d2da1c))
+- docs: the landing version the empty-band report now names (row 1673) ([`13c4edf`](https://github.com/JLRoper/agent-worktree-gui/commit/13c4edf4b3dd68245ebccf3811f7ab8720355b30))
+- docs: the landing version the empty-band report names (row 1673) ([`894adf1`](https://github.com/JLRoper/agent-worktree-gui/commit/894adf169c473dfa0ff2dfe5b85fc748183e6cfb))
+- docs: the landing version the empty-band report names (row 1673) ([`c7fceba`](https://github.com/JLRoper/agent-worktree-gui/commit/c7fceba59e197f220b39dcda0cdb2a8d09600f45))
 
 ## v3.79.3 — 2026-12-30 · 2 commits
 
