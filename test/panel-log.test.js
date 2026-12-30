@@ -222,7 +222,13 @@ test("Windows background launcher preserves existing logs and writes the listeni
   const env = { ...process.env, PANEL_CONFIG: config, HERMES_HOME: path.join(dir, "hermes"), CLAUDE_CONFIG_DIR: path.join(dir, "claude"), API_SERVER_KEY: "", GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
   delete env.PANEL_PARENT_WATCH_STDIN;
   delete env.PANEL_TOKEN;
-  const launcher = spawn("cmd.exe", ["/d", "/c", "start-background.cmd"], { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  // THE SCRIPT IS NAMED BY PATH, NOT BY BARE NAME. `cmd /c start-background.cmd` resolves the name through the
+  // current directory only while `NoDefaultCurrentDirectoryInExePath` is unset; on a host that sets it the command
+  // is refused with "'start-background.cmd' is not recognized", and this case then proved the host setting instead
+  // of the launcher. The absolute path is the same script, run the same way, on every host.
+  const launcherScript = path.join(root, "start-background.cmd");
+  const stopperScript = path.join(root, "stop-background.cmd");
+  const launcher = spawn("cmd.exe", ["/d", "/c", launcherScript], { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
   launcher.stdout.on("data", (s) => { output += s; });
   launcher.stderr.on("data", (s) => { output += s; });
@@ -242,11 +248,11 @@ test("Windows background launcher preserves existing logs and writes the listeni
     try { return (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { return false; }
   }, 20000);
   assert.equal(gone(pid), false);
-  const duplicate = spawn("cmd.exe", ["/d", "/c", "start-background.cmd"], { cwd: root, env, windowsHide: true, stdio: "ignore" });
+  const duplicate = spawn("cmd.exe", ["/d", "/c", launcherScript], { cwd: root, env, windowsHide: true, stdio: "ignore" });
   const duplicateCode = await new Promise((resolve, reject) => { duplicate.once("error", reject); duplicate.once("close", resolve); });
   assert.equal(duplicateCode, 1);
   assert.equal(Number(readFileSync(path.join(logs, "server.pid"), "utf8")), pid);
-  const stopper = spawn("cmd.exe", ["/d", "/c", "stop-background.cmd"], { cwd: root, env, windowsHide: true, stdio: "ignore" });
+  const stopper = spawn("cmd.exe", ["/d", "/c", stopperScript], { cwd: root, env, windowsHide: true, stdio: "ignore" });
   const stopCode = await new Promise((resolve, reject) => { stopper.once("error", reject); stopper.once("close", resolve); });
   assert.equal(stopCode, 0);
   await waitFor(() => gone(pid));
