@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:56077",
-  "at": "2026-12-30T05:38:19.110Z",
+  "base": "http://127.0.0.1:56104",
+  "at": "2026-12-30T05:58:32.045Z",
   "checks": 19,
   "failures": 0,
   "drawn": {
@@ -37,10 +37,7 @@
         "rows": 13
       }
     ],
-    "pending": [
-      "Ctrl+P",
-      "Ctrl+Shift+P"
-    ],
+    "pending": [],
     "countLine": "104 chords in 5 areas"
   },
   "search": {
