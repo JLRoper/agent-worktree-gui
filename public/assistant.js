@@ -4409,13 +4409,26 @@
   }
 
 
-  // The "add a worktree" picker: every row on the board that is not already in this initiative, grouped by project.
-  // The list comes from the SAME rows the chart draws, so a tree that exists is offered and a tree that is gone is
-  // not; the move itself is a question either way.
+  // The "add a worktree" picker: every WORKTREE on the board that is not already in this initiative, grouped by
+  // project. The list comes from the SAME rows the chart draws, so a tree that exists is offered and a tree that is
+  // gone is not; the move itself is a question either way.
+  //
+  // THE PROJECT'S OWN CHECKOUT IS A ROW, AND IT IS NOT A WORKTREE. The board draws it so the reader can spawn in it
+  // and read its branch, and `isProjectRootRow` is the page's one answer to "is this that row". Offering it here put
+  // the project PATH on an initiative as if it were a tree, and the card then drew the checkout as a "worktree" named
+  // after its own project, on the project's main branch - a tree that was never cut. Measured red by
+  // tools/verify-initiatives-tab.mjs: a pick of sso-one parked a question naming the project root instead.
   function initAddFormHtml(init) {
     const mine = new Set((init.projects || []).flatMap((p) => p.trees.map((t) => t.key)));
+    // THE READER'S PICK SURVIVES A REPAINT. This pane rebuilds from a poll whenever its markup changes, and a rebuilt
+    // <select> has no selection of its own: a pick made a moment earlier silently fell back to the first option, and
+    // the press that followed asked about the wrong tree. `initDraft.addTree` already records the pick (this form's
+    // own change handler), so the option it names is drawn selected here.
+    const pickedKey = initDraft.addTree ? initKey(initDraft.addTree) : "";
+    const rooted = (row) => typeof isProjectRootRow === "function" && isProjectRootRow(row);
     const byProject = new Map();
     for (const row of state.rows.values()) {
+      if (rooted(row)) continue;
       const key = initKey(row.path);
       if (mine.has(key)) continue;
       if (!byProject.has(row.project)) byProject.set(row.project, []);
@@ -4428,7 +4441,7 @@
           `<optgroup label="${esc(name)}">${rows
             .slice()
             .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
-            .map((r) => `<option value="${esc(r.path)}" data-project="${esc(name)}">${esc(r.name || r.path)}</option>`)
+            .map((r) => `<option value="${esc(r.path)}" data-project="${esc(name)}"${pickedKey && initKey(r.path) === pickedKey ? " selected" : ""}>${esc(r.name || r.path)}</option>`)
             .join("")}</optgroup>`,
       )
       .join("");
@@ -6559,14 +6572,52 @@
     const key = keyOf(row.project, row.path);
     // hotOpenPath opens the project and the row through the page's own render, which may paint on the next frame; the
     // scroll and the pulse wait one frame rather than reading a node the render has not placed yet.
-    const land = () => {
+    //
+    // THE ROW MAY NOT EXIST YET, AND ONE FRAME IS NOT THE SAME AS DRAWN. hotOpenPath's row press is a lookup of the
+    // node the board has drawn for that project, and a board that is still painting (a reload a tick earlier, another
+    // project just folded) has no such node: the press found nothing, and the landing then found nothing twice and gave
+    // up, so the whole gesture did nothing at all - measured by tools/verify-initiatives-tab.mjs as a press that
+    // scrolled nothing, flashed nothing and opened nothing, with the card unchanged behind it. The landing therefore
+    // waits for the node (a bounded run of frames) and presses the row ITSELF when hotOpenPath's press could not,
+    // which is the same row press the page's own "open this row" makes, read from the page's own `state.expanded`.
+    const land = (left = 40) => {
       const tr = rowNode(key);
-      if (!tr) return false;
-      tr.scrollIntoView({ block: "center", behavior: "auto" });
-      pulseRow(key);
+      if (!tr) {
+        if (left > 0) requestAnimationFrame(() => land(left - 1));
+        return false;
+      }
+      if (!state.expanded.has(key)) tr.click();
+      // THE ROW GOES UNDER THE BAR, NOT INTO THE MIDDLE. Centring a row needs the page to be long enough BELOW it, and
+      // opening the row is exactly what makes the page longer: a scroll taken before the row's detail is painted stops
+      // at the page's old end, and the row is left at the viewport's bottom edge - measured by
+      // tools/verify-initiatives-tab.mjs as scrollY 495 of a 979px range with the row's top at 877 in a 900px window,
+      // flashing and not in view. A row placed just under the sticky bar is wholly in view whatever the detail below it
+      // does afterwards. This is the page's own idiom for the same hazard (public/app.js scrollCardUnderBar): place it
+      // from the CURRENT rect, then re-assert after the paint and once more after it, because the board repaints on its
+      // own clock and the detail it draws shifts the document under the scroll.
+      const place = () => {
+        const now = rowNode(key);
+        if (!now) return false;
+        if (typeof programmaticScroll === "function") programmaticScroll();
+        const bar = document.querySelector(".topbar");
+        const off = (bar?.getBoundingClientRect().height || 0) + 8;
+        const want = Math.max(0, window.scrollY + now.getBoundingClientRect().top - off);
+        if (Math.abs(want - window.scrollY) > 2) window.scrollTo({ top: want, behavior: "auto" });
+        // THE PULSE GOES WITH THE PLACEMENT, ON THE NODE THE PAINT LEFT. Opening the row repaints it, and a repaint
+        // re-appends the row node, which DROPS the flash class the pulse put there - measured by
+        // tools/verify-initiatives-tab.mjs as a landing whose flash was present at one sample and gone at the next, so
+        // the same press flashed or did not depending on when the reader looked. Pulsing where the row is placed keeps
+        // the flash on the node that is on screen.
+        pulseRow(key);
+        return true;
+      };
+      place();
+      requestAnimationFrame(place);
+      setTimeout(place, 120);
+      setTimeout(place, 420);
       return true;
     };
-    if (!land()) requestAnimationFrame(land);
+    land();
     return true;
   }
 
