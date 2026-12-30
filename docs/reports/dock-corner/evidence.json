@@ -1,0 +1,439 @@
+{
+  "version": "3.74.1",
+  "branch": null,
+  "commit": null,
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "corners": {
+    "br": {
+      "dock": {
+        "left": 1024,
+        "top": 547.53125,
+        "right": 1424,
+        "bottom": 884,
+        "width": 400,
+        "height": 336.46875
+      },
+      "box": {
+        "left": 106,
+        "top": 72,
+        "right": 1562,
+        "bottom": 151,
+        "width": 1456,
+        "height": 79
+      },
+      "footer": {
+        "left": 106,
+        "top": 157,
+        "right": 1562,
+        "bottom": 179.390625,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "composer": {
+        "left": 106,
+        "top": 72,
+        "right": 1562,
+        "bottom": 179.390625,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "360px",
+      "dockH": "336px",
+      "scrollMargin": "360px",
+      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-br.png",
+      "folded": {
+        "dock": {
+          "left": 1024,
+          "top": 844.0625,
+          "right": 1424,
+          "bottom": 884,
+          "width": 400,
+          "height": 39.9375
+        },
+        "box": {
+          "left": 106,
+          "top": 664,
+          "right": 1562,
+          "bottom": 743,
+          "width": 1456,
+          "height": 79
+        },
+        "footer": {
+          "left": 106,
+          "top": 749,
+          "right": 1562,
+          "bottom": 771.390625,
+          "width": 1456,
+          "height": 22.390625
+        },
+        "reserve": "64px"
+      },
+      "quiet": {
+        "dock": {
+          "left": 1024,
+          "top": 770,
+          "right": 1424,
+          "bottom": 884,
+          "width": 400,
+          "height": 114
+        },
+        "composer": {
+          "left": 106,
+          "top": 294,
+          "right": 1562,
+          "bottom": 401.390625,
+          "width": 1456,
+          "height": 107.390625
+        },
+        "border": "rgb(47, 107, 63)"
+      },
+      "closed": {
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "open": "0"
+      }
+    },
+    "bl": {
+      "dock": {
+        "left": 16,
+        "top": 547.53125,
+        "right": 416,
+        "bottom": 884,
+        "width": 400,
+        "height": 336.46875
+      },
+      "box": {
+        "left": 106,
+        "top": 73,
+        "right": 1562,
+        "bottom": 152,
+        "width": 1456,
+        "height": 79
+      },
+      "footer": {
+        "left": 106,
+        "top": 158,
+        "right": 1562,
+        "bottom": 180.390625,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "composer": {
+        "left": 106,
+        "top": 73,
+        "right": 1562,
+        "bottom": 180.390625,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "360px",
+      "dockH": "336px",
+      "scrollMargin": "360px",
+      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-bl.png",
+      "folded": {
+        "dock": {
+          "left": 16,
+          "top": 844.0625,
+          "right": 416,
+          "bottom": 884,
+          "width": 400,
+          "height": 39.9375
+        },
+        "box": {
+          "left": 106,
+          "top": 663,
+          "right": 1562,
+          "bottom": 742,
+          "width": 1456,
+          "height": 79
+        },
+        "footer": {
+          "left": 106,
+          "top": 748,
+          "right": 1562,
+          "bottom": 770.390625,
+          "width": 1456,
+          "height": 22.390625
+        },
+        "reserve": "64px"
+      },
+      "quiet": {
+        "dock": {
+          "left": 16,
+          "top": 770,
+          "right": 416,
+          "bottom": 884,
+          "width": 400,
+          "height": 114
+        },
+        "composer": {
+          "left": 106,
+          "top": 294,
+          "right": 1562,
+          "bottom": 401.390625,
+          "width": 1456,
+          "height": 107.390625
+        },
+        "border": "rgb(47, 107, 63)"
+      },
+      "closed": {
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "open": "0"
+      }
+    },
+    "tr": {
+      "dock": {
+        "left": 1024,
+        "top": 16,
+        "right": 1424,
+        "bottom": 352.46875,
+        "width": 400,
+        "height": 336.46875
+      },
+      "box": {
+        "left": 106,
+        "top": 432,
+        "right": 1562,
+        "bottom": 511,
+        "width": 1456,
+        "height": 79
+      },
+      "footer": {
+        "left": 106,
+        "top": 517,
+        "right": 1562,
+        "bottom": 539.390625,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "composer": {
+        "left": 106,
+        "top": 432,
+        "right": 1562,
+        "bottom": 539.390625,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "360px",
+      "dockH": "336px",
+      "scrollMargin": "360px",
+      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-tr.png",
+      "folded": {
+        "dock": {
+          "left": 1024,
+          "top": 16,
+          "right": 1424,
+          "bottom": 55.9375,
+          "width": 400,
+          "height": 39.9375
+        },
+        "box": {
+          "left": 106,
+          "top": 728,
+          "right": 1562,
+          "bottom": 807,
+          "width": 1456,
+          "height": 79
+        },
+        "footer": {
+          "left": 106,
+          "top": 813,
+          "right": 1562,
+          "bottom": 835.390625,
+          "width": 1456,
+          "height": 22.390625
+        },
+        "reserve": "64px"
+      },
+      "quiet": {
+        "dock": {
+          "left": 1024,
+          "top": 16,
+          "right": 1424,
+          "bottom": 130,
+          "width": 400,
+          "height": 114
+        },
+        "composer": {
+          "left": 106,
+          "top": 432,
+          "right": 1562,
+          "bottom": 539.390625,
+          "width": 1456,
+          "height": 107.390625
+        },
+        "border": "rgb(47, 107, 63)"
+      },
+      "closed": {
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "open": "0"
+      }
+    },
+    "tl": {
+      "dock": {
+        "left": 16,
+        "top": 16,
+        "right": 416,
+        "bottom": 352.46875,
+        "width": 400,
+        "height": 336.46875
+      },
+      "box": {
+        "left": 106,
+        "top": 432,
+        "right": 1562,
+        "bottom": 511,
+        "width": 1456,
+        "height": 79
+      },
+      "footer": {
+        "left": 106,
+        "top": 517,
+        "right": 1562,
+        "bottom": 539.390625,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "composer": {
+        "left": 106,
+        "top": 432,
+        "right": 1562,
+        "bottom": 539.390625,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "360px",
+      "dockH": "336px",
+      "scrollMargin": "360px",
+      "shot": "../../../../Users/roper/AppData/Local/Temp/wag/493c28ab/shots/corner-tl.png",
+      "folded": {
+        "dock": {
+          "left": 16,
+          "top": 16,
+          "right": 416,
+          "bottom": 55.9375,
+          "width": 400,
+          "height": 39.9375
+        },
+        "box": {
+          "left": 106,
+          "top": 728,
+          "right": 1562,
+          "bottom": 807,
+          "width": 1456,
+          "height": 79
+        },
+        "footer": {
+          "left": 106,
+          "top": 813,
+          "right": 1562,
+          "bottom": 835.390625,
+          "width": 1456,
+          "height": 22.390625
+        },
+        "reserve": "64px"
+      },
+      "quiet": {
+        "dock": {
+          "left": 16,
+          "top": 16,
+          "right": 416,
+          "bottom": 130,
+          "width": 400,
+          "height": 114
+        },
+        "composer": {
+          "left": 106,
+          "top": 432,
+          "right": 1562,
+          "bottom": 539.390625,
+          "width": 1456,
+          "height": 107.390625
+        },
+        "border": "rgb(47, 107, 63)"
+      },
+      "closed": {
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "open": "0"
+      }
+    }
+  },
+  "settings": {
+    "options": [
+      "br",
+      "bl",
+      "tr",
+      "tl"
+    ],
+    "labels": [
+      "bottom right",
+      "bottom left",
+      "top right",
+      "top left"
+    ],
+    "label": "Approvals dock ⓘ",
+    "line": "the composer is always kept clear",
+    "title": "Which corner of the window the approvals dock hangs in. It stays out of the board's way by cost, not by luck: the card whose composer you are typing in reserves the dock's measured height on the side it hangs from, so the reply box, its Send and Queue buttons and the token footer are pushed clear of it, never covered - in every corner. bottom right is where the dock has always been. Saved in this browser.",
+    "value": "br"
+  },
+  "reload": {
+    "stored": "tl",
+    "corner": "tl",
+    "cls": "approval-dock dock-tl",
+    "firstVisible": {
+      "visible": true,
+      "cls": "approval-dock dock-tl",
+      "at": 90
+    },
+    "paintRecords": 2
+  },
+  "secondRow": {
+    "one": {
+      "dock": {
+        "left": 1024,
+        "top": 547.53125,
+        "right": 1424,
+        "bottom": 884,
+        "width": 400,
+        "height": 336.46875
+      },
+      "composer": {
+        "left": 106,
+        "top": 72,
+        "right": 1562,
+        "bottom": 179.390625,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "360px"
+    },
+    "two": {
+      "dock": {
+        "left": 1024,
+        "top": 326,
+        "right": 1424,
+        "bottom": 884,
+        "width": 400,
+        "height": 558
+      },
+      "composer": {
+        "left": 106,
+        "top": -150,
+        "right": 1562,
+        "bottom": -42.609375,
+        "width": 1456,
+        "height": 107.390625
+      },
+      "reserve": "582px"
+    },
+    "grew": 222
+  },
+  "checks": 97,
+  "failures": 1
+}
