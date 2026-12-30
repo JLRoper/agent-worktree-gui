@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.72.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>The Links tab draws in the reader's order - row 1610</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code,.m{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  figure{ margin:16px 0 8px; }
+  figure img{ width:100%; border:1px solid var(--rule); border-radius:8px; display:block; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The Links tab draws in the reader's order</h1>
+<p class="sub">agent-worktree-gui, row 1610, 2026-12-30. A two-state sort control on the Links tab: edited (updatedAt descending, the default) or created (createdAt descending), remembered in the panel's settings store. This page is frozen at the version it measured; the head field names the release that carries it.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>orders, one control</span></div>
+  <div class="card"><b>13/13</b><span>browser checks passed</span></div>
+  <div class="card"><b>105</b><span>targeted node tests green</span></div>
+  <div class="card"><b>0</b><span>page errors on the way through</span></div>
+</div>
+
+<h2>What the reader gets</h2>
+<p>A segment of two real buttons sits in the Links tab's search row, between the initiative clear mark and the result count: <span class="m">edited | created</span>. It is one press each, it carries <span class="m">aria-pressed</span> rather than colour alone, and its tooltip states the rule. The order it sets applies to every row the tab draws, after the initiative chip, the tag filter and the search box have decided <em>which</em> rows those are.</p>
+<ul>
+  <li><b>edited</b> (the default): newest change first. This is the order the registry has always answered in, so an install that never presses the control draws exactly what it drew before.</li>
+  <li><b>created</b>: newest filing first, whatever has been amended since. This is the order a time-logging plan wants when it picks the HOURS-tagged cards: the plan asks what was added lately, not what was renamed lately.</li>
+  <li>The choice is the panel's, not the tab's: it is written to <span class="m">config.json</span> through <span class="m">POST /api/settings/links-sort</span> and read back from the snapshot, so a reload, a restart and a second browser all draw the same order.</li>
+</ul>
+
+<figure>
+  <img src="assets/links-sort-3.72.0/02-links-created-tagged.png" alt="The Links tab with the created state pressed, the HOURS tag narrowed, and the two rows created-first">
+  <figcaption>The control pressed to <b>created</b>, with OPS pressed off so the tab is narrowed to the two HOURS rows. The row filed later now leads the list.</figcaption>
+</figure>
+
+<h2>The setting, by name</h2>
+<table>
+  <tr><th>fact</th><th>value</th></tr>
+  <tr><td>the key</td><td><span class="m">config.json</span> <span class="m">linksSort</span>: <span class="m">"edited"</span> or <span class="m">"created"</span></td></tr>
+  <tr><td>the default</td><td><span class="m">edited</span>. The key is NOT written for the default, so a panel that has never pressed the control keeps a keyless file, the rule the initiative order follows.</td></tr>
+  <tr><td>the write</td><td><span class="m">POST /api/settings/links-sort {mode}</span>. A value outside the two is a 400 naming both, and writes nothing.</td></tr>
+  <tr><td>the read</td><td>every snapshot's <span class="m">settings.linksSort</span>, with the two rows in <span class="m">settings.linksSorts</span>. The pane sorts what it already holds from that value on every paint; there is no URL parameter and no page-local copy.</td></tr>
+  <tr><td>the one definition</td><td><span class="m">lib/link-view-order.js</span> owns the two ids, the default and the words; the route validates against it, the boot normalises the stored key through it, and the page's copy of the sort is <span class="m">public/core/links-tab.js</span>.</td></tr>
+</table>
+
+<h2>The untagged full list</h2>
+<p>The control governs the whole tab, both the narrowed view and the full list. The reason is that it sits in the pane's header above the list and names an order, not a filter: the three narrowings (initiative chip, tag filter, search) decide which rows are drawn, and this decides how those rows are drawn. A control that only reordered a tag-filtered view would be a second, hidden rule the reader has to learn. The default keeps the untagged list byte-identical to what it drew before this row, so nothing changes for a reader who never presses it.</p>
+
+<h2>The two proof cases</h2>
+<p>The browser gate (<span class="m">npm run verify:links-sort</span>) boots a throwaway panel with three links and two tags, opens the real page at 1440x900, presses the assistant's Links tab, presses OPS off to narrow to the HOURS rows, and reads the row order out of the DOM. The fixture's two HOURS rows carry clocks that disagree:</p>
+<table>
+  <tr><th>row</th><th>createdAt</th><th>updatedAt</th><th>edited rank</th><th>created rank</th></tr>
+  <tr><td>time sheet - the long running check</td><td>2026-01-05</td><td>2026-03-12</td><td>1</td><td>2</td></tr>
+  <tr><td>time sheet - the short call</td><td>2026-02-20</td><td>2026-02-21</td><td>2</td><td>1</td></tr>
+</table>
+<h3>Case one: two links whose updatedAt differ order edited-first</h3>
+<pre>PASS  edited is the default and orders by updatedAt, newest change first: ["edited"]
+PASS  the HOURS view draws the row touched last at the top:
+      got ["time sheet - the long running check","time sheet - the short call"],
+      want ["time sheet - the long running check","time sheet - the short call"]</pre>
+<h3>Case two: a pair whose createdAt and updatedAt disagree reorders on the flip</h3>
+<pre>PASS  pressing created reorders the pair the clocks disagree on:
+      got ["time sheet - the short call","time sheet - the long running check"],
+      want ["time sheet - the short call","time sheet - the long running check"]
+PASS  and the control's pressed state follows: ["created"]
+PASS  the press wrote the panel's config.json: "created"</pre>
+<h3>The choice survives a reload</h3>
+<pre>PASS  after a reload the control still reads created: ["created"]
+PASS  and the untagged list draws created-first: newest filed at the top:
+      got ["an unrelated reference","time sheet - the short call","time sheet - the long running check"]
+PASS  the tagged view comes back created-first too:
+      got ["time sheet - the short call","time sheet - the long running check"]
+PASS  pressing edited puts the newest change back on top
+PASS  and the file follows the press back: "edited"
+PASS  no page errors on the way through</pre>
+<p>13 of 13 checks passed. The reload half is proved twice more, at the store: <span class="m">test/links-sort-route.test.js</span> reads the written <span class="m">config.json</span>, and <span class="m">test/settings-persist-boot.test.js</span> boots the same folder as a second node process and reads <span class="m">settings.linksSort === "created"</span> from the snapshot it paints.</p>
+
+<figure>
+  <img src="assets/links-sort-3.72.0/03-links-created-after-reload.png" alt="The Links tab after a page reload, the created button still pressed, the full list drawn created-first">
+  <figcaption>After a reload: the control still reads <b>created</b>, and the full list leads with the newest filing. Nothing about this order lives in the page.</figcaption>
+</figure>
+
+<h2>What the brief said, and what the tree measured</h2>
+<p>The brief described the tagged view as listing in insertion order today. Measured on this tree, it does not: <span class="m">lib/links.js sorted()</span> already answers <span class="m">GET /api/links</span> newest-change-first, so the tagged view inherited updatedAt-descending from the read. The probe that settled it (three rows, insertion order a, b, c) answered c, a, b. That changes what this row is, not what it owes: the new capability is the visible two-state control, the created order that did not exist, and the remembered choice; <b>edited</b> reproduces the order the registry already answered, which is why it is the default and why the untagged list is untouched for a reader who never presses the control.</p>
+<p>No store field was invented. <span class="m">lib/links.js view()</span> already carries <span class="m">createdAt</span> and <span class="m">updatedAt</span> on every row, and the route already hands both over; the control reads what the read already answers. The route was not changed for the sort either: the mode travels in the snapshot's settings, beside <span class="m">initiativeOrder</span>.</p>
+
+<h2>Files changed</h2>
+<table>
+  <tr><th>file</th><th>what moved</th></tr>
+  <tr><td><span class="m">lib/link-view-order.js</span></td><td>new: the two modes, the default, the rows, the two normalisers</td></tr>
+  <tr><td><span class="m">server.js</span></td><td>the config key is normalised at boot; <span class="m">settingsOut()</span> carries <span class="m">linksSort</span> and <span class="m">linksSorts</span></td></tr>
+  <tr><td><span class="m">routes/settings.js</span></td><td><span class="m">POST /api/settings/links-sort</span>: validate, write config.json, drop the board text, broadcast the settings frame</td></tr>
+  <tr><td><span class="m">public/core/links-tab.js</span></td><td><span class="m">sortLinks</span>, <span class="m">sortModeOf</span>, <span class="m">SORT_INFO</span>: the total order, newest first, ties to the name then the id</td></tr>
+  <tr><td><span class="m">public/assistant.js</span></td><td>the control in the search row, the press that writes the route, and <span class="m">linkRowsHtml</span> sorting what the three narrowings left</td></tr>
+  <tr><td><span class="m">public/panes.css</span></td><td>six rules for the segment; the split pin was re-measured from 3891 to 3897 rules (3800 to 3806 in the split sheets)</td></tr>
+  <tr><td><span class="m">test/links-tab-rule.test.js</span></td><td>the two proof cases at the rule, plus the fallbacks and the copy</td></tr>
+  <tr><td><span class="m">test/links-sort-route.test.js</span></td><td>new: the module, the read's order and stamps, the default not written, the save, the refusal, the way back</td></tr>
+  <tr><td><span class="m">test/settings-persist-boot.test.js</span></td><td>the links sort joins the surfaces proved across a real node restart</td></tr>
+  <tr><td><span class="m">tools/verify-links-sort.mjs</span></td><td>new browser gate, <span class="m">npm run verify:links-sort</span>, 13 checks and four captures</td></tr>
+  <tr><td><span class="m">docs/initiatives-and-waves.md</span></td><td>the Links tab's row in the surface table names the order control and the key</td></tr>
+</table>
+
+<h2>What was run, and what it answered</h2>
+<ul>
+  <li><span class="m">npm run verify:links-sort</span>: 13 of 13 checks passed, four captures, exit 0.</li>
+  <li><span class="m">node --test test/links-tab-rule.test.js test/links-sort-route.test.js</span>: 13 tests, 13 pass.</li>
+  <li><span class="m">node tools/test-module.mjs routes/settings.js</span>: 25 files, 253 tests, all pass, 10.7 s.</li>
+  <li>A targeted set for the touched surfaces (the two links stores and routes, the links tags routes and stores, the float's sub-tabs, the shared tag fold, the sibling settings-order route, the snapshot delta, the deferred boot config): 105 tests, 105 pass, 3.4 s.</li>
+  <li><span class="m">node --test test/settings-persist-boot.test.js</span>: 1 test, pass, 26 s (two real boots; the links sort is read back as created).</li>
+  <li><span class="m">npm run verify:row-chips</span> (the project's recorded verify gate): 178 checks, 0 failed, exit 0.</li>
+  <li><span class="m">npm run verify:landing-gates</span>: absolute paths green, css split green (pin and origin), version tags PASS, session cost green, stale pins green, report versions green.</li>
+</ul>
+<div class="note warnbox">
+  <p><b>The whole-suite route was measured and not paid.</b> <span class="m">npm run test:changed</span> planned 343 files (39 to 66 minutes at this host's rate), past the twenty-minute ceiling a cancelled suite answers nothing at, so it was cancelled after the landing gates had run green and the red it had already printed was judged by name. The targeted gates above are what this row offers as its evidence, and the rows say exactly what each one ran.</p>
+  <p><b>Two reds met on the way, neither this diff's.</b> <span class="m">test/assistant-queue-pane.test.js</span> fails its stamp test on <span class="m">origin/main</span> as well (read from a <span class="m">git archive</span> of the base: 15 pass, 1 fail, the same assertion), so it is a pre-existing red. <span class="m">test/clarify-reask.test.js</span> failed its burst-probe test only under load (2 reds across 11 runs that day, all the other runs 9 of 9; 4 of 4 green back to back on an idle host, 2 of 2 green on the base), and nothing in this diff touches clarify probing.</p>
+</div>
+
+<h2>Captures</h2>
+<figure>
+  <img src="assets/links-sort-3.72.0/01-links-edited-tagged.png" alt="The Links tab narrowed to the HOURS rows with edited pressed: the row touched last leads">
+  <figcaption>Edited, the default: the HOURS view leads with the row touched last (2026-03-12 against 2026-02-21).</figcaption>
+</figure>
+<figure>
+  <img src="assets/links-sort-3.72.0/04-links-edited-again.png" alt="The Links tab with edited pressed back on after the created state, the row touched last on top again">
+  <figcaption>Pressed back to edited without a reload: the control is two states and neither is a dead end.</figcaption>
+</figure>
+
+<footer>
+  Row 1610, agent-worktree-gui, 2026-12-30. The captures live beside this page under <span class="m">docs/reports/assets/links-sort-3.72.0/</span> and were produced by the gate itself, not by hand.
+</footer>
+
+</main>
+</body>
+</html>

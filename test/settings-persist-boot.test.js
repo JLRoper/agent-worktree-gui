@@ -9,7 +9,7 @@
 //
 //   General      threads, worktreeSeconds, dockMode, briefingBudgetChars
 //   Board        chartTopCount, collapseAfterSeconds, the two live-tree caps, agent cleanup, scan mode,
-//                the initiative tier and order
+//                the initiative tier and order, the links sort
 //   Columns      hiddenColumns
 //   Push         the repository defaults (and their force-override) and one project's own row
 //   Assistant #1 its knobs in assistant.json, and the role prompt / escalation list in its own settings file
@@ -86,6 +86,7 @@ test("every settings surface survives a node restart", async (t) => {
     await expect("/api/settings/cleanup", { agentCleanup: false });
     await expect("/api/settings/initiative-tier", { tier: "none" });
     await expect("/api/settings/initiative-order", { mode: "position" });
+    await expect("/api/settings/links-sort", { mode: "created" });
     await expect("/api/settings/columns", { hidden: ["tip", "cherry", "pr"] });
     await expect("/api/settings/scan", { mode: "visible" });
     await expect("/api/settings/push-repo", { repo: "git.sefl.com/IT", kind: "new", value: "never", force: true });
@@ -202,6 +203,7 @@ test("every settings surface survives a node restart", async (t) => {
     assert.equal(state.settings.agentCleanup, false, "agent cleanup");
     assert.equal(state.settings.initiativeTier, "none", "initiative tier");
     assert.equal(state.settings.initiativeOrder, "position", "initiative order");
+    assert.equal(state.settings.linksSort, "created", "links sort");
     assert.equal(state.settings.scanMode, "visible", "scan mode");
     assert.deepEqual(state.settings.hiddenColumns, ["tip", "cherry", "pr"], "hidden columns");
     assert.deepEqual(

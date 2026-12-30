@@ -103,7 +103,7 @@ pull request or unknown) and the initiatives the link belongs to, each membershi
 
 | surface | what it draws | where it writes |
 |---|---|---|
-| the Links tab, after Bridge | every active row, newest change first, with its chips, a search over name/description/url and a soft Put away | `/api/links` |
+| the Links tab, after Bridge | every active row, drawn in the order the tab's own two-state control asks for (edited, newest change first, or created, newest filed first; the choice is `config.json`'s `linksSort`), with its chips, a search over name/description/url and a soft Put away | `/api/links` |
 | an initiative's own Links section | that initiative's subset, in the reader's order | the same `/api/links` store, through `lib/initiatives.js` |
 
 The same ticket filed under two initiatives is ONE row with two chips. Filing it again under a third adds a chip
