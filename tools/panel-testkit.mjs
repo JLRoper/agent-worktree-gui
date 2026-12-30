@@ -160,6 +160,28 @@ export function freePort() {
 // their command line (the sandbox path, or `server.js`) before anything is signalled.
 const normPath = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
+// WHO OWNS THE LOG LOCK. The owner file is `{pid, token, startedAt}` since row 1645, and a bare pid before it, so
+// every reader here reads both: the pid is what a teardown needs and the shape it arrived in is not its business.
+export function ownerPid(file) {
+  let text = "";
+  try {
+    text = String(readFileSync(file, "utf8")).trim();
+  } catch {
+    return 0;
+  }
+  if (/^[1-9]\d{0,9}$/.test(text)) {
+    const bare = Number(text);
+    return Number.isInteger(bare) && bare > 0 ? bare : 0;
+  }
+  try {
+    const rec = JSON.parse(text);
+    const pid = Number(rec && rec.pid);
+    return Number.isInteger(pid) && pid > 0 ? pid : 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function sandboxProcessProof(pid, dir) {
   if (!pidAlive(pid)) return false;
   try {
@@ -184,7 +206,7 @@ export async function stopSandboxPanelProcesses(dir) {
     }
   };
   const targets = [];
-  for (const pid of [pidIn(".server-log-lock/owner"), pidIn("server.pid")]) {
+  for (const pid of [ownerPid(path.join(logs, ".server-log-lock", "owner")), pidIn("server.pid")]) {
     if (!pid || targets.includes(pid)) continue;
     if (await sandboxProcessProof(pid, dir)) targets.push(pid);
   }

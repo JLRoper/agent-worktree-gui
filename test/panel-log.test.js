@@ -6,9 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import panelLog from "../lib/panel-log.cjs";
-import { freePort, stopSandboxPanelProcesses } from "../tools/panel-testkit.mjs";
+import { freePort, ownerPid, stopSandboxPanelProcesses } from "../tools/panel-testkit.mjs";
 
-const { RotatingPanelLog, acquire, launchSupervisor, validatePaths, readPid, MAX_BYTES } = panelLog;
+const { RotatingPanelLog, acquire, launchSupervisor, readOwnerFile, validatePaths, readPid, MAX_BYTES } = panelLog;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const names = (dir) => readdirSync(dir).filter((n) => /^server\.(out|err)\.log/.test(n));
 const contents = (dir) => names(dir).map((n) => readFileSync(path.join(dir, n), "utf8")).join("");
@@ -120,10 +120,52 @@ test("the log lock excludes a live owner and recovers a dead owner", async (t) =
   await new Promise((resolve, reject) => { dead.once("error", reject); dead.once("exit", resolve); });
   const lock = path.join(dir, ".server-log-lock");
   mkdirSync(lock);
+  // A lock left by a writer from BEFORE row 1645: a bare pid, no token, no start instant. It must still be read.
   writeFileSync(path.join(lock, "owner"), String(dead.pid));
   const recovered = await acquire(dir);
-  assert.equal(Number(readFileSync(path.join(lock, "owner"), "utf8")), process.pid);
+  assert.equal(readOwnerFile(path.join(lock, "owner")).pid, process.pid, "the successor owns the lock");
+  assert.match(readFileSync(path.join(lock, "owner"), "utf8"), /"token":"[0-9a-f]{8}"/, "and its record names the ownership token");
+  assert.equal(recovered.tookOver?.pid, dead.pid, "the acquisition says which dead owner it took the lock over from");
   recovered();
+  assert.equal(existsSync(lock), false);
+});
+
+// ROW 1645: the refusal has to be readable by the person holding a stalled bounce. It names the owner PID and the
+// lock path, and it can only be reached after the bounded wait - never as a hang.
+test("a refusal names the owner pid and the lock path, and comes only at the deadline", async (t) => {
+  const dir = temp(t);
+  const release = await acquire(dir);
+  const lock = path.join(dir, ".server-log-lock");
+  const t0 = Date.now();
+  const waits = [];
+  await assert.rejects(acquire(dir, 400, { onWait: (owner, at) => waits.push({ owner, at }) }), (e) => {
+    assert.match(e.message, new RegExp(`still owned by pid ${process.pid}`), "the owner pid is in the refusal");
+    assert.ok(e.message.includes(lock), "and so is the lock path");
+    return true;
+  });
+  const waited = Date.now() - t0;
+  assert.ok(waited >= 350 && waited < 3000, `the refusal comes at its own deadline, measured ${waited}ms`);
+  assert.equal(waits.length, 1, "the waiter is told ONCE who holds the lock, so it can say so in its own log");
+  assert.equal(waits[0].owner?.pid, process.pid);
+  assert.ok(String(waits[0].owner?.startedAt).match(/^\d{4}-\d\d-\d\dT/), "the record carries the owner's start instant");
+  release();
+});
+
+// ROW 1645: one acquisition, one token. An outgoing owner that releases after its successor has taken the lock
+// must not delete the successor's lock - the second owner the unlink-then-rmdir release could create.
+test("a stale owner's release cannot delete the lock its successor now owns", async (t) => {
+  const dir = temp(t);
+  const first = await acquire(dir);
+  const lock = path.join(dir, ".server-log-lock");
+  // The successor's takeover, done the way a dead-owner recovery does it, then the outgoing release runs late.
+  const ownerFile = path.join(lock, "owner");
+  const successorToken = "0123abcd";
+  writeFileSync(ownerFile, JSON.stringify({ pid: process.pid, token: successorToken, startedAt: new Date().toISOString() }));
+  assert.equal(first(), false, "the late release refuses to remove a lock that is not its own");
+  assert.equal(existsSync(ownerFile), true, "the successor's lock is still there");
+  assert.equal(readOwnerFile(ownerFile).token, successorToken);
+  writeFileSync(ownerFile, JSON.stringify(first.owner));
+  assert.equal(first(), true, "its own lock it does release");
   assert.equal(existsSync(lock), false);
 });
 
@@ -187,7 +229,7 @@ test("Windows background launcher preserves existing logs and writes the listeni
   const code = await new Promise((resolve, reject) => { launcher.once("error", reject); launcher.once("close", resolve); });
   assert.equal(code, 0, output);
   const pid = Number(readFileSync(path.join(logs, "server.pid"), "utf8"));
-  const owner = Number(readFileSync(path.join(logs, ".server-log-lock", "owner"), "utf8"));
+  const owner = ownerPid(path.join(logs, ".server-log-lock", "owner"));
   t.after(async () => {
     await stopSandboxPanelProcesses(dir);
     try { process.kill(pid); } catch {}
