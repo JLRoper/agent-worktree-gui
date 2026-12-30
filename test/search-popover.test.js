@@ -123,6 +123,121 @@ test("the key meanings are the ones both bars document", () => {
   for (const key of ["a", "Tab", "ArrowLeft", " ", "F5", "Backspace"]) assert.equal(keyIntent(key), null, `${key} is the box's own`);
 });
 
+// Ctrl+Enter is the reader's answer (queue row 1633): the chord is its own intent, matched before the plain Enter
+// branch, and the shifted spelling of it is nothing at all.
+test("Ctrl+Enter is the reply chord, and Ctrl+Shift+Enter is not folded into either neighbour", () => {
+  assert.equal(keyIntent("Enter", false, true), "reply", "Ctrl+Enter answers the row the walk stands on");
+  assert.equal(keyIntent("Enter", false, false, true), "reply", "Cmd+Enter is the same press (a mac keyboard)");
+  assert.equal(keyIntent("Enter"), "open", "plain Enter is still the walk's forward step's landing");
+  assert.equal(keyIntent("Enter", true), "step-back", "Shift+Enter is still the way back");
+  assert.equal(keyIntent("Enter", true, true), null, "Ctrl+Shift+Enter is UNDEFINED - not reply, not step-back");
+  assert.equal(keyIntent("Enter", true, false, true), null, "Cmd+Shift+Enter is undefined too");
+  assert.equal(keyIntent("ArrowDown", false, true), "step-forward", "a modifier does not change an arrow's meaning");
+});
+
+test("Ctrl+Enter hands the STANDING row to onReply, and the plain presses keep their meanings", () => {
+  withDom(() => {
+    const rows = [0, 1, 2].map((i) => fakeEl({ dataset: { searchHit: String(i) } }));
+    const list = fakeEl({ querySelectorAll: () => rows });
+    const pop = fakeEl({ hidden: true });
+    let at = 1;
+    const seen = [];
+    const bar = mount({
+      input: fakeEl(),
+      pop,
+      scroller: list,
+      current: () => at,
+      readout: () => ({ text: "2 of 3", total: 3 }),
+      onStep: (d) => seen.push(`step:${d}`),
+      onOpen: () => seen.push("open"),
+      onReply: (row) => seen.push(row),
+    });
+    bar.wire();
+    bar.show("<b>three rows</b>");
+    const press = (key, mods = {}) => {
+      let prevented = false;
+      let stopped = false;
+      for (const fn of bar.el.input.listeners.get("keydown") || []) {
+        fn({ key, shiftKey: false, ctrlKey: false, metaKey: false, ...mods, preventDefault: () => (prevented = true), stopPropagation: () => (stopped = true) });
+      }
+      return { prevented, stopped };
+    };
+    assert.deepEqual(press("Enter", { ctrlKey: true }), { prevented: true, stopped: false }, "the chord is the box's press");
+    assert.equal(seen.at(-1), rows[1], "onReply receives the row the walk is standing on, not the first one");
+    assert.deepEqual(seen, [rows[1]], "and nothing else ran: no step, no open");
+    at = 2;
+    press("Enter", { metaKey: true });
+    assert.equal(seen.at(-1), rows[2], "Cmd+Enter follows the walk too");
+    press("Enter");
+    assert.equal(seen.at(-1), "open", "plain Enter is still the open/step press");
+    press("Enter", { shiftKey: true });
+    assert.equal(seen.at(-1), "step:-1", "Shift+Enter is still step back");
+    // Escape is still the bar's clear, from the same handler: with no onEscape wired it must add nothing at all.
+    const before = seen.length;
+    press("Escape");
+    assert.equal(seen.length, before, "Escape is never routed to reply or open");
+  });
+});
+
+test("Ctrl+Enter with no row standing does nothing and says so ON THE POPOVER", () => {
+  withDom(() => {
+    const pop = fakeEl({ hidden: true });
+    const seen = [];
+    const bar = mount({
+      input: fakeEl(),
+      pop,
+      readout: () => ({ text: "" }),
+      current: () => -1,
+      onReply: (row) => seen.push(row),
+    });
+    bar.wire();
+    bar.show("<b>an answer with nothing current</b>");
+    let prevented = false;
+    for (const fn of bar.el.input.listeners.get("keydown") || []) {
+      fn({ key: "Enter", shiftKey: false, ctrlKey: true, metaKey: false, preventDefault: () => (prevented = true), stopPropagation() {} });
+    }
+    assert.equal(prevented, true, "the chord is still the box's press, so it does not reach the page");
+    assert.deepEqual(seen, [], "nothing is answered: there is no row to answer");
+    const note = pop.children.find((child) => child.attributes && child.attributes["data-search-note"] === "1");
+    assert.ok(note, "the popover carries the reason");
+    assert.equal(note.hidden, false);
+    assert.match(note.textContent, /no result is standing/i, `the note says what to press: ${note.textContent}`);
+    assert.match(note.textContent, /Down/, "and which key walks to a row");
+    // The next answer takes the reason away with the list it was written for.
+    bar.show("<b>a new answer</b>");
+    assert.equal(note.hidden, true, "a new answer clears the note");
+    assert.equal(pop.children.some((child) => child.attributes && child.attributes["data-search-note"] === "1" && !child.hidden), false);
+  });
+});
+
+test("the reply chord does nothing once the popover is closed", () => {
+  withDom(() => {
+    const rows = [fakeEl({ dataset: { searchHit: "0" } })];
+    const list = fakeEl({ querySelectorAll: () => rows });
+    const pop = fakeEl({ hidden: true });
+    const seen = [];
+    const bar = mount({
+      input: fakeEl(),
+      pop,
+      scroller: list,
+      current: () => 0,
+      readout: () => ({ text: "1 of 1", total: 1 }),
+      onReply: (row) => seen.push(row),
+      onOpen: () => seen.push("open"),
+    });
+    bar.wire();
+    bar.show("<b>one row</b>");
+    bar.hide();
+    let prevented = false;
+    for (const fn of bar.el.input.listeners.get("keydown") || []) {
+      fn({ key: "Enter", shiftKey: false, ctrlKey: true, metaKey: false, preventDefault: () => (prevented = true), stopPropagation() {} });
+    }
+    assert.deepEqual(seen, [], "a closed list answers nothing");
+    assert.equal(prevented, false, "and it does not claim the press: a closed search owns no key");
+    assert.equal(pop.children.some((child) => child.attributes && child.attributes["data-search-note"] === "1"), false, "and writes no note into a closed popover");
+  });
+});
+
 test("a stepping press is preventative, and Escape does not reach the panel", () => {
   withDom(() => {
     const input = fakeEl();
@@ -498,6 +613,23 @@ test("both header bars mount the one module, and the assistant's bar keeps no pr
   assert.doesNotMatch(js, /Math\.min\(380, Math\.max\(250, r\.width \+ 140\)\)/, "the old placement formula is not still here");
   // Both bars still hand the walk to the shared wrap.
   assert.ok((js.match(/wtSearchCount\?\.step|wtSearchCount\.step/g) || []).length >= 2);
+});
+
+test("the turn search wires Ctrl+Enter to the turn's OWN arrow, and refuses a turn that draws none", () => {
+  const js = read("public/assistant.js");
+  const at = js.indexOf("function replySearchHit(");
+  assert.ok(at > 0, "the bar carries the reply press");
+  const body = js.slice(at, js.indexOf("\n  }\n", at));
+  assert.match(body, /revealSearchHit\(hitAt, \{ keepList: true \}\)/, "the turn is opened and placed as a step places it, with the list kept");
+  assert.match(body, /querySelector\("\[data-reply-turn\]"\)/, "the arrow is the one the turn's head draws");
+  assert.match(body, /chip\.click\(\)/, "the press is the chip's own click - the single writer of the handle");
+  assert.doesNotMatch(body, /@turn/, "no handle is written here: the chip is the single writer");
+  assert.match(body, /bar\?\.note\(/, "a turn with no arrow answers with its reason on the popover");
+  // The mount hands the module this bar's press, beside its step and its open.
+  const from = js.indexOf("mountedSearchBar = mod.mount({");
+  const mount = js.slice(from, js.indexOf("return mountedSearchBar;", from));
+  assert.match(mount, /onReply: replySearchHit/, "the popover's reply intent reaches this bar");
+  assert.match(mount, /onOpen: enterSearch/, "and Enter keeps its own press");
 });
 
 test("the shortcut is a SHIFTED chord beside Ctrl+Q, and only one of them answers a press", () => {

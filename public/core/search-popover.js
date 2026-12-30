@@ -21,11 +21,25 @@
 //
 //   Down          step forward      Up (and Shift+Down/Shift+Up)   step back
 //   Shift+Enter   step back         Enter                            open the current row
+//   Ctrl+Enter    reply to the current row (Cmd+Enter is the same press) - the bar's `onReply`
 //   Escape        clear and close (the bar decides what "clear" leaves behind)
 //
-// `keyIntent` is the pure half and takes a key plus the shift flag; a test can answer it without a DOM. Every
+// `keyIntent` is the pure half and takes a key plus the modifier flags; a test can answer it without a DOM. Every
 // intent is preventative: a press that steps must never also scroll the page, which is the browser's default for
 // an arrow key in a text input.
+//
+// THE REPLY CHORD (queue row 1633). Ctrl+Enter is the reader's "answer the turn I am standing on": it is matched
+// BEFORE the plain Enter branch, because Enter is the walk's forward step and the two presses must not be the same
+// one. `keyIntent` answers "reply" for it and the module hands the CURRENT ROW to the bar's `onReply`, which is the
+// only part of replying this file does not own - the bar knows which turn a row names and which arrow it draws.
+// The chord is the LIST's: a closed popover does nothing with it (no row is standing, and a press that claimed the
+// key for a search nobody can see would eat the reader's Enter), and Ctrl+SHIFT+Enter is deliberately UNDEFINED
+// rather than folded into either chord. A Ctrl+Enter with no row standing says so ON THE POPOVER (`note`) instead
+// of looking like a press that worked.
+//
+// `note(text)` is one line of the popover's own prose - a reason a press could not do what it was asked. It is a
+// child of the popover, never of the bar's markup, so a bar that does not use it is unchanged; `show` and `hide`
+// take it away with the list it was written for.
 //
 // PLACEMENT is anchored to the BOX's own rectangle, not to the whole control the box sits in. The popover's LEFT
 // edge opens at the box's left edge and it grows RIGHTWARDS; its top edge sits `gap` below the box's bottom edge.
@@ -111,14 +125,18 @@
   const PLACE_DEFAULTS = { minWidth: 250, minHeight: 120, squeeze: 160, widthCap: 380, grow: 140, pad: 8, gap: 6, share: 0.42, floor: 120 };
 
   /**
-   * What a key press means to a search box. Pure over the key and the shift flag; null for every other key, which
-   * is what makes the caller skip a press it does not own (a letter goes into the box).
+   * What a key press means to a search box. Pure over the key and the modifier flags; null for every other key,
+   * which is what makes the caller skip a press it does not own (a letter goes into the box).
    *
-   * @returns {"step-forward"|"step-back"|"open"|"clear"|null}
+   * The reply chord is tested FIRST: Ctrl+Enter and Cmd+Enter are one press ("reply"), and Ctrl+SHIFT+Enter is
+   * null - undefined, not a shifted spelling of either neighbour.
+   *
+   * @returns {"step-forward"|"step-back"|"open"|"reply"|"clear"|null}
    */
-  function keyIntent(key, shift = false) {
+  function keyIntent(key, shift = false, ctrl = false, meta = false) {
     if (key === "ArrowDown") return shift ? "step-back" : "step-forward";
     if (key === "ArrowUp") return "step-back";
+    if (key === "Enter" && (ctrl || meta)) return shift ? null : "reply";
     if (key === "Enter") return shift ? "step-back" : "open";
     if (key === "Escape") return "clear";
     return null;
@@ -189,6 +207,8 @@
    * @param current       () => the index the walk is standing on, -1 for none.
    * @param onStep        (delta) => void - delta is +1 or -1.
    * @param onOpen        () => void - Enter.
+   * @param onReply       (row) => void - Ctrl+Enter/Cmd+Enter, with the row the walk stands on (the same node
+   *                      `markCurrent` marks). Never called with no row standing: the popover says so instead.
    * @param onEscape      () => void - Escape (the bar clears its own filter and does its own focus).
    * @param onDismiss     () => void - a mousedown outside the box and the list.
    * @param onType        () => void - the box's text changed (the bar debounces; this module does not).
@@ -209,6 +229,7 @@
     current = () => -1,
     onStep = null,
     onOpen = null,
+    onReply = null,
     onEscape = null,
     onDismiss = null,
     onType = null,
@@ -377,6 +398,7 @@
       // footer live inside the list's html), while the Hot Agent popover keeps a permanent head - its box - over a
       // scrollable list and a footer under it. Writing `list` is the same write for the first bar and the only
       // possible one for the second.
+      clearNote();
       list.innerHTML = String(html == null ? "" : html);
       pop.hidden = false;
       place();
@@ -399,6 +421,7 @@
 
     function hide() {
       pop.hidden = true;
+      clearNote();
       list.innerHTML = "";
       // A closed search forgets where it was: the next open draws the anchored default again.
       resetPlacement();
@@ -406,6 +429,37 @@
 
     function isOpen() {
       return !pop.hidden;
+    }
+
+    // ONE LINE OF THE POPOVER'S OWN PROSE: why a press could not do what it was asked. It is a child of the popover
+    // (never of the list the bar wrote), so it survives the bar's own html until the next answer, and the list's own
+    // scroller is moved to it with the same arithmetic the walk uses - a reason nobody can see is not an answer.
+    let noteEl = null;
+    function note(text) {
+      const doc = pop.ownerDocument || root.document;
+      const words = String(text == null ? "" : text).trim();
+      if (!doc || typeof doc.createElement !== "function") return null;
+      if (!noteEl) {
+        noteEl = doc.createElement("div");
+        noteEl.className = "as-search-more mono";
+        noteEl.setAttribute("data-search-note", "1");
+        pop.appendChild(noteEl);
+      }
+      noteEl.textContent = words;
+      noteEl.hidden = !words;
+      const scroll = root.wtSearchScroll;
+      if (words && !pop.hidden && scroll && typeof scroll.place === "function") scroll.place(list, noteEl);
+      return noteEl;
+    }
+
+    function clearNote() {
+      if (!noteEl) return;
+      // A note belongs to the press that wrote it: the next answer (or a close) takes it away with the list. The
+      // node may already be gone - on the assistant's bar the popover IS the list, so `show`'s html write removes it.
+      noteEl.textContent = "";
+      noteEl.hidden = true;
+      if (noteEl.parentNode && typeof noteEl.parentNode.removeChild === "function") noteEl.parentNode.removeChild(noteEl);
+      noteEl = null;
     }
 
     // The count's own DOM: the data attributes a harness reads (`data-search-current`, `-total`, `-matched`,
@@ -456,14 +510,28 @@
 
     function wire() {
       input.addEventListener("keydown", (e) => {
-        const intent = keyIntent(e.key, e.shiftKey);
+        const intent = keyIntent(e.key, e.shiftKey, e.ctrlKey, e.metaKey);
         if (!intent) return;
+        // THE REPLY CHORD BELONGS TO THE LIST. A closed popover has no row standing and no arrow to press, so the
+        // press is left to whatever owns Enter now rather than swallowed by a search nobody can see.
+        if (intent === "reply" && !isOpen()) return;
         // Every intent is the box's: an arrow must step, not scroll the page, and Escape must not reach the rail
         // and close the whole panel while the reader is only clearing a filter.
         e.preventDefault();
         if (intent === "clear") {
           e.stopPropagation();
           if (typeof onEscape === "function") onEscape();
+          return;
+        }
+        if (intent === "reply") {
+          const row = rowAt(Number(current()));
+          // NO ROW STANDING: the chord does nothing, and it says which key walks to one. A reply to nothing is the
+          // one answer that would be a lie, so the popover carries the reason instead of the bar guessing a row.
+          if (!row) {
+            note("no result is standing yet - press Down to walk to one, then Ctrl+Enter answers it");
+            return;
+          }
+          if (typeof onReply === "function") onReply(row);
           return;
         }
         if (intent === "open") {
@@ -514,6 +582,8 @@
       show,
       hide,
       isOpen,
+      note,
+      clearNote,
       paintCount,
       markCurrent,
       follow,
