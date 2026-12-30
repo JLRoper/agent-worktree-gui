@@ -4,18 +4,54 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.81.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.82.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1551 releases from v0.1.0 (2026-10-20) to v3.81.1 (2026-12-30), 4392 commits listed between the tags. The landing's own version bump
+1554 releases from v0.1.0 (2026-10-20) to v3.82.2 (2026-12-30), 4398 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.82.2 — 2026-12-30 · 2 commits
+
+[`5872d62`](https://github.com/JLRoper/agent-worktree-gui/commit/5872d62e88de2610acd1061a9d6200780c62034a) · [compare v3.82.1...v3.82.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.1...v3.82.2)
+
+### Fixed
+
+- fix: the fresh-base card's body reads one sentence a line (row 1684) ([`f223e0b`](https://github.com/JLRoper/agent-worktree-gui/commit/f223e0bba17997eb551fed345e709aa7bbb73f4f))
+
+### Docs & tests
+
+- docs: render the changelog - 1553 releases ([`9db47c6`](https://github.com/JLRoper/agent-worktree-gui/commit/9db47c631e55d0765bdd622dff3653a7e9df2ea8))
+
+## v3.82.1 — 2026-12-30 · 2 commits
+
+[`3f56d2c`](https://github.com/JLRoper/agent-worktree-gui/commit/3f56d2c46bdefb65554c7ff3c70da004ae9b6b5e) · [compare v3.82.0...v3.82.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.0...v3.82.1)
+
+### Fixed
+
+- fix: a fresh-base card asks a base question, not the push guard's (row 1684) ([`a668cbe`](https://github.com/JLRoper/agent-worktree-gui/commit/a668cbe3c68d759ae4048bf992a34947677f7c85))
+
+### Docs & tests
+
+- docs: render the changelog - 1552 releases ([`9f1f706`](https://github.com/JLRoper/agent-worktree-gui/commit/9f1f706c6c64cb6d00ac6a5965859dc9bf14ba11))
+
+## v3.82.0 — 2026-12-30 · 2 commits
+
+[`71264ee`](https://github.com/JLRoper/agent-worktree-gui/commit/71264eef9147d40ce5e2df8fa953a93e7f71523f) · [compare v3.81.1...v3.82.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.81.1...v3.82.0)
+
+### Added
+
+- feat: every retained structure reports bytes, entries and the bound it is held to (row 1689) ([`68d25ae`](https://github.com/JLRoper/agent-worktree-gui/commit/68d25aefa84d84facb5aa00898c76ea76d32e531))
+
+### Docs & tests
+
+- docs: render the changelog - 1551 releases ([`cfd7fc2`](https://github.com/JLRoper/agent-worktree-gui/commit/cfd7fc244ff7b11ac4220c332910ef969dd0e452))
 
 ## v3.81.1 — 2026-12-30 · 2 commits
 

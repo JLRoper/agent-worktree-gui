@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// tools/landing-gates.mjs - the five repo-wide checks a landing meets BEFORE any test file is selected, and their six
-// readings: the css split is one check read as two halves.
+// tools/landing-gates.mjs - the seven repo-wide checks a landing meets BEFORE any test file is selected, and their
+// eight readings: the css split is one check read as two halves.
 //
 // WHY THIS FILE EXISTS (row 1280). Two gates were right and neither one ran on the landing that broke it:
 //
@@ -41,20 +41,31 @@
 //        false red, not the next rot. It is the fourth check below now, and the cost is why that is affordable: about
 //        2 s measured on this host, because it boots no panel, opens no port and reads no queue file.
 //
+//   SIX    Web pages that drifted into a shape the provider's content filter refuses were judged by NOTHING on the
+//        landing path (row 1682). tools/docs-shape-scan.mjs could already catch an address, a naked digit run or a
+//        credential in a page, and row 1669 had taught it to say which hits it inherited from the base and which this
+//        change added - but a landing only met it by running it by hand, so a branch could add a hit, land green and
+//        find it in a later red on main. It is the shapes gate below, and it fails only on a hit this
+//        change adds: the 59 hits main already carries are recorded in tools/docs-shape-baseline.json and printed as
+//        inherited on a line of their own, so the gate cannot become the fourth one found red on base by accident.
+//
 // WHAT IT IS NOT. It is not the full suite and it replaces nothing: it is the fixed cost (measured 20.4 s on this
 // tree at 7ce839eb: the whole-tree scan 2 s, the two css-split halves 3 s, and the anchor gate's two refs the rest -
 // 7 s a ref, where the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before
 // it selects a test file, so a gate whose subject is the whole tree is not reachable only by remembering to run it.
-// The session-cost gate added about 2 s to that figure on 2026-12-24 (17.1 s -> 19.1 s measured on this host).
-// All five checks are cheap because all five already exist; this file is the wiring. The css split is counted once:
+// The session-cost gate added about 2 s to that figure on 2026-12-24 (17.1 s -> 19.1 s measured on this host), and the
+// shapes gate about 0.3 s on 2026-12-30: it reads the pages the change touches, and the whole docs tree (about 2 s)
+// only when the diff moves the detector or the baseline. Each check's own wall clock prints on the set's last line,
+// beside that total.
+// All seven checks are cheap because all seven already exist; this file is the wiring. The css split is counted once:
 // its pin half reads the origin half's measurement, so wiring it added no second scan of the sheets.
 //
-//   node tools/landing-gates.mjs            # all five checks (the css split as its pin and its origin)
+//   node tools/landing-gates.mjs            # all seven checks (the css split as its pin and its origin)
 //   node tools/landing-gates.mjs --base X   # compare the anchor gate against X instead of origin/main
 //   npm run test:changed                    # runs these first (tools/test-changed.mjs)
 //   npm run verify:landing-gates            # the same, as a verify:<surface>
 //
-// Exit 0 when all five pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
+// Exit 0 when all seven pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
 // its base (a shallow clone, an export), or a pin half on a tree that links no sheets (an export of another project,
 // a fixture), is reported as SKIPPED with the reason and does not refuse: a gate that cannot see its evidence says so,
 // and never reports a pass it did not run. A tree that DOES link sheets and carries no readable pin is a refusal - the
@@ -65,7 +76,10 @@ import { carriedAtBase, scan as scanStalePins } from "./stale-source-pins.mjs";
 import { originHalf, pinHalf } from "./verify-css-split.mjs";
 import { findingIdentity, repairHint } from "./verify-version-tags.mjs";
 import { REPORT_DIR, checkReportVersions, landingField } from "./report-landing-version.mjs";
-import { existsSync } from "node:fs";
+import { SHAPES, findShapes, maskLine } from "./docs-shape-scan.mjs";
+import { changedPaths } from "./test-select.mjs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -523,33 +537,357 @@ export function staleSourcePinsGate({ root = ROOT, base = null, scan = scanStale
   };
 }
 
+// ---------- the shapes gate (row 1682) ----------
+
+const SHAPES_TOOL = "tools/docs-shape-scan.mjs";
+const SHAPES_SUBJECT = "tools/docs-shape-baseline.json";
+// The trees the scan owns: tools/docs-shape-scan.mjs's own default roots, and nothing wider. A page outside them is
+// not a shape subject, so this gate never judges text the tool itself does not judge - two readings of one rule that
+// disagree teach a worker to trust neither.
+const SHAPES_SCOPE = ["docs", "AGENTS.md"];
+// A change to the detector or to the standing set judges text this diff does not hold: the rule that moved decides
+// which pages are hits, and the pages it newly catches are exactly the ones no path in this diff names. Those two
+// paths make the whole scope the selection, and the summary says the scan was run whole.
+const SHAPES_WIDENERS = new Set([SHAPES_TOOL, SHAPES_SUBJECT]);
+
+const posixOf = (value) => String(value).replace(/\\/g, "/");
+
+// git, read once per question. null is "this tree could not answer"; "" is a real answer (nothing changed), and the
+// two must not be confused - a selection nobody could read is not an empty selection.
+function gitText(root, args) {
+  try {
+    return execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 20000,
+      windowsHide: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+// THE CHANGE'S OWN SELECTION, read the way tools/test-changed.mjs reads it: what the branch commits since its merge base
+// plus what is staged, dirty and untracked, because a turn asks this question BEFORE it commits and an untracked page
+// is still a page the landing would carry. The parser is tools/test-select.mjs's, so a rename arrives as the two paths
+// it is here exactly as the test selection sees it.
+//
+// TWO GIT CALLS, NOT FOUR. `A...B` is git's own merge-base diff, so the committed half is one call and needs no
+// separate merge-base read; `status --porcelain` already covers the index and the worktree, so the cached diff is the
+// same paths a second time. The cost is a number this gate answers to (about 0.3 s on this host, where a git spawn is
+// 0.15 s of it), and a redundant read is the kind of cost that gets a gate switched off.
+export function shapesSelection({ root, base = null }) {
+  const candidates = base ? [base] : ["origin/main", "main"];
+  for (const baseRef of candidates) {
+    // --no-renames on purpose: a committed rename then reads as the delete and the add it is, so BOTH paths are in the
+    // selection and the page whose hits travelled can be found at the path it came from.
+    const diff = gitText(root, ["diff", "--name-only", "--no-renames", `${baseRef}...HEAD`]);
+    if (diff === null) continue;
+    const paths = changedPaths([diff, gitText(root, ["status", "--porcelain"]) ?? ""]).map(posixOf);
+    return { baseRef, readable: true, paths };
+  }
+  return { baseRef: candidates[candidates.length - 1] || "main", readable: false, paths: [] };
+}
+
+const inShapesScope = (rel) => {
+  const label = posixOf(rel).replace(/^\.\//, "");
+  return label === "AGENTS.md" || label.startsWith("docs/");
+};
+
+// The scan as it already is, run over the selection as a child in the tree being landed: `--check` is its one-new-hit
+// exit and `--json` its masked hit list, so the delta this gate acts on is the tool's own and not a second copy of
+// it. `--quiet` keeps its per-file lines out of the capture; every fact read here comes from the JSON.
+function runShapeScan({ root, targets, jsonPath }) {
+  const tool = path.join(root, SHAPES_TOOL);
+  const r = spawnSync(process.execPath, [tool, ...targets, "--check", "--quiet", "--json", jsonPath], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 180000,
+    windowsHide: true,
+  });
+  const first = (text) => String(text || "").trim().split("\n").filter(Boolean)[0] || "no reason printed";
+  if (r.error || r.signal) {
+    const why = r.error ? r.error.code || r.error.message : `killed by ${r.signal}`;
+    return { error: `the scan did not finish (${why})` };
+  }
+  try {
+    return { json: JSON.parse(readFileSync(jsonPath, "utf8")), status: r.status };
+  } catch {
+    return { error: `the scan wrote no readable JSON (exit ${r.status}): ${first(r.stderr) || first(r.stdout)}` };
+  }
+}
+
+// ONE HIT'S IDENTITY, for the comparison with the base. It is shape, length and the masked line the hit sits on -
+// never the matched value, which no hit carries and no line of this gate prints. The line is masked by the tool's own
+// maskLine, so the identity is stable across the line numbers an edit above a hit moves, and the trailing carriage
+// return is dropped because the base's copy comes from a blob (LF) while the working tree is checked out CRLF on this
+// host - an identity that kept it would call every inherited hit new on its own line ending.
+function hitIdentity(hit, lineText) {
+  return `${hit.kind}|${hit.length}|${maskLine(String(lineText || "").replace(/\r$/, ""))}`;
+}
+
+function baseHitCounts(text) {
+  const counts = new Map();
+  if (text == null) return counts;
+  const lines = text.split("\n");
+  for (const hit of findShapes(text, "")) {
+    const key = hitIdentity(hit, lines[hit.line - 1] ?? "");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// take one occurrence out of a pool, if it holds one. A multiset, not a set: two identical hits on one page are two
+// hits, and a change that adds the second one is adding one.
+function takeFrom(pool, key) {
+  const left = pool ? pool.get(key) ?? 0 : 0;
+  if (!left) return false;
+  pool.set(key, left - 1);
+  return true;
+}
+
+// THE SHAPES GATE, IN THE LANDING PATH (row 1682). tools/docs-shape-scan.mjs is the one check that catches a page
+// whose structure drifted into a shape a provider's content filter refuses - an address written into a sentence, a
+// naked run of eleven or more digits, a credential assigned in a snippet - and no landing ran it: a branch could ADD
+// such a hit, land on a green gate, and meet the hit only in a later red on main, in a run that had nothing to do
+// with the page. Two gates were found red on base by accident for exactly this reason (rows 1663 and 1669), and the
+// third is that this gate is the runner for.
+//
+// IT FAILS ONLY ON A HIT THIS CHANGE ADDS, which is the whole reason it is safe to sit here: main already carries 59
+// of them, every one recorded in tools/docs-shape-baseline.json with the reason it stays, and a gate that refused
+// those would be the fourth gate found red on base - the one every worker in a hurry learns to skip. So the delta is
+// two readings, and it takes the tool's own for both:
+//
+//   THE TOOL'S OWN DELTA, unchanged. The scan runs as the child the tool already is, over the change's own selection,
+//   as `--check --quiet --json`: a hit the baseline explains is counted as justified and does not fail, and a hit it
+//   does not explain is what the tool's exit 1 is about. Nothing here re-derives the three shapes - a second detector
+//   drifts, and the copy that drifts quiet is the one that lets a hit through.
+//
+//   THE BASE, FOR THE HITS THE BASELINE CANNOT EXPLAIN. The baseline is keyed by path, line and shape, so a page
+//   whose standing hit MOVED - a paragraph added above it - reads there as a new hit, and a landing that only added a
+//   paragraph would be refused for the page's own record. Every hit the tool calls new is therefore compared with the
+//   base's own copy of that file (or with the path this change renamed it from) by shape, length and masked line: a
+//   moved hit is recognised as the one main already carries, and a genuinely added one is not. The base-only hits are
+//   printed under their own heading with the ref, and never refuse.
+//
+// THE COST IS WHY IT CAN BE HERE: about 0.3 s on this tree (one node child for the scan plus a `git show` per page
+// whose hits need the base), measured beside the 20.4 s the other gates already cost. It reads the changed pages
+// only - the whole docs tree is 2 s, and that is paid only when the diff touches the detector or the baseline, where
+// every page it newly catches is the subject. A red stops the landing before a test file starts.
+export function shapesGate({ root = ROOT, base = null, scan = runShapeScan } = {}) {
+  if (!existsSync(path.join(root, SHAPES_TOOL))) {
+    const skipped = `this tree carries no ${SHAPES_TOOL}`;
+    return { ok: true, skipped, summary: `docs-shapes: SKIPPED - ${skipped}, so it has no page shapes to judge`, lines: [] };
+  }
+  const selection = shapesSelection({ root, base });
+  if (!selection.readable) {
+    // A tree with no git history (an export, a fixture) has no change to judge, and this gate never reports a pass it
+    // did not run: it says so and lets the lifted-without-gates case be somebody's deliberate decision.
+    const skipped = `this tree has no readable diff against ${selection.baseRef}, so no page could be held to this change`;
+    return { ok: true, skipped, summary: `docs-shapes: SKIPPED - ${skipped}`, lines: [] };
+  }
+  const widened = selection.paths.some((rel) => SHAPES_WIDENERS.has(rel));
+  const targets = widened
+    ? [...SHAPES_SCOPE]
+    : [...new Set(selection.paths.filter(inShapesScope))].sort();
+  const scope = `${SHAPES_SCOPE.join(" and ")}`;
+  if (!targets.length) {
+    return {
+      ok: true,
+      skipped: null,
+      summary: `docs-shapes: green - no path in this change is under ${scope}, so 0 pages were judged, 0 new hits, 0 inherited`,
+      lines: [],
+      changed: 0,
+      judged: 0,
+      fresh: 0,
+      inherited: 0,
+    };
+  }
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "wtgui-shapes-"));
+  const jsonPath = path.join(scratch, "shapes.json");
+  let scanned;
+  try {
+    scanned = scan({ root, targets, jsonPath });
+  } finally {
+    // The JSON is read inside scan(); the folder is this gate's own and never outlives it.
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+  }
+  if (scanned.error) {
+    return {
+      ok: false,
+      summary: `docs-shapes: REFUSED - ${scanned.error}`,
+      lines: [`  node ${SHAPES_TOOL} ${targets.length > 3 ? `<${targets.length} changed paths>` : targets.join(" ")} was not answered`, "  a scan that could not run is not a pass: run it by hand and read what it printed"],
+    };
+  }
+  // The read happens inside runShapeScan, so the parsed document has to come back with it. `scanned.json` is that
+  // document; a caller that injects its own scan returns the same shape.
+  const report = scanned.json;
+  const hitsAtHead = (report.files || []).flatMap((entry) => entry.hits.map((hit) => ({ ...hit, file: entry.file })));
+  const justified = hitsAtHead.filter((hit) => hit.justified);
+  const claimedNew = (report.newHits || []).map((hit) => ({ ...hit, file: posixOf(hit.file) }));
+  const baseRef = selection.baseRef;
+
+  // The base's own copies, read only for the pages that need one: the pages carrying a hit the baseline cannot
+  // explain, and the paths this change no longer holds (a rename's from-side is the page whose hits travelled).
+  const headLines = new Map();
+  const linesOf = (label) => {
+    if (!headLines.has(label)) {
+      try {
+        headLines.set(label, readFileSync(path.join(root, label), "utf8").split("\n"));
+      } catch {
+        headLines.set(label, []);
+      }
+    }
+    return headLines.get(label);
+  };
+  const gone = [...new Set(selection.paths.filter((rel) => inShapesScope(rel) && !existsSync(path.join(root, rel))))];
+  const pools = new Map();
+  const poolOf = (label) => {
+    if (!pools.has(label)) pools.set(label, baseHitCounts(gitText(root, ["show", `${baseRef}:${label}`])));
+    return pools.get(label);
+  };
+  const inheritedBase = [];
+  const fresh = [];
+  for (const hit of claimedNew) {
+    const key = hitIdentity(hit, linesOf(hit.file)[hit.line - 1] ?? "");
+    if (takeFrom(poolOf(hit.file), key)) {
+      inheritedBase.push({ ...hit, why: `carried by ${baseRef}` });
+      continue;
+    }
+    // A page this change ADDS, renamed from one it held: the path is new, and the hits it carries are the ones the
+    // old path already had. The two sides of a rename are both in the selection, and the old one is gone from disk.
+    const movedFrom = gone.find((oldPath) => oldPath !== hit.file && takeFrom(poolOf(oldPath), key));
+    if (movedFrom) {
+      inheritedBase.push({ ...hit, why: `carried by ${baseRef} at ${movedFrom}, renamed here` });
+      continue;
+    }
+    fresh.push(hit);
+  }
+
+  const inherited = justified.length + inheritedBase.length;
+  const where = [
+    justified.length ? `${justified.length} in ${SHAPES_SUBJECT}` : "",
+    inheritedBase.length ? `${inheritedBase.length} carried by ${baseRef}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const census =
+    `${report.judgedFiles} page${report.judgedFiles === 1 ? "" : "s"} judged of ${targets.length} path` +
+    `${targets.length === 1 ? "" : "s"} in this change${widened ? ` (the whole ${SHAPES_SCOPE[0]} tree: this change touches the detector or its baseline)` : ""}`;
+
+  const shapeName = (hit) => (SHAPES[hit.kind] ? SHAPES[hit.kind].label : hit.kind);
+  const unit = (hit) => (hit.kind === "digits" ? "digits" : "chars");
+  const masked = (hit) => {
+    const line = linesOf(hit.file)[hit.line - 1] ?? "";
+    const shown = maskLine(line).trim();
+    if (!shown) return null;
+    return shown.length > 240 ? `${shown.slice(0, 240)} ...` : shown;
+  };
+
+  if (fresh.length) {
+    const lines = [];
+    for (const hit of fresh.slice(0, 10)) {
+      lines.push(`  ${hit.file}:${hit.line}  ${shapeName(hit)}  ${hit.length} ${unit(hit)}  col ${hit.column}`);
+      const shown = masked(hit);
+      if (shown) lines.push(`    ${shown}`);
+    }
+    if (fresh.length > 10) lines.push(`  ... and ${fresh.length - 10} more: node ${SHAPES_TOOL} --check --context`);
+    lines.push(
+      `  a hit is a shape a provider's content filter refuses, so a page carrying a new one can lose a run that has`,
+      `  nothing to do with it: write the value so it stops matching (a date instead of a stamp, a link instead of an`,
+      `  address, a reference instead of a literal), or record it in ${SHAPES_SUBJECT} with the reason it stays - the`,
+      `  baseline is where a hit the base already carries is allowed to live`,
+    );
+    for (const hit of inheritedBase.slice(0, 8)) {
+      lines.push(`  inherited  ${hit.file}:${hit.line} col ${hit.column}  ${shapeName(hit)}  ${hit.why}`);
+    }
+    if (inheritedBase.length > 8) lines.push(`  ... and ${inheritedBase.length - 8} more inherited from ${baseRef}: node ${SHAPES_TOOL} --inherited`);
+    for (const hit of justified.slice(0, 8)) {
+      lines.push(`  inherited  ${hit.file}:${hit.line}  ${shapeName(hit)}  justified in ${SHAPES_SUBJECT}${hit.reason ? `: ${hit.reason}` : ""}`);
+    }
+    if (justified.length > 8) lines.push(`  ... and ${justified.length - 8} more justified in ${SHAPES_SUBJECT}: node ${SHAPES_TOOL} --inherited`);
+    return {
+      ok: false,
+      summary:
+        `docs-shapes: REFUSED - ${census}, ${fresh.length} hit${fresh.length === 1 ? "" : "s"} this change adds` +
+        `${inherited ? `; ${inherited} inherited (${where}) and none of those fails` : ""}`,
+      lines,
+      changed: targets.length,
+      judged: report.judgedFiles,
+      fresh: fresh.length,
+      inherited,
+    };
+  }
+
+  const lines = [];
+  if (inherited) {
+    // THE INHERITED ONES, ON A LINE OF THEIR OWN (row 1669's rule, read here): a worker reading a green run has to be
+    // able to see that the standing hits exist and that none of them is the branch's.
+    lines.push(
+      `  inherited: ${inherited} hit${inherited === 1 ? "" : "s"} in the change's pages were on the base before this change ` +
+        `(${where}) and none of them fails this gate - node ${SHAPES_TOOL} --inherited prints each with its reason`,
+    );
+  }
+  return {
+    ok: true,
+    skipped: null,
+    summary: `docs-shapes: green - ${census}, 0 new hits${inherited ? `, ${inherited} inherited (${where})` : ", 0 inherited"}`,
+    lines,
+    changed: targets.length,
+    judged: report.judgedFiles,
+    fresh: 0,
+    inherited,
+  };
+}
+
 // All of them, with the lines a caller prints. The summaries always print - a green run says what it measured - and a
 // refusal adds the block that names the file, the line and the fix. The css split is one check with two halves, and
 // both are read here (row 1497): the pin's summary prints beside the origin's, before it, in the order the gate itself
 // prints them. The pin takes the origin's own measurement of the sheets, so the two halves judge one read of the
 // files rather than two.
+//
+// EVERY CHECK IS TIMED, AND THE WHOLE SET PRINTS ONE TIMING LINE (row 1682). The cost of a gate is the reason a worker
+// in a hurry disables it, so the number is on the output rather than in a brief: the last line is the set's total, and
+// beside it each check's own wall clock - the shapes gate's share of a landing is the number that had to be measured
+// before it could sit here at all. `elapsed` never overwrites a gate's own `seconds`, which is its scan's own number.
 export function landingGates({ root = ROOT, base = null } = {}) {
-  const absolutePaths = absolutePathsGate({ root });
-  const cssOrigin = cssOriginGate({ root });
-  const cssPin = cssPinGate({ root, sheets: cssOrigin.measured && cssOrigin.measured.length ? cssOrigin.measured : null });
-  const versionTags = versionTagsGate({ root, base });
-  const sessionCost = sessionCostGate({ root });
-  const stalePins = staleSourcePinsGate({ root, base });
-  const reportVersions = reportVersionsGate({ root, base });
-  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok && stalePins.ok && reportVersions.ok;
+  const timed = (run) => {
+    const started = Date.now();
+    const result = run();
+    result.elapsed = (Date.now() - started) / 1000;
+    return result;
+  };
+  const absolutePaths = timed(() => absolutePathsGate({ root }));
+  const cssOrigin = timed(() => cssOriginGate({ root }));
+  const cssPin = timed(() => cssPinGate({ root, sheets: cssOrigin.measured && cssOrigin.measured.length ? cssOrigin.measured : null }));
+  const versionTags = timed(() => versionTagsGate({ root, base }));
+  const sessionCost = timed(() => sessionCostGate({ root }));
+  const stalePins = timed(() => staleSourcePinsGate({ root, base }));
+  const reportVersions = timed(() => reportVersionsGate({ root, base }));
+  const shapes = timed(() => shapesGate({ root, base }));
+  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok && stalePins.ok && reportVersions.ok && shapes.ok;
+  const gates = [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, shapes];
+  const names = ["absolute-paths", "css-split pin", "css-split origin", "version-tags", "session-cost", "stale-pins", "report-versions", "docs-shapes"];
   // EACH GATE'S NOTES PRINT UNDER ITS OWN SUMMARY (row 1506). The summaries used to be listed first and every note
   // appended after them, so the anchor gate's carried repair instructions landed under the NEXT gate's summary - and
   // with a fourth gate refusing, five tag commands read as that refusal's output. The order a reader sees is now the
   // order the checks run in, and a refusal block is only ever the refusing gate's.
   const lines = [];
-  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions]) {
+  for (const gate of gates) {
     lines.push(gate.summary);
     if (gate.notes) lines.push(...gate.notes);
     if (gate.ok) continue;
     lines.push(...gate.lines);
     lines.push("");
   }
-  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, lines };
+  const total = gates.reduce((sum, gate) => sum + gate.elapsed, 0);
+  const seconds = (value) => (value >= 10 ? value.toFixed(1) : value.toFixed(2));
+  const timing =
+    `landing gates: ${seconds(total)} s for seven checks, eight readings, on this tree - ` +
+    gates.map((gate, at) => `${names[at]} ${seconds(gate.elapsed)}`).join(", ") +
+    ` (docs-shapes is the changed selection's pages only; the whole docs tree is the reading a detector or baseline change takes)`;
+  lines.push(timing);
+  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, shapes, timing, seconds: total, lines };
 }
 
 // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573). Three pages landed naming a release they did not ship in: one
@@ -603,7 +941,7 @@ export function reportVersionsGate({ root = ROOT, base = null } = {}) {
 
 function main(argv) {
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all six checks, seven readings, on this working tree)");
+    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all seven checks, eight readings, on this working tree)");
     return 0;
   }
   let base = null;
@@ -614,7 +952,7 @@ function main(argv) {
   }
   if (rest.length) {
     console.error(`landing-gates: unknown argument "${rest[0]}"`);
-    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all six checks, seven readings, on this working tree)");
+    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all seven checks, eight readings, on this working tree)");
     return 2;
   }
   let root = process.cwd();
@@ -627,7 +965,7 @@ function main(argv) {
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
     console.log("");
-    console.log("landing gates: PASS - all six checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, every landing-time report naming the release that carries it, and every test pin's literal found in a file its binding reads; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global or empties a file a pin greps must record it");
+    console.log("landing gates: PASS - all seven checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, every landing-time report naming the release that carries it, every test pin's literal found in a file its binding reads, and every page shape this change adds named by its file, line and masked text; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global, empties a file a pin greps or writes a page shape must record it");
     return 0;
   }
   console.log("");
