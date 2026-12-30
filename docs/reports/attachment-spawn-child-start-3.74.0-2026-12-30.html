@@ -187,6 +187,15 @@ process, no sleep and no wait: it wraps four calls that were already there in <c
 that is never reached costs nothing. What differs between the four runs is which window each one landed in, which is
 why the repaired file prints its own price with every case.</p>
 
+<h3>The project gate, on the repaired tree</h3>
+<p><code>npm run test:changed</code> selects this file plus <code>test/reap-test-panels.test.js</code>, which names it,
+and answers <span class="ok">20 of 20 tests pass, 0 fail, 77.6 s, exit 0</span>. Its own diagnostics are the same
+measurement quoted green, and they show the floor doing its work on a fast window:</p>
+<pre>child start measured 8737 ms under a 62436 ms bound (priced 62436 ms = 946 ms per git child x 11 children x 6)
+child start measured 8341 ms under a 62436 ms bound (priced 62436 ms = 946 ms per git child x 11 children x 6)
+child start measured 6697 ms under a 33330 ms bound (priced 33330 ms = 505 ms per git child x 11 children x 6)
+child start measured 10605 ms under a 42420 ms bound (priced 15840 ms = 240 ms per git child x 11 children x 6, floor 30000 ms)</pre>
+
 <h2>5. What this does not do</h2>
 <p>The start is still eleven processes. That is a product cost, not a test one: the same chain runs for every SPAWN
 in the panel, and three of the eleven are redundant reads (<code>refs/remotes/origin/main</code> and
