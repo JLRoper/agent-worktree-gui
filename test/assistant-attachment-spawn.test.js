@@ -50,59 +50,60 @@ function withTimeout(promise, ms, what) {
 
 // ---- how long a child start may take, priced from what a child start waits on ---------------------------
 //
-// A start in this file is EIGHT git children after queue row 1642 cut it; it was FOURTEEN before that cut. Both
-// counts are this file's own clock on this host, measured by a shim that logs every child process the panel
-// spawns (its argv, start and duration) rather than read off the source. The fourteen, in the order one start
-// ran them (2026-12-30, this tree at 50744ecc, node v26.15.1, five starts):
+// A start in this file is SIX git children after queue row 1671 cut its header; it was EIGHT after row 1642 cut
+// four reads out of what it found, and FOURTEEN before that. Every count is this file's own clock on this host,
+// measured by a shim that logs every child process the panel spawns (its argv, working directory, start and
+// duration) rather than read off the source, and attributed to the line that started it by a stack sample. The
+// six, in the order one start ran them (2026-12-30, this tree on base 6c8dab17, node v26.15.1, five starts):
 //
-//   1  rev-parse --absolute-git-dir --git-common-dir --show-toplevel  lib/own-tree.js:47     is this a tree of its own
-//   2  rev-parse --verify --quiet HEAD                                lib/features/spawn.js:82  a spawnable repo
-//   3  rev-parse --show-toplevel                                      lib/features/spawn.js:92  its top level
-//   4  status --porcelain                                             lib/jobs.js:4761       treeFitness, the dirt
-//   5  rev-parse --abbrev-ref HEAD                                    lib/jobs.js:4790       treeFitness, the branch
-//   6  rev-parse --verify --quiet refs/remotes/origin/main            lib/jobs.js:4719       mainRefOf
-//   7  rev-parse --verify --quiet refs/heads/main                     lib/jobs.js:4719       mainRefOf
-//   8  rev-list --count HEAD..main                                    lib/jobs.js:4805       treeFitness, behind
-//   9  rev-list --count main..HEAD                                    lib/jobs.js:4805       treeFitness, ahead
-//  10  rev-parse HEAD                                                lib/jobs.js:4694       create's baseSha
-//  11  rev-parse --abbrev-ref HEAD                                   lib/jobs.js:4679       parentBranchFor
-//  12  rev-parse --abbrev-ref main@{upstream}                        lib/jobs.js:4679       parentBranchFor
+//   1  rev-parse --absolute-git-dir --git-common-dir --show-toplevel --verify --quiet HEAD
+//        lib/own-tree.js:61      is this a tree of its own, what is its top, does HEAD resolve
+//   2  status --porcelain                                    lib/jobs.js:4761  treeFitness, the dirt
+//   3  rev-parse HEAD --abbrev-ref HEAD                      lib/jobs.js:4790  treeFitness, the commit and branch
+//   4  for-each-ref --format=%(refname) %(objectname) …      lib/jobs.js:4719  mainRefOf, the base ref
+//   5  rev-list --left-right --count HEAD...main             lib/jobs.js:4805  treeFitness, behind and ahead
+//   6  rev-parse --abbrev-ref main@{upstream}                lib/jobs.js:4679  parentBranchFor, git's own claim
 //
 // TWO MORE children start inside the window this file measures and are NOT the start: the child run the stub
 // gateway completes at once settles, and its own sweep and tree measurement (lib/jobs/tree-record.js:148 and
-// :273) begin before the card stops reading starting. They are counted in the window and not in the eight,
+// :273) begin before the card stops reading starting. They are counted in the window and not in the six,
 // because the bound exists to catch a START that hangs, not a settle that is writing a record.
 //
-// Over five starts those fourteen children summed to a median 2,090 ms inside a 1,874 ms median window (the last
-// two are still in flight when the card changes), and every child cost 133 to 191 ms - the host is the price,
-// not git (`git --version` alone: 115 ms here). The figure this file carried before - eleven children, 5,487 ms
-// of a 5,549 ms start, one child at 564 ms - was measured on origin/main 4afa51fa with four copies of this file
-// running at once, and it was three short of the truth even then: the spawner's two reads and the tree-record
-// sweep have been added since.
+// WHAT ROW 1671 CUT, and why no decision moved. The header used to be three children: ownTree's one child (three
+// questions about the directory), then the spawner's own `rev-parse --verify --quiet HEAD` (`spawnBlocker`) and
+// its `rev-parse --show-toplevel` (`topLevel`, the owner path the run attaches to). All three ask about the same
+// directory at the same moment, and ownTree was already printing the third answer. So its child now asks all four
+// in one process, and the answer is handed on: `resolveExistingTarget` returns the ownTree answer it made
+// (lib/spawn-target.js), and the spawner reads its two refusals and its owner path from that answer
+// (lib/features/spawn.js) instead of asking git twice more.
 //
-// WHAT ROW 1642 CUT, and why every read that decides something stayed:
-//   * rows 6 and 7 are ONE `for-each-ref` (mainRefOf): it prints the refs that exist and exits 0 either way, and
-//     the preference - origin/main first, the local branch second - is unchanged. A `mainline` branch cannot
-//     answer for `main`, because the refname is compared and never matched by prefix.
-//   * rows 8 and 9 are ONE `rev-list --left-right --count HEAD...base`: left is `ahead`, right is `behind`, which
-//     are the two numbers the two calls answered, in that order.
-//   * rows 5 and 11 are ONE read handed on: treeFitness answers the branch AND the commit in one child
-//     (`rev-parse HEAD --abbrev-ref HEAD` prints the tip, then the branch), and `parentBranchFor` is given that
-//     branch instead of asking git again.
-//   * row 10 is that same commit: `create` records the fitness answer as its baseSha rather than reading HEAD a
-//     second time, in the same start and before any run was posted.
-// After the cut a start is eight children, a median 1,385 ms of them inside a 1,225 ms median window.
-// Nothing was removed whose absence changes a decision - the dirt, both counts, the main ref, the branch and the
-// commit are each still read, once. What remains is the start's own header: ownTree (one child for three
-// questions) and the spawner's two (is it a repo, what is its top). Both could fall too - ownTree already prints
-// `--show-toplevel`, which the spawner asks again - and neither is in this row's lane.
+// What each remaining read is for, and why none of it was folded in:
+//   * the DIRT (`status --porcelain`, 2) is a refusal input - an unfit tree is refused by name - and its file
+//     names are what the reader is shown. It reads the tree twice more on purpose (the settle, and the reuse
+//     measurement before a cut) and those are different moments, so they are different answers.
+//   * the base REF (4) is a different question - which of origin/main and main this project calls its base - and
+//     both counts (5) are taken against that answer.
+//   * `main@{upstream}` (6) is git's own claim about the parent branch, asked once after the cut's record was
+//     consulted; it is not the branch read in 3.
+//   * the settle reads (lib/jobs/tree-record.js) ask what this turn LEFT, which is not what it started from.
 //
-// So the bound is PRICED from the eight children this file itself just ran, x their measured median x an
+// Measured on this host, five starts each: the header was 3 children costing a median 1,066 ms of a start and is
+// 1 child costing 423 ms; the start's window was a median 2,841 ms over 8 git children and is 2,186 ms over 6.
+// Isolated from the rest of the start and alternated inside ONE process, so the host's own drift lands on both
+// shapes, the same header is 863 ms as three children and 304 ms as one - and both shapes answer the same ok,
+// top and HEAD for a linked worktree, a primary checkout, a directory inside a tree, an unborn repository, a bare
+// repository, a directory outside git and a path that is not there.
+//
+// `head` is null (UNKNOWN) only where the child stopped before asking - a bare repository, a directory outside
+// git - and the spawner reads HEAD and the top itself there, exactly as it always did. Nothing is cached across a
+// call: the answer is an argument, made and used inside one spawn.
+//
+// So the bound is PRICED from the six children this file itself just ran, x their measured median x an
 // allowance for a loaded host, floored at 30 s and capped at 90 s. It then grows to four times the slowest start
 // the file has actually measured. A start past that is not slow, it is hanging, and the failure says which bound
 // it waited.
 
-const CHILDREN_PER_START = 8;
+const CHILDREN_PER_START = 6;
 const LOAD_ALLOWANCE = 6; // four copies of this file tripled one child's cost (564 ms -> up to 4057 ms)
 const hostGitMs = []; // every git child this file's own setup ran, in ms
 const hostGitMedian = () => {
@@ -411,6 +412,7 @@ async function panel(t) {
     tree,
     jobs,
     assistant,
+    spawn,
     events,
     waitFor,
     settled,
@@ -445,13 +447,21 @@ async function turn(p, { message, reply }) {
 
 // The measurement the bound is answerable to, printed with every case that starts a child: a green run
 // quotes its own start next to the price it was allowed, so a later slow host has a number to compare with.
-function reportStart(t, p) {
+function reportStart(t, p, child = null) {
   const measured = p.starts.at(-1);
   const price = p.price();
   t.diagnostic(
     `child start measured ${measured} ms under a ${p.startBound()} ms bound ` +
       `(priced ${price.priced} ms = ${price.gitMs} ms per git child x ${CHILDREN_PER_START} children x ${LOAD_ALLOWANCE}, floor ${price.floor} ms)`,
   );
+  if (child) {
+    // The facts the header answers, printed so a before/after pair of runs can be compared field by field
+    // rather than by reading the code (queue row 1671).
+    t.diagnostic(
+      `the child starts from ${child.baseSha} on ${child.tree?.branch || "(no branch yet)"} ` +
+        `attached to ${child.ownerPath || "(no owner path)"}`,
+    );
+  }
   return measured;
 }
 
@@ -475,7 +485,7 @@ test("an attached file on the reader's message reaches the worker the assistant 
 
   const child = await p.waitChild();
   assert.ok(child, "the SPAWN line started a child");
-  reportStart(t, p);
+  reportStart(t, p, child);
 
   // 0. THE COMMIT THE START BEGAN FROM is the tree's own HEAD, recorded from the ONE read the start made of it
   // (queue row 1642: `create` records the fitness read's `headSha` instead of asking git for HEAD a second time).
@@ -483,6 +493,15 @@ test("an attached file on the reader's message reaches the worker the assistant 
   // commit would be worse than the child it saved.
   const headNow = execFileSync("git", ["-C", p.tree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   assert.equal(child.baseSha, headNow, "the child's base is the tree's HEAD, read once in the start");
+
+  // 0b. THE OTHER TWO DECISIONS THE HEADER ANSWERS, from the same one child (queue row 1671): the tree's TOP LEVEL,
+  // which is the owner path the child attaches to, and the BRANCH it stands on. `ownTree` already printed the top
+  // level (its third question) before that row and the spawner asked it again; the answer it hands on has to be the
+  // same string, or the child would be attached to another checkout. The branch is the settle's own measurement and
+  // is asserted as the tree's, which is what the spawn in a standing tree records.
+  const topNow = slash(execFileSync("git", ["-C", p.tree, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim());
+  assert.equal(slash(child.ownerPath || ""), topNow, "the child is attached to the tree's git top level");
+  const rootBefore = execFileSync("git", ["-C", p.tree, "rev-list", "--max-parents=0", "HEAD"], { encoding: "utf8" }).trim();
 
   // 1. the child's OWN record carries the turn's attachments.
   const recorded = (child.attachments || []).map((a) => slash(a.path)).sort();
@@ -493,6 +512,15 @@ test("an attached file on the reader's message reaches the worker the assistant 
     (settledChild.attachments || []).map((a) => slash(a.path)).sort(),
     [slash(shot.path), slash(brief.path)].sort(),
     "…and they survive the turn",
+  );
+  // …and the two facts the header answered still describe THIS tree after the settle: its branch, and a first commit
+  // the start did not move. A handed-on top level that named another checkout would show up here first.
+  const branchNow = execFileSync("git", ["-C", p.tree, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+  assert.equal(settledChild.tree?.branch || settledChild.branch || branchNow, branchNow, "the child ran on the tree's own branch");
+  assert.equal(
+    execFileSync("git", ["-C", p.tree, "rev-list", "--max-parents=0", "HEAD"], { encoding: "utf8" }).trim(),
+    rootBefore,
+    "the start did not move the tree's first commit",
   );
 
   // 2. the child's INPUT names each one, in the page's convention.
@@ -643,6 +671,39 @@ test("an ask-mode card carries the same files when the reader presses it", async
   const started = p.jobs.jobs.get(job.id);
   assert.deepEqual((started.attachments || []).map((a) => slash(a.path)), [slash(file.path)], "the pressed child carries it on its record");
   assert.ok((p.gw.inputs.get(started.thread) || "").includes(`Attachment: ${slash(file.path)} (text/markdown, 3 KB) — read_file it before answering.`), "…and names it in its input");
+});
+
+// ---- the header's two REFUSALS, driven through the real spawner ----------------------------------------------
+//
+// A start's header decides three things and two of them can refuse a directory: it is not a repository at all, or
+// it is one whose HEAD does not resolve, so no worktree can be cut from it. Queue row 1671 moved WHERE those two
+// answers come from - ownTree's one child instead of two more git processes - so they are pinned here by the
+// sentence the reader sees, and by the fact that a refused directory never gets a job written for it.
+test("a SPAWN IN into a repository with an unborn HEAD is refused by the header, and nothing is started", async (t) => {
+  const p = await panel(t);
+  const unborn = slash(path.join(p.dir, "unborn"));
+  mkdirSync(unborn, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main", unborn], { stdio: "ignore" });
+  const before = p.jobs.jobs.size;
+  await assert.rejects(
+    () => p.spawn.assistantSpawnRun({ prompt: "start a worker here", target: unborn, existing: true }),
+    /has no commits yet \(unborn HEAD\)/,
+    "the header refuses an unborn HEAD with its own sentence",
+  );
+  assert.equal(p.jobs.jobs.size, before, "no job was written for a tree that cannot host a run");
+});
+
+test("a SPAWN IN into a directory that is no repository is refused by name", async (t) => {
+  const p = await panel(t);
+  const plain = slash(path.join(p.dir, "plain"));
+  mkdirSync(plain, { recursive: true });
+  const before = p.jobs.jobs.size;
+  await assert.rejects(
+    () => p.spawn.assistantSpawnRun({ prompt: "start a worker here", target: plain, existing: true }),
+    /is not a git repository/,
+    "the header refuses a directory git cannot answer for",
+  );
+  assert.equal(p.jobs.jobs.size, before, "no job was written for a directory that is not a repository");
 });
 
 // THE FILE'S LAST WORD ON TEARDOWN. Each hook above takes its own tree, and a write that lands after it (the boot
