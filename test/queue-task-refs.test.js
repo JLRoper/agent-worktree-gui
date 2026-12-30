@@ -1,19 +1,23 @@
 // WHOSE TASK IS `#405` - the page's answer, and what a press on a reference does when the row is not where the pane
 // is looking.
 //
-// public/queue-cards.js owns two answers, and this pins them apart:
+// public/board/queue-row.js owns two answers, and this pins them apart:
 //
 //   taskOwnerOf(id)   read at RENDER time, when the console turns `#405` into an anchor. Each assistant's queue
 //                     numbers its own tasks, so two queues can both hold a 405: exactly one owner answers, and none
 //                     or two answer null - the transcript then keeps the plain words it had rather than guessing.
-//   queueOpenTask()   read at PRESS time. The row may be in the queue but outside the window the pane draws, or in a
-//                     queue this tab has not read; the window widens to it, or ONE read is made and the row looked up
-//                     again, and a row that is still missing leaves a sentence instead of a press that did nothing.
+//   queueOpenTask()   read at PRESS time, and its miss says WHICH fact is missing (queue row 1700). The reader's own
+//                     press - `#1681`, in the queue, the 19th finished row, its card drawn a moment later - drew "not
+//                     in this queue", which was a claim about the QUEUE made from a miss in the DOM. Four answers are
+//                     pinned here: a row the pane HELD but had not painted is painted and landed on with NO note; a
+//                     row outside the window is widened to (to its own place, no wider) and landed on with NO note; an
+//                     id the queue's own `row=` read refuses says so in its own words; a closed row the page does not
+//                     hold names its state and its PR instead; and a note left by a press that could not land yet is
+//                     retired by the paint that draws the row, which also lands on it.
 //
 // The page's own region is run against stubs, the way assistant-queue-pane.test.js runs the pane: the same source the
-// browser loads, with the page's six helpers handed in.
+// browser loads, with the page's helpers handed in.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { queueCardsSource, sliceRegions } from "../tools/panel-testkit.mjs";
 
@@ -39,7 +43,7 @@ const task = (id, extra = {}) => ({
   detail: "",
   ...extra,
 });
-const viewOf = (assistantId, tasks = []) => ({
+const viewOf = (assistantId, tasks = [], extra = {}) => ({
   assistantId,
   name: assistantId === "assistant-1" ? "Assistant #1" : "Assistant #2",
   thread: `panel-${assistantId}`,
@@ -51,6 +55,7 @@ const viewOf = (assistantId, tasks = []) => ({
   tasks,
   counts: {},
   digest: [],
+  ...extra,
 });
 
 // A drawn row: the press may centre it in a scroller (here `closest` says it is not in a queue pane, so the press
@@ -69,15 +74,27 @@ const rowNode = (sink = [], extra = {}) => ({
 
 // The pane's own region, run against the page: a fetch, the tab record, a host per pane, and the DOM calls the press
 // makes (a scroll, an animation, a note). Everything the browser would do to a real row is recorded, not performed.
+//
+// TWO THINGS MODEL THE PAINT. `paints` counts the panes this page has WRITTEN (the host's innerHTML setter), so a
+// fixture can say what the DOM holds after N paints - which is how the reader's own race is reproduced: the row is
+// held from the first read and only reaches the DOM on a later paint. `flush` runs the timers the press queued, in
+// the same order the page would, because the landing after a late paint is one frame later by construction.
 function page({ read, rows = new Map() }) {
   const calls = [];
   const dispatched = [];
   const flashed = [];
+  const timers = [];
+  let paints = 0;
   const state = { assistant: { assistantId: "assistant-1" }, assistantView: { subTab: "queue", assistant: "assistant-1" } };
   // The row the press looks for: one object per "<own>:<id>", handed back by the pane's host when it is drawn.
   const hostFor = (id) => ({
     id,
-    innerHTML: "",
+    get innerHTML() {
+      return "";
+    },
+    set innerHTML(_html) {
+      paints += 1;
+    },
     querySelector(sel) {
       const m = /data-as-qrow="([^"]+)"/.exec(sel);
       const row = m ? rows.get(`${id}:${m[1]}`) : null;
@@ -85,7 +102,10 @@ function page({ read, rows = new Map() }) {
     },
   });
   const apiFetch = (url) => {
-    if (String(url).startsWith("/api/jobs")) return Promise.resolve(reply({ jobs: [] }));
+    // THE JOBS READ NEVER SETTLES HERE. renderAssistantQueue asks /api/jobs on every paint and ITS answer repaints the
+    // pane, so a fixture that answers it would count two paints where the page made one - and the paint count is how
+    // this test says which paint drew the row. A read that stays in flight keeps the count to the pane's own paints.
+    if (String(url).startsWith("/api/jobs")) return new Promise(() => {});
     calls.push(url);
     return read(url);
   };
@@ -143,7 +163,10 @@ return {
     { escape: (s) => String(s) },
     (el, cls) => flashed.push({ el, cls }),
     () => 900,
-    () => 0,
+    (fn, ms) => {
+      timers.push({ fn, ms });
+      return timers.length;
+    },
     () => {},
   );
   return {
@@ -152,6 +175,18 @@ return {
     dispatched,
     state,
     flashed,
+    get paints() {
+      return paints;
+    },
+    // The page's queued work after a paint: the late landing is a rAF-then-timeout in the browser, so a fixture runs
+    // the timers the press left, repeatedly, until none is left (a watcher tick may queue the next one).
+    flush: () => {
+      for (let round = 0; round < 16; round += 1) {
+        const due = timers.splice(0);
+        if (!due.length) return;
+        for (const t of due) t.fn();
+      }
+    },
     row: (own, id) => rows.get(`${own}:${id}`),
     hosts: hostFor,
   };
@@ -209,19 +244,43 @@ test("a cached queue is not replaced by the index answer - the pane's own read i
   assert.equal(p.api.taskOwnerOf("406"), "assistant-2", "and the queue it DID fill is used");
 });
 
-test("a press widens the window to a row the pane had not drawn", async () => {
-  // 405 is older than the pane's first 20 rows: it is in the queue, and not in the window. The host draws the row
-  // only when the window covers it - exactly what the pane does - so the press has to widen the window first.
-  const tasks = Array.from({ length: 30 }, (_, i) => task(430 - i));
+// THE READER'S OWN PRESS (queue row 1700). The queue's read carries the row, it is the 19th of the finished ones (so
+// the pane's first window covers it), and a paint has simply not happened yet - which is the state the pane's first
+// fill leaves for a beat, and the one the old body turned into "it has just been read again, and #1681 is not in it".
+test("a row the pane HOLDS but has not painted is painted and landed on, with NO note", async () => {
+  const tasks = Array.from({ length: 40 }, (_, i) => task(470 - i, { state: "done" }));
+  const target = tasks[18]; // 19th newest, inside the first window of 20
+  const drawn = new Map([[`assistant-1:${target.id}`, rowNode()]]);
+  // The DOM holds the row from the press's OWN paint on: the first read painted the pane, and the press is the paint
+  // that draws the row - the state the reader photographed.
+  const p = page({ rows: { get: (k) => (paintsSeen() >= 2 ? drawn.get(k) : null) }, read: async () => reply({ queue: viewOf("assistant-1", tasks), assistant: {} }) });
+  function paintsSeen() {
+    return p.paints;
+  }
+  await p.api.loadQueue("assistant-1");
+  assert.equal(p.api.queueWindowOf("assistant-1"), 20, "the pane opens on its first window");
+  const found = await p.api.queueOpenTask("assistant-1", String(target.id));
+  assert.equal(found, true, "the press landed on the row it was already holding");
+  assert.equal(p.api.queueDropNotes.get("assistant-1"), undefined, "and left NO note: the row was in the queue all along");
+  assert.equal(p.api.queueWindowOf("assistant-1"), 20, "the window was not widened - it already covered the row");
+  assert.equal(p.flashed.length, 1, "the green pulse was started on it");
+  assert.equal(p.flashed[0].cls, "flash");
+  assert.equal(p.calls.length, 1, "and not one read was made: the cache answered");
+});
+
+test("a press widens the window to a row the pane had not drawn - to its own place, no wider - and leaves no note", async () => {
+  // 30 finished rows and the target the 26th of them: outside the pane's first 20, inside the queue.
+  const tasks = Array.from({ length: 30 }, (_, i) => task(430 - i, { state: "done" }));
   const target = tasks[25]; // id 405
   const drawn = new Map([["assistant-1:405", rowNode()]]);
-  const rows = { get: (key) => (p.api.queueWindowOf(key.split(":")[0]) >= 26 ? drawn.get(key) : null) };
+  const rows = { get: (k) => (p.api.queueWindowOf(k.split(":")[0]) >= 26 ? drawn.get(k) : null) };
   const p = page({ rows, read: async () => reply({ queue: viewOf("assistant-1", tasks), assistant: {} }) });
   await p.api.loadQueue("assistant-1");
   assert.equal(p.api.queueWindowOf("assistant-1"), 20, "the pane opens on its first window");
   const found = await p.api.queueOpenTask("assistant-1", String(target.id));
   assert.equal(found, true, "the row was found once the window widened");
   assert.equal(p.api.queueWindowOf("assistant-1"), 26, "widened to exactly the target, no wider");
+  assert.equal(p.api.queueDropNotes.get("assistant-1"), undefined, "a row that was in the queue leaves no sentence");
   assert.equal(p.flashed.length, 1, "and the green pulse was started on it");
   assert.equal(p.flashed[0].cls, "flash");
   assert.equal(p.calls.length, 1, "no extra read: the queue was already here");
@@ -244,10 +303,78 @@ test("a press on a queue this tab has not read makes ONE read, then finds the ro
   assert.equal(p.flashed.length, 1);
 });
 
-test("a press whose row is really gone leaves a sentence, not a press that did nothing", async () => {
-  const p = page({ read: async () => reply({ queue: viewOf("assistant-1", [task(405)]), assistant: {} }) });
+// THE THREE WAYS A MISS CAN BE RIGHT, and the one wording each owes the reader.
+test("an id the queue's own read refuses says 'not in this queue' - and only that case does", async () => {
+  const p = page({
+    read: async (url) => {
+      if (String(url).includes("&row=999")) return reply({ error: "no task #999 in Assistant #1's queue" }, 404);
+      return reply({ queue: viewOf("assistant-1", [task(405)]), assistant: {} });
+    },
+  });
   const found = await p.api.queueOpenTask("assistant-1", "999");
   assert.equal(found, false);
-  assert.match(p.api.queueDropNotes.get("assistant-1"), /#999 is not in it/, "the pane says which id is missing");
+  const note = p.api.queueDropNotes.get("assistant-1");
+  assert.match(note, /task #999 is not in this queue/, "absence is said in its own words");
+  assert.match(note, /holds no id 999/, "and names what was read: the queue's own store");
+  assert.doesNotMatch(note, /not loaded yet|is closed|has just been read again/, "no page claim and no re-read claim");
   assert.equal(p.flashed.length, 0, "nothing was pulsed");
+  assert.equal(p.calls.length, 2, "the pane's read, then the one-row read that proved the absence");
+});
+
+test("a closed row this pane's page does not hold is NAMED with its state and its PR, not called absent", async () => {
+  const closed = task(1506, {
+    state: "done",
+    doneAt: "2026-12-24T07:32:51.584Z",
+    row: { pr: { number: 1735, state: "MERGED" }, version: "3.82.2" },
+  });
+  const p = page({
+    read: async (url) => {
+      if (String(url).includes("&row=1506")) return reply({ queue: viewOf("assistant-1", [closed], { head: 30 }), row: 1506 });
+      return reply({ queue: viewOf("assistant-1", [task(405)], { head: 30 }), assistant: {} });
+    },
+  });
+  const found = await p.api.queueOpenTask("assistant-1", "1506");
+  assert.equal(found, false, "a closed row is named, not paged to");
+  const note = p.api.queueDropNotes.get("assistant-1");
+  assert.match(note, /task #1506 is closed/, "it says the row is closed");
+  assert.match(note, /done since 2026-12-24/, "its state, and when it closed");
+  assert.match(note, /PR #1735 is merged/, "its PR, and that PR's state");
+  assert.match(note, /3\.82\.2/, "and the version its landing recorded");
+  assert.match(note, /Load more under the list/, "the control that pages to the card is named");
+  assert.doesNotMatch(note, /not in this queue/, "a row the queue holds is never called absent");
+  assert.equal(p.flashed.length, 0);
+});
+
+test("a read that did not answer is its own sentence, never an absence", async () => {
+  const p = page({
+    read: async (url) => {
+      if (String(url).includes("&row=999")) throw new Error("socket hang up");
+      return reply({ queue: viewOf("assistant-1", [task(405)]), assistant: {} });
+    },
+  });
+  const found = await p.api.queueOpenTask("assistant-1", "999");
+  assert.equal(found, false);
+  const note = p.api.queueDropNotes.get("assistant-1");
+  assert.match(note, /could not be looked up/, "the miss says the read failed");
+  assert.match(note, /socket hang up/, "and carries the reason");
+  assert.doesNotMatch(note, /not in this queue/, "a failed read is not the queue saying no");
+});
+
+// FIX THREE: the note does not outlive the row. The press leaves it, a later paint draws the row, and the sentence
+// goes with that paint - and the press lands on the row it was owed, without a second press.
+test("the note is retired by the paint that draws the row, and that paint lands on it", async () => {
+  const drawn = new Map([["assistant-1:405", rowNode()]]);
+  // The row reaches the DOM on the fourth paint only: the read's own, the press's reveal, the miss's sentence, and
+  // then the paint that draws the row - which is the reader's sequence, a beat after the press.
+  const p = page({ rows: { get: (k) => (p.paints >= 4 ? drawn.get(k) : null) }, read: async () => reply({ queue: viewOf("assistant-1", [task(405, { state: "done" })]), assistant: {} }) });
+  await p.api.loadQueue("assistant-1");
+  const found = await p.api.queueOpenTask("assistant-1", "405");
+  assert.equal(found, false, "the press could not land yet");
+  assert.match(p.api.queueDropNotes.get("assistant-1"), /task #405 is not loaded yet/, "and says exactly that");
+  // A later paint draws the row - the reader's own sequence, a beat after the press.
+  p.api.renderAssistantQueue("assistant-1");
+  assert.equal(p.api.queueDropNotes.get("assistant-1"), undefined, "the sentence went with the paint that drew the row");
+  p.flush();
+  assert.equal(p.flashed.length, 1, "and the press landed on the row once it was there");
+  assert.equal(p.flashed[0].cls, "flash");
 });
