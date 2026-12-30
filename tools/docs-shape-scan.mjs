@@ -32,6 +32,16 @@
 // An entry whose line no longer holds its shape is reported stale, so the
 // baseline cannot quietly outlive the text it describes.
 //
+// A JUSTIFIED HIT IS SAID TO BE INHERITED, NOT JUST COUNTED (row 1669). The pool
+// below already separated a standing hit from a new one, but the green run only
+// printed the count and the red run printed only the new hits - so a worker whose
+// landing added one violation saw "new 3" on a page they never touched and had no
+// line telling them which two were already on main. The per-file line now reads
+// `justified N (inherited)` when N is above zero, a file with new hits also prints
+// each inherited hit beside them with the baseline's reason, and one summary line
+// names the baseline the standing set comes from. --inherited prints those detail
+// lines on a green run too, where the counts alone are the whole answer.
+//
 // A file a tool writes as DATA is not judged at all, and that is a rule with a
 // reason rather than an allow-list entry (see GENERATED_DATA_RULES). A JSON
 // report under docs/reports holds records, not prose: its "token" keys name CSS
@@ -46,6 +56,7 @@
 //   node tools/docs-shape-scan.mjs --check              exit 1 on a new (unbaselined) hit
 //   node tools/docs-shape-scan.mjs --baseline <path>    read another baseline file
 //   node tools/docs-shape-scan.mjs --no-baseline        treat every hit as new
+//   node tools/docs-shape-scan.mjs --inherited          print each baselined hit with its reason
 //   node tools/docs-shape-scan.mjs --json <path>        also write the masked hit list
 //   node tools/docs-shape-scan.mjs --self-test          prove the detector on built strings
 //
@@ -434,6 +445,7 @@ function main(argv) {
     selfTest: false,
     baseline: BASELINE_PATH,
     useBaseline: true,
+    inherited: false,
   };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
@@ -441,12 +453,13 @@ function main(argv) {
     else if (arg === "--check") options.check = true;
     else if (arg === "--quiet") options.quiet = true;
     else if (arg === "--context") options.context = true;
+    else if (arg === "--inherited") options.inherited = true;
     else if (arg === "--self-test") options.selfTest = true;
     else if (arg === "--baseline") options.baseline = args[++i];
     else if (arg === "--no-baseline") options.useBaseline = false;
     else if (arg === "--help" || arg === "-h") {
       process.stdout.write(
-        "usage: node tools/docs-shape-scan.mjs [paths...] [--json <path>] [--check] [--quiet] [--context] [--baseline <path>] [--no-baseline] [--self-test]\n",
+        "usage: node tools/docs-shape-scan.mjs [paths...] [--json <path>] [--check] [--quiet] [--context] [--inherited] [--baseline <path>] [--no-baseline] [--self-test]\n",
       );
       return 0;
     } else options.roots.push(arg);
@@ -529,22 +542,45 @@ function main(argv) {
     for (const entry of byFile) {
       const counts = { address: 0, digits: 0, credential: 0 };
       for (const hit of entry.hits) counts[hit.kind] += 1;
+      const newCount = entry.hits.length - entry.justified;
+      // `(inherited)` is what tells a worker the standing hits are not theirs; it
+      // is omitted at zero so the long-standing `justified 0  new N` line stays the
+      // one every fixture and reader already matches.
+      const inheritedMark = entry.justified > 0 ? " (inherited)" : "";
       process.stdout.write(
-        `${entry.file}  address ${counts.address}  digit-run ${counts.digits}  credential ${counts.credential}  justified ${entry.justified}  new ${entry.hits.length - entry.justified}\n`,
+        `${entry.file}  address ${counts.address}  digit-run ${counts.digits}  credential ${counts.credential}  justified ${entry.justified}${inheritedMark}  new ${newCount}\n`,
       );
-      // A justified hit already has its entry and its reason in the baseline, so
-      // the detail lines are for the new ones: line, shape, length and column,
-      // and never a matched value.
-      for (const hit of entry.hits.filter((candidate) => !candidate.justified)) {
+      const detail = (hit, lead) => {
         const shape = SHAPES[hit.kind];
         const unit = hit.kind === "digits" ? "digits" : "chars";
-        process.stdout.write(`  line ${hit.line}  ${shape.label}  ${hit.length} ${unit}  col ${hit.column}\n`);
-        if (options.context) {
+        const label = lead === "inherited" ? "inherited line" : "line";
+        const reason = lead === "inherited" && hit.reason ? `  ${hit.reason}` : "";
+        process.stdout.write(`  ${label} ${hit.line}  ${shape.label}  ${hit.length} ${unit}  col ${hit.column}${reason}\n`);
+        if (lead !== "inherited" && options.context) {
           const lines = fs.readFileSync(entry.disk, "utf8").split("\n");
           const text = lines[hit.line - 1] ?? "";
           process.stdout.write(`    ${maskedWindow(text, hit)}\n`);
         }
+      };
+      // The new hits are the gate's own subject: line, shape, length and column,
+      // and never a matched value.
+      for (const hit of entry.hits.filter((candidate) => !candidate.justified)) detail(hit, "line");
+      // The inherited ones are named beside them whenever this file is the reason
+      // the gate is red - that is the run whose reader has to tell the two apart -
+      // and on any run when --inherited asks for the baseline's audit trail.
+      if (entry.justified > 0 && (newCount > 0 || options.inherited)) {
+        for (const hit of entry.hits.filter((candidate) => candidate.justified)) detail(hit, "inherited");
       }
+    }
+    if (justified > 0 && options.useBaseline) {
+      const baselineLabel = toPosix(options.baseline);
+      const filesWithInherited = byFile.filter((entry) => entry.justified > 0).length;
+      const standing = `${justified} hit${justified === 1 ? "" : "s"} in ${filesWithInherited} file${filesWithInherited === 1 ? "" : "s"}`;
+      const tail =
+        newHits.length > 0
+          ? `${standing} ${justified === 1 ? "is" : "are"} inherited from ${baselineLabel} - they were on the base before this tree, and only the ${newHits.length} new hit${newHits.length === 1 ? " above fails" : "s above fail"} the gate`
+          : `${standing} ${justified === 1 ? "is" : "are"} inherited from ${baselineLabel} - nothing fails the gate (--inherited prints each with its reason)`;
+      process.stdout.write(`inherited: ${tail}\n`);
     }
     if (staleEntries.length > 0) {
       process.stdout.write(`stale baseline entries (${staleEntries.length}): the line no longer holds that shape\n`);

@@ -343,6 +343,18 @@
       "line": 285,
       "shape": "digits",
       "reason": "the card's own gatewayStart field, quoted verbatim in the evidence appendix: it is a timestamp, the gateway process start as Windows centiseconds since the epoch, the pid-reuse fingerprint the prose at 4.1 converts to 2026-12-25T19:01:34Z; splitting or dropping it would make the appendix stop being the card's fields, which is the one thing that section claims"
+    },
+    {
+      "path": "docs/reports/main-two-reds-2026-12-29.html",
+      "line": 157,
+      "shape": "digits",
+      "reason": "the page records a one millisecond assertion diff: these two 13 digit values are the failing assertion's actual and expected epoch milliseconds, which is the measurement the page exists to carry, and it is frozen at the version it measured. Masking or regrouping them would delete the evidence, and an epoch stamp quoted inside a report is not the naked number this shape hunts. Two entries because the pool gives one entry per hit on the line."
+    },
+    {
+      "path": "docs/reports/main-two-reds-2026-12-29.html",
+      "line": 157,
+      "shape": "digits",
+      "reason": "the page records a one millisecond assertion diff: these two 13 digit values are the failing assertion's actual and expected epoch milliseconds, which is the measurement the page exists to carry, and it is frozen at the version it measured. Masking or regrouping them would delete the evidence, and an epoch stamp quoted inside a report is not the naked number this shape hunts. Two entries because the pool gives one entry per hit on the line."
     }
   ]
 }
