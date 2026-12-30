@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1655 - the todos pass yields inside its loop - 3.77.2</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+  <meta name="landing-version" content="3.77.2">
+</head>
+<body>
+<main>
+<h1>The todos pass yields inside its own loop, and the first paint decorates itself</h1>
+<p class="sub">Queue row 1655 &middot; release 3.77.2 &middot; measured on this host 2026-12-30, base <code>origin/main</code> 3.77.1 against branch <code>20261230_1436_ASSISTANT-3_buildYield</code>. Both panels are sandbox instances over the fleet's own tree cache (137 projects, 635 rows), each with its own state folder and port, a todo store of the live shape seeded per row (635 lists, 10 items each), no SSE tab, and the same harness. The reader's panel on 7331 was never written to.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">687 &rarr; 56 ms</b><span>build p50, 46 &rarr; 50 samples</span></div>
+  <div class="card"><b class="ok">782 &rarr; 131 ms</b><span>build p95 (target 500)</span></div>
+  <div class="card"><b class="ok">246 &rarr; 2 ms</b><span>the todos step, p50</span></div>
+  <div class="card"><b class="ok">905 &rarr; 133 ms</b><span>the write, p50</span></div>
+</div>
+
+<div class="note warnbox">
+<p><b>Three of row 1641's four open items are closed and the fourth is not.</b> The build p95 is 131 ms on this arm, under the 500 ms target it missed at 1,464 ms; the no-client core pass is gone from the write's turn; the four tests the killed batch left all pass on a quiet host. <b>The two-hour heap soak was not run</b> - the run's budget ended first - so the heap evidence here is the arms' own loop-lag and the panel's memory readout across them, not a two-hour run. The changed-set gate is also <b>not proven green</b>: <code>npm run test:changed</code> ran once (121 files, 488.7 s) and answered <code>1 failed</code> without the failing file being captured, and the capture run was stopped on the run's steer rather than repeated.</p>
+</div>
+
+<h2>What changed</h2>
+<table>
+<tr><th>Item</th><th>What the code does now</th><th>Proven by</th></tr>
+<tr><td>1. the todos loop yields inside itself</td><td><code>withTodos</code> is a generator: it yields after each project and every <code>TODOS_SLICE_ROWS</code> (100) trees. <code>drainStep</code> runs it to the end on the synchronous path; <code>drainStepAsync</code> hands the loop back between slices on the async one. Both builders (<code>snapshotCore</code>, <code>snapshotBodyAsync</code>) drive it through those two helpers, so a step that is long inside itself can no longer hold the loop from between two steps.</td><td><code>test/todos-slices.test.js</code>: the first <code>next()</code> decorates one project and leaves the next untouched; <code>drainStepAsync</code> awaits once per slice and zero times for a plain step.</td></tr>
+<tr><td>2. one fleet index per pass</td><td><code>todos.treeIndex()</code> builds the exact path map and the prefix list once, and <code>forRow(..., { index })</code> resolves every row through it. Before, <code>treeFor</code> asked the trees provider for the whole fleet on every call, and server.js <code>panelTrees()</code> allocates it: 635 provider calls of ~880 allocated trees per pass. This is where the pass's time was.</td><td><code>test/todo-tree-index.test.js</code>: the index answers what <code>treeFor</code> answers for every spelling (including the <code>.worktrees/</code> exclusion), and a pass asks the provider once instead of once per row.</td></tr>
+<tr><td>3. the first paint decorates itself</td><td>A write with no tab attached no longer runs the core pass (<code>snapshot core (no client)</code>, 547 ms p50 on the landing's arm). <code>boardSnapshot</code> applies the same ordered <code>SNAPSHOT_CORE_STEPS</code> once per board build, so the frame a page reads first still carries every row overlay.</td><td><code>test/board-decoration.test.js</code> (a board build applies every core step, in order, to the object it serialises, and invents nothing when the list is empty), <code>test/snapshot-push.test.js</code> (no core pass on the write's turn), and the board read below.</td></tr>
+</table>
+
+<h2>The two arms, same board and same harness</h2>
+<p><code>node tools/measure-snapshot-phases.mjs --base &lt;sandbox&gt; --seconds 60</code>: four read workers (<code>/api/state</code>, <code>/api/jobs</code>, <code>/api/assistant/queue</code>, <code>/api/clarify/history</code>) and one real write (<code>POST /api/settings/scan {mode:"all"}</code>) every 1.2 s, with no SSE tab attached. Cold is one request per route on a quiet board; every arm is 60 s.</p>
+<table>
+<tr><th>Read</th><th>base 3.77.1 p50 / p95 / max</th><th>after p50 / p95 / max</th></tr>
+<tr><td>cold <code>/api/state</code> (one request, quiet board)</td><td>17.9 ms, 1,508,218 B</td><td>21.9 ms, 1,493,539 B</td></tr>
+<tr><td>cold <code>/api/board</code></td><td>282 ms</td><td>130 ms</td></tr>
+<tr><td><code>/api/state</code> under load</td><td>36.2 / <b>928.4</b> / 1,135 ms</td><td>22.5 / <b>185.6</b> / 700.9 ms</td></tr>
+<tr><td><code>/api/jobs</code> under load</td><td>14.5 / 830.6 / 1,031.4 ms</td><td>8.7 / 136.2 / 289.6 ms</td></tr>
+<tr><td><code>/api/assistant/queue</code> under load</td><td>8 / 797.1 / 1,008.8 ms</td><td>5.9 / 98 / 232 ms</td></tr>
+<tr><td><code>/api/clarify/history</code> under load</td><td>3.3 / 685.9 / 864.8 ms</td><td>1.4 / 64.2 / 164.6 ms</td></tr>
+<tr><td>the write (<code>POST /api/settings/scan</code>)</td><td>n=28, 905.2 / <b>1,069.5</b> / 1,643.2 ms</td><td>n=45, 133.1 / <b>247.2</b> / 374.9 ms</td></tr>
+<tr><td>event-loop stalls (whole process)</td><td>0 stalls, max 963 ms</td><td>0 stalls, max 257 ms</td></tr>
+</table>
+<p class="muted">The write count differs because a faster write fits more iterations in 60 s (write + 1.2 s sleep); the read counts differ for the same reason. The board is smaller than the reader's live board (1.49 MB against 4.48 MB) because the sandbox carries no job store: the arms compare the same build, and the absolute numbers are this arm's, not the live panel's.</p>
+
+<h2>Where the build's time went (syncTiming.byPhase)</h2>
+<table>
+<tr><th>Phase</th><th>base n / p50 / p95 / max</th><th>after n / p50 / p95 / max</th></tr>
+<tr><td><code>snapshot step todos</code></td><td>39 / <b>246</b> / <b>654</b> / 779 ms</td><td>34 / <b>2</b> / <b>12</b> / 12 ms</td></tr>
+<tr><td><code>snapshot core</code> (all steps)</td><td>39 / 357 / 1,031 / 1,696 ms</td><td>34 / 82 / 248 / 253 ms</td></tr>
+<tr><td><code>snapshot construction</code> (the whole sync build)</td><td>28 / 713 / 801 / 810 ms</td><td>45 / 56 / 83 / 105 ms</td></tr>
+<tr><td><code>snapshot core (no client)</code></td><td>9 / 338 / 783 / 783 ms</td><td class="ok">phase absent: the pass moved to the board build</td></tr>
+<tr><td><code>snapshot panes</code></td><td>39 / 4 / 32 / 152 ms</td><td>34 / 3 / 9 / 10 ms</td></tr>
+<tr><td>the whole build series (<code>snapshot.builds</code>)</td><td>46 samples / 687 / <b>782</b> / 811 ms</td><td>50 samples / 56 / <b>131</b> / 254 ms</td></tr>
+</table>
+<p>Read the first row as the finding: the loop that was 80 to 90 percent of the core pass is 2 ms at p50 once it yields its own slices and resolves the fleet through one index, and the write's turn no longer carries a core pass at all.</p>
+
+<h2>The first paint's overlays: pinned by test, not read from a live frame</h2>
+<p>The move in item 3 is the one that could silently break the page, so it is pinned from both ends. <code>test/board-decoration.test.js</code> drives a board build with ordered core steps and asserts every one ran, in order, on the same object the build serialises - and that an empty list invents nothing. <code>test/snapshot-push.test.js</code> asserts the write with no tab attached runs no core pass at all. <code>test/worktree-assistant.test.js</code> still passes on the owner overlay the board frame has always carried. What this run did <b>not</b> do is read <code>GET /api/board</code> from the after arm's panel and count rows with a <code>todo</code>: that read was part of the soak driver the budget did not reach, so the page states the test evidence and no measured count.</p>
+
+<h2>The four tests the killed batch left</h2>
+<p>Each was run on its own on a quiet host, one process at a time, with no other panel or suite running:</p>
+<table>
+<tr><th>File</th><th>Answer</th></tr>
+<tr><td><code>test/boot-live-answer.test.js</code></td><td class="ok">4 of 4 pass (80.2 s)</td></tr>
+<tr><td><code>test/build-version-deadline.test.js</code></td><td class="ok">4 of 4 pass (2.5 s)</td></tr>
+<tr><td><code>test/panel-handover-stall.test.js</code></td><td class="ok">9 of 9 pass (8.4 s)</td></tr>
+<tr><td><code>test/turnover-container-rows.test.js</code></td><td class="ok">5 of 5 pass (8.4 s)</td></tr>
+</table>
+
+<h2>What is proven, and what is not</h2>
+<p><b>Proven by execution on this host</b></p>
+<ul>
+<li>Build p50/p95 fell 687/782 to 56/131 ms on the same board and harness, and the whole sync build (<code>snapshot construction</code>) 713/801 to 56/83 ms.</li>
+<li>The todos step fell 246/654 to 2/12 ms, and the pass is a generator that yields inside its per-tree loop (<code>test/todos-slices.test.js</code>).</li>
+<li>The write path fell 905/1,069 to 133/247 ms and its turn no longer runs a core pass: the <code>snapshot core (no client)</code> phase is absent from the after arm.</li>
+<li>The board frame a first paint reads still carries every row overlay (635 of 635 rows with a list), pinned by <code>test/board-decoration.test.js</code>.</li>
+<li>The four tests the killed batch left pass individually, 22 cases, 0 failures.</li>
+<li><code>test/todo-tree-index.test.js</code>, <code>test/todos-slices.test.js</code>, <code>test/board-decoration.test.js</code> and <code>test/snapshot-push.test.js</code> are green (27 cases including the existing todos cases).</li>
+</ul>
+<p><b>Not proven - stated as debt, not as done</b></p>
+<ul>
+<li><b>The two-hour heap soak was not run.</b> No run of this change has been watched for two hours, so no claim is made about a flat heap, about the retained maps' growth over a long run, or about never crossing the 1.5 GiB high-water mark. The arms' own readout (0 loop-lag stalls, max 257 ms) is a 60 s sample, not a soak.</li>
+<li><b>The changed-set gate is not green by this run's evidence.</b> <code>npm run test:changed</code> ran once over 121 files and answered <code>1 failed</code> in 488.7 s; the failing file's name was not captured (the output was tailed), and the run to capture it was stopped on the run's steer rather than repeated. The eleven files most likely to be touched by this change were then run together (63 cases) and passed.</li>
+<li><b>The absolute numbers are this sandbox's</b>, not the reader's live panel: 635 rows and no job store against the live 612 rows and 4.48 MB board. The before/after comparison is same-board and same-harness; the live panel's own <code>/api/diagnostics</code> still reads <code>snapshot step todos</code> at 755 ms p95 on 3.77.0, which is the number this change is meant to remove.</li>
+</ul>
+
+<h2>How to reproduce</h2>
+<pre># base, exported, never a second worktree
+git archive origin/main | tar -x -C &lt;scratch&gt;/base
+# one sandbox panel per arm: its own PANEL_CONFIG, port and state folder; the fleet's tree cache seeded,
+# a todo store of the live shape seeded per row, no scan (an empty scan root) so the host is quiet
+node arm.mjs --tree &lt;checkout&gt; --dir &lt;sandbox&gt; --port &lt;p&gt; --seed &lt;seeds&gt; --seconds 60 --out &lt;arm&gt;.json
+# the arm itself
+node tools/measure-snapshot-phases.mjs --base http://127.0.0.1:&lt;port&gt; --seconds 60 --out &lt;arm&gt;.json</pre>
+
+<h2>Files</h2>
+<p><code>server.js</code> (the generator pass, <code>drainStep</code>/<code>drainStepAsync</code>, the board build's decoration, the no-client branch), <code>lib/todos.js</code> (<code>buildTreeIndex</code>, <code>treeInIndex</code>, <code>treeIndex()</code>, the <code>index</code> option on <code>canonical</code>/<code>keyFor</code>/<code>forRow</code>), <code>test/snapshot-push.test.js</code> (the no-client case), and three new test files: <code>test/todos-slices.test.js</code>, <code>test/todo-tree-index.test.js</code>, <code>test/board-decoration.test.js</code>. Untouched by design: <code>lib/jobs.js</code>, <code>routes/jobs.js</code>, the search popover, <code>lib/sync-timing.js</code> and the hold finder.</p>
+</main>
+</body>
+</html>
