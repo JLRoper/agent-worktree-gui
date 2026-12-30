@@ -91,8 +91,8 @@ import { ReviewInbox } from "./lib/review-inbox.js";
 // The collisions between two live runs (lib/collisions.js): the detector, the record per pair and the reader's ruling.
 // lib/collision-flow.js is the sweep that files the pair into the two assistants' queues and hands it to the reader on
 // the three conditions; routes/collisions.js is the read, the ask and the ruling.
-import { CollisionBook, filingKey, owningTaskFor } from "./lib/collisions.js";
-import { rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
+import { CollisionBook, filingKey, owningTaskFor, taskOpen } from "./lib/collisions.js";
+import { filingKeyFor, rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
 import { probeLanded, probePairMerge, probeSharedFiles, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
@@ -6423,15 +6423,51 @@ jobs.collisionContext = () => {
 // the carried key makes a restart's second sweep find the row it already filed instead of a duplicate.
 function fileCollisionRow(payload) {
   if (!payload?.assistantId) return null;
+  // THE KEY MOVES ON WHEN ITS ROW IS CLOSED (queue row 1668). `addTask` reuses the row that already carries a filing
+  // key, and a CLOSED notice carries its key forever - so a pair detected again after its notice was answered would be
+  // handed back the closed row, recorded as already filed, and stood down on the very next sweep: the lane guard
+  // silenced for a pair that is colliding again. The pair's own key stands while no row carries it, or while the row
+  // that does is still open (a restart's second sweep finds its own notice); once that row is closed the key moves to
+  // `:2`, `:3`, ... and the live pair gets a notice of its own.
+  let key = filingKey("collision", payload.pairKey, payload.assistantId);
+  try {
+    const rows = assistant.queueView(payload.assistantId)?.tasks || [];
+    key = filingKeyFor("collision", payload.pairKey, payload.assistantId, rows.map((t) => ({ carriedKey: t.carriedKey, open: taskOpen(t.state) })));
+  } catch (err) {
+    // A queue that cannot be read keeps the plain key: the filing still happens, and the next sweep can correct it.
+    log(`collisions: could not read ${payload.assistantId}'s queue before filing (${String((err && err.message) || err)})`);
+  }
   const out = assistant.queueMutate(
     payload.assistantId,
     "add",
     { title: payload.title, detail: payload.detail, files: payload.files, project: payload.project, worktree: payload.worktree },
     // ... AS A NOTICE (queue row 1387). The flag is the caller's, exactly like the carried key: the row is filed as a
     // notice, the queue stores `notice: true` on it, and its close is counted apart from work that landed.
-    { by: "panel", carriedKey: filingKey("collision", payload.pairKey, payload.assistantId), notice: payload.notice === true },
+    { by: "panel", carriedKey: key, notice: payload.notice === true },
   );
   return out?.ok && out.task ? { taskId: out.task.id } : null;
+}
+// THE CLOSE ONE FILED NOTICE OWES (queue row 1668). The sweep decides WHEN (a pair whose every side is settled); this
+// performs the writes the queue owns. Two, in this order:
+//
+//   1. THE TEXT, when the notice named a worktree that is gone: `edit` rewrites the detail with each removed path marked,
+//      so a closed row does not keep prose that says a directory is live when it is not. A refusal here is said and the
+//      close still happens - the reason carries the evidence either way.
+//   2. THE CLOSE: `state` to done with the sentence the sweep built from the settle evidence (the merge commit, or the
+//      rows that closed, or the trees that are gone). It goes through the SAME writer the queue tab uses, so the file,
+//      the journal and the repaint stay in one place.
+function closeCollisionNotice(payload) {
+  if (!payload?.assistantId || !payload?.taskId) return { error: "a notice close needs the queue and the row" };
+  if (typeof payload.detail === "string" && payload.detail.trim()) {
+    try {
+      assistant.queueMutate(payload.assistantId, "edit", { id: payload.taskId, detail: payload.detail, reason: payload.reason }, { by: "panel" });
+    } catch (err) {
+      log(`collisions: could not correct notice #${payload.taskId} in ${payload.assistantId}'s queue (${String((err && err.message) || err)})`);
+    }
+  }
+  const out = assistant.queueMutate(payload.assistantId, "state", { id: payload.taskId, state: "done", reason: payload.reason }, { by: "panel" });
+  if (out?.ok) return { ok: true, taskId: out.task?.id ?? payload.taskId, state: out.task?.state || "done" };
+  return { error: String(out?.error || "the queue answered nothing") };
 }
 // The reader's ruling, broadcast: one row into each owning assistant's queue naming the side that goes first. Filed
 // once per owner and carried-keyed, so a ruling re-read from the file cannot double-post.
@@ -6482,6 +6518,9 @@ async function sweepCollisionsNow() {
         }
       },
       fileQueue: fileCollisionRow,
+      // THE NOTICE'S CLOSE (queue row 1668): a notice whose pair has SETTLED is closed by the sweep that saw the
+      // settle, with the evidence in its reason. The write itself is the queue's, in `closeCollisionNotice` above.
+      closeQueue: closeCollisionNotice,
       // THE MERGE QUESTION, on the panel's own tick: merge-tree in both directions against the pair's two tips, in the
       // object database. No checkout, no model, no worker turn.
       probeMerge: (pair) => probePairMerge(pair),

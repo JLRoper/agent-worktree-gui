@@ -256,7 +256,8 @@ export function createCollisionsRoutes({ book, getConfig = () => ({}), sweep = n
             ? `swept ${report.pairs} pair${report.pairs === 1 ? "" : "s"}, settled ${(report.settled || []).length} automatically, filed ${report.filed.length}, handed over ${report.escalated.length}${
                 (report.landOrder || []).length ? `, ${report.landOrder.length} named as a land order (version line only)` : ""
               }${(report.landOrderWithdrawn || []).length ? `, ${report.landOrderWithdrawn.length} land order withdrawn` : ""}${
-                (report.gone || []).length ? `, closed ${report.gone.length} whose trees are gone` : ""
+                (report.noticeClosed || []).length ? `, ${report.noticeClosed.length} notice${report.noticeClosed.length === 1 ? "" : "s"} closed because the pair settled` : ""
+              }${(report.gone || []).length ? `, closed ${report.gone.length} whose trees are gone` : ""}
               }`
             : "no sweep is wired",
           report,
