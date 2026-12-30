@@ -4,18 +4,42 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.63.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.63.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1490 releases from v0.1.0 (2026-10-20) to v3.63.5 (2026-12-29), 4220 commits listed between the tags. The landing's own version bump
+1492 releases from v0.1.0 (2026-10-20) to v3.63.7 (2026-12-29), 4224 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.63.7 — 2026-12-29 · 2 commits
+
+[`6e4a079`](https://github.com/JLRoper/agent-worktree-gui/commit/6e4a07918e601121811f40c997be47c1d635ed38) · [compare v3.63.6...v3.63.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.63.6...v3.63.7)
+
+### Fixed
+
+- fix: the pre-flight's file bound is sized for the fixtures it runs (row 1601) ([`61b7a74`](https://github.com/JLRoper/agent-worktree-gui/commit/61b7a740b0ee6437189d6afa81e6ff26309d2b16))
+
+### Docs & tests
+
+- docs: render the changelog - 1491 releases ([`16aa877`](https://github.com/JLRoper/agent-worktree-gui/commit/16aa8778c909551c03d494855aa008fbea538c1f))
+
+## v3.63.6 — 2026-12-29 · 2 commits
+
+[`71579c8`](https://github.com/JLRoper/agent-worktree-gui/commit/71579c811d20a72a35fcbf6703b0e0700840736b) · [compare v3.63.5...v3.63.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.63.5...v3.63.6)
+
+### Fixed
+
+- fix: a red pre-flight refuses the merge, and a re-run re-derives the need to align (row 1601, bug #15) ([`9750aa3`](https://github.com/JLRoper/agent-worktree-gui/commit/9750aa300edce8f51e898c07b5c7bc0308501be5))
+
+### Docs & tests
+
+- docs: render the changelog - 1490 releases ([`bcb9dad`](https://github.com/JLRoper/agent-worktree-gui/commit/bcb9dad752e9b04b7eed8cadb0665452eb25292a))
 
 ## v3.63.5 — 2026-12-29 · 2 commits
 

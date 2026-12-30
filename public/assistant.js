@@ -679,9 +679,17 @@
   let searchHitItem = [];
   // The row the reader is standing on: an index into searchHits, -1 before an answer.
   let searchHitAt = -1;
+  // HAS THE WALK MOVED since this answer was read? An arrow press, a Shift+Enter step or a click on a row sets it; a
+  // new answer and a cleared box reset it. It decides what Enter means (public/core/search-reveal.js `enterAction`):
+  // before the walk has moved, Enter is the walk's first press and steps one row down; after it has moved, Enter
+  // lands on the word. A reader who typed a filter and pressed Enter without looking at the list gets the next
+  // match rather than the one already in front of them.
+  let searchStepped = false;
   let searchOut = null;
   let searchShownQuery = "";
-  let searchScope = "all";
+  // `mine` is the default corpus (a reader's searches usually ask about what he wrote); the choice persists in this
+  // browser under SEARCH_SCOPE_KEY, which `wireSearch` reads back at boot and the chip's press writes.
+  let searchScope = "input";
   // The popover, the keyboard walk and the scroller follow are ONE module for BOTH header searches
   // (public/core/search-popover.js). This bar supplies the hits, the readout and the rows; the module owns the
   // element's life, its placement, the keys, the count's DOM, which row is current and the follow through
@@ -711,7 +719,11 @@
       onClose: escapeSearch,
       onDismiss: dismissSearch,
       onType: () => armSearch(),
-      onPick: (at) => revealSearchHit(at),
+      // A click on a row LANDS on that row: the walk has moved, so a later Enter lands too rather than stepping.
+      onPick: (at) => {
+        searchStepped = true;
+        revealSearchHit(at);
+      },
     });
     return mountedSearchBar;
   }
@@ -907,6 +919,8 @@
     searchItems = [];
     searchHitItem = [];
     searchHitAt = -1;
+    // A cleared box is a walk that has not moved: the next filter's Enter is its first press again.
+    searchStepped = false;
     searchOut = null;
     searchShownQuery = "";
     if (searchTimer) {
@@ -1002,8 +1016,10 @@
     regroupSearch();
     // An answer makes its FIRST row current: the count reads "1 of N" and the first press of Down is the second
     // row, exactly as the reader expects. Nothing scrolls until they press - a keystroke must not throw the
-    // transcript around - but the row is highlighted if it is on the page already.
+    // transcript around - but the row is highlighted if it is on the page already. The walk has NOT moved: Enter on
+    // this answer steps to the next row before it ever lands on one.
     searchHitAt = searchHits.length ? 0 : -1;
+    searchStepped = false;
     searchShownQuery = String(out.query || q);
     paintSearchCount();
     renderSearchPop(out);
@@ -1141,61 +1157,156 @@
     return null;
   }
 
+  // ---- putting the WORD in front of the reader --------------------------------------------------------------
+  // THE BAND, NOT THE TURN. A step used to mark the hit and leave the transcript exactly where it was (only the
+  // popover's own list followed), and Enter centred the TURN. Both are the same defect from the reader's side: the
+  // card was opened with the golden mark off screen, and the context around the word could not be read. Every press
+  // now places the MARK - its own centre - at the centre of the band a reader can see: the card's own scroller,
+  // minus whatever the fixed search popover covers at the top. The arithmetic is public/core/search-reveal.js
+  // (`band`, `target`, `place`), which is a pure function with a test; this reads the three nodes and hands them over.
+  //
+  // WHICH SCROLLER. The assistant float scrolls its own `.job-body` (`overflow: auto`), so the page does not move: a
+  // step belongs to the card the reader is reading. A card drawn anywhere the PAGE scrolls (no scrollable ancestor)
+  // falls back to the window, and then the page is what moves - the honest answer, because there is nothing else to
+  // move.
+  function cardScroller(turnEl) {
+    for (let el = turnEl ? turnEl.parentElement : null; el && el !== document.body; el = el.parentElement) {
+      const style = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+      const overflow = style ? String(style.overflowY || "") : "";
+      if (!/auto|scroll|overlay/.test(overflow)) continue;
+      if (Number(el.scrollHeight) - Number(el.clientHeight) < 2) continue;
+      return el;
+    }
+    return null;
+  }
+
   // ONE MATCH, in front of the reader: the assistant whose turn it is, the page that turn lives on (through the same
-  // reveal the board's jump and the toast use), the turn unfolded if it was folded, the match marked inside its own
-  // row, and the list's current row kept in view. `keepList` is the keyboard's case: the popover stays up because its
-  // footer is half the count's promise, so the LIST is what follows the walk - its own scroller is moved to the row,
-  // and the transcript is left exactly where the reader had it. Enter and a click still open the turn in the card.
+  // reveal the board's jump and the toast use), the turn unfolded if it was folded, the fold that hides the match
+  // opened (and only that fold), the match marked inside its own row, and the word placed in the band.
+  //
+  // THE FOLDS ON THE PATH are the console's own: a call row whose `.tgrp-out` is `hidden`, a stored result under
+  // `.call-body`, a file's text under `.code-body`, a long fence under `.md-fence-body`. All four hide their body
+  // with `hidden` and all four open from one control in the row, so the page walks up from the match, hands the
+  // chain to public/core/search-reveal.js (`foldsToOpen`: the shut ones and only those) and presses the outermost
+  // shut head first - a group's own head opens every box inside its row in the same press (public/board/
+  // click-router.js). A sibling group, another turn, and the card's paging are never touched.
   //
   // ACROSS ASSISTANTS. A hit may belong to an assistant whose tab is not the one on screen, so the tab switch comes
-  // FIRST: the panel moves to that assistant's Chat, the card is repainted for that thread, and only then is the turn
-  // looked for. A keyboard STEP within one assistant still leaves the transcript alone (the reader is reading the
-  // list), but a step that CROSSES to another assistant's tab has just put a different card on screen: it scrolls the
-  // turn into view, because a tab switch with the match somewhere below the fold would be a press that showed nothing.
+  // FIRST: the panel moves to that assistant's Chat, the card is repainted for that thread, and only then is the
+  // turn looked for. A step that CROSSED to another assistant's card has no "their place" left in it, and the word
+  // is placed in that card's band like any other press.
   //
   // Returns whether the match was marked - false when the turn is gone from the store or the text is not on the page
   // (a tool line older than the console's window, or a turn on a thread a hard restart left behind that the card does
   // not draw), which the row's own marked excerpt still answers.
+  const FOLD_BODIES = ":scope > .tgrp-out, :scope > .tgrp-body, :scope > .call-body, :scope > .md-fence-body, :scope > .code-body";
+  const FOLD_HEADS = "[data-tgrp-call], [data-tgrp-more], [data-call-fold], [data-md-fence], [data-code-fold]";
+  const FOLD_KINDS = [
+    ["tgrp-out", "group"],
+    ["tgrp-body", "group"],
+    ["call-body", "call"],
+    ["md-fence-body", "fence"],
+    ["code-body", "box"],
+  ];
+
+  // Every fold between the turn and the row holding the match, OUTERMOST first, each with the head that opens it.
+  // Only the path is read: a fold the match is not inside cannot appear here, which is what keeps the answer to
+  // `foldsToOpen` from ever naming a sibling row.
+  function foldChainFor(row, turnEl) {
+    const chain = [];
+    for (let el = row; el && el !== turnEl && turnEl.contains(el); el = el.parentElement) {
+      const body = el.querySelector ? el.querySelector(FOLD_BODIES) : null;
+      if (!body) continue;
+      const kind = FOLD_KINDS.find(([cls]) => body.classList.contains(cls));
+      chain.push({
+        kind: kind ? kind[1] : "fold",
+        key: String(el.dataset.callKey || el.dataset.gstate || el.dataset.tgrp || el.dataset.codeKey || ""),
+        open: !body.hidden,
+        head: el.querySelector(FOLD_HEADS),
+      });
+    }
+    return chain.reverse();
+  }
+
+  // The fold that hides the match, opened - and only that one. Returns the keys it pressed, so a caller (or a
+  // verifier) can say what moved. A press that rebuilds a group replaces the row, so the row is re-found by its lid
+  // on the next pass; four passes is more than the console's deepest nesting (group, call, box).
+  function unfoldRowFor(hit, turnEl) {
+    const reveal = globalThis.wtSearchReveal;
+    const pressed = [];
+    for (let pass = 0; pass < 4; pass += 1) {
+      const row = hitScopeIn(turnEl, hit);
+      if (!row || row === turnEl) break;
+      const chain = foldChainFor(row, turnEl);
+      const plan = reveal && typeof reveal.foldsToOpen === "function" ? reveal.foldsToOpen(chain) : [];
+      if (!plan.length) break;
+      const shut = chain.filter((fold) => !fold.open && fold.head);
+      const outer = shut[0];
+      if (!outer) break;
+      pressed.push(outer.key || outer.kind);
+      outer.head.click();
+    }
+    return pressed;
+  }
+
+  // The mark placed in the band, in the card's own scroller when it has one. Returns `{how, ...}` so the caller can
+  // tell the two apart: a placement inside the card must not move the page, and a placement of the page IS the page
+  // moving. Null when the mark or the module is missing.
+  function placeMarkInBand(turnEl, mark, pop) {
+    const reveal = globalThis.wtSearchReveal;
+    if (!reveal || !mark) return null;
+    const box = cardScroller(turnEl);
+    if (box) {
+      const out = reveal.place(box, pop, mark);
+      return out ? { how: "card", ...out } : null;
+    }
+    const out = reveal.placeWindow(pop, mark);
+    return out ? { how: "window", ...out } : null;
+  }
+
+  // ONE MATCH, in front of the reader. `keepList` is the keyboard's case: the popover stays up because its footer is
+  // half the count's promise, so the band starts under it. Enter and a click hide the list first, which is why the
+  // word is centred in the whole card for them.
   function revealSearchHit(hitAt, { keepList = false } = {}) {
-    const prev = searchHits[searchHitAt];
     const hit = searchHits[Number(hitAt)];
     if (!hit) return false;
     searchHitAt = Number(hitAt);
     const targetId = assistantIdOfThread(hit.thread) || String(hit.assistantId || "").trim() || activeSessionId();
-    const switched = targetId !== activeSessionId() || state.assistantView?.subTab !== "chat";
     const conv = conversationsByThread(hit.thread);
     if (conv) wtTurnFold.reveal(state, conv.thread, conv.turns, hit.id);
     if (targetId !== activeSessionId()) setView({ assistant: targetId, subTab: "chat" });
     else if (state.assistantView?.subTab !== "chat") setView({ subTab: "chat" });
     renderAssistantChat(targetId);
     // Enter and a click open the turn: the popover gets out of its way (the count beside the box carries the
-    // reader's place, and a new answer brings the list back). A keyboard STEP keeps it, footer and all.
+    // reader's place, and a new answer brings the list back). A keyboard STEP keeps it, footer and all - and the
+    // band the mark is placed in is measured from the list's own bottom edge while it is up.
     const pop = as$("as-search-pop");
+    const popOpen = Boolean(pop && !pop.hidden);
     if (pop && !keepList) {
       const bar = searchBar();
       if (bar) bar.hide();
       else pop.hidden = true;
     }
-    const turnEl = turnElementFor(hit);
+    let turnEl = turnElementFor(hit);
     if (!turnEl) {
       paintSearchCount();
       return false;
     }
+    // THE ROW, UNFOLDED - before the mark, so the rows a press just drew are the rows that carry it.
+    unfoldRowFor(hit, turnEl);
+    turnEl = turnElementFor(hit) || turnEl;
     clearSearchMarks();
     const mark = markInsideTurn(hitScopeIn(turnEl, hit), searchShownQuery || String(hit.hit || ""));
-    const sameTurn = Boolean(prev) && prev.id === hit.id && prev.thread === hit.thread;
     const pageY = window.scrollY;
-    // Enter and a click put the turn in the middle of the card. A keyboard STEP does not touch the transcript at all,
-    // unless it switched tabs: the reader's place is the list, whose row is the thing that has to move, and a press
-    // that dragged the card around under a floating popover would move the text they are not reading. A step that
-    // landed on another assistant's tab has no "their place" left in that card, so it puts the turn in view.
-    if (!keepList || switched) {
-      if (!sameTurn || switched) turnEl.scrollIntoView({ block: "center" });
-      else if (mark) mark.scrollIntoView({ block: "center" });
-    }
+    // THE WORD, IN THE BAND. Every press - an arrow step, Enter, a click - brings the matched word itself into view,
+    // centred in what the reader can see. The turn's own centred reveal is the fallback for the one case the mark
+    // cannot cover: text the card does not draw (a line older than the console's window), where the ring round the
+    // turn is all the page can honestly show.
+    const placed = placeMarkInBand(turnEl, mark, keepList && popOpen ? pop : null);
+    if (!placed) turnEl.scrollIntoView({ block: "center" });
     // The reveal can still move the window through the card's own pager or a fold; put it back where the reader had
-    // it, whatever asked.
-    if (window.scrollY !== pageY) window.scrollTo({ top: pageY });
+    // it, unless the window is the scroller that was just placed.
+    if (placed?.how !== "window" && window.scrollY !== pageY) window.scrollTo({ top: pageY });
     paintSearchCount();
     paintSearchCurrent();
     // The list follows the walk: the popover's own scroller is moved so the row the keyboard is standing on is fully
@@ -1209,6 +1320,7 @@
   // both ends (docs/assistant-search-keys.md states it): Down on the last row lands on the first, Up on the first
   // lands on the last. A press that arrives while a NEW filter is still being read answers THAT filter and lands on
   // its first row: stepping the previous answer would print a count beside a box that no longer says the same thing.
+  // Every step sets `searchStepped`, which is what turns Enter from a step into a landing.
   function stepSearch(delta) {
     const q = String(as$("as-search-q")?.value || "").trim();
     // The answer on screen is not the box's text yet: the debounce has not fired, or it fired and the answer is in
@@ -1225,6 +1337,7 @@
       runSearch().then((out) => {
         if (!out || !searchHits.length) return;
         searchHitAt = 0;
+        searchStepped = true;
         revealSearchHit(0, { keepList: true });
       });
       return;
@@ -1233,6 +1346,7 @@
       const walk = globalThis.wtSearchCount?.step;
       if (typeof walk !== "function") return;
       searchHitAt = walk(searchHitAt, delta, searchHits.length);
+      searchStepped = true;
       revealSearchHit(searchHitAt, { keepList: true });
       return;
     }
@@ -1240,13 +1354,26 @@
     runSearch().then((out) => {
       if (!out || !searchHits.length) return;
       searchHitAt = 0;
+      searchStepped = true;
       revealSearchHit(0, { keepList: true });
     });
   }
 
-  // Enter: the current match, opened. A filter the box holds but the page has not answered opens the answer's first
-  // row instead - Enter acts on what is typed, and a filter still being read is not a reason to do nothing.
+  // Enter: one rule, two answers (public/core/search-reveal.js `enterAction`). Before the walk has moved - a filter
+  // has just been typed and no arrow, Shift+Enter or click has been pressed since - Enter IS the walk's first press
+  // and steps one row DOWN, exactly like ArrowDown, with the list left up. Once the walk has moved, Enter LANDS:
+  // the word centred in the card and the list out of the way. A filter the box holds but the page has not answered
+  // is stepped the same way, on the answer's first row, because Enter acts on what is typed.
   function openCurrentSearchHit() {
+    const stepped = globalThis.wtSearchReveal?.enterAction
+      ? globalThis.wtSearchReveal.enterAction({ stepped: searchStepped })
+      : searchStepped
+        ? "land"
+        : "step-forward";
+    if (stepped === "step-forward") {
+      stepSearch(1);
+      return;
+    }
     const q = String(as$("as-search-q")?.value || "").trim();
     if (searchTimer || (q && q !== searchShownQuery)) {
       if (searchTimer) {
@@ -1296,6 +1423,29 @@
     on: "searching your own input only - press for every field",
     off: "search your own input only - every turn the store kept, not just the page on screen",
   };
+  // `mine` IS THE DEFAULT (reader, 2026-12-30: this reverses the default row 1602 shipped in 3.63.5). A search
+  // usually asks about what the reader himself wrote, so the chip boots pressed and the reads boot at `input`; a
+  // press widens it to every field. The choice is the READER'S and it PERSISTS: it is written to this browser the
+  // moment it is pressed and read back when the page boots, across Ctrl+Q and across closing and reopening the
+  // float. There is no open-reset any more - a scope a reader set is not a session's accident to undo.
+  const SEARCH_SCOPE_KEY = "wtgui.searchScope";
+  const SCOPE_DEFAULT = "input";
+  function storedSearchScope() {
+    try {
+      const saved = String(globalThis.localStorage?.getItem(SEARCH_SCOPE_KEY) || "");
+      return saved === "all" || saved === "input" ? saved : SCOPE_DEFAULT;
+    } catch {
+      /* private mode: the default, which is `mine` */
+      return SCOPE_DEFAULT;
+    }
+  }
+  function storeSearchScope(scope) {
+    try {
+      globalThis.localStorage?.setItem(SEARCH_SCOPE_KEY, scope === "all" ? "all" : "input");
+    } catch {
+      /* private mode: the choice holds for this page's life and no longer */
+    }
+  }
   function paintSearchScope() {
     const scope = as$("as-search-scope");
     if (!scope) return;
@@ -1304,31 +1454,13 @@
     scope.title = on ? SCOPE_TITLES.on : SCOPE_TITLES.off;
   }
 
-  // `mine` narrows ONE search; it is not a mode. A new search starts at the default scope - `all`, the state the
-  // markup boots in - so a session that pressed the chip does not carry it into the next search. Called by Ctrl+Q
-  // (`focusSearch`) and by every open of the float (its button and its keys, `toggleAssistant`), and the chip is
-  // repainted with it. ANSWERS whether it changed anything, so a caller can tell the two opens apart.
-  function resetSearchScope() {
-    if (searchScope !== "input") return false;
-    searchScope = "all";
-    paintSearchScope();
-    // The rows on screen were read under `mine`: a filter still in the box is asked again, exactly as a press on
-    // the chip asks it, so no count beside the box is left describing a corpus the chip no longer names.
-    if (String(as$("as-search-q")?.value || "").trim()) {
-      if (searchTimer) clearTimeout(searchTimer);
-      searchTimer = null;
-      searchBar()?.resetPlacement();
-      runSearch();
-    }
-    return true;
-  }
-
   // Ctrl+Q's half: the box takes the caret and SELECTS what it already holds, so the first character typed replaces
-  // the last filter instead of appending to it - and the search it is about to ask starts at the default scope.
+  // the last filter instead of appending to it. The scope is NOT touched: it is the reader's standing choice, read
+  // from this browser at boot and kept until they press the chip.
   function focusSearch() {
     const input = as$("as-search-q");
     if (!input) return false;
-    resetSearchScope();
+    paintSearchScope();
     input.focus({ preventScroll: true });
     input.select();
     return true;
@@ -1343,12 +1475,14 @@
     const bar = searchBar();
     if (!bar) return;
     bar.wire();
-    // The page paints the chip it booted with, from the state the reads use: the markup starts unpressed, and this
-    // is what keeps a repaint (and a title the reader is told) agreeing with `searchScope` rather than with a
-    // hand-written copy of it in the HTML.
+    // The page paints the chip it booted with, from the state the reads use: the markup carries the served default
+    // (`mine` pressed) and this puts the reader's own stored choice back over it, so the chip, the title and the
+    // corpus the next read asks cannot disagree.
+    searchScope = storedSearchScope();
     paintSearchScope();
     as$("as-search-scope")?.addEventListener("click", () => {
       searchScope = searchScope === "input" ? "all" : "input";
+      storeSearchScope(searchScope);
       paintSearchScope();
       if (String(input.value || "").trim()) {
         if (searchTimer) clearTimeout(searchTimer);
@@ -1855,9 +1989,10 @@
       // Opening the float is opening Settings from the reader's point of view: a pair armed before it closed is one
       // Enter away from clearing a conversation, so it starts at rest.
       hardRestartArmed.clear();
-      // ...and so does the turn search's scope: `mine` narrows one search, and a float that opens on a chip still
-      // pressed would start the next search on the last one's corpus.
-      resetSearchScope();
+      // ...and the turn search's scope is NOT one of them: `mine` is the reader's standing choice, kept in this
+      // browser and read back at boot, so opening the float shows the chip it was left with (paintSearchScope)
+      // rather than resetting it behind the reader's back.
+      paintSearchScope();
       renderAssistant();
       // The transcript's task ids are anchors only once the page can name their owner, and the owner comes from the
       // queues. Opening the float asks once (throttled and single-flight, see public/queue-cards.js): the chat is
