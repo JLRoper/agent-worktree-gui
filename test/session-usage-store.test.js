@@ -103,6 +103,22 @@ test("closeSessionStore frees the file, and a later read reopens it", (t) => {
   closeSessionStore(s.dbPath);
 });
 
+test("an absent store is cached as an answer, not re-stat'd per card (queue row 1692)", (t) => {
+  // A sandbox panel, or a box that has not run a gateway yet, has no state.db. `jobs.list()` asks this index once per
+  // card per list, and the byId.size half of the cache test meant the empty answer was never kept: measured on a
+  // live-size board, 1,282 ms of one snapshot pass was these stats. The same map is answered twice, and the store
+  // appearing later is still seen once maxAgeMs has passed.
+  const dir = mkdtempSync(path.join(tmpdir(), "wag-session-absent-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const absent = path.join(dir, "state.db");
+  const first = sessionIndex({ dbPath: absent, maxAgeMs: 60_000 });
+  const second = sessionIndex({ dbPath: absent, maxAgeMs: 60_000 });
+  assert.equal(first.size, 0, "no store, no sessions");
+  assert.equal(first, second, "the empty answer is cached, so the next card does not stat the file again");
+  const forced = sessionIndex({ dbPath: absent, maxAgeMs: 0 });
+  assert.notEqual(forced, first, "a caller that asks for a fresh read still gets one");
+});
+
 test("forgetSessionUsage makes the next read fresh without maxAge 0", (t) => {
   const s = store(t);
   assert.equal(sessionUsage(s.id, { dbPath: s.dbPath, maxAgeMs: 3000 }).input_tokens, 100);
