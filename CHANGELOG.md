@@ -4,18 +4,52 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.77.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.77.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1532 releases from v0.1.0 (2026-10-20) to v3.77.3 (2026-12-30), 4331 commits listed between the tags. The landing's own version bump
+1534 releases from v0.1.0 (2026-10-20) to v3.77.5 (2026-12-30), 4342 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.77.5 — 2026-12-30 · 5 commits
+
+[`d705def`](https://github.com/JLRoper/agent-worktree-gui/commit/d705def96520cb3770a5c5cd4a0e4cbce50229bf) · [compare v3.77.4...v3.77.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.4...v3.77.5)
+
+### Added
+
+- feat: the todos pass yields inside its own loop and the first paint decorates itself (row 1655) ([`472ecd7`](https://github.com/JLRoper/agent-worktree-gui/commit/472ecd72a32921159a666e78909844a336d5dc3e))
+
+### Docs & tests
+
+- docs: render the changelog - 1533 releases ([`505e85a`](https://github.com/JLRoper/agent-worktree-gui/commit/505e85a38670c1138f5d470600be45adda1333b2))
+- docs: the todos pass and the write's turn, measured in two arms (row 1655) ([`f944994`](https://github.com/JLRoper/agent-worktree-gui/commit/f94499427c9db40a0db50c75a912cdbbf206eadb))
+- docs: name the landing version in the todos report (row 1655) ([`2fd0125`](https://github.com/JLRoper/agent-worktree-gui/commit/2fd0125cf5e766962078334caccaeb736e46739f))
+- test: the index fixtures name paths the absolute-path gate can read (row 1655) ([`5eed4b0`](https://github.com/JLRoper/agent-worktree-gui/commit/5eed4b09bef06979414292741d8b353210de3061))
+
+## v3.77.4 — 2026-12-30 · 6 commits
+
+[`121a9ad`](https://github.com/JLRoper/agent-worktree-gui/commit/121a9ada98a72182b14ccae6a69f1e30dc0c2ea2) · [compare v3.77.3...v3.77.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.3...v3.77.4)
+
+### Fixed
+
+- fix: the clarify head-only read answers the head alone, and makes no card pass (row 1667) ([`01a027b`](https://github.com/JLRoper/agent-worktree-gui/commit/01a027b8c3aa5ccc92c6fdaad6b18ca26cbb9aac))
+- fix: a head row's fields are a contract, and its cursor's stamp is checked (row 1667) ([`f0afb19`](https://github.com/JLRoper/agent-worktree-gui/commit/f0afb197fcb8ae1e4b3345d4e8d9d723fb226718))
+- fix: a held clarify row whose question or choices change repaints (row 1667) ([`4fbb0f2`](https://github.com/JLRoper/agent-worktree-gui/commit/4fbb0f2d5843dbd371ebeef07a39b3f00784f56a))
+
+### Docs & tests
+
+- docs: render the changelog - 1532 releases ([`969a45c`](https://github.com/JLRoper/agent-worktree-gui/commit/969a45c7388d531bf3e566bc7e5fcb1ffcbec26e))
+- docs: the warm-heads report names 3.77.4, the release that carries it (row 1667) ([`c112797`](https://github.com/JLRoper/agent-worktree-gui/commit/c112797c6fc645f9828bba89e4eb1ecfba052595))
+
+### Other
+
+- tools: time the warm heads' 4 s reads at 400 and 1000 rows, and report what they cost (row 1667) ([`b0296ae`](https://github.com/JLRoper/agent-worktree-gui/commit/b0296ae537da7278f5b1f7e1abc3a7da52f897d6))
 
 ## v3.77.3 — 2026-12-30 · 4 commits
 

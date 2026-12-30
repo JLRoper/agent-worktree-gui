@@ -33,8 +33,17 @@
 //   node tools/verify-latency.mjs --no-live             # sandbox only (a box with no panel running)
 //   node tools/verify-latency.mjs --no-browser          # reads and self-report only
 //   node tools/verify-latency.mjs --json out.json       # the whole payload, for a report
+//   node tools/verify-latency.mjs --profile --profile-out x.cpuprofile   # slice every hold's window out of a V8 profile
+//   node tools/verify-latency.mjs --no-probe            # skip the finder's canary (the two deliberate 600 ms blocks)
 //   node tools/verify-latency.mjs --keep                # leave the sandbox store and panel behind
 //   node tools/verify-latency.mjs --base http://127.0.0.1:7331 --state ~/.wag/state
+//
+// THE HOLDS (queue row 1661). Every arm also reports what the panel's hold finder recorded: each gap at or over 500 ms
+// with the synchronous phase open when it began, how much of it any phase covered, the sampler's classification and
+// CPU, and `finding: true` for one nothing named. `--profile` slices each hold's own window out of a V8 CPU profile and
+// prints the frames that burned it, plus how much of the window had no JS sample at all - the label an in-process meter
+// cannot give. The canary runs by default on a sandbox: 600 ms inside a named phase has to come back named, and 600 ms
+// with nothing wrapped has to come back a finding, which is what keeps `gate.met` from being true over an empty set.
 //
 // The live panel's URL is read from the panel's own wtgui-hooks/panel file when one exists; --base overrides it and
 // --no-live skips it. A browser half needs Playwright; without one it prints the repo's BROWSER-HALF-NOT-RUN sentence
@@ -64,6 +73,17 @@ const JSON_OUT = opt("json", "");
 const KEEP = flag("keep");
 const NO_LIVE = flag("no-live");
 const NO_BROWSER = flag("no-browser");
+// THE CANARY RUNS BY DEFAULT ON A SANDBOX (row 1661): the gate is only worth reading on a panel that has been shown to
+// record a block. `--no-probe` is for a run that must not touch the panel at all; on the reader's panel the door is
+// refused by name (the panel was not booted with holdProbe) and the canary is not attempted.
+const PROBE = !flag("no-probe");
+const PROFILE = flag("profile");
+const PROFILE_OUT = opt("profile-out", "");
+// THREE ARMS AS THE BASELINE TOOK THEM (row 1661): the same panel read again at different uptimes, so an arm's numbers
+// describe a panel that has been up and serving, not only the moment it booted. `--arms` and `--arm-gap` are the whole
+// shape; the default is one arm with no wait, which is what every earlier run of this tool did.
+const ARMS = Math.max(1, Number(opt("arms", 1)) || 1);
+const ARM_GAP_S = Math.max(0, Number(opt("arm-gap", 0)) || 0);
 const TOKEN = "verify-latency";
 const AID = String(opt("assistant", "assistant-3"));
 const VIEWPORT = { width: 1440, height: 900 };
@@ -289,18 +309,46 @@ function diagSummary(d) {
   const sp = d.syncPhases || {};
   const lag = d.loopLag || {};
   const mem = d.memory || {};
+  const hp = d.holds || {};
   return {
     version: d.version || null,
     uptimeSeconds: d.uptimeSeconds ?? null,
     sync: { thresholdMs: sp.thresholdMs ?? null, count: sp.count ?? null, maxMs: sp.maxMs ?? null, recent: (sp.recent || []).map((e) => ({ phase: e.phase, ms: e.ms, at: e.at })) },
+    // THE HOLD FINDER (row 1661): every gap at or over its floor, with the phase open when it began, how much of it
+    // any phase covered, and the classification the sampler made. `gate.met` is the exit gate's own statement.
+    holds: d.holds
+      ? {
+          thresholdMs: hp.thresholdMs ?? null,
+          findingMs: hp.findingMs ?? null,
+          count: hp.count ?? null,
+          maxMs: hp.maxMs ?? null,
+          named: hp.named ?? null,
+          unnamed: hp.unnamed ?? null,
+          findings: hp.findings ?? null,
+          gate: hp.gate ?? null,
+          byPhase: hp.byPhase || {},
+          recent: (hp.recent || []).map((h) => ({
+            ms: h.ms, at: h.at, startedAt: h.startedAt, phase: h.phase, covered: h.covered, coverageMs: h.coverageMs,
+            coveragePct: h.coveragePct, named: h.named, finding: h.finding, kind: h.kind, activity: h.activity,
+            cpuPct: h.cpuPct, processCpuPct: h.processCpuPct, gcMs: h.gcMs, line: h.line, mark: h.mark || null,
+            marks: h.marks || [], covering: h.covering || [],
+          })),
+        }
+      : null,
     loop: {
       samples: lag.samples ?? null,
+      sampleMs: lag.sampleMs ?? null,
+      holdMs: lag.holdMs ?? null,
       currentMs: lag.currentMs ?? null,
       maxMs: lag.maxMs ?? null,
       maxMs1m: lag.maxMs1m ?? null,
       maxMs10m: lag.maxMs10m ?? null,
       stalls: lag.stalls ?? null,
-      lastStall: lag.lastStall ? { ms: lag.lastStall.ms, at: lag.lastStall.at, activity: lag.lastStall.activity } : null,
+      // The kind is the classification the gate is read against (loop-pause, gc-pause, descheduled), so it has to ride
+      // in the summary: a hold with no phase and no kind states nothing about what held the loop.
+      lastStall: lag.lastStall
+        ? { ms: lag.lastStall.ms, at: lag.lastStall.at, activity: lag.lastStall.activity, kind: lag.lastStall.kind, cpuPct: lag.lastStall.cpuPct, processCpuPct: lag.lastStall.processCpuPct, gcMs: lag.lastStall.gcMs }
+        : null,
     },
     heap: { heapUsedMB: mem.heapUsedMB ?? null, heapTotalMB: mem.heapTotalMB ?? null, rssMB: mem.rssMB ?? null },
     snapshot: d.snapshot
@@ -354,8 +402,13 @@ async function readArm({ label, base, headers, handle, cold = true, bootFirst = 
   let cursor = null;
   const startDiag = await diagOnce(base, headers);
   const seen = new Map();
+  // THE HOLDS THE ARM SAW (row 1661). The finder's ring is bounded like the phase ring, so it is accrued after every
+  // diagnostics read: a hold that scrolled out between two samples is still counted, and every one is kept with its
+  // own line, phase, coverage and classification.
+  const holdsSeen = new Map();
   const accrue = (d) => {
     for (const e of d?.sync?.recent || []) seen.set(`${e.phase}|${e.at}`, e);
+    for (const h of d?.holds?.recent || []) holdsSeen.set(`${h.startedAt}|${h.ms}`, h);
   };
   accrue(startDiag);
   // The ring holds 20 entries from BEFORE the arm; only the ones the arm added are the arm's own phases.
@@ -426,6 +479,10 @@ async function readArm({ label, base, headers, handle, cold = true, bootFirst = 
   accrue(endDiag);
   const entries = [...seen.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const armEntries = [...seen.entries()].filter(([k]) => !preArm.has(k)).map(([, e]) => e);
+  // The arm's holds, in the order they began, with the finder's own gate as the end diagnostics stated it.
+  const holdsList = [...holdsSeen.values()].sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt)));
+  const namedHolds = holdsList.filter((h) => h.named);
+  const unnamedHolds = holdsList.filter((h) => !h.named);
   return {
     label,
     base,
@@ -433,6 +490,16 @@ async function readArm({ label, base, headers, handle, cold = true, bootFirst = 
     endedAt: new Date().toISOString(),
     cursor,
     reads: out,
+    holds: {
+      floorMs: endDiag?.holds?.thresholdMs ?? startDiag?.holds?.thresholdMs ?? null,
+      count: holdsList.length,
+      named: namedHolds.length,
+      unnamed: unnamedHolds.length,
+      findings: holdsList.filter((h) => h.finding).length,
+      maxMs: holdsList.length ? round(Math.max(...holdsList.map((h) => h.ms))) : null,
+      gate: endDiag?.holds?.gate ?? null,
+      list: holdsList,
+    },
     diagnostics: {
       start: startDiag,
       end: endDiag,
@@ -442,6 +509,121 @@ async function readArm({ label, base, headers, handle, cold = true, bootFirst = 
       entries,
     },
   };
+}
+
+// ---- the finder's canary, and the profile that names what it cannot -----------------------------------------------
+// THE CANARY IS WHAT KEEPS THE GATE FROM PASSING VACUOUSLY (row 1661). A panel where nothing blocked reports zero
+// holds, and "every hold names a phase" is true over an empty set without the finder having seen anything at all. So a
+// sandbox is asked to block twice: 600 ms INSIDE a named phase, which has to come back named with that phase, and
+// 600 ms with nothing wrapped around it, which has to come back UNNAMED and marked a finding. Both answers are the
+// panel's own, read from its diagnostics after the block; a finder that reports neither, or reports the two the same
+// way, has not been proved. Only a panel booted with `holdProbe: true` answers the door (404 anywhere else).
+async function probeArm({ base, headers }) {
+  const post = async (body) => {
+    try {
+      const res = await fetch(`${base}/api/diagnostics/hold-probe`, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch { /* a refusal that is not JSON still carries its status */ }
+      return { status: res.status, body: json, text };
+    } catch (err) {
+      return { status: 0, body: null, text: String((err && err.message) || err) };
+    }
+  };
+  const phased = await post({ ms: 600, phase: "hold-finder probe" });
+  const phasedHold =
+    (phased.body?.recent || []).find((h) => h.phase === "hold-finder probe" || (h.covering || []).some((c) => c.phase === "hold-finder probe")) || null;
+  const bare = await post({ ms: 600 });
+  const bareHold = (bare.body?.recent || []).filter((h) => !h.named).pop() || null;
+  const out = {
+    ran: true,
+    phased: { status: phased.status, named: Boolean(phasedHold?.named), phase: phasedHold?.phase ?? null, ms: phasedHold?.ms ?? null, coveragePct: phasedHold?.coveragePct ?? null, line: phasedHold?.line ?? null },
+    bare: { status: bare.status, named: Boolean(bareHold?.named), finding: Boolean(bareHold?.finding), ms: bareHold?.ms ?? null, line: bareHold?.line ?? null },
+  };
+  out.ok = out.phased.named && out.phased.phase === "hold-finder probe" && !out.bare.named && out.bare.finding;
+  return out;
+}
+
+// THE PROFILE THAT NAMES WHAT THE FINDER CANNOT (row 1661). The finder says a hold happened and which phase (if any)
+// covered it; it cannot say which FUNCTION held the loop. V8's sampling profiler runs on its own thread, so it samples
+// the blocked loop where an in-process meter cannot, and each hold's own window can be sliced out of it: the frames that
+// burned the time, and how much of the window had no sample at all (a blocked syscall or a descent into the OS leaves
+// no JS frame, and that gap is itself the answer).
+function inspectorUrlIn(text) {
+  const m = /ws:\/\/[^\s]+/.exec(String(text || ""));
+  return m ? m[0] : null;
+}
+
+async function connectInspector(url) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    const pending = new Map();
+    let next = 1;
+    ws.addEventListener("open", () =>
+      resolve({
+        send(method, params = {}) {
+          const id = next++;
+          ws.send(JSON.stringify({ id, method, params }));
+          return new Promise((res, rej) => pending.set(id, { res, rej }));
+        },
+        close: () => ws.close(),
+      }),
+    );
+    ws.addEventListener("error", (e) => reject(new Error(`inspector socket: ${(e && e.message) || "error"}`)));
+    ws.addEventListener("message", (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && pending.has(msg.id)) {
+        const { res, rej } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) rej(new Error(JSON.stringify(msg.error)));
+        else res(msg.result);
+      }
+    });
+  });
+}
+
+// The profile's clock is the process's own: `startTime` is microseconds on a monotonic origin, so the wall instant the
+// profiler was started is what maps a sample onto a hold's ISO window.
+function sliceProfile(profile, startedWallMs, holds, intervalUs = 500) {
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+  const frameOf = (id) => {
+    const cf = nodes.get(id)?.callFrame || {};
+    const url = String(cf.url || "").replace(/^.*agent-worktree-gui\//, "").replace(/^node:/, "node:");
+    return `${cf.functionName || "(anonymous)"} ${url}:${(cf.lineNumber ?? -1) + 1}`;
+  };
+  const samples = [];
+  let t = profile.startTime;
+  for (let i = 0; i < profile.samples.length; i += 1) {
+    t += profile.timeDeltas[i] || 0;
+    samples.push({ id: profile.samples[i], wallMs: startedWallMs + (t - profile.startTime) / 1000 });
+  }
+  const top = (fromMs, toMs, limit = 10) => {
+    const by = new Map();
+    let counted = 0;
+    for (const s of samples) {
+      if (s.wallMs < fromMs || s.wallMs > toMs) continue;
+      counted += 1;
+      const k = frameOf(s.id);
+      by.set(k, (by.get(k) || 0) + intervalUs / 1000);
+    }
+    const self = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([frame, ms]) => ({ frame, ms: round(ms) }));
+    return { self, sampledMs: round(counted * (intervalUs / 1000)), top: self[0] ? self[0].frame : null };
+  };
+  return holds.map((h) => {
+    const started = Date.parse(h.startedAt);
+    const window = top(started, started + h.ms);
+    return {
+      ms: h.ms, startedAt: h.startedAt, phase: h.phase ?? null, named: Boolean(h.named),
+      mark: h.marks?.[0]?.label ?? null,
+      sampledMs: window.sampledMs,
+      // The share of the window with no JS sample at all: the loop was inside the OS (a blocking call) or in GC.
+      noSampleMs: round(Math.max(0, h.ms - window.sampledMs)),
+      top: window.top,
+      self: window.self,
+    };
+  });
 }
 
 // ---- the interactions -------------------------------------------------------------------------------------------
@@ -796,6 +978,7 @@ say(`store     ${slash(STATE_DIR)} (${store.copied.length} files copied)`);
 say(`shape     ${shape.jobs} jobs (${shape.live} live), queues ${shape.queues.map((q) => `${q.id}:${q.rows} rows/${q.done} done`).join(" ") || "none"}, ${shape.clarifyRows} clarify rows, ${shape.collisionPairs} collision pairs`);
 say(`handle    ${picked ? picked.handle : "none - the turn reads will answer 404"}`);
 say(`samples   ${SAMPLES} cold + ${SAMPLES} warm per read, ${ROUNDS} interaction round(s) at ${VIEWPORT.width}x${VIEWPORT.height}`);
+say(`arms      ${ARMS}${ARM_GAP_S ? `, ${ARM_GAP_S}s apart on the same panel` : ""}`);
 
 const payload = {
   at: new Date().toISOString(),
@@ -804,12 +987,18 @@ const payload = {
   viewport: VIEWPORT,
   samples: SAMPLES,
   rounds: ROUNDS,
+  arms: ARMS,
+  armGapSeconds: ARM_GAP_S,
   store: { dir: slash(STATE_DIR), copied: store.copied.length },
   shape,
   handle: picked ? picked.handle : null,
   sandbox: null,
+  sandboxArms: null,
   live: null,
+  liveArms: null,
   interactions: null,
+  probe: null,
+  profile: null,
 };
 
 let panel = null;
@@ -839,14 +1028,96 @@ try {
         assistant: { enabled: false },
         apiServer: { url: "http://127.0.0.1:9", key: "unused" },
         remoteBranchPolicy: "local-only",
+        // The canary's door (row 1661): a sandbox is the only panel that may be asked to block on purpose, and the
+        // route refuses by name unless this was booted. The reader's own panel is never started by this tool.
+        holdProbe: PROBE,
       },
+      // A profile needs the inspector, and the panel is started with it only when one was asked for.
+      ...(PROFILE ? { nodeArgs: ["--inspect=0"] } : {}),
     });
     say(`   sandbox   ${panel.base}`);
     if (WANT_SANDBOX) {
       const headers = { "x-panel-token": TOKEN };
-      const sandbox = await readArm({ label: "sandbox", base: panel.base, headers, handle: picked?.handle || null, cold: true, bootFirst: true });
+      // THE PROFILER, BEFORE THE ARM AND ONLY WHEN ASKED FOR (row 1661). The samples it takes are what names a hold the
+      // finder can only count; a sandbox without `--profile` runs exactly as it did before this row.
+      let profiler = null;
+      let profileStartedWall = 0;
+      let profileWhy = null;
+      if (PROFILE) {
+        const url = inspectorUrlIn(panel.log());
+        if (!url) {
+          profileWhy = "the sandbox printed no inspector URL, so nothing was profiled";
+        } else {
+          try {
+            profiler = await connectInspector(url);
+            await profiler.send("Profiler.enable");
+            await profiler.send("Profiler.setSamplingInterval", { interval: 500 });
+            profileStartedWall = Date.now();
+            await profiler.send("Profiler.start");
+          } catch (err) {
+            profiler = null;
+            profileWhy = `the inspector refused: ${String((err && err.message) || err)}`;
+          }
+        }
+        if (profileWhy) say(`   profile   ${profileWhy}`);
+        else say(`   profile   started at ${new Date(profileStartedWall).toISOString()} (500 us interval, inspector)`);
+      }
+      const sandboxArms = [];
+      let sandbox = null;
+      for (let i = 0; i < ARMS; i += 1) {
+        if (i > 0) {
+          if (ARM_GAP_S) {
+            say(`\n   waiting ${ARM_GAP_S}s before arm ${i + 1} of ${ARMS} (the panel stays up and keeps serving)`);
+            await sleep(ARM_GAP_S * 1000);
+          } else {
+            say(`\n   arm ${i + 1} of ${ARMS}`);
+          }
+        }
+        const arm = await readArm({ label: `sandbox-${i + 1}`, base: panel.base, headers, handle: picked?.handle || null, cold: true, bootFirst: i === 0 });
+        sandboxArms.push(arm);
+        if (!sandbox) sandbox = arm;
+        printArm(arm);
+      }
       payload.sandbox = sandbox;
-      printArm(sandbox);
+      payload.sandboxArms = sandboxArms;
+      if (PROFILE) {
+        if (!profiler) {
+          payload.profile = { ran: false, why: profileWhy || "no profiler" };
+        } else {
+          try {
+            const { profile } = await profiler.send("Profiler.stop");
+            profiler.close();
+            const everyHold = sandboxArms.flatMap((arm) => arm.holds.list);
+            const sliced = sliceProfile(profile, profileStartedWall, everyHold);
+            payload.profile = { ran: true, startedAt: new Date(profileStartedWall).toISOString(), samples: profile.samples.length, nodes: profile.nodes.length, holds: sliced };
+            const file = PROFILE_OUT || path.join(WORK, `latency-profile-${Date.now().toString(36)}.cpuprofile`);
+            writeFileSync(file, JSON.stringify(profile));
+            payload.profile.file = file;
+            say(`   profile   ${profile.samples.length} samples, ${sliced.length} hold window(s) sliced, profile at ${file}`);
+            for (const slice of sliced) {
+              say(
+                `     ${String(slice.ms).padStart(6)} ms ${slice.startedAt} ${slice.named ? `phase ${slice.phase}` : `no phase${slice.mark ? `, last mark ${slice.mark}` : ""}`}` +
+                  ` - ${slice.sampledMs} ms of JS sampled, ${slice.noSampleMs} ms with no JS sample`,
+              );
+              for (const frame of slice.self.slice(0, 5)) say(`       ${String(frame.ms).padStart(7)} ms  ${frame.frame}`);
+            }
+          } catch (err) {
+            payload.profile = { ran: false, why: `Profiler.stop failed: ${String((err && err.message) || err)}` };
+            say(`   profile   ${payload.profile.why}`);
+          }
+        }
+      }
+      // THE CANARY, AFTER THE ARM: the two deliberate blocks are not part of the arm's own numbers, and the finder's
+      // hold for them has to appear on the same panel the arm was measured on (row 1661).
+      if (PROBE) {
+        const probe = await probeArm({ base: panel.base, headers });
+        payload.probe = probe;
+        say(`\n== the finder's canary (600 ms inside a named phase, then 600 ms with nothing wrapped)`);
+        say(`   phased   ${probe.phased.status} ${probe.phased.named ? `named ${probe.phased.phase} at ${probe.phased.ms} ms, ${probe.phased.coveragePct}% covered` : "NOT NAMED - the finder cannot see a phase it was given"}`);
+        say(`   bare     ${probe.bare.status} ${probe.bare.finding && !probe.bare.named ? `a finding at ${probe.bare.ms} ms, no phase` : "NOT A FINDING - the finder cannot see an unnamed hold"}`);
+        say(`   canary   ${probe.ok ? "PASS - the finder records a hold it was handed and names the phase when there is one" : "FAIL - the gate below is not worth reading"}`);
+        if (!probe.ok) process.exitCode = 1;
+      }
     }
 
     // ---- the interactions ---------------------------------------------------------------------------------------
@@ -879,9 +1150,18 @@ try {
   if (WANT_LIVE) {
     say(`\n== the reader's panel (${LIVE_BASE}, GETs only)`);
     const liveHeaders = {};
-    const live = await readArm({ label: "live", base: LIVE_BASE, headers: liveHeaders, handle: picked?.handle || null, cold: true, bootFirst: false });
-    payload.live = live;
-    printArm(live);
+    const liveArms = [];
+    for (let i = 0; i < ARMS; i += 1) {
+      if (i > 0) {
+        if (ARM_GAP_S) await sleep(ARM_GAP_S * 1000);
+        say(`\n   live arm ${i + 1} of ${ARMS}`);
+      }
+      const arm = await readArm({ label: `live-${i + 1}`, base: LIVE_BASE, headers: liveHeaders, handle: picked?.handle || null, cold: true, bootFirst: false });
+      liveArms.push(arm);
+      printArm(arm);
+    }
+    payload.live = liveArms[0];
+    payload.liveArms = liveArms;
   } else {
     say(`\n== the reader's panel skipped (${NO_LIVE ? "--no-live" : "--only"})`);
   }
@@ -919,6 +1199,15 @@ function printArm(arm) {
   }
   if (d.phases.length) say(`   slow phases in the arm   ${d.phases.map((p) => `${p.phase}: ${p.n} x avg ${p.avgMs} / max ${p.maxMs} ms`).join(" | ")}`);
   if (d.phaseCountDelta !== null) say(`   slow phases counted       +${d.phaseCountDelta} during the arm (the panel's own count delta)`);
+  // THE HOLD FINDER'S OWN READ (row 1661): every gap at or over its floor, one line each, and the gate it carries.
+  const hs = arm.holds;
+  if (hs) {
+    say(
+      `   holds >= ${String(hs.floorMs ?? "?").padStart(3)} ms   ${String(hs.count).padStart(2)} seen (named ${hs.named}, unnamed ${hs.unnamed}, findings ${hs.findings})` +
+        `, worst ${String(hs.maxMs ?? "-").padStart(6)} ms, gate met: ${hs.gate ? hs.gate.met : "not reported"}`,
+    );
+    for (const hold of hs.list.slice(-14)) say(`     ${hold.line}`);
+  }
 }
 
 if (JSON_OUT) {

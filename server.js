@@ -13,6 +13,7 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { logger, log, parseLevel } from "./lib/log.js";
 import { syncTiming } from "./lib/sync-timing.js";
+import { createHoldFinder } from "./lib/hold-finder.js";
 import { createLoopLag, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
 import { installExitDiagnostics } from "./lib/exit-diagnostics.js";
 import { PerformanceObserver } from "node:perf_hooks";
@@ -1167,8 +1168,27 @@ try {
   /* no GC entries here: cpuMs still labels the pause */
 }
 
+const holds = createHoldFinder({
+  thresholdMs: 500,
+  findingMs: 500,
+  phases: syncTiming,
+  marks: syncTiming,
+  mono: realMonotonicMs,
+});
+
 const loopLag = createLoopLag({
   warnMs: config.logging.stallWarnMs,
+  // A HOLD IS MEASURED AS TICK LATENESS, SO THE TICK HAS TO BE FINER THAN THE HOLD FLOOR (queue row 1661). A block
+  // that begins just after a tick and lasts 600 ms leaves a tick that was due 250 ms in arriving only ~350 ms late -
+  // under the 500 ms floor, and the hold would be missed. At 100 ms the underestimate is at most 100 ms, so every
+  // 600 ms block registers at 500 ms or more and the floor means what it says. Four extra timer wakeups a second, each
+  // a handful of microseconds of CPU, is the whole cost.
+  sampleMs: 100,
+  // EVERY HOLD IS THE FINDER'S, not only the ones the stall warning names (queue row 1661). The sampler has always been
+  // the only thing that sees a blocked loop; the finder is what turns that into a record with the phase that was open
+  // when the block began, how much of it any phase covered, and a FINDING when 500 ms or more passed with no phase at
+  // all. It changes nothing the sampler counts.
+  onHold: (evidence) => holds.observe(evidence),
   onStall: ({ ms, at, activity, kind, cpuPct }) =>
     logger.warn(`event loop stalled ${Math.round(ms)}ms (${kind}, cpu ${cpuPct}%, at ${new Date(at).toISOString().slice(11, 19)}Z, activity: ${activity})`),
   // A wall-clock jump or a system suspend is not a held loop: say so with both clocks and the
@@ -6439,6 +6459,11 @@ async function sweepCollisionsNow() {
   const before = JSON.stringify(collisions.all());
   let report = null;
   try {
+    // A NAMED BREADCRUMB FOR THE SWEEP'S OWN BURST (queue row 1661). The sweep's synchronous part - every queue read,
+    // the row detection, one queue write per filed row, the initiatives/stat walk behind the wave suggestion - never
+    // passed through a phase wrapper, and a hold it caused read `idle` with nothing named. The mark does not claim the
+    // sweep was measured; it names the operation a hold began inside, which is what a reader needs first.
+    syncTiming.mark("collision sweep");
     // Every assistant's queue, read ONCE for this sweep: each side's task is resolved out of these rows by the row's
     // own `worktree` field (lib/collisions.js `owningTaskFor`), which is the fact a spawn wrote - never a branch name.
     const queues = collisionQueues();
@@ -8062,6 +8087,11 @@ const bootPass = new Promise((r) => {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const route = url.pathname;
+  // THE LAST NAMED THING BEFORE A HOLD (queue row 1661). A request entering the dispatcher is the most common answer
+  // to "what did the loop start doing just before it stopped running", and it costs one push into a bounded ring. The
+  // stream is excluded (a long-lived attach is not work), and so are static assets (a page fetching its own CSS is
+  // never what held the loop). This is a breadcrumb, not a phase: it claims no span and no coverage.
+  if (route.startsWith("/api/") && route !== "/api/stream") syncTiming.mark(`route ${req.method} ${route}`);
   // The path exactly as it arrived. A WHATWG URL resolves `..` segments, so `route` holds none of
   // them by the time a handler sees it — and the static route is the one handler that has to see
   // them, because its containment check is what refuses a path that climbs out of the root it
@@ -8208,6 +8238,10 @@ const server = createServer(async (req, res) => {
         // evidence that a stall was the host's choice rather than the code's.
         priority: processPriorityReport(),
         loopLag: loopLag.stats(),
+        // THE HOLDS THE PANEL CANNOT SEE ANY OTHER WAY (queue row 1661): every gap at or over 500 ms, with the phase
+        // open when it began, how much of it any phase covered, the classification and CPU the sampler measured, and
+        // `finding: true` for one that nothing named. `gate.met` is the exit gate's own statement.
+        holds: holds.stats(),
         syncPhases: syncTiming.stats(),
         scanQueue: pool.stats(),
         // The two halves of the yield: what the page has waiting on the loop right now, and what the heavy-scan gate
@@ -8239,6 +8273,33 @@ const server = createServer(async (req, res) => {
         activityCaches: activityStats(),
         memoryWatch: memoryWatch.stats(),
       });
+    }
+
+    // A KNOWN BLOCK, ON DEMAND, AND ONLY WHERE THE PANEL WAS BOOTED TO EXPECT ONE (queue row 1661). The finder's claim
+    // is that it records a hold the phase wrapper never saw - and that claim cannot be proved on a panel where nothing
+    // happens to block. So a sandbox asks for one: a busy-wait of `ms`, wrapped in a phase when the caller names one,
+    // and the finder's answer comes back with it. A panel not booted with `holdProbe: true` answers 404, so the
+    // reader's own panel has no such door and the sandbox has to be told to keep it.
+    if (route === "/api/diagnostics/hold-probe" && req.method === "POST") {
+      if (config.holdProbe !== true) return sendJson(res, 404, { error: "this panel was not booted with holdProbe: true" });
+      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req).catch(() => ({}));
+      const ms = Math.max(100, Math.min(5_000, Number(body?.ms) || 600));
+      const phase = body?.phase ? String(body.phase).slice(0, 40) : null;
+      const spin = () => {
+        const until = performance.now() + ms;
+        while (performance.now() < until) {
+          /* hold the loop on purpose: this exists to be seen, never to be useful */
+        }
+      };
+      const startedAt = new Date().toISOString();
+      if (phase) syncTiming.measure(phase, spin);
+      else spin();
+      // The sampler notices a hold on its next tick (250 ms) and the finder records it then, so the answer waits one
+      // tick plus a margin rather than racing it.
+      await new Promise((r) => setTimeout(r, 800));
+      const after = holds.stats();
+      return sendJson(res, 200, { ok: true, ms, phase, startedAt, recent: after.recent.slice(-3), gate: after.gate });
     }
 
     // The build this process is serving: the page carries the version it loaded with, polls this,
