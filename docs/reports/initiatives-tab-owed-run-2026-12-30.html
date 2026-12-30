@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The owed Initiatives tab run, made on main: 106/106, and the 78 settled (queue row 1628)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; line-height:1.25; margin:0 0 10px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:32px 0 8px; }
+  h3{ font-size:12px; margin:18px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+  .kicker{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.09em; margin:0 0 10px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+  <meta name="landing-version" content="3.72.4">
+</head>
+<body>
+<main>
+
+<p class="kicker">agent-worktree-gui &middot; queue row 1628 &middot; the run owed by row 1617 (PR #1701, v3.69.0) &middot; measured on 3.72.2 (8cac3ce7)</p>
+<h1>The owed Initiatives tab run, made on main: <span class="ok">106/106</span>, and the 78 settled</h1>
+<p class="sub">Measured 2026-12-30 on <code>20261230_0613_ASSISTANT-3_initiativesTabProof</code>, rebased to <code>8cac3ce7</code>,
+which is <code>origin/main</code>'s tip and reads <code>3.72.2</code> in <code>package.json</code>; the branch adds this
+page on top of that commit and nothing else. The gate started its own sandbox panel on this tree's <code>public/</code>
+files, at 1440x900 for every claim but the toolbar's two narrow docks. <b>One run, to a verdict: <span class="ok">OK
+106/106 checks passed, exit 0</span></b>, 106 PASS lines and no FAIL line. Nothing refused, so no page file was changed:
+the two edits that landed unverified are now proved by execution, and this page records the number and the arithmetic
+behind it.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">106/106</b><span>checks passed in the one owed run, exit 0</span></div>
+  <div class="card"><b>0</b><span>FAIL lines in its output</span></div>
+  <div class="card"><b>106</b><span>checks the gate runs end to end: 102 call sites, one pair in a three-tree loop</span></div>
+  <div class="card"><b class="bad">28</b><span>checks the old 78-run never reached</span></div>
+</div>
+
+<h2>1. What was owed, and why it had to be run rather than argued</h2>
+<p>Row 1617 landed PR #1701 (<code>b7886165</code>, tag <code>v3.69.0</code>). Its own report,
+<code>docs/reports/initiatives-tab-red-3.67.2.html</code>, states the gap in section 4: a full green run was taken
+<em>before</em> two last edits, the budget steer for that row stopped the re-runs, and on the code immediately
+before those two edits the gate had read <code>105/106</code> twice with the one refusal being the flash
+point-sample that those two edits replace. So the shipped page carried two changes no run had exercised:</p>
+<ul>
+  <li><b>The pulse with the placement</b> - <code>public/assistant.js:6614-6625</code>: <code>place()</code> now calls
+  <code>pulseRow(key)</code> (<code>:6619</code>) where the row is placed, and <code>land()</code> calls
+  <code>place()</code> once and again across three more frames (<code>:6622-6625</code>), so the flash sits on the
+  node the board's repaint leaves on screen rather than on the node it replaces.</li>
+  <li><b>The flash observer</b> - <code>tools/verify-initiatives-tab.mjs:686-693</code>: a <code>MutationObserver</code>
+  on <code>#projects</code> records whether the row ever carried <code>flash</code> during the landing, instead of
+  sampling a 1.4 s animation at one instant.</li>
+</ul>
+<p>The check that joins them is one conjunction, <code>tools/verify-initiatives-tab.mjs:743</code>:
+<code>flashed &amp;&amp; landed.flash</code> - the observer saw the class at some moment <em>and</em> the row still
+carried it at the landing read. Either half failing is a FAIL line, and the <code>waitFor</code> above it
+(<code>:702</code>, 2 s) throws into the same failure if the flash never appears at all. A green line here is the
+statement those two edits were made to earn.</p>
+
+<h2>2. The verdict, quoted</h2>
+<pre>npm run verify:initiatives-tab
+sandbox: http://127.0.0.1:52936
+panel pid: 44012
+... 106 PASS lines, no FAIL line ...
+PASS  pressing a worktree name scrolls the window to its row: scrollY 986 of 986, in view true, row {"top":392,"bottom":449,"height":57} in a 900px window
+PASS  ...the row is flashing when it arrives: flash when it landed: true, still flashing at the read: true
+PASS  ...and the row opens in its own project: {"project":"beta","expanded":true}
+PASS  ...and the initiative's card is still open behind it: card true, project folds 2
+... 
+PASS  no page errors: []
+PASS  no console errors: []
+
+OK  106/106 checks passed; shots in ...\.worktrees\.initiatives-tab-shots
+exit 0</pre>
+<p>The two numbers the earlier page could only predict are both measured here. The landing lands the row
+<i>wholly</i> in the window (<code>scrollY 986 of 986</code>, row top 392 in a 900px window), which is the placement
+fix; and the row is flashing both when it landed and at the read, which is the pulse and the observer together.
+The health pair at the end ran, so the run reached the gate's last section rather than dying above it.</p>
+
+<h2>3. The arithmetic, settled: 78 was REACHED, 106 is the gate</h2>
+<p>The gate counts in two counters and prints them raw: <code>let failures = 0; let checks = 0;</code>
+(<code>tools/verify-initiatives-tab.mjs:60-61</code>), advanced by <code>check()</code> at <code>:63</code> and
+<code>ok()</code> at <code>:69</code>, and printed at <code>:945</code> as <code>${checks - failures}/${checks}</code>.
+The <code>catch</code> at <code>:928</code> adds <b>a failure and no check</b>. So on a run that throws, the
+denominator is the number of checks the run REACHED, and it says nothing about the checks below the throw.</p>
+<p>What the gate owns is a fixed 106. The file holds 102 <code>ok(</code>/<code>check(</code> call sites; two of them
+(<code>:425</code> and <code>:427</code>, under "the permission card for a move") sit inside the loop at
+<code>:423</code> that walks the three remaining trees, so those two run three times: 100 + 2 x 3 = <b>106</b>. The
+run above printed exactly 106 PASS lines, which is the same number reached from the other end - a green run reaches
+every check the gate has.</p>
+<table>
+<tr><th>Run</th><th>Printed</th><th>What its denominator is</th></tr>
+<tr><td>row 1612 on the base 3.67.1</td><td class="bad">63/78</td><td>78 reached, then a throw: 28 checks of the 106 never ran</td></tr>
+<tr><td>row 1612 with its change</td><td class="bad">69/78</td><td>78 reached, the same throw</td></tr>
+<tr><td>row 1617, before its last two edits</td><td class="warn">105/106 (twice)</td><td>106 reached; one refusal, the flash point-sample</td></tr>
+<tr><td>row 1617 after its page fixes</td><td class="ok">106/106</td><td>106 reached, none refused - but taken before the last two edits</td></tr>
+<tr><td><b>this run, 3.72.2 (8cac3ce7)</b></td><td class="ok">106/106, exit 0</td><td>106 reached, none refused; the two edits included</td></tr>
+</table>
+<p>The throw that produced the 78 stood on the second assistant row read - in the current file that read is the
+named one at <code>tools/verify-initiatives-tab.mjs:769-771</code>, where the old <code>counted[1].id</code> used to
+throw a TypeError. Everything after it follows in the file: the count strips, the toolbar at two widths (13 call
+sites, <code>:868-919</code>) and the health pair (<code>:919-922</code>). That is why 78 is not a score out of the
+gate's own set, and why the earlier page's "the toolbar and health sections never ran" understated the gap: 28
+checks of 106 were never reached, not 15.</p>
+<div class="note">
+<b>The reading, in one sentence:</b> a red run's denominator is the checks it walked to, so <code>63/78</code>, <code>69/78</code>
+and <code>105/106</code> are not comparable fractions - only a run that exits 0 and reads 106/106 has reached the
+gate's end. 78 + 28 = 106, and the 28 is what the throw cost.
+</div>
+
+<h2>4. What this run does not prove</h2>
+<ul>
+  <li><b>One sample, one machine.</b> The flash is now recorded as an event rather than sampled as a pixel, which is
+  what makes one sample worth reading; a timing fault outside the landing's own window would still need its own row.</li>
+  <li><b>The poll-driven rebuild press hazard is unchanged.</b> Section 5 of the 3.67.2 page names it: the pane
+  rebuilds its cards from its four-second read, and a reader's press can still land in that rebuild. This row measured
+  the tab, it did not redesign the pane.</li>
+  <li><b>The denominator's shape is unchanged.</b> A future throw still prints reached-checks, because the counters
+  (<code>:60-61</code>, <code>:928</code>, <code>:945</code>) were not touched. This page settles the reading of that
+  number; making a thrown run print the gate's own set as well is a gate change with its own row, and nothing in this
+  run asked for it. The two counters are the evidence a reader can check in ten seconds.</li>
+</ul>
+
+<h2>5. What this landing changes</h2>
+<table>
+<tr><th>File</th><th>What changed</th></tr>
+<tr><td><code>docs/reports/initiatives-tab-owed-run-2026-12-30.html</code></td><td>this page: the owed run's verdict, the two edits it proves with their lines, and the 106/78 arithmetic</td></tr>
+</table>
+<p>No page file changed, because nothing refused: <code>public/assistant.js</code> and
+<code>tools/verify-initiatives-tab.mjs</code> were read at <code>8cac3ce7</code> and run, not edited. The earlier page
+<code>docs/reports/initiatives-tab-red-3.67.2.html</code> is left frozen at the build it measured (3.67.2,
+<code>b503bf12</code>), as the report rule requires; this page is the later main's measurement.</p>
+
+<h2>6. What was run</h2>
+<pre>npm run verify:initiatives-tab                    -> OK 106/106, exit 0 at 8cac3ce7 (this page's verdict)
+node --test --test-concurrency=4 test/initiative*.test.js test/initiatives*.test.js
+                                                  -> tests 321, pass 321, fail 0
+npm run test:changed                              -> the seven landing gates green; no test names the page
+npm run verify:row-chips                          -> 178 checks, 0 failed
+npm run test:full                                 -> cancelled at the 20-minute ceiling; it answers nothing</pre>
+<p class="muted">The full suite was started because a turnover branch owes it, and cancelled at the ceiling the brief
+sets (a run past twenty minutes answers nothing). The change this branch carries is one HTML page under
+<code>docs/reports</code>; <code>test:changed</code> says no test names or imports it, and the two surfaces that could
+see it are the initiatives gate above and the row-chips gate, both green. The suite is owed again on the next landing
+that touches code, and this paragraph is the record that it was not read here rather than assumed.</p>
+<p class="muted">The same gate read <b>106/106, exit 0</b> again earlier the same day at <code>e5ad1917</code> (3.72.1),
+the tip of main before row 1625's landing moved it by one commit; that landing touches
+<code>public/assistant.js</code> in one hunk at <code>:11615</code> (the CAPPED chip), below every line the initiatives
+renderer reads, so the code the claims above describe is the same on both builds. The run above is the one taken after
+it, on the tip. Two builds, the same verdict.</p>
+<p class="muted">The gate boots its own sandbox (two throwaway repos, four hand-cut trees behind the initiative, eight
+fillers, its own HERMES_HOME, PANEL_CONFIG and port, apiServer at a dead port), so these runs touched no live panel and
+no gateway.</p>
+
+<footer>agent-worktree-gui, queue row 1628. Measured at 3.72.2 (<code>8cac3ce7</code>) on 2026-12-30. A later main is a
+new measurement, never an edit to this page.</footer>
+</main>
+</body>
+</html>
