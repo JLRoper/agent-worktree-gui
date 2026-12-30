@@ -721,6 +721,9 @@
       // Enter is the walk's forward step, on every press (row 1605). It is wired to the same function ArrowDown is,
       // so there is no branch here to answer a landing with: a click on a row is what lands.
       onOpen: enterSearch,
+      // Ctrl+Enter / Cmd+Enter (row 1633): answer the turn the walk stands on by pressing that turn's OWN reply
+      // arrow - the chip is the single writer of the handle, so the keyboard and the mouse take one path.
+      onReply: replySearchHit,
       onEscape: escapeSearch,
       // The popover's own x: the same close Escape performs, because a reader pressing a close control means the
       // search, not the box's text.
@@ -1499,6 +1502,53 @@
   // (public/core/search-popover.js `keyIntent`).
   function enterSearch() {
     stepSearch(1);
+  }
+
+  // Ctrl+Enter: THE TURN THE WALK STANDS ON IS ANSWERED (row 1633). The press is that turn's OWN reply arrow
+  // (public/turns.js `replyTurnChipHtml`, routed by public/board/conversation.js's document listener), never a
+  // `@turn` line this bar writes itself: the chip is the single writer of the handle, so the keyboard and a mouse
+  // press on the arrow produce the same text, the same hint and the same caret. The turn is opened and placed the
+  // way a step places it, with the list KEPT - the reader walks with Enter and answers with Ctrl+Enter without the
+  // search closing under him.
+  //
+  // THE GUARDS, each where the fact lives:
+  //   * no row standing is the popover's own guard (it knows which row is current) and it says so there;
+  //   * a turn whose head draws no arrow - a run that has not said anything, so there is no line to pin - has
+  //     nothing to press, and it ANSWERS with its reason instead of inserting a handle that names nothing;
+  //   * a filter that has not answered yet is not this row's answer: the press names Enter rather than replying to
+  //     the previous filter's row under the new filter's count.
+  function replySearchHit(row) {
+    const bar = searchBar();
+    // Every press starts from a clean popover: the reason the LAST press could not answer must not outlive it.
+    bar?.clearNote();
+    const query = String(as$("as-search-q")?.value || "").trim();
+    if (searchTimer || (query && query !== searchShownQuery)) {
+      bar?.note("the box's filter has not answered yet - press Enter for its first match, then Ctrl+Enter answers it");
+      return false;
+    }
+    const stood = Number(row?.dataset?.searchHit);
+    const hitAt = Number.isFinite(stood) ? stood : searchHitAt;
+    const hit = searchHits[hitAt];
+    if (!hit) {
+      bar?.note("no result is standing yet - press Down to walk to one, then Ctrl+Enter answers it");
+      return false;
+    }
+    // The turn, opened and placed exactly as a step opens it, and the list kept so the walk can carry on.
+    revealSearchHit(hitAt, { keepList: true });
+    const turnEl = turnElementFor(hit);
+    if (!turnEl) {
+      bar?.note(`that turn is not drawn in its card, so it has no arrow to press${searchPlaced?.why ? ` (${searchPlaced.why})` : ""}`);
+      return false;
+    }
+    const chip = turnEl.querySelector("[data-reply-turn]");
+    if (!chip) {
+      bar?.note("that turn has no reply arrow: it has drawn no line a reply can point at yet");
+      return false;
+    }
+    // EXACTLY A MOUSE PRESS. The chip's own click reaches the document listener public/board/conversation.js binds -
+    // which writes the handle at the caret and stops the press before the head's fold - because that is the press.
+    chip.click();
+    return true;
   }
 
   // Escape: the filter goes and the caret STAYS IN THE BOX, so the next filter can be typed without reaching for
