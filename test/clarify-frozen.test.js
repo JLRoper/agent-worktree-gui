@@ -3,7 +3,7 @@
 // The popup is drawn from a store that changes under it, and a list that inserted a question, dropped a card or moved
 // a row while the reader was reading it moved the row out from under the caret. So while the popup is open its rows
 // hold, and the two facts that would have moved them are said where they cannot move anything: a card asked since the
-// open is COUNTED ("N new since you opened", and on the header button), and a row whose card settled elsewhere keeps
+// open is COUNTED ("N new - include", and on the header button), and a row whose card settled elsewhere keeps
 // its place and wears FROZEN_TAG. This file pins that arithmetic, one claim per test:
 //
 //   1. A FREEZE HOLDS THE ORDER AND THE MEMBERS, and starts with nothing counted.

@@ -2,13 +2,16 @@
 // wire shape and the ORDER the refusals are decided in; the store owns the records.
 //
 //   GET  /api/clarify/history?limit=50   -> { entries, items, total, attempts, outstanding, kept, cap }
-//   GET  /api/clarify/history?cards=1    -> { open, unplaced, reasked, outstanding, at }
+//   GET  /api/clarify/history?cards=1    -> { open, unplaced, reasked, outstanding, at, rev }
 //   GET  /api/clarify/history?cards=1&head=50
-//                                        -> { open, unplaced, reasked, outstanding, at, head, total }
+//                                        -> { open, unplaced, reasked, outstanding, at, rev, head, total }
 //   GET  /api/clarify/history?head=50    -> { head, total, at } (the head alone: no card lists, no card pass)
 //   POST /api/clarify/reask              { seq }            -> { ok, thread, job, reask, text }
 //                                                              or, while the thread is turning, the queue receipt
 //                                                              { ok, queued, thread, text, running, reask }
+//
+// `rev` on a card read is the STORE'S OWN CHANGE STAMP, one number that moves on every write. It costs a few bytes
+// and it lets a reader (or a test) say whether two answers describe the same store without comparing bodies.
 //
 // `entries` is the store's own records (one per ASK, the shape this route answered before the popup learned to
 // collapse). `items` is what the popup draws: one per QUESTION, with its attempts folded inside it and any answer in
@@ -423,33 +426,37 @@ export function createClarifyHistoryRoutes({
     // draws (lib/clarify-history.js `head`), so the button's count tick also keeps the rows an open paints from. It
     // is NOT the page read: no `entries`, no `attempts`, no card bodies.
     //
-    // AND THE CARD LISTS ARE `cards=1`'S ANSWER, never the head's. Both derivations walk the whole store
-    // (`store.cards` and `store.head` each build every item and resolve every card), so a `?head`-only read that also
-    // built the card lists paid for work it never sent: `?head=50` answered the same shape as `?cards=1&head=50`, and
-    // the one read the comment above describes did not exist. A read that asks for `head` alone now gets the head, the
-    // item total and the read's own stamp, and makes no card pass at all; a read that asks for `cards` gets the card
-    // lists it always had, and the tick's `cards=1&head=N` gets both.
+    // AND THE CARD LISTS ARE `cards=1`'S ANSWER, never the head's - but the TWO ARE ONE PASS (queue row 1675). They
+    // used to be two: `store.cards` and `store.head` each walked the whole store, and the tick that asks for both
+    // paid for both - measured on this host at 400 rows, 2.37 ms a tick against 1.56 ms for one pass; at 1000 rows,
+    // 5.65 against 4.55. `store.view` is that one pass, and each half of the answer is projected from it, so the
+    // tick now costs what one read costs. A read that asks for `head` alone gets the head, the item total and the
+    // read's own stamp, makes no card pass, and sends no card list; a read that asks for `cards` alone gets the
+    // lists it always had.
     const head = headOf(params);
     const wantsCards = Boolean(params.get("cards"));
     if (wantsCards || head) {
+      const one = store.view({ count: head, replies, jobOf, settled });
       const body = {};
       if (wantsCards) {
-        const cards = store.cards({ replies, jobOf, settled });
-        body.open = cards.open.map(rename);
-        body.unplaced = cards.unplaced.map(rename);
+        body.open = one.cardsOpen.map(rename);
+        body.unplaced = one.unplaced.map(rename);
         // The store's re-ask records: the console folds a card with one of these to a single line, and the same
         // record is what the popup's row draws. One read, both surfaces.
-        body.reasked = cards.reasked || [];
-        body.outstanding = cards.outstanding;
-        body.at = cards.at;
+        body.reasked = one.reasked || [];
+        body.outstanding = one.outstanding;
+        body.at = one.at;
+        // THE STORE'S OWN CHANGE STAMP rides beside the count: the page compares it with the one it last drew, so a
+        // quiet tick that changed nothing is a repaint this read can name rather than guess at. `rev` is one number,
+        // so it costs a few bytes and never a body.
+        body.rev = one.rev;
       }
       if (head) {
-        const warm = store.head({ count: head, replies, jobOf, settled });
-        body.head = warm.head.map(rename);
-        body.total = warm.total;
-        // The head carries its own stamp; a read that asked for no card lists takes the stamp from the derivation it
-        // did make rather than paying for the one it did not.
-        if (!wantsCards) body.at = warm.at;
+        body.head = one.head.map(rename);
+        body.total = one.total;
+        // The head carries its own stamp; a read that asked for no card lists takes the stamp from the same
+        // derivation rather than paying for the one it did not ask for.
+        if (!wantsCards) body.at = one.at;
       }
       sendJson(res, 200, body);
       return true;

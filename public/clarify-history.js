@@ -58,6 +58,11 @@
 // is reading and keeps the list it last drew; the empty sentence is never printed over a read that has not landed,
 // and a failed read says it failed, keeping the rows it already had, instead of borrowing the empty store's words.
 //
+// A WARM PAINT THAT IS OLD SAYS SO, AND A COUNTED CARD CAN BE INCLUDED. The open paints from the head the count tick
+// already holds (CH_WARM_TTL_MS is how old that paint may be before the list says its age instead of passing it off as
+// current), and a card asked while the popup is open is counted in the head as "N new - include": that press inserts
+// it where it belongs and holds the reader's scroll position, so seeing one no longer costs a close and a reopen.
+//
 // THE SEARCH IS THE BOARD'S ONE RULE, NOT A SECOND MATCHER. A box under the head narrows the list through
 // public/core/link-search.js (`wtLinkSearch.parseQuery`, the parser the Links and Initiatives popups use): every term
 // is a case-insensitive substring, a space means AND, a double quoted phrase stays one term, and an empty query shows
@@ -114,6 +119,10 @@ const clarifyHist = {
   // paints from BEFORE any history read, so the popup is never blank while a page is in flight. Refreshed by the same
   // tick that keeps the button's number, whether or not the popup is open.
   warm: { head: [], total: 0, at: 0 },
+  // A WARM PAINT THAT IS OLD SAYS SO (queue row 1675). `warm.at` is when the count tick read the head, and the popup
+  // opening on it must not pass it off as fresh: past CH_WARM_TTL_MS the paint carries a line naming its age until
+  // the page read lands and replaces it. Empty means "painted from a current read", never "we did not look".
+  warmNote: "",
   // THE FREEZE. While the popup is open its list accepts no insertion, removal or reordering (public/core/clarify-frozen.js):
   // `frozen` is the held list, `newSince` is how many cards were asked since the open, and a row whose card settled
   // elsewhere wears `sinceOpened`. Closing drops both: the next open re-freezes what the store holds then.
@@ -133,6 +142,10 @@ const CH_GAP = 6;
 const CH_SLOP = 3;
 const CH_RECT_KEY = "wtgui.clarify.rect";
 const CH_POLL_MS = 5000;
+// HOW OLD A WARM PAINT MAY BE AND STILL PASS AS CURRENT. The count tick refreshes the warm head every CH_COUNT_MS, so
+// a head older than three ticks means the ticks did not happen (a hidden tab, a page whose read kept failing) and the
+// popup must say the paint is old instead of letting it read as fresh (queue row 1675).
+const CH_WARM_TTL_MS = 12_000;
 
 const chGeo = { rect: null, sized: false, drag: null, resize: null };
 
@@ -148,6 +161,14 @@ const chAnswer = () => window.wtClarifyAnswerCard;
 // The freeze arithmetic: a list that accepts no insert, remove or reorder, counts what arrived and tags what
 // resolved. public/core/clarify-frozen.js owns it and this file only holds its state.
 const chFrozen = () => window.wtClarifyFrozen;
+// HOW OLD A WARM PAINT IS, in the popup's own words: seconds under a minute, minutes under an hour, hours past it.
+function chAgeText(ms) {
+  const sec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (sec < 60) return `${sec}s`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min}m`;
+  return `${Math.round(min / 60)}h`;
+}
 
 // ---- the popup: one panel, built once --------------------------------------------------------------------------
 function clarifyHistoryPopEl() {
@@ -164,7 +185,7 @@ function clarifyHistoryPopEl() {
       <span class="ch-dot" aria-hidden="true">?</span>
       <span class="ch-title">Clarify</span>
       <span class="ch-count mono" id="ch-count"></span>
-      <span class="ch-count mono" data-ch-new hidden title="cards asked while this list has been open: they are counted here and on the header button, and they join the list when it is closed and opened again"></span>
+      <button type="button" class="ch-more" id="ch-new" data-ch-new hidden title=""></button>
       <button id="ch-close" class="ch-close" type="button" title="close (Esc)" aria-label="close the clarify history">✕</button>
     </div>
     <div class="ch-shapes mono" id="ch-shapes" hidden></div>
@@ -197,6 +218,13 @@ function clarifyHistoryPopEl() {
     const t = e.target;
     if (t.closest?.("#ch-close")) return clarifyHistoryClose({ focus: true });
     if (t.closest?.("#ch-more")) return clarifyHistoryShowAll();
+    // THE INCLUDE PRESS (queue row 1675): the arrived cards join the list where they belong, and the reader's scroll
+    // position is held across the repaint. It comes before the row branch for the same reason every other control in
+    // the shell does - a press on a control is not a press on the row under it.
+    if (t.closest?.("#ch-new")) {
+      e.preventDefault();
+      return clarifyHistoryIncludeNew();
+    }
     // CLEARING THE SEARCH IS A PRESS OF ITS OWN. The x lives in the search row, never inside a row, but it is answered
     // here before the row branch so a press on it can never also open the row under it.
     if (t.closest?.("[data-ch-searchclear]")) {
@@ -508,6 +536,11 @@ function paintClarifyHistory() {
   // while this popup is still reading, and "no question was ever asked" under that badge is a lie.
   const failed = Boolean(clarifyHist.error);
   const reading = !store && (clarifyHist.loading || !clarifyHist.loaded);
+  // A WARM PAINT THAT IS OLD SAYS SO (queue row 1675). The open paints from the head the count tick already holds, and
+  // that head has an AGE: past CH_WARM_TTL_MS the paint is named as old until the page read lands, so the popup never
+  // presents a read from a minute ago as the store's current answer.
+  const warmNote = String(clarifyHist.warmNote || "");
+  const warmLine = warmNote ? `<div class="ch-none" data-ch-warm>${chEsc(warmNote)}</div>` : "";
   const query = String(clarifyHist.search ?? "");
   const narrowed = Boolean(query.trim());
   const matching = C.filterEntries(rows, query);
@@ -524,20 +557,20 @@ function paintClarifyHistory() {
   // finds nothing in the page cannot pass itself off as a search of everything.
   const unread = store > rows.length;
   if (!store && failed) {
-    list.innerHTML = `<div class="ch-none is-error">${chEsc(clarifyHist.error)} ${retry}</div>`;
+    list.innerHTML = `${warmLine}<div class="ch-none is-error">${chEsc(clarifyHist.error)} ${retry}</div>`;
   } else if (reading) {
     // The head's count says "reading…" too; this is the line where the empty sentence would have been printed.
-    list.innerHTML = `<div class="ch-none is-reading">reading the clarify history…</div>`;
+    list.innerHTML = `${warmLine}<div class="ch-none is-reading">reading the clarify history…</div>`;
   } else if (!store) {
-    list.innerHTML = `<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
+    list.innerHTML = `${warmLine}<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
   } else if (!matching.length) {
     // A NARROWED EMPTY LIST IS NOT AN EMPTY STORE. The questions exist and one query is hiding them, so the sentence
     // names the query and the way back is a press on the block rather than a hint somewhere else. A page that has not
     // read the whole store says which rows it searched, so the press it offers is the one that would search the rest.
     const where = unread ? ` in the newest ${rows.length} of ${store} (Show all reads the rest)` : "";
-    list.innerHTML = `${failedLine}<div class="ch-none">no clarify question matches "${chEsc(query.trim())}"${chEsc(where)} <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
+    list.innerHTML = `${warmLine}${failedLine}<div class="ch-none">no clarify question matches "${chEsc(query.trim())}"${chEsc(where)} <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
   } else {
-    list.innerHTML = `${failedLine}${cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("")}`;
+    list.innerHTML = `${warmLine}${failedLine}${cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("")}`;
   }
   // The total is the STORE's (or the narrowed match count), so a page cap can never make the count smaller than what
   // exists.
@@ -556,13 +589,19 @@ function paintClarifyHistory() {
   more.hidden = !(held > shown && !(failed && !store));
   if (!more.hidden) more.textContent = `show all ${held}`;
   count.textContent = clarifyHist.loading ? "reading…" : store ? `${store} question${store === 1 ? "" : "s"}` : "";
-  // THE HEAD'S SECOND COUNT: what was asked while this list has been open. It is not a row and it does not become
-  // one - the list is frozen - so it is said here, beside the badge that carries the same cards.
+  // THE HEAD'S SECOND COUNT, AS A CONTROL (queue row 1675). What was asked while this list has been open is not a row
+  // and does not become one on its own - the list is frozen - so it is said here, beside the badge that carries the
+  // same cards, and the press INSERTS them: `clarifyHistoryIncludeNew` splices the counted rows into their place and
+  // holds the reader's scroll position across the repaint. Before this the only way to see one was to close and
+  // reopen, which threw away the reader's place, the fold and the search.
   const fresh = pop.querySelector("[data-ch-new]");
   if (fresh) {
     const n = Math.max(0, Number(clarifyHist.newSince) || 0);
     fresh.hidden = !n;
-    fresh.textContent = n ? `${n} new since you opened` : "";
+    fresh.textContent = n ? `${n} new - include` : "";
+    fresh.title = n
+      ? `${n} question${n === 1 ? "" : "s"} arrived while this list has been open: they are counted here and on the header button, and this press inserts ${n === 1 ? "it" : "them"} in ${n === 1 ? "its" : "their"} place without moving your view`
+      : "";
   }
   chPaintSearch(pop, matching.length, store);
   // The four-direction count: the denominator the rule needs. It is drawn from the ROUTE's summary (counted over every
@@ -648,7 +687,20 @@ function chMergeOlder(page, held) {
   const oldest = Number(page[page.length - 1]?.seq);
   if (!Number.isFinite(oldest)) return page;
   const have = new Set(page.map((r) => Number(r.seq)));
-  const older = kept.filter((r) => Number(r.seq) < oldest && !have.has(Number(r.seq)));
+  // A ROW THAT REAPPEARS IN THE HEAD IS THE HEAD'S COPY (queue row 1675). A question edited or reopened elsewhere
+  // comes back with a new seq at the top of the read while the copy this list loaded under it still says the old
+  // words; keeping that copy drew the same question twice, once stale. The held row whose group (the question and
+  // the agent) or stored key the page now carries is dropped, because the page is the fresher read of it.
+  const groups = new Set(page.map((r) => String(r?.group || "")).filter(Boolean));
+  const keys = new Set(page.map((r) => String(r?.key || "")).filter(Boolean));
+  const older = kept.filter((r) => {
+    if (!(Number(r?.seq) < oldest) || have.has(Number(r?.seq))) return false;
+    const group = String(r?.group || "");
+    const key = String(r?.key || "");
+    if (group && groups.has(group)) return false;
+    if (key && keys.has(key)) return false;
+    return true;
+  });
   return older.length ? [...page, ...older] : page;
 }
 
@@ -718,6 +770,9 @@ async function clarifyHistoryFetch({ recent = false } = {}) {
     clarifyHist.total = Number(body.total) || clarifyHist.entries.length;
     clarifyHist.kept = Number(body.kept) || rows.length;
     clarifyHist.loaded = true;
+    // A PAGE READ LANDED, so whatever the open painted from is no longer the only thing on screen: the warm-age line
+    // goes with the paint it described (queue row 1675).
+    clarifyHist.warmNote = "";
     clarifyHist.asked = want;
     clarifyHist.fourDirections = body.fourDirections && typeof body.fourDirections === "object" ? body.fourDirections : null;
     // The same read feeds the console's card lists: a row this popup draws and a card that console draws come from
@@ -910,6 +965,9 @@ async function clarifyHistoryRefreshCount() {
       if (clarifyHist.open && clarifyHist.frozen) {
         const out = chApplyRows(body.head);
         if (Number.isFinite(Number(body.total)) && Number(body.total) >= 0) clarifyHist.total = Number(body.total);
+        // THE TICK'S OWN HEAD IS A READ TOO: its rows are reconciled into the frozen list, so a warm paint it has just
+        // refreshed stops saying it is old (queue row 1675).
+        if (clarifyHist.warmNote) clarifyHist.warmNote = "";
         if (out && out.changed) paintClarifyHistory();
       }
     }
@@ -971,6 +1029,14 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   const warm = clarifyHist.warm.at && Array.isArray(clarifyHist.warm.head) ? clarifyHist.warm.head : [];
   const A = chAnswer();
   const base = warm.length ? (A && typeof A.withReceipts === "function" ? A.withReceipts(warm, clarifyHist.localAnswered) : warm) : clarifyHist.entries;
+  // A WARM PAINT THAT IS OLD SAYS SO (queue row 1675). The head the tick holds was read at `warm.at`, and opening on
+  // it must not present it as the store's current answer: past CH_WARM_TTL_MS the list carries a line with its age
+  // until a read lands (the page read below, or the count tick's own head while it is open).
+  const warmAge = warm.length && clarifyHist.warm.at ? Date.now() - Number(clarifyHist.warm.at) : 0;
+  clarifyHist.warmNote =
+    warm.length && warmAge > CH_WARM_TTL_MS
+      ? `painted from a warm read ${chAgeText(warmAge)} old - refreshing`
+      : "";
   if (warm.length) {
     clarifyHist.entries = base;
     clarifyHist.total = Math.max(Number(clarifyHist.warm.total) || 0, base.length);
@@ -1057,6 +1123,54 @@ function clarifyHistoryShowAll() {
   clarifyHist.limit = clarifyHist.total || clarifyHist.kept || 0;
   paintClarifyHistory();
   if (clarifyHist.total > clarifyHist.entries.length) void clarifyHistoryFetch();
+}
+
+// ---- the reader's own INCLUDE, and holding their place across it ------------------------------------------------
+// The freeze counts a card that arrives while the list is open and keeps it out of the list, so the row under the
+// reader's eyes never moves. This is the press that puts those cards IN - and because inserting rows above the
+// reader's position would scroll what they are reading out from under them, the press holds the view: the first row
+// in sight is remembered with its offset, and the scroll is moved by exactly the height the insert added above it.
+var chAnchorSeq = 0;
+function chScrollAnchorTake(list) {
+  if (!list || !list.querySelectorAll) return null;
+  const scroll = Number(list.scrollTop) || 0;
+  const rows = [...list.querySelectorAll(".ch-row")];
+  if (!rows.length) return { seq: 0, offset: 0, scroll };
+  for (const node of rows) {
+    const offset = Number(node.offsetTop);
+    if (!Number.isFinite(offset)) return null; // a stub page has no geometry to anchor on
+    const height = Number(node.offsetHeight) || 0;
+    if (offset + height > scroll) {
+      return { seq: Number(node.dataset?.seq) || 0, offset, scroll };
+    }
+  }
+  const last = rows[rows.length - 1];
+  return { seq: Number(last.dataset?.seq) || 0, offset: Number(last.offsetTop) || 0, scroll };
+}
+function chScrollAnchorRestore(list, anchor) {
+  if (!list || !anchor || !list.querySelector) return;
+  const node = anchor.seq ? list.querySelector(`.ch-row[data-seq="${anchor.seq}"]`) : null;
+  const offset = node ? Number(node.offsetTop) : NaN;
+  list.scrollTop = Number.isFinite(offset) ? Math.max(0, anchor.scroll + (offset - anchor.offset)) : anchor.scroll;
+}
+
+/**
+ * THE INCLUDE PRESS. Every card the freeze counted since the open joins the list in its place; nothing else is
+ * inserted, removed or reordered, and the reader's scroll position is held so the row they were reading stays where
+ * they were reading it. The count on the head clears on the same paint because the cards are rows now.
+ */
+function clarifyHistoryIncludeNew() {
+  const F = chFrozen();
+  if (!clarifyHist.frozen || !F || typeof F.includeArrivals !== "function") return false;
+  const list = clarifyHistoryPopEl().querySelector("#ch-list");
+  const anchor = chScrollAnchorTake(list);
+  const out = F.includeArrivals(clarifyHist.frozen);
+  clarifyHist.frozen = out.state;
+  clarifyHist.entries = out.state.rows;
+  clarifyHist.newSince = F.arrivals(out.state);
+  paintClarifyHistory();
+  chScrollAnchorRestore(list, anchor);
+  return true;
 }
 
 // THE ATTENTION CHIP'S LANDING. The project header's "N waiting on you" chip counts the clarify questions still
