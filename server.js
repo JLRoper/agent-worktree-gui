@@ -1364,6 +1364,46 @@ const clientLog = createClientLog({
 // heap, exit 134), so report the heap split and the sizes of the structures that can grow. The same sizes are
 // what the one high-water warning names, so the line that fires says WHICH structure was largest at the time.
 // Nothing here restarts or kills: the point is to make the next climb visible before it OOMs.
+//
+// THE SIZES ARE BYTES, AND THE LINE IS ON A CLOCK (queue row 1641). `retained` used to be ENTRY COUNTS, so the one
+// warning a climb produces read "largest retained structure: clientRowPrints (669)" - which names a map but no
+// size, and 669 row prints can be 40 KB or 40 MB. Every entry below is now BYTES (see lib/activity.js's keyBytes
+// for the method), and `memoryWatch.line()` writes one plain memory line every 60 s: a climb is a slope, and a
+// single line at the mark cannot tell a reader how fast it got there.
+const ENTRY_OVERHEAD_BYTES = 64;
+const utf16Bytes = (value) => (typeof value === "string" ? value.length * 2 : 0);
+function setBytes(set) {
+  let total = 0;
+  for (const value of set) total += utf16Bytes(value) + ENTRY_OVERHEAD_BYTES;
+  return total;
+}
+// key -> small string (a print, a status): both halves are retained, so both are counted.
+function smallMapBytes(map) {
+  let total = 0;
+  for (const [key, value] of map) {
+    total += utf16Bytes(key) + ENTRY_OVERHEAD_BYTES + utf16Bytes(value);
+  }
+  return total;
+}
+// A job card's weight is its console: the lines array is what a long run keeps, and it is what a soak grows.
+// `lines` entries are { kind, text } records (lib/jobs.js), and a legacy `json` field is counted only if present.
+function jobRecordBytes(job) {
+  if (!job || typeof job !== "object") return 0;
+  let total = ENTRY_OVERHEAD_BYTES + utf16Bytes(job.prompt) + utf16Bytes(job.title) + utf16Bytes(job.result);
+  const lines = Array.isArray(job.lines) ? job.lines : [];
+  for (const line of lines) {
+    if (typeof line === "string") total += utf16Bytes(line);
+    else if (line && typeof line === "object") total += ENTRY_OVERHEAD_BYTES + utf16Bytes(line.text) + utf16Bytes(line.json);
+  }
+  return total;
+}
+function jobsStoreBytes() {
+  let total = 0;
+  for (const job of jobs.jobs.values()) total += jobRecordBytes(job);
+  return total;
+}
+// The MB split /api/diagnostics has always reported. Kept as MB because the header's readout is MB; the LINE and
+// the warning use the byte-precise formatter in lib/memory-watch.js.
 function memoryReport() {
   const m = process.memoryUsage();
   const mb = (n) => Math.round((Number(n) || 0) / 1048576);
@@ -1376,22 +1416,27 @@ function memoryReport() {
   };
 }
 
+// THE MEASUREMENT IS CACHED FOR FIVE SECONDS. /api/diagnostics is a read the header polls, and walking 120 job
+// records on every poll is work the readout must not cost; the one-shot high-water warning takes the same value.
+let retainedMemo = { at: 0, value: null };
 function retainedSizes() {
+  const now = Date.now();
+  if (retainedMemo.value && now - retainedMemo.at < 5000) return retainedMemo.value;
   const a = activityStats();
-  return {
-    "activity.memoKeys": a.memoKeys,
-    "activity.touchedSessions": a.touched.sessions,
-    "activity.touchedCalls": a.touched.calls,
-    "activity.touchedPaths": a.touched.paths,
-    "jobs.store": jobs.jobs.size,
-    checkedAnswers: checkedAnswers.size,
-    pendingChecked: pendingChecked.size,
-    jobStatusSeen: jobStatusSeen.size,
-    jobTreeMisses: jobTreeMisses.size,
-    heldFailureLogged: heldFailureLogged.size,
-    collisionRegisteredCache: collisionRegisteredCache.size,
-    clientRowPrints: clientRowPrints.size,
+  const value = {
+    "activity.memo": Number(a.memoBytes) || 0,
+    "activity.touched": Number(a.touched?.bytes) || 0,
+    "jobs.store": jobsStoreBytes(),
+    checkedAnswers: setBytes(checkedAnswers),
+    pendingChecked: setBytes(pendingChecked),
+    jobStatusSeen: smallMapBytes(jobStatusSeen),
+    jobTreeMisses: smallMapBytes(jobTreeMisses),
+    heldFailureLogged: smallMapBytes(heldFailureLogged),
+    collisionRegisteredCache: smallMapBytes(collisionRegisteredCache),
+    clientRowPrints: smallMapBytes(clientRowPrints),
   };
+  retainedMemo = { at: now, value };
+  return value;
 }
 
 const memoryWatch = createMemoryWatch({
@@ -1402,7 +1447,14 @@ const memoryWatch = createMemoryWatch({
 let memoryWatchTimer = null;
 function startMemoryWatch() {
   if (memoryWatchTimer) return;
-  memoryWatchTimer = setInterval(() => memoryWatch.check(), 30_000);
+  // One tick, two answers: the 30 s high-water check, and the 60 s memory line a soak is read from. The line is an
+  // info line on the same timer so a quiet panel still writes exactly one a minute and nothing else.
+  let ticks = 0;
+  memoryWatchTimer = setInterval(() => {
+    memoryWatch.check();
+    ticks += 1;
+    if (ticks % 2 === 0) logger.info(memoryWatch.line());
+  }, 30_000);
   memoryWatchTimer.unref?.();
 }
 
@@ -1435,6 +1487,10 @@ const snapshotFrameParts = createFrameParts();
 const snapshotPartsText = (value) => snapshotFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
 const snapshotCache = createSnapshotCache({
   build: () => syncTiming.measure("snapshot construction", snapshotBody),
+  // THE ASYNC PATH BUILDS IT IN TWO TURNS (queue row 1641): the core, a turn for the loop, the panes. Same object, same
+  // key order, same bytes (`snapshotBodyAsync` in the build section below); what changes is that the loop is never held
+  // for the whole assembly.
+  buildAsync: snapshotBodyAsync,
   serialize: snapshotPartsText,
   assemble: snapshotPartsText,
   // Every committed text goes past the state-directory writer, which decides on its own throttle whether it is worth
@@ -1645,21 +1701,90 @@ function dropBoardText(keys = null) {
 // tax paid many times over. A write knows which part of the frame it moved (`scope`), and the frame's text is
 // assembled per top-level key (lib/frame-parts.js), so the commit splices that key's bytes into the text the drop took
 // away and adopts it - the read after the save carries the change, and nothing is built. See spliceSnapshotText.
+//
+// ONE BUILD AT A TIME, AND EVERY WRITE THAT ARRIVES DURING IT WAITS FOR IT (queue row 1641). The fallback below used to
+// be `snapshotCache.text()` - a WHOLE SYNCHRONOUS BUILD on the write's own turn - and a write that named no part took
+// it every time: a scan applying the fleet emits hundreds of frames, `/api/settings/scan` and the scan-roots save name
+// nothing, and each one paid 688-924 ms of the loop (the commit phase measured 715-956 ms on the live board, 2827 ms at
+// its worst). Worse, the drop ARMS the next write's build too, so a burst of writes built the same board over and over
+// and no build could land in between: `dropText` bumps the epoch, so a build already in flight refuses to commit, and
+// the next write started another one. The promise row 1358 made is kept for the write that named its part (the splice,
+// above, is synchronous and needs no build), and for a write that named nothing the answer is the row 1345 promise
+// instead: a read never waits for a build, it answers the last frame this process built - marked cached, with its age -
+// while ONE build finishes behind it and pushes its replacement to every attached tab.
 function commitSnapshotText(scope = null) {
   if (snapshotCache.freshText() !== null) return;
   // THE WRITE'S OWN PART, BEFORE ANY BUILD IS CONSIDERED. It is also the one path that is safe while a build is in
   // flight: that build captured the epoch from before the drop and cannot commit over it, so a splice here is not
   // racing anything, and a read that follows is answered rather than left to build.
   if (scope && Array.isArray(scope) && scope.length && spliceSnapshotText(scope)) return;
-  if (snapshotCache.stats().textBuilding) return;
-  if (snapshotCache.cachedFrameText() !== null) return;
-  try {
-    syncTiming.measure("snapshot commit", () => snapshotCache.text());
-  } catch (err) {
-    // A commit that throws leaves the drop in place, which is exactly the read this had before: the next one builds the
-    // board itself. A failed speed-up is never a wrong read.
-    log(`snapshot commit after a change failed: ${String((err && err.message) || err)} - the next read builds the board`);
+  // A BUILD IS ALREADY RUNNING: this write's board is inside it, or the drop it made ended that build's ability to
+  // commit - either way the coalescer runs exactly one more build after it, and a second one here would only duplicate
+  // it. Never a synchronous build while an async one runs.
+  if (snapshotBuildInFlight || snapshotCache.stats().textBuilding) {
+    snapshotBuildDirty = true;
+    return;
   }
+  if (snapshotCache.cachedFrameText() !== null) return;
+  void buildSnapshotText("commit");
+}
+
+// THE COALESCED BUILD (queue row 1641). One build for the whole board, shared by every write that arrives while it runs:
+// a write sets `snapshotBuildDirty` and waits for this promise instead of starting another build. When the build lands
+// and a change overtook it (a drop it could not commit across), it runs ONE more round, and the round count is capped
+// so a store that writes from inside the assembly cannot make the panel build forever - the last round's text is
+// answered and `freshText()` stays null, exactly as row 1423's retry rule does for the synchronous path.
+//
+// The build is the cache's own `textAsync`, so the dedupe, the epoch rule, the generation rule and the "newest wins"
+// commit are all still the cache's: this function only decides HOW MANY builds a burst costs, never what one contains.
+const SNAPSHOT_BUILD_ROUNDS = 3;
+let snapshotBuildInFlight = null; // the promise of the build every write in this burst is waiting for
+let snapshotBuildDirty = false; // a change arrived while that build ran
+let snapshotBuildRounds = 0; // builds started by the coalescer, for /api/diagnostics
+function buildSnapshotText(why = "write") {
+  if (snapshotBuildInFlight) {
+    // A caller that arrives mid-build does not queue a second one; it marks the change and shares the answer.
+    snapshotBuildDirty = true;
+    return snapshotBuildInFlight;
+  }
+  snapshotBuildRounds += 1;
+  const run = (async () => {
+    let rounds = 0;
+    let text = null;
+    do {
+      snapshotBuildDirty = false;
+      rounds += 1;
+      const startedAt = process.hrtime.bigint();
+      try {
+        text = await snapshotCache.textAsync();
+      } catch (err) {
+        // A failed build is never a wrong read: the drop stays, the next write or read tries again, and the log says
+        // which one failed.
+        log(`snapshot build (${why}) failed: ${String((err && err.stack) || err)} - the next read answers the last frame`);
+        return null;
+      }
+      const ms = Math.round(Number(process.hrtime.bigint() - startedAt) / 1e6);
+      logger.debug(`snapshot build (${why}): round ${rounds} ${ms}ms ${snapshotBuildDirty ? "overtaken by a change" : "committed"}`);
+    } while (snapshotBuildDirty && rounds < SNAPSHOT_BUILD_ROUNDS && snapshotCache.freshText() === null);
+    return text;
+  })();
+  const tracked = run.then(
+    (value) => {
+      if (snapshotBuildInFlight === tracked) snapshotBuildInFlight = null;
+      return value;
+    },
+    (err) => {
+      if (snapshotBuildInFlight === tracked) snapshotBuildInFlight = null;
+      throw err;
+    },
+  );
+  snapshotBuildInFlight = tracked;
+  return tracked;
+}
+
+// What the coalescer did, for /api/diagnostics and the harness: how many builds it started, and whether one is running.
+function snapshotBuildStats() {
+  return { rounds: snapshotBuildRounds, inFlight: Boolean(snapshotBuildInFlight), dirty: snapshotBuildDirty };
 }
 
 // WHICH PART OF EACH FRAME A WRITE MAY NAME, AND HOW THAT PART'S BYTES ARE MADE NOW (queue row 1365). A key is here
@@ -1668,9 +1793,25 @@ function commitSnapshotText(scope = null) {
 //
 // `frames` says which text carries the key: the full snapshot carries both, and the compact board frame carries
 // `settings` and no `jobs` pane at all.
+// WIDENED (queue row 1641): every PANE is now here too, not just the settings and the job cards. A pane is a top-level key
+// whose value this process can produce on its own - the approvals feed, the panel's permission requests, the assistant's
+// state, the tree list - so a write that moved one of them is a splice rather than a board build. THE BOARD FRAME carries
+// only `settings` and `treeList`: it is the fast first paint and has no jobs, approvals, assistant or remoteWrites at all,
+// and a key a frame cannot carry is a refusal (spliceFrameText), never a guess.
 const SNAPSHOT_PARTS = {
   settings: { frames: ["snapshot", "board"], json: () => JSON.stringify(settingsOut()) },
   jobs: { frames: ["snapshot"], json: () => JSON.stringify(boardJobs(jobs.list())) },
+  // The dock's queue and every approval a run is parked on, one list (lib/approval-feed.js): the same call snapshotBody
+  // makes, so the spliced bytes are the bytes a build would have written.
+  approvals: { frames: ["snapshot"], json: () => JSON.stringify(approvalFeed({ approvals, jobs })) },
+  // The panel's own permission requests. A worker's push or the panel's merge parks one of these, and until this key
+  // existed that park paid a whole board build for a pane nobody had to assemble.
+  remoteWrites: { frames: ["snapshot"], json: () => JSON.stringify(remoteWrites.state()) },
+  // The assistant's scratchpad, alerts, watches and thread id - a save from the float moves nothing else.
+  assistant: { frames: ["snapshot"], json: () => JSON.stringify(assistant.state()) },
+  // The cached tree list (lib/tree-cache.js). It rides both frames, so a write that only re-read the trees is a splice
+  // for the full snapshot AND for the board frame.
+  treeList: { frames: ["snapshot", "board"], json: () => JSON.stringify(treeListInfo()) },
 };
 
 // THE SAME TEXT WITH THE WRITE'S PART REPLACED. Answers false unless the splice really was adopted by that frame's
@@ -1775,8 +1916,9 @@ function scheduleSnapshotRefresh(immediate = false) {
   const wait = immediate ? 25 : Math.max(25, snapshotRefreshFloor() - (Date.now() - snapshotRefreshLastAt));
   snapshotRefreshTimer = setTimeout(() => {
     snapshotRefreshTimer = null;
-    // One build at a time: a chunked build still in flight means the next tick would queue behind it, not shorten it.
-    if (snapshotCache.stats().textBuilding) return scheduleSnapshotRefresh();
+    // One build at a time: a build still in flight means the next tick would queue behind it, not shorten it - and the
+    // coalescer already owns that one, so this tick re-arms instead of starting a duplicate (queue row 1641).
+    if (snapshotCache.stats().textBuilding || snapshotBuildInFlight) return scheduleSnapshotRefresh();
     snapshotRefreshLastAt = Date.now();
     // Both frames are refreshed together: they share the invalidation, and the stream sends the board first. A build
     // that throws is LOGGED rather than swallowed: a silent catch leaves /api/state serving the last text forever, and
@@ -1787,8 +1929,7 @@ function scheduleSnapshotRefresh(immediate = false) {
     // own: a write's frame is built after this one started, and sending this one over it would walk a tab backwards.
     // The flag is read HERE, when the tick fires, because a read may have served the frame while the timer was armed.
     const replacing = snapshotCache.cachedFrameText() !== null || snapshotCache.frameServed();
-    void snapshotCache
-      .textAsync()
+    void buildSnapshotText("refresh")
       .then(() => {
         if (replacing) snapshotCache.clearFrameServed();
         if (!replacing || lastPushed !== null) return;
@@ -2048,16 +2189,27 @@ function broadcastSnapshot() {
   // first /api/state read after the press (the worktree owner read Assistant #1 while the store held #2 and the
   // route answered #2). A write that changes a drawn value belongs here, not on a bare broadcast.
   dropBoardText();
-  // The object is built even when no tab is attached, and that is load-bearing: the decorators (todos, collisions,
-  // initiatives, descriptions, the live agents) write onto the store's own row objects, and the BOARD frame - the
-  // fast first paint, built from those same rows - is where the page first reads them. Skipping the build here left a
-  // board frame with no todo lines and no initiative chips until the full snapshot landed behind it (measured by
-  // test/initiatives-route.test.js, which reads a board answer on purpose). Only the stringify is skipped: that was
-  // always the megabytes, and since row 1277 it is skipped on every write that has no full frame to send.
+  // NO TAB ATTACHED: THE DECORATORS RUN, THE PANES ARE NOT BUILT (queue row 1641).
+  //
+  // The object used to be built on every write whether anyone was listening or not, and that was load-bearing: the
+  // decorators (todos, collisions, initiatives, descriptions, the live agents) write onto the store's OWN row objects,
+  // and the BOARD frame - the fast first paint, built from those same rows - is where the page first reads them.
+  // Skipping the build here left a board frame with no todo lines and no initiative chips until the full snapshot
+  // landed behind it (measured by test/initiatives-route.test.js, which reads a board answer on purpose).
+  //
+  // What that defence does not need is the PANES. Nothing about a row overlay reads the job cards, the approvals, the
+  // assistant's state, hosts, the tree list or the spawn block - they are the other half of the payload, and with no
+  // client attached no frame carries them: the drop above has already ended the answerable text, so the next read or
+  // attach builds the whole board through the cache anyway. So the core pass still runs (the decorators keep their
+  // promise to the first paint, and the row objects the board frame reads are the ones it decorates) and the panes are
+  // left to whoever asks for a frame. Measured on this store, the panes are most of the build.
+  if (!clients.size) {
+    syncTiming.measure("snapshot core (no client)", snapshotCore);
+    return;
+  }
   const buildStartedAt = process.hrtime.bigint();
   const snap = snapshot();
   const buildMs = msSince(buildStartedAt);
-  if (!clients.size) return;
   // THE BASELINE FIRST, from the same object the text is written from: the baseline compares against the row prints,
   // and the ledger hands the same prints to the next push, so the rows are fingerprinted once instead of twice. This
   // pass is not new work - it is the pass rebaseRowPrints() used to run at the end of every push - and it replaces
@@ -7611,60 +7763,165 @@ function boardJobs(list) {
   return (Array.isArray(list) ? list : []).map(boardJob);
 }
 
+// ---- THE BOARD'S BUILD, IN TWO HALVES, AND THE TURN IT GIVES BACK (queue row 1641) ----------------------------
+//
+// WHAT THE TWO HALVES ARE. `snapshotCore` is the store's board plus every per-row overlay the page draws from a row
+// (todos, initiatives, collisions, descriptions, locks, releases, the owner, the round, the kind, the review lane).
+// `snapshotPanes` is the rest of the payload - the job cards, approvals, the assistant's state, hosts, the tree list,
+// the spawn block - which is where the megabytes are and which no row overlay reads. They were one function, so the
+// longest single synchronous stretch the panel ever runs was the whole assembly (688-924 ms measured on the live
+// board, 2827 ms at its worst, and the brief from the stalled host recorded 5300 ms). The split exists so the async
+// build can hand the loop a turn between them: the event loop is never held for the whole build, and the two phases
+// are timed separately so /api/diagnostics says which one grew.
+//
+// THEY ARE ONE PIECE OF WORK IN THE SYNCHRONOUS PATH, byte for byte: the panes' KEYS are in the core object's literal
+// below with null placeholders and are filled by the pane steps, so the object's key order - which the frame's parts
+// assembly keys its layout on (lib/frame-parts.js) - is the same whichever path built it, and no decorator reads a
+// pane (each one folds `snap.projects` only).
+//
+// EACH HALF IS AN ORDERED LIST OF STEPS, NOT A NESTED CALL (queue row 1641, item 4). The decorator chain used to be one
+// expression, which is one unbroken hold on the loop from the store's board to the last overlay; the repairs that matter
+// here are not the total (688-924 ms measured) but the single stretch, and nothing inside a nested expression can give
+// the loop a turn. As a list, the async build can await between two steps, so a request that arrived during the build is
+// answered after the next step instead of after the whole assembly. The ORDER is the nested call's own, step for step:
+// live agents, tree names, locks, descriptions, todos, releases, the refresh journal, then the row overlays from the
+// tree's kind to the review lane (applied last of all, so a row's delivery is on the row whenever a snapshot leaves
+// here - nothing above can strip the field).
+const SNAPSHOT_CORE_STEPS = [
+  ["live agents", withLiveAgents],
+  ["tree names", withTreeNames],
+  ["locks", withLocks],
+  ["descriptions", descriptions.withDescriptions],
+  ["todos", withTodos],
+  ["releases", withReleases],
+  ["refresh journal", withRefreshJournal],
+  ["tree kinds", withTreeKinds],
+  ["parent lines", withParentLines],
+  ["initiatives", withInitiatives],
+  ["assistant owners", withAssistantOwners],
+  ["round names", withRoundNames],
+  ["reviews", withReviews],
+  ["collisions", withCollisions],
+  ["turnover refs", withTurnoverRefs],
+];
+
+// The store's own board, plus the panes' keys as nulls: a placeholder rather than a missing key keeps the frame's
+// layout stable across the two build paths (see the note above).
+function snapshotCoreBase() {
+  return {
+    ...store.snapshot({ settings: settingsOut() }),
+    paths: null,
+    jobs: null,
+    turnLatencyPool: null,
+    treeList: null,
+    approvals: null,
+    remoteWrites: null,
+    assistant: null,
+    hosts: null,
+    skipped: null,
+    scanRoots: null,
+    spawn: null,
+  };
+}
+
+function snapshotCore() {
+  let snap = snapshotCoreBase();
+  for (const [, step] of SNAPSHOT_CORE_STEPS) snap = step(snap);
+  return snap;
+}
+
+// The panes, assigned into the core object in the order its literal declared them: one step per pane, with the same
+// calls `snapshotBody` always made, so the spliced bytes and the built bytes are the same bytes.
+const SNAPSHOT_PANE_STEPS = [
+  ["paths", (snap) => { snap.paths = pathsInfo(); }],
+  // THE JOB CARDS AND PROVIDER'S PACE (queue row 1286): `turnLatencyPool` is the median and p95 of the completed turn
+  // gaps across the LIVE runs, computed by lib/turn-latency.js from the same records the cards are drawn from. Served
+  // beside the jobs so the header figure and the cards cannot disagree, and so the page prints a measured number
+  // instead of computing a second one.
+  ["jobs", (snap) => { snap.jobs = boardJobs(jobs.list()); snap.turnLatencyPool = turnLatencyPoolNow(); }],
+  // The tree list this response carries, and whether it is the CACHED one (lib/tree-cache.js): the pages that used to
+  // open with no rows at all now open on the board the last scan had, marked as cached.
+  ["tree list", (snap) => { snap.treeList = treeListInfo(); }],
+  // The transport's queue AND the approvals a run is parked on, one list (lib/approval-feed.js): the dock draws a card
+  // per entry, and a live run's answerable request used to be missing from here. THE PANEL'S OWN PERMISSION REQUESTS
+  // ride beside them (a push a worker's guard parked, a merge the panel itself wants to write to a remote for), and the
+  // assistant's own state (its scratchpad, its open alerts and its thread id), so a reload comes back to the same open
+  // question and the same conversation.
+  ["approvals", (snap) => {
+    snap.approvals = approvalFeed({ approvals, jobs });
+    snap.remoteWrites = remoteWrites.state();
+    snap.assistant = assistant.state();
+  }],
+  // Where the board's links go: the host records a reader can choose from, plus what each project resolves to right
+  // now. One object, because the header's chip and the Discover strip must read the same answer.
+  ["hosts", (snap) => {
+    snap.hosts = { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) };
+    snap.skipped = registry.skipped;
+    snap.scanRoots = config.scanRoots || [];
+  }],
+  ["spawn", (snap) => {
+    snap.spawn = {
+      // Spawning is no longer "is there a hermes.exe on this box": it is "the gateway's api_server is reachable and
+      // keyed". The panel probes and reports, instead of assuming.
+      transport: jobs.transportInfo(),
+      defaultCwd: config.defaultCwd,
+      maxRuntimeSeconds: jobs.maxRuntimeSeconds,
+      projects: registry.projects.map((p) => ({ name: p.name, path: p.path, activityAt: p.activityAt || null, empty: Boolean(p.empty) })),
+    };
+  }],
+];
+
+function snapshotPanes(snap) {
+  for (const [, step] of SNAPSHOT_PANE_STEPS) step(snap);
+  return snap;
+}
+
 function snapshotBody() {
-  const snap = withRefreshJournal(
-    withReleases(
-      withTodos(
-        descriptions.withDescriptions(
-          withLocks(
-            withTreeNames(
-              withLiveAgents({
-                ...store.snapshot({ settings: settingsOut() }),
-                paths: pathsInfo(),
-                jobs: boardJobs(jobs.list()),
-                // THE PROVIDER'S PACE, POOLED (queue row 1286): median and p95 of the completed turn gaps across the
-                // LIVE runs, computed by lib/turn-latency.js from the same records the cards are drawn from. Served
-                // beside the jobs so the header figure and the cards cannot disagree, and so the page prints a
-                // measured number instead of computing a second one.
-                turnLatencyPool: turnLatencyPoolNow(),
-                // The tree list this response carries, and whether it is the CACHED one (lib/tree-cache.js): the pages
-                // that used to open with no rows at all now open on the board the last scan had, marked as cached.
-                treeList: treeListInfo(),
-                // The transport's queue AND the approvals a run is parked on, one list (lib/approval-feed.js): the
-                // dock draws a card per entry, and a live run's answerable request used to be missing from here.
-                approvals: approvalFeed({ approvals, jobs }),
-                // The panel's own permission requests (a push a worker's guard parked, a merge the panel itself wants to
-                // write to a remote for). They ride with the snapshot the way the CLI-transport approvals do, so a reload
-                // comes back to the same open question instead of losing it.
-                remoteWrites: remoteWrites.state(),
-                // The assistant's own state travels with the snapshot: its scratchpad, its open alerts and its
-                // thread id, so a reload comes back to the same conversation and the same watches.
-                assistant: assistant.state(),
-                // Where the board's links go: the host records a reader can choose from, plus what each project resolves to
-                // right now. One object, because the header's chip and the Discover strip must read the same answer.
-                hosts: { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) },
-                skipped: registry.skipped,
-                scanRoots: config.scanRoots || [],
-                spawn: {
-                  // Spawning is no longer "is there a hermes.exe on this box": it is "is the gateway's api_server
-                  // reachable and keyed". The panel probes and reports, instead of assuming.
-                  transport: jobs.transportInfo(),
-                  defaultCwd: config.defaultCwd,
-                  maxRuntimeSeconds: jobs.maxRuntimeSeconds,
-                  projects: registry.projects.map((p) => ({ name: p.name, path: p.path, activityAt: p.activityAt || null, empty: Boolean(p.empty) })),
-                },
-              }),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  // The owner and the round's name ride the snapshot like the lock does: per-row fields the page can read without a
-  // second call. The initiatives are the same kind of fact and are applied here for the same reason. THE REVIEW LANE
-  // IS APPLIED LAST OF ALL, so a row's delivery is on the row whenever a snapshot leaves this function - nothing above
-  // it can strip the field.
-  return withTurnoverRefs(withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withParentLines(withTreeKinds(snap))))))));
+  return snapshotPanes(snapshotCore());
+}
+
+// A turn back to the loop, promised. `setImmediate` runs after the current turn's I/O callbacks are registered and
+// before timers, which is the seam a build wants: whatever request is queued gets its turn before the next step runs.
+const yieldTurn = () => new Promise((resolve) => setImmediate(resolve));
+// HOW LONG A BUILD MAY HOLD THE LOOP BEFORE IT MUST GIVE IT BACK (queue row 1641, item 4). A yield after every step
+// would be 26 hops for a build that takes 12 ms - all overhead - and still no bound on a single step that takes 300 ms.
+// A budget does both: the build yields once it has been holding the loop for 12 ms since its last turn, so a quick
+// build pays the hops it needs (usually none) and a slow one gives the loop back about eighty times a second. The
+// second half of the rule is the thrash guard: a build that yields while a write keeps invalidating it would never
+// commit, so the coalescer's round cap (SNAPSHOT_BUILD_ROUNDS) is what ends a build the fleet will not let finish.
+const BUILD_YIELD_MS = 12;
+function createBuildYielder() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < BUILD_YIELD_MS) return;
+    await yieldTurn();
+    since = performance.now();
+  };
+}
+
+// THE SAME BUILD, IN MANY TURNS. This is what the coalesced commit and the refresh floor pay (queue row 1641): the core
+// pass step by step, the panes step by step, with a turn handed back whenever a step has spent the yield budget. The
+// object is the same one `snapshotBody` returns, filled in place and in the same order, so nothing downstream can tell
+// which path built it - and the synchronous path is still one unbroken call, for the caller that cannot await.
+async function snapshotBodyAsync() {
+  const yieldTo = createBuildYielder();
+  const coreStartedAt = performance.now();
+  let snap = snapshotCoreBase();
+  // ONE STEP AT A TIME, WITH THE LOOP HANDED BACK BETWEEN TWO (queue row 1641, item 4). Each step is measured on its
+  // own so /api/diagnostics answers "which overlay grew" with a p95 rather than a total, and the yields are the ones a
+  // slow step earns: a step under the budget runs back to back, a step over it ends the turn.
+  for (const [name, step] of SNAPSHOT_CORE_STEPS) {
+    snap = syncTiming.measure(`snapshot step ${name}`, () => step(snap));
+    await yieldTo();
+  }
+  syncTiming.note("snapshot core", performance.now() - coreStartedAt);
+  const paneStartedAt = performance.now();
+  for (const [name, step] of SNAPSHOT_PANE_STEPS) {
+    step(snap);
+    await yieldTo();
+  }
+  syncTiming.note("snapshot panes", performance.now() - paneStartedAt);
+  return snap;
 }
 
 // The series rides the heartbeat WHEN IT MOVED: the page would otherwise wait for its own two-minute anti-entropy
@@ -7940,6 +8197,10 @@ const server = createServer(async (req, res) => {
         // force and what it refused, so a quiet panel writing nothing is a readout rather than a claim.
         snapshotFile: snapshotFile.stats(),
         board: boardCache.stats(),
+        // THE COALESCER (queue row 1641): how many builds this process started for a burst of writes, and whether one is
+        // running now. A write that arrives mid-build marks the change instead of starting a second build, so a scan
+        // storm reads as rounds ~= 1 with inFlight true rather than as one build per frame.
+        buildCoalescer: snapshotBuildStats(),
         // THE FRAME AS PARTS (queue row 1352): how many project blobs the last build re-made and how many it reused, for
         // each of the two frames. `lastRebuilt` names them, so "one project moved and 131 were reused" is a readout
         // rather than an inference from a build time.

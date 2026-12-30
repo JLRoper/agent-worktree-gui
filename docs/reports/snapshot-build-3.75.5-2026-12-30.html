@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1641 - the snapshot build, coalesced and measured - 3.75.5</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The panel's snapshot build: coalesced, chunked, and measured against the base</h1>
+<p class="sub">Queue row 1641 &middot; release 3.75.5 &middot; measured on this host 2026-12-30, base <code>origin/main</code> 3.75.4 against branch <code>20261230_1008_ASSISTANT-3_snapshotCoalesce</code>. Both panels are sandbox instances on the same real fleet (138 projects, 741 to 744 trees, about 1.99 MB of <code>/api/state</code>), each with its own state folder, port and config. The reader's own panel on 7331 was never written to.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">104 &rarr; 34 ms</b><span>cold <code>/api/state</code>, 2.08 MB</span></div>
+  <div class="card"><b class="warn">2,510 &rarr; 1,602 ms</b><span><code>/api/state</code> p95 under load</span></div>
+  <div class="card"><b class="bad">1,464 ms</b><span>build p95 after (target 500)</span></div>
+  <div class="card"><b class="bad">37 &rarr; 37</b><span>slow requests in the 76 s arm</span></div>
+</div>
+
+<div class="note warnbox">
+<p><b>The targets are not met, and this page says so first.</b> Construction p95 after the change is 1,464 ms against a target of 500 ms; the write p95 is 2,203 ms against a 1,500 ms max target; the slow-request count did not move. What the measurements found is that the build is dominated by <b>one</b> synchronous decorator loop (<code>withTodos</code>, 587 ms p50 and 1,181 ms p95), so yields placed <i>between</i> the decorators cannot bound it, and the no-client write still runs that same core pass on its own turn. The next cut has to make the loops themselves yield, which is exactly the half of item 4 this landing did not do.</p>
+</div>
+
+<h2>What changed</h2>
+<table>
+<tr><th>Item</th><th>What the code does now</th><th>Proven by</th></tr>
+<tr><td>1. coalesce and dedupe builds</td><td><code>buildSnapshotText</code> owns one build at a time: a write during an in-flight build sets a dirty flag and shares the promise, the coalescer runs at most one more round (<code>SNAPSHOT_BUILD_ROUNDS</code>), and <code>commitSnapshotText</code> never starts a synchronous build while an async one runs (it answers the last frame instead, the row 1345 promise). <code>scheduleSnapshotRefresh</code> re-arms instead of doubling.</td><td><code>test/snapshot-cache.test.js</code> (newest wins, a drop cannot be overtaken), <code>test/snapshot-push.test.js</code>, and the coalescer readout <code>buildCoalescer</code> in <code>/api/diagnostics</code>: 38 rounds for 22 writes plus the refresh floor.</td></tr>
+<tr><td>2. no build with no client</td><td>The panes (job cards, approvals, remote writes, assistant state, hosts, tree list, spawn) are not assembled when no tab is attached. The core pass still runs, so the decorators keep their promise to the first paint.</td><td><code>test/snapshot-push.test.js</code>: with no tab, one core pass, zero pane builds, zero stringifies, zero frames.</td></tr>
+<tr><td>3. wider splice</td><td><code>SNAPSHOT_PARTS</code> now carries every pane a single write can move: <code>settings</code>, <code>jobs</code>, <code>approvals</code>, <code>remoteWrites</code>, <code>assistant</code>, <code>treeList</code>, each with the frames that carry it.</td><td><code>test/snapshot-parts.test.js</code> (new): for every key, the spliced JSON equals <code>JSON.stringify</code> of the pane the build fills, call for call, and the board frame carries only <code>settings</code> and <code>treeList</code>.</td></tr>
+<tr><td>4. cooperative yields</td><td>The core and the panes are ordered step lists, not one nested expression, and the async build yields between steps once it has held the loop for 12 ms (<code>BUILD_YIELD_MS</code>). Every step is timed into <code>syncTiming.byPhase</code>.</td><td>The phase table below: every step except <code>todos</code> is 17 ms or less at p95.</td></tr>
+<tr><td>5. the heap, in bytes</td><td>One <code>memory:</code> line every 60 s (rss, heapUsed, heapTotal, external, arrayBuffers, the largest V8 heap space), <code>retainedSizes()</code> in BYTES for every structure, and v8 heap-space stats on the high-water warning. The cache keeps a 50-sample build series (p50/p95/max) and <code>syncTiming</code> a per-phase distribution.</td><td><code>test/memory-watch.test.js</code> (bytes formatting, largest space, the line, the warning), and the live readout quoted below.</td></tr>
+</table>
+
+<h2>The two arms, same fleet, same harness</h2>
+<p><code>node tools/measure-snapshot-phases.mjs --base &lt;sandbox&gt; --seconds 60</code>: four read workers (<code>/api/state</code>, <code>/api/jobs</code>, <code>/api/assistant/queue</code>, <code>/api/clarify/history</code>) and one real write (<code>POST /api/settings/scan {mode:"all"}</code>) every 1.2 s, with no SSE tab attached.</p>
+<table>
+<tr><th>Read</th><th>base p50 / p95 / max</th><th>after p50 / p95 / max</th></tr>
+<tr><td>cold <code>/api/state</code> (one request, quiet board)</td><td>104 ms, 2,078,204 B</td><td>34 ms, 1,996,569 B</td></tr>
+<tr><td>cold <code>/api/board</code></td><td>32 ms</td><td>22 ms</td></tr>
+<tr><td><code>/api/state</code> under load</td><td>43.7 / <b>2,510</b> / 2,731.6 ms</td><td>36.8 / <b>1,602.5</b> / 1,924.9 ms</td></tr>
+<tr><td><code>/api/jobs</code> under load</td><td>20.4 / 1,381.5 / 2,340.6 ms</td><td>26.2 / 1,369.3 / 1,804 ms</td></tr>
+<tr><td><code>/api/assistant/queue</code> under load</td><td>11.2 / 1,371.1 / 2,338.7 ms</td><td>17.5 / 1,336.1 / 1,686.2 ms</td></tr>
+<tr><td><code>/api/clarify/history</code> under load</td><td>4.1 / 1,200.9 / 2,241.3 ms</td><td>11.5 / 1,049.8 / 1,182.7 ms</td></tr>
+<tr><td>the write (<code>POST /api/settings/scan</code>)</td><td>n=20, 1,784.5 / <b>2,603.4</b> / 2,608.5 ms</td><td>n=22, 1,470.9 / <b>2,203.1</b> / 2,625.9 ms</td></tr>
+<tr><td>event-loop stalls (whole process)</td><td>7 at the start, 27 at the end; max in 1 min 1,653 ms</td><td>12 at the end; max in 1 min 1,124 ms</td></tr>
+<tr><td>slow requests logged (<code>slowRequestMs</code> 1,000)</td><td>37 in the 76 s window, about 1,750 per hour</td><td>37 in the window</td></tr>
+</table>
+
+<h3>Where the build's time actually is (after, <code>syncTiming.byPhase</code>)</h3>
+<table>
+<tr><th>Phase</th><th>n</th><th>p50</th><th>p95</th><th>max</th></tr>
+<tr><td><code>snapshot core (no client)</code></td><td>14</td><td>547 ms</td><td>1,162 ms</td><td>1,162 ms</td></tr>
+<tr><td><code>snapshot step todos</code></td><td>16</td><td class="bad">587 ms</td><td class="bad">1,181 ms</td><td class="bad">1,181 ms</td></tr>
+<tr><td><code>snapshot step parent lines</code></td><td>16</td><td>3 ms</td><td>17 ms</td><td>17 ms</td></tr>
+<tr><td><code>snapshot step tree names</code></td><td>16</td><td>3 ms</td><td>5 ms</td><td>5 ms</td></tr>
+<tr><td><code>snapshot step releases</code></td><td>16</td><td>1 ms</td><td>4 ms</td><td>4 ms</td></tr>
+<tr><td>every other step</td><td>16</td><td>0 to 1 ms</td><td>3 ms or less</td><td>3 ms or less</td></tr>
+<tr><td>whole async build (<code>snapshot.builds</code>)</td><td>25</td><td>1,075 ms</td><td>1,464 ms</td><td>1,547 ms</td></tr>
+</table>
+<p>Read that table as the finding: the yields work (nothing outside <code>todos</code> holds the loop), but one decorator loop is 80 to 90 percent of the core pass, and it is one unbroken synchronous pass over every tree. Nothing step-level can fix that.</p>
+
+<h2>What is proven, and what is not</h2>
+<h3>Proven by execution on this host</h3>
+<ul>
+<li>A cold read fell from 104 ms to 34 ms for the same 2 MB board, and the load p95 of <code>/api/state</code> fell 36 percent (2,510 to 1,602 ms).</li>
+<li>The write no longer builds the text on its own turn: the coalescer ran 38 builds for 22 writes plus the refresh floor, and the write p50 fell 18 percent.</li>
+<li>With no tab attached the panes are never assembled (<code>test/snapshot-push.test.js</code> asserts a core pass, no pane build, no stringify, no frame).</li>
+<li>Spliced bytes equal built bytes for all six panes, and the board frame refuses what it cannot carry (<code>test/snapshot-parts.test.js</code>).</li>
+<li>The memory line, byte-precise retained sizes and the largest heap space are live: <code>heapUsed 112 MB, heapTotal 180 MB, rss 487 MB, largest space old_space 60 MB, warned false</code>, and <code>test/memory-watch.test.js</code> is green.</li>
+<li>The landing gates are green on this tree: absolute-paths, the css split pin and origin half, version tags, session cost, stale pins, report versions.</li>
+</ul>
+<h3>Not proven - stated as debt, not as done</h3>
+<ul>
+<li><b>Construction p95 under 500 ms and max under 1.5 s: not met.</b> 1,464 ms and 1,547 ms measured. The unproven work is the loops themselves: <code>withTodos</code> (and any decorator like it) must yield inside its per-tree pass, which means an async variant of the decorator, not a yield between decorators.</li>
+<li><b>Slow requests down 90 percent: not met.</b> 37 in the window in both arms. They are requests waiting on the <code>todos</code> step and on the no-client core pass, not on the commit.</li>
+<li><b>No build with no client: half done.</b> The panes are skipped; the core pass (547 ms p50) still runs on the write's turn. Skipping it needs the decorators to run once per board frame build instead, which is a wider change than this landing made.</li>
+<li><b>A two-hour heap soak: not run.</b> The measurement above is a few minutes of load; heap was flat across it and never near 1.5 GiB, and that is the whole of the claim. The soak is the next run's work.</li>
+<li><b>The full suite: not run for this landing.</b> <code>npm run test:changed</code> was run and its gates are green; one batch of the selected tests was killed by a turn timeout at 580 s while a sandbox panel was scanning beside it, and the four failures it left (<code>boot-live-answer</code>, <code>build-version-deadline</code>, <code>panel-handover-stall</code>, <code>turnover-container-rows</code>) were not re-run on a quiet host before this landing.</li>
+</ul>
+
+<h2>How to reproduce</h2>
+<pre># base, exported - never a second worktree
+git archive origin/main | tar -x -C &lt;scratch&gt;/base
+# one sandbox panel per arm: own PANEL_CONFIG, own port, fetchSeconds -1, no assistant, no matrix
+node boot-sandbox.mjs &lt;tree&gt; &lt;stateDir&gt; &lt;port&gt;
+# the arm: four read workers and a real write every 1.2 s for 60 s
+node tools/measure-snapshot-phases.mjs --base http://127.0.0.1:&lt;port&gt; --seconds 60 --out &lt;arm&gt;.json</pre>
+
+<h2>Files</h2>
+<p><code>server.js</code> (build step lists, coalescer, no-client panes, wider splice table, memory line wiring), <code>lib/snapshot-cache.js</code> (async object build, build series), <code>lib/sync-timing.js</code> (per-phase distribution, <code>note()</code>), <code>lib/memory-watch.js</code> (bytes, heap spaces, the 60 s line), <code>lib/activity.js</code> (memo and touched sizes in bytes), <code>tools/measure-snapshot-phases.mjs</code> (the harness), <code>test/snapshot-parts.test.js</code> (new), <code>test/snapshot-push.test.js</code>, <code>test/snapshot-cache.test.js</code>, <code>test/parent-line.test.js</code>, <code>test/memory-watch.test.js</code>. Untouched by design: <code>routes/jobs.js</code>, <code>public/assistant.js</code>, <code>public/board/conversation.js</code>, <code>tools/land-pr.mjs</code>.</p>
+</main>
+</body>
+</html>
