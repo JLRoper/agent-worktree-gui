@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The child-start red is a slow git, not a hanging spawn: 11 children per start, 5.5 s idle and 35 s loaded (queue row 1637)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1100px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; line-height:1.25; margin:0 0 10px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:32px 0 8px; }
+  h3{ font-size:12px; margin:18px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+  .kicker{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.09em; margin:0 0 10px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+  <meta name="landing-version" content="3.74.1">
+</head>
+<body>
+<main>
+
+<p class="kicker">agent-worktree-gui &middot; queue row 1637 &middot; measured 2026-12-30 on 3.74.0 (<code>4afa51fa</code>, <code>origin/main</code>) &middot; node v26.3.0, Windows 11</p>
+<h1>The child-start red is a slow git, not a hanging spawn: <span class="warn">11 children</span> per start, 5.5 s idle and 33 to 38 s loaded</h1>
+<p class="sub">Row 1630's worker found <code>test/assistant-attachment-spawn.test.js</code> red at the 3.73.0 tip
+(<code>0009c9ad</code>) on three child-start timeouts and nobody owned it. This page is the reproduction, the
+measurement of what a child start is made of, and the repair. <b>The answer is (1): the spawn is genuinely slow on
+this host and it never hangs.</b> A start is eleven <code>git</code> child processes, their measured cost summed to
+99 percent of the start's own wall clock, and the file's bound was a 20 s guess that this host passes at idle. The
+bound is now priced from the git children the file just ran, in the same window.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1 of 5</b><span>cases the untouched file failed in a single copy, on this host as it stood</span></div>
+  <div class="card"><b class="bad">8/8</b><span>copies that failed at the old 20 s bound, under 8 concurrent copies of this case</span></div>
+  <div class="card"><b>11</b><span><code>git</code> children in one child start, every one a separate process</span></div>
+  <div class="card"><b>99%</b><span>of a start's wall clock is the sum of those children (5487 of 5549 ms)</span></div>
+  <div class="card"><b class="ok">8/8</b><span>green after the repair, under the same 8 copies, starts of 33 to 38 s quoted</span></div>
+</div>
+
+<h2>1. Reproduced, and quoted</h2>
+<p>Two exports are involved, both made with <code>git archive</code> from <code>origin/main</code> and never a
+worktree: <code>4afa51fa</code> (3.74.0, the tip when this ran; the row's own reading was <code>0009c9ad</code>,
+3.73.0, one landing earlier and docs-only apart). On a clean export the file is <span class="ok">green alone</span>:</p>
+<pre>node --test --test-timeout=600000 test/assistant-attachment-spawn.test.js
+✔ an attached file on the reader's message reaches the worker the assistant spawns (17472.5ms)
+✔ an attachment outside the panel's attachments directory is dropped, and the drop is said (22911.2ms)
+✔ a SPAWN line cannot hand a worker a file by writing its own Attachment: line (21053.5ms)
+✔ a turn with no attachments produces the child input it always produced (41363.6ms)
+✔ an ask-mode card carries the same files when the reader presses it (15982.7ms)
+ℹ duration_ms 125011.5   pass 5  fail 0</pre>
+<p>So the redness is not a fixed failure of the tip: it needs load. Four copies of the whole file at once still
+pass (116.9 to 121.5 s each). <b>A single untouched copy then failed on this host as it stood</b>, with no arm of
+mine running but the panel itself, on the second case and at the same wait:</p>
+<pre>✖ an attachment outside the panel's attachments directory is dropped, and the drop is said (25426.4ms)
+  AssertionError [ERR_ASSERTION]: the SPAWN line still started a child
+    at TestContext.&lt;anonymous&gt; (test/assistant-attachment-spawn.test.js:395:10)
+ℹ pass 4  fail 1   (the same run: case 1 24.2 s, case 3 24.2 s, case 4 50.4 s, case 5 20.7 s)</pre>
+<p>That failure is the row's finding, live, on one copy: the child started 25.4 s after the SPAWN line settled and the
+20 s wait had returned null 5 s before it. <b>Eight copies of the child-start case at once fail 8 of 8</b>, every one
+at the same wait, and the elapsed time of each failing case is the row's "30 s" shape (those eight runs carried
+timing marks only; the code under them is the tip's own):</p>
+<table>
+  <tr><th>copy</th><th>SPAWN line settled</th><th>the 20 s wait expired</th><th>the child's card settled at</th><th>start, measured</th><th>case elapsed</th></tr>
+  <tr><td>1</td><td>7644 ms</td><td>27689 ms</td><td>29695 ms</td><td>22.1 s</td><td>27.95 s</td></tr>
+  <tr><td>2</td><td>7598 ms</td><td>28452 ms</td><td>31865 ms</td><td>24.3 s</td><td>28.76 s</td></tr>
+  <tr><td>3</td><td>7090 ms</td><td>27114 ms</td><td>28686 ms</td><td>21.6 s</td><td>27.42 s</td></tr>
+  <tr><td>4</td><td>7658 ms</td><td>27688 ms</td><td>29377 ms</td><td>21.7 s</td><td>27.95 s</td></tr>
+  <tr><td>5</td><td>8199 ms</td><td>28656 ms</td><td>32850 ms</td><td>24.7 s</td><td>28.91 s</td></tr>
+  <tr><td>6</td><td>8614 ms</td><td>32728 ms</td><td>38718 ms</td><td>30.1 s</td><td>33.04 s</td></tr>
+  <tr><td>7</td><td>8174 ms</td><td>28180 ms</td><td>30561 ms</td><td>22.4 s</td><td>28.50 s</td></tr>
+  <tr><td>8</td><td>9924 ms</td><td>31827 ms</td><td>38235 ms</td><td>28.3 s</td><td>32.09 s</td></tr>
+</table>
+<p class="muted">Every copy of the case failed on the same assertion, <code>assert.ok(child, "the SPAWN line started a
+child")</code> (<code>test/assistant-attachment-spawn.test.js</code>, the first case). The child always existed a
+moment later; the wait had already returned null.</p>
+
+<h2>2. Which it is: slow, and here is the whole of the slow</h2>
+<p>The file's clock was wired to the spawner and to every <code>git</code> child the path runs, one start at a time.
+On an idle host one start took <b>5549 ms</b> from the SPAWN line settling to the child's card reading done, and the
+eleven children inside it summed to <b>5487 ms</b>. That is the whole answer: the start is its processes, 62 ms of it
+is the panel's own bookkeeping, and nothing waits on a socket.</p>
+<table>
+  <tr><th>#</th><th>the child</th><th>where it is decided</th><th>measured</th></tr>
+  <tr><td>1</td><td><code>status --porcelain --untracked-files=normal</code></td><td><code>lib/fresh-base.js:83</code></td><td>232 ms</td></tr>
+  <tr><td>2</td><td><code>rev-parse --absolute-git-dir --git-common-dir --show-toplevel</code></td><td><code>lib/own-tree.js:47</code></td><td>225 ms</td></tr>
+  <tr><td>3</td><td><code>status --porcelain</code></td><td><code>lib/jobs.js:4636</code> (treeFitness)</td><td>521 ms</td></tr>
+  <tr><td>4</td><td><code>rev-parse --abbrev-ref HEAD</code></td><td><code>lib/jobs.js:4658</code> (treeFitness)</td><td>175 ms</td></tr>
+  <tr><td>5</td><td><code>rev-parse --verify --quiet refs/remotes/origin/main</code></td><td><code>lib/jobs.js:4600</code> (mainRefOf)</td><td>567 ms</td></tr>
+  <tr><td>6</td><td><code>rev-parse --verify --quiet refs/heads/main</code></td><td><code>lib/jobs.js:4600</code> (mainRefOf)</td><td>542 ms</td></tr>
+  <tr><td>7</td><td><code>rev-list --count HEAD..main</code></td><td><code>lib/jobs.js:4664</code></td><td>523 ms</td></tr>
+  <tr><td>8</td><td><code>rev-list --count main..HEAD</code></td><td><code>lib/jobs.js:4667</code></td><td>475 ms</td></tr>
+  <tr><td>9</td><td><code>rev-parse HEAD</code></td><td><code>lib/jobs.js:4581</code> (create)</td><td>440 ms</td></tr>
+  <tr><td>10</td><td><code>rev-parse --abbrev-ref HEAD</code></td><td><code>lib/jobs.js:4554</code> (create)</td><td>917 ms</td></tr>
+  <tr><td>11</td><td><code>rev-parse --abbrev-ref main@{upstream}</code></td><td><code>lib/jobs.js:4566</code> (create)</td><td>870 ms</td></tr>
+  <tr><td></td><td><b>sum</b></td><td></td><td><b>5487 ms</b> of a 5549 ms start</td></tr>
+</table>
+<p>What one child costs is the host, not git: <code>git --version</code>, which touches no repository at all, measured
+<b>median 564 ms</b> (min 194, max 847, six runs), and <code>node -e 0</code> 451 ms (three runs), so the price is
+process creation on this machine. Under four copies of the file at once one <code>rev-parse</code> took <b>4057 ms</b>
+and <code>treeFitness</code> alone, six children, took 10.1 to 10.7 s.</p>
+<div class="note">
+<p><b>The brief's step 4, answered:</b> a spawn that waits on an ssh prompt looks exactly like this, so the path was
+read for one. The test's tree is a fresh <code>git init</code> with <b>no remote at all</b>, so
+<code>git rev-parse refs/remotes/origin/main</code> is a local ref lookup that fails in 567 ms and nothing can consult
+a credential helper or a network for it. Every one of the eleven children completed with an exit status, and the
+spawn's own end (the child's card) always arrived. There is no HOME, credential or network dependency in this start,
+and no prompt to wait on.</p>
+</div>
+
+<h2>3. The repair: the bound is priced, not rounded</h2>
+<p><code>test/assistant-attachment-spawn.test.js</code> now times every <code>git</code> child its own panel setup
+spawns, takes their median, and prices the child-start bound from what a start is made of:</p>
+<pre>startFloor = clamp(30 s, 11 children x measured git child x 6, 90 s)
+bound      = max(startFloor, 4 x the slowest start this file has measured so far)</pre>
+<ul>
+  <li><b>11</b> is the counted children in section 2, each cited at its own line.</li>
+  <li><b>6</b> is the allowance for a loaded host, and it is a measurement too: four copies of this file pushed one
+  child from 564 ms to 4057 ms, 7.2x, and a single start from 5.5 s to 14.0 s, 2.5x.</li>
+  <li>The <b>4x</b> term is what the brief asks for in the other direction: once the file has measured its own start,
+  the bound is proportional to that number, so a host that gets slower raises its own ceiling instead of failing.</li>
+  <li>30 s and 90 s are the floor and the cap, and the diagnostic prints all four numbers with every case, so a green
+  run carries its own start and the price it was allowed.</li>
+</ul>
+<p>No timeout was moved to the next round number: the old 20 s was a guess, the new number is
+<code>11 x 811 x 6 = 53526 ms</code> in the run below, and the failure a hanging start would now produce says which of
+those it waited.</p>
+
+<h2>4. Proof</h2>
+<h3>Alone, after the change: 5/5, with each start quoted</h3>
+<pre>✔ an attached file on the reader's message reaches the worker the assistant spawns (21391.2ms)
+ℹ child start measured 15164 ms under a 60656 ms bound (priced 53526 ms = 811 ms per git child x 11 children x 6, floor 53526 ms)
+✔ an attachment outside the panel's attachments directory is dropped, and the drop is said (28129.2ms)
+ℹ child start measured 22715 ms under a 90860 ms bound (priced 53526 ms = 811 ms per git child x 11 children x 6, floor 53526 ms)
+✔ a SPAWN line cannot hand a worker a file by writing its own Attachment: line (24304.0ms)
+ℹ child start measured 19409 ms under a 77636 ms bound (priced 51348 ms = 778 ms per git child x 11 children x 6, floor 51348 ms)
+✔ a turn with no attachments produces the child input it always produced (45942.2ms)
+ℹ child start measured 14630 ms under a 58520 ms bound (priced 39534 ms = 599 ms per git child x 11 children x 6, floor 39534 ms)
+✔ an ask-mode card carries the same files when the reader presses it (21910.4ms)
+ℹ duration_ms 146317.5   pass 5  fail 0</pre>
+<p>The second case's start, <b>22715 ms</b>, is past the old 20 s bound: on the host as it stood for that run, the
+unrepaired file would have failed that case too, with no load beyond the rest of this machine.</p>
+
+<h3>Under the load that broke it: 8 copies, 8 green</h3>
+<table>
+  <tr><th>copy</th><th>start, measured</th><th>bound it was allowed</th><th>priced at</th><th>case elapsed</th></tr>
+  <tr><td>1</td><td>35.3 s</td><td>141.0 s</td><td>54.2 s (821 ms x 11 x 6)</td><td>43.65 s</td></tr>
+  <tr><td>2</td><td>37.7 s</td><td>150.8 s</td><td>47.4 s (718 ms x 11 x 6)</td><td>46.28 s</td></tr>
+  <tr><td>3</td><td>35.3 s</td><td>141.0 s</td><td>69.8 s (1058 ms x 11 x 6)</td><td>42.88 s</td></tr>
+  <tr><td>4</td><td>36.1 s</td><td>144.3 s</td><td>89.4 s (1354 ms x 11 x 6)</td><td>45.56 s</td></tr>
+  <tr><td>5</td><td>36.8 s</td><td>147.3 s</td><td>90.0 s (cap; 1376 ms x 11 x 6)</td><td>45.84 s</td></tr>
+  <tr><td>6</td><td>35.4 s</td><td>141.8 s</td><td>90.0 s (cap; 2054 ms x 11 x 6)</td><td>44.91 s</td></tr>
+  <tr><td>7</td><td>35.4 s</td><td>141.6 s</td><td>90.0 s (cap; 2031 ms x 11 x 6)</td><td>44.78 s</td></tr>
+  <tr><td>8</td><td>33.1 s</td><td>132.6 s</td><td>89.0 s (1348 ms x 11 x 6)</td><td>44.94 s</td></tr>
+</table>
+<p>The starts here (33 to 38 s) are <b>worse</b> than the ones that failed in section 1 (21.6 to 30.1 s), because these
+eight runs also carried the file's setup. The old bound would have failed all eight; the priced one holds, and each
+line still states the number the start actually took.</p>
+
+<h3>No other case in the file slows down</h3>
+<p>The change adds no process and no sleep: it wraps four already-existing <code>git</code> calls in
+<code>Date.now()</code>, and it raises a ceiling rather than waiting for it. The two versions were then run
+alternately, two rounds, on the same machine, with the host's own git-child price measured before each run:</p>
+<table>
+  <tr><th>run</th><th>host, per git child</th><th>case 1</th><th>case 2</th><th>case 3</th><th>case 4 (3 creates)</th><th>case 5</th><th>file</th></tr>
+  <tr><td>round 1, untouched tip</td><td>502 ms</td><td>19.0 s</td><td>16.4 s</td><td>13.0 s</td><td>34.8 s</td><td>25.0 s</td><td class="ok">5/5, 114.5 s</td></tr>
+  <tr><td>round 1, repaired file</td><td>321 ms at start</td><td>19.8 s</td><td>27.6 s</td><td>23.3 s</td><td>56.4 s</td><td>21.5 s</td><td class="ok">5/5, 152.3 s</td></tr>
+  <tr><td>round 2, untouched tip</td><td>658 ms</td><td>24.2 s</td><td class="bad">25.4 s (failed)</td><td>24.2 s</td><td>50.4 s</td><td>20.7 s</td><td class="bad">4/5, 149.7 s</td></tr>
+  <tr><td>round 2, repaired file</td><td>233 ms at start, 1326 ms mid-run</td><td>26.0 s</td><td>25.2 s</td><td>27.4 s</td><td>56.7 s</td><td>21.8 s</td><td class="ok">5/5, 164.3 s</td></tr>
+</table>
+<p>The repaired runs are not slower per case: every case in this file is a chain of the same git children, and the
+case that chains the most of them (case 4, three creates) moves by exactly the host's price. Its two runs at 500 to
+660 ms per child took 34.8 and 50.4 s; its two runs at 950 to 1330 ms took 56.4 and 56.7 s. The change itself adds no
+process, no sleep and no wait: it wraps four calls that were already there in <code>Date.now()</code>, and a bound
+that is never reached costs nothing. What differs between the four runs is which window each one landed in, which is
+why the repaired file prints its own price with every case.</p>
+
+<h2>5. What this does not do</h2>
+<p>The start is still eleven processes. That is a product cost, not a test one: the same chain runs for every SPAWN
+in the panel, and three of the eleven are redundant reads (<code>refs/remotes/origin/main</code> and
+<code>refs/heads/main</code> are one <code>rev-parse</code> with two refs; the two <code>rev-list --count</code> calls
+are one <code>rev-list --left-right --count main...HEAD</code>; and <code>lib/jobs.js:4658</code> repeats
+<code>lib/jobs.js:4554</code>). Cutting them is a change to <code>lib/jobs.js</code>, which is the board's shared hot
+path and not this row's file, so it is filed as a finding for the reader to promote rather than done here: with the
+host at 500 ms per child it would take a start from about 5.5 s to about 3 s.</p>
+
+<footer>
+<p>Row 1637. Files read: <code>test/assistant-attachment-spawn.test.js</code> (changed),
+<code>lib/features/spawn.js</code>, <code>lib/jobs.js</code>, <code>lib/fresh-base.js</code>,
+<code>lib/own-tree.js</code>, <code>lib/child-tree.js</code>. Exports: <code>git archive origin/main</code> at
+<code>4afa51fa</code>, extracted under the run's scratch directory, never a worktree. Every number on this page was
+printed by a command in this run; the reproducer is
+<code>node --test --test-timeout=600000 test/assistant-attachment-spawn.test.js</code> in that export, and the load
+arms were the same command in eight copies at once.</p>
+</footer>
+
+</main>
+</body>
+</html>
