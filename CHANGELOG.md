@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.78.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.78.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1535 releases from v0.1.0 (2026-10-20) to v3.78.0 (2026-12-30), 4346 commits listed between the tags. The landing's own version bump
+1536 releases from v0.1.0 (2026-10-20) to v3.78.1 (2026-12-30), 4351 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.78.1 — 2026-12-30 · 5 commits
+
+[`30620ae`](https://github.com/JLRoper/agent-worktree-gui/commit/30620ae4bc9aad542df9d99cfa77c71d1abeffa6) · [compare v3.78.0...v3.78.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.0...v3.78.1)
+
+### Fixed
+
+- fix(tools): the shapes gate says which hits are inherited, and main's two epoch stamps are baselined (row 1669) ([`b768cb2`](https://github.com/JLRoper/agent-worktree-gui/commit/b768cb20132e966d47b0cf8b6217e922b5b35672))
+
+### Docs & tests
+
+- docs: render the changelog - 1535 releases ([`c73eeff`](https://github.com/JLRoper/agent-worktree-gui/commit/c73eeffef089bafc35e1f57d3866188725882073))
+- docs(reports): the shapes gate's two standing hits on main - the evidence kept, the gate readable (row 1669) ([`df9b73e`](https://github.com/JLRoper/agent-worktree-gui/commit/df9b73e42c4616fa2e48b480522af7029e28e518))
+- docs: the landing version the page now names ([`fcb3464`](https://github.com/JLRoper/agent-worktree-gui/commit/fcb34645d61ef06683116206c357f4f643357e4e))
+- docs(reports): the page is measured on the base it names, 933d1f22, and the counts follow it ([`8714905`](https://github.com/JLRoper/agent-worktree-gui/commit/8714905d208f0cd7cb83396f412254b13cc55a48))
 
 ## v3.78.0 — 2026-12-30 · 4 commits
 
