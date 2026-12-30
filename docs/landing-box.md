@@ -111,3 +111,15 @@ roots. The agent-facing doc and this page are the pair a worker can read; a prov
 gate failure rather than something the next landing discovers:
 
     npm run docs:shapes:check
+
+A hit the baseline explains is INHERITED and does not fail the gate; a hit it does not explain is new, and only the new
+ones fail. The per-file line says `justified N (inherited)`, one summary line names `tools/docs-shape-baseline.json` and
+how many hits in how many files it covers, and a run that is red prints each inherited hit beside the new ones with the
+reason it stays, so a landing that adds one violation reads one new hit rather than the standing set plus one. Each
+entry justifies exactly one hit on one line, so an extra run beside a baselined one is still new. `--inherited` prints
+those reasons on a green run too. An entry whose line no longer holds its shape is reported stale and is a pruning note,
+never a red gate: the exception cannot outlive the text it describes.
+
+The baseline is where a hit that cannot be scrubbed without deleting what the file says is stated, with its reason -
+a vendored bundle, a hash-asserted render, a report page whose measurement IS the number. It is not a way to make a red
+gate quiet: a raw epoch where a human date belongs is a page to fix, not an entry to add.

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.77.6">
+<title>The shapes gate was red on main - two epoch stamps in a frozen report</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The shapes gate was red on main: two epoch stamps in a frozen report, and a gate that could not say which hits were already there</h1>
+<p class="sub">Queue row 1669. Measured 2026-12-30 on a clean <code>git archive</code> of <code>origin/main</code> at
+<code>dd8c7011</code> (<code>3.77.5</code>), and earlier the same day at <code>969a45c7</code> (<code>3.77.3</code>),
+where the row was first reported; the two hits and both counts are identical at both commits. The rest of the work was
+measured on the tree that carries this page. The build it measured is the base above; the release that carries the page
+is the number in this file's <code>landing-version</code> field, which the landing writes, and the file name deliberately
+carries no release number for that reason (row 1573: three pages whose names held a number went stale when the number
+moved). The two hits are quoted in the masked form the scanner itself prints, and the reason is stated under "Why the
+runs are masked".</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">2</b><span>new hits on a clean archive of origin/main</span></div>
+  <div class="card"><b>13</b><span>digits in each run</span></div>
+  <div class="card"><b class="ok">0</b><span>new hits on this landing's tree</span></div>
+  <div class="card"><b class="ok">1</b><span>new hit reported for one deliberate extra violation</span></div>
+</div>
+
+<h2>What was red, and where</h2>
+<p><code>npm run docs:shapes:check</code> (<code>node tools/docs-shape-scan.mjs docs AGENTS.md --check</code>) exits 1 on a
+clean archive of <code>origin/main</code> <code>dd8c7011</code>, with two new hits on one page that no landing in this
+family touched:</p>
+
+<table>
+  <tr><th>file</th><th>line</th><th>column</th><th>length</th><th>shape</th></tr>
+  <tr><td><code>docs/reports/main-two-reds-2026-12-29.html</code></td><td>157</td><td>13</td><td>13 digits</td><td>digit-run</td></tr>
+  <tr><td><code>docs/reports/main-two-reds-2026-12-29.html</code></td><td>157</td><td>48</td><td>13 digits</td><td>digit-run</td></tr>
+</table>
+
+<p>The scanner's own output, with <code>--context</code>, on that archive:</p>
+<pre>docs/reports/main-two-reds-2026-12-29.html  address 0  digit-run 2  credential 0  justified 0  new 2
+  line 157  digit-run  13 digits  col 13
+    &lt;code&gt;[masked]&lt;/code&gt; against &lt;code&gt;[masked]&lt;/code&gt;&lt;/td&gt;
+  line 157  digit-run  13 digits  col 48
+    &lt;code&gt;[masked]&lt;/code&gt; against &lt;code&gt;[masked]&lt;/code&gt;&lt;/td&gt;</pre>
+
+<p>The page's own line 156 and 157, quoted as the page holds them except for the two runs:</p>
+<pre>156: &lt;td&gt;&lt;code&gt;assert.equal(assistant.watchdogResult.nextAt, Date.now() + WATCHDOG_RESULT_RETRY_MS)&lt;/code&gt; failed by 1 ms:
+157: &lt;code&gt;[masked]&lt;/code&gt; against &lt;code&gt;[masked]&lt;/code&gt;&lt;/td&gt;</pre>
+
+<p>That is the whole finding. The page is the record of two reds on main (queue row 1597, bugs #11 and #12); its second
+table row is a real test failure printed as an assertion's actual against its expected value, two epoch-millisecond
+stamps one millisecond apart, which is why each is 13 digits. The page says so in its own words ("failed by 1 ms"), and
+the two values ARE that one millisecond.</p>
+
+<h2>Which half is wrong: the page, or the rule</h2>
+<p><b>The page is right and the rule needed its stated exception.</b> Each of the two runs is a measured millisecond
+stamp quoted as evidence, and the page exists to carry that pair. Regrouping or masking the numbers inside the page
+would delete the measurement and leave a sentence that claims a 1 ms difference without showing the two values it was
+computed from, which is the one thing a report page may not do. Nothing about the page is a raw epoch where a human
+date belongs: an epoch stamp is exactly what the assertion compared.</p>
+
+<p>So the exception is stated per hit, in <code>tools/docs-shape-baseline.json</code>, with the reason it stays. Two
+entries, because the pool gives one entry per hit on a line (an entry can never shield a second hit beside it - see the
+test named "a hit added to a line the baseline already covers is still new").</p>
+
+<h2>Why a baseline, and not a new rule for epoch stamps</h2>
+<p>The digit-run shape mirrors a real provider content filter: eleven or more digits standing alone is what made five
+merges in this repo die on an HTTP 403 (<code>tools/docs-shape-scan.mjs</code> lines 4 to 18). That filter does not read
+reasons, and a rule that said "a 13 digit epoch stamp in <code>docs/reports</code> is not a naked number" would be the
+scanner telling itself a comfortable lie about text the provider still refuses.</p>
+
+<p>A per-hit entry says the honest thing instead: this tree keeps this hit, here is why, and the hit is still counted
+and still visible on every run. That is the same mechanism the tree already uses for a hash-asserted render
+(<code>docs/pipelines/viz/pipelines-0.68.3.html</code>, 49 entries) and for vendored bundles
+(<code>docs/research/demos/vendor/cytoscape.min.js</code> and <code>dagre.min.js</code>), and it brings a read this
+tree did not have before: an entry whose line no longer holds its shape is reported stale, so the exception cannot
+outlive the text it describes.</p>
+
+<h3>Why not <code>tools/known-red/</code>, the shape row 1663 used</h3>
+<p>Row 1663's gate (<code>tools/verify-active-button-toggle.mjs</code>) had no way to say "this particular check is
+expected to fail"; its output was a flat pass count, so PR #1731 had to carry a whole expected-failure list in
+<code>tools/known-red/verify-active-button-toggle.json</code>. This scanner already has that mechanism, one entry per
+hit with a reason and a stale read. Writing a second known-red file here would be a second source of truth for a fact
+the baseline already holds, and the two would drift. The baseline is this gate's own known-red file; what it lacked was
+the two entries and any output that named an inherited hit as inherited.</p>
+
+<h2>What changed in the output, and the delta it now shows</h2>
+<p>The pool already separated a standing hit from a new one, but the green run printed only the count and the red run
+printed only the new hits. A worker whose landing added one violation therefore read <code>new 3</code> on a page they
+never touched, with no line telling them which two were already on main. Now:</p>
+<ul>
+  <li>a file's line reads <code>justified N (inherited)</code> when N is above zero, and stays the long-standing
+    <code>justified 0  new N</code> at zero, so every existing fixture and reader still matches;</li>
+  <li>a file that holds a new hit also prints each inherited hit beside it, with the baseline's reason, which is the one
+    run where the reader has to tell the two apart;</li>
+  <li>one summary line names the baseline and how many hits in how many files it covers;</li>
+  <li><code>--inherited</code> prints those reasons on a green run too, for an audit of the standing set.</li>
+</ul>
+
+<p>This landing's tree, which is the after state:</p>
+<pre>$ npm run docs:shapes:check
+docs/reports/main-two-reds-2026-12-29.html  address 0  digit-run 2  credential 0  justified 2 (inherited)  new 0
+inherited: 59 hits in 6 files are inherited from tools/docs-shape-baseline.json - nothing fails the gate (--inherited prints each with its reason)
+scanned 1009 files (947 judged, 62 not judged as generated data): 6 with hits, address 0, digit-run 22, credential 37, 59 hits total (59 justified, 0 new, 0 stale)
+$ echo $?
+0</pre>
+
+<p>And with one deliberate extra violation planted in a new page of a clean archive of this branch (a twelve digit run
+alone on a line), the run reports exactly one new hit and names the standing set as inherited:</p>
+<pre>$ node tools/docs-shape-scan.mjs docs AGENTS.md --check
+docs/reports/main-two-reds-2026-12-29.html  address 0  digit-run 2  credential 0  justified 2 (inherited)  new 0
+docs/reports/prove-one-new.html  address 0  digit-run 1  credential 0  justified 0  new 1
+  line 1  digit-run  12 digits  col 37
+inherited: 59 hits in 6 files are inherited from tools/docs-shape-baseline.json - they were on the base before this tree, and only the 1 new hit above fails the gate
+scanned 1010 files (948 judged, 62 not judged as generated data): 7 with hits, address 0, digit-run 23, credential 37, 60 hits total (59 justified, 1 new, 0 stale)
+$ echo $?
+1</pre>
+
+<p>One new hit is one detail line, and the 59 standing hits are a count, a named baseline and <code>(inherited)</code> on
+their own file lines - not a wall of new findings. When a new hit lands on a page that already carries standing hits,
+that file also prints each inherited hit beside the new one with the reason it stays, which is the case
+<code>test/docs-shape-scan.test.js</code> pins as "a hit added to a line the baseline already covers is still new".</p>
+
+<h2>The proof, in one table</h2>
+<table>
+  <tr><th>tree</th><th>scanner</th><th>hits</th><th>exit</th></tr>
+  <tr><td>clean archive of <code>origin/main</code> <code>dd8c7011</code>, its own baseline (1008 files, 946 judged)</td><td><code>dd8c7011</code>'s</td><td>59 total, 57 justified, <b class="bad">2 new</b>, 0 stale</td><td class="bad">1</td></tr>
+  <tr><td>the same archive</td><td>this landing's</td><td>59 total, 57 justified, <b class="bad">2 new</b>, 0 stale</td><td class="bad">1</td></tr>
+  <tr><td>this landing's tree (1009 files, 947 judged)</td><td>this landing's</td><td>59 total, <b class="ok">59 justified (inherited)</b>, 0 new, 0 stale</td><td class="ok">0</td></tr>
+  <tr><td>this landing's tree plus one planted naked run (1010 files, 948 judged)</td><td>this landing's</td><td>60 total, 59 justified, <b class="warn">1 new</b>, 0 stale</td><td class="warn">1</td></tr>
+</table>
+<p>The second row is what separates the two halves of the change: the new scanner on the old tree still reports 2 new
+hits, so the tool change alone turned nothing green. Green comes from the two baseline entries, and the tool change is
+what makes the next red legible.</p>
+
+<h3>Why the runs are masked</h3>
+<p>The scanner never prints a hit; it prints file, line, kind, length and column, and with <code>--context</code> a copy
+of the line whose hits read <code>[masked]</code>. The reason is in its header: printing a hit is the thing that kills a
+run on the provider filter this tool exists to predict. This page keeps to that contract, and the two values are where
+they belong: on <code>docs/reports/main-two-reds-2026-12-29.html</code>, line 157, quoted there in full.</p>
+
+<h2>What this does not do</h2>
+<ul>
+  <li>It does not wire <code>docs:shapes:check</code> into <code>test:changed</code>. The three tree-wide landing checks
+    that run before test selection are a fixed set named in <code>AGENTS.md</code> and in the scan's own header, and the
+    lander's gate wiring is out of this row's scope. A landing still meets this gate only when it runs it by hand - it
+    now answers with its own delta when it does.</li>
+  <li>It does not make the two epoch stamps safe for the provider filter. They were on main before this row and they
+    still are; the tree now says so in one place, with a reason, instead of reddening every hand run of the gate.</li>
+  <li>It does not touch <code>tools/verify-active-button-toggle.mjs</code> or
+    <code>tools/known-red/verify-active-button-toggle.json</code> (row 1663), or <code>tools/land-pr.mjs</code>.</li>
+</ul>
+
+<h2>Files changed</h2>
+<table>
+  <tr><th>file</th><th>why</th></tr>
+  <tr><td><code>tools/docs-shape-scan.mjs</code></td><td>names a justified hit as inherited (per-file mark, mixed-file detail lines with the reason, one summary line naming the baseline) and gains <code>--inherited</code></td></tr>
+  <tr><td><code>tools/docs-shape-baseline.json</code></td><td>two entries for the two epoch stamps at <code>main-two-reds-2026-12-29.html:157</code>, each with the reason it stays; 57 entries before, 59 after</td></tr>
+  <tr><td><code>test/docs-shape-scan.test.js</code></td><td>four tests: a standing hit is inherited and green; one added hit is exactly one new hit with the standing file named; a third hit on a covered line is still new; a stale entry is a pruning note, not a red gate</td></tr>
+  <tr><td><code>docs/landing-box.md</code></td><td>the docs gate section now says what the baseline is for and how a standing hit is reported</td></tr>
+  <tr><td><code>docs/reports/shapes-gate-inherited-hits-2026-12-30.html</code></td><td>this page</td></tr>
+</table>
+</main>
+</body>
+</html>
