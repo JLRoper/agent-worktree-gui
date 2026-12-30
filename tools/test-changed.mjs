@@ -73,6 +73,10 @@
 //   4. A KILLED RUN'S OWN CHILDREN. The same lack of a process group means nothing inside the run can clean up
 //      after the run's death, so a detached watcher is started beside each `node --test` and kills its tree when
 //      this process goes (tools/test-sentinel.mjs). A killed run takes its children with it.
+//   5. A FILE WHOSE OWN TIME IS THE BOUND. Eight files at once is right for a suite that mostly waits, and wrong for
+//      the two here whose own time is a large share of the child and test bounds they declare: both were measured red
+//      under this concurrency and green alone, so each is given the host to itself, first and one at a time. The list
+//      and the measurement beside each entry are the ALONE map below (row 1590).
 //
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
 //   node tools/test-changed.mjs --list          # print the set and the plan it would take, run nothing
@@ -83,9 +87,10 @@
 //   node tools/test-changed.mjs --budget 600    # judge the plan against a different ceiling, in seconds
 //   node tools/test-changed.mjs --argv-limit 3000   # pack at a smaller command-line budget (proof and tuning)
 //   node tools/test-changed.mjs --concurrency 4     # a different file concurrency (proof and tuning)
+//   node tools/test-changed.mjs --files test/a.test.js,test/b.test.js   # run exactly these - the set is named, not selected
 //   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
 import { execFileSync, spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { testConcurrency } from "./test-concurrency.mjs";
@@ -95,6 +100,59 @@ import { changedPaths, HUB_FANOUT, selectTests } from "./test-select.mjs";
 import { PACKAGE_JSON, versionOnlyPackageChange } from "./package-json-change.mjs";
 import { ARGV_LIMIT, argvChars, budgetVerdict, CEILING_20_MIN, humanDuration, planRuns, SECONDS_PER_FILE } from "./test-runs.mjs";
 import { landingGates } from "./landing-gates.mjs";
+
+// A FILE THAT NEEDS THE HOST TO ITSELF, AND WHY A NAMED LIST IS THE RULE (row 1590). `node --test` starts up to
+// `testConcurrency()` files at once, which is right for a suite that mostly waits on a child: a slot is a wait, and
+// eight waits cost less than eight cores. It is wrong for a file whose OWN time is most of the bound it carries.
+// Two files here were measured red under this runner's concurrency and green alone, and their numbers are below.
+//
+// WHY NOT THE OTHER TWO RULES. Widening the file's own bound is the first candidate and this tool cannot do it: the
+// 420 s is TEST_TIMEOUT_MS, declared inside test/land-version-collision.test.js, and the 240 s that killed a child is
+// RUN_TIMEOUT_MS in that same file - the batch spawns `node --test` and cannot reach either number. Raising them to
+// the measured batch's cost (709.7 s for four parallel land-pr files) would move the red rather than fix it, and a
+// test whose own bound has to be raised to pass under the gate is a test the gate has stopped bounding. Capping
+// parallelism by CPU count is the second candidate and it was MEASURED and refused: the same file hit its 420 s bound
+// with FOUR files in parallel on a 16-core host, so a CPU-count cap (8 here) is above the concurrency that was
+// measured red, and a cap low enough to be safe (1) turns a 116-file gate into a serial run. What is left is the
+// honest one: the file whose measurement says it needs the machine gets the machine, one at a time and first, and
+// every other file keeps the batch. Each entry is a measurement, never a category - the same rule
+// tools/test-force-exit.mjs uses for the files that cannot take --test-force-exit - and it carries its own numbers so
+// a later reader can re-run the measurement instead of trusting the list.
+const ALONE = new Map([
+  [
+    "test/land-version-collision.test.js",
+    {
+      measured: 456,
+      solo: "456 s alone on 2026-12-29 (227.6 s + 76.3 s + 152.2 s, 3 pass, exit 0)",
+      red: "the 420 s per-test bound at four files in parallel, and a 240 s child bound (node status -1) in a 116-file batch",
+    },
+  ],
+  [
+    "test/clarify-reask.test.js",
+    {
+      measured: 4,
+      solo: "4.3 s alone on 2026-12-29 (8 pass, 0 fail, exit 0)",
+      red: "its burst case under eight-way load, 8 pass 0 fail alone",
+    },
+  ],
+]);
+
+// The repo-relative key a file is decided by, in the shape tools/test-force-exit.mjs uses: an absolute path under
+// this root becomes `test/foo.test.js` whatever the worktree is called.
+const repoPath = (file) => {
+  const key = String(file).replace(/\\/g, "/");
+  const at = key.lastIndexOf("test/");
+  return at >= 0 ? key.slice(at) : key;
+};
+
+// The set, split by that list. `packed` is what planRuns sees, so an alone file is never in a batch's argv, and
+// `alone` is run one at a time before it.
+function splitAlone(files) {
+  const alone = [];
+  const packed = [];
+  for (const file of files) (ALONE.has(repoPath(file)) ? alone : packed).push(file);
+  return { alone, packed };
+}
 
 const args = process.argv.slice(2);
 const has = (flag) => {
@@ -129,6 +187,19 @@ for (const kind of only || []) {
 const without = [];
 for (let again = has("--without"); again !== null; again = has("--without")) {
   if (typeof again === "string") without.push(again.trim().replace(/^\.\//, ""));
+}
+// A SET NAMED, NOT SELECTED (row 1590). The selector answers "which tests does this diff reach", and a proof of the
+// batch's own shape needs a set no diff on this branch produces - a change to tools/land-pr.mjs is not in this
+// branch's diff, so nothing here selects the four land-pr files. `--files` runs the paths it names through the same
+// plan, the same alone rule and the same one summary, and says on its line that the diff and the selector were not
+// read: a named set proves the runner, and it is never a claim about the gate's set.
+const named = [];
+for (let again = has("--files"); again !== null; again = has("--files")) {
+  if (typeof again !== "string") {
+    console.log("test:changed - --files needs a comma-separated list of test files, e.g. --files test/land-pr.test.js. Nothing was run.");
+    process.exit(2);
+  }
+  named.push(...again.split(",").map((s) => s.trim().replace(/^\.\//, "")).filter(Boolean));
 }
 const deep = has("--deep") === true;
 const budgetArg = has("--budget");
@@ -223,6 +294,32 @@ if (!gates.ok) {
       "(node tools/stale-source-pins.mjs names the test, the line and the file that has it). No test file was run.",
   );
   process.exit(1);
+}
+
+// A NAMED SET RUNS HERE, BEFORE THE DIFF IS READ (row 1590). It is the path a proof of this runner's own shape takes:
+// the same plan line, the same alone rule, the same one summary, with the set taken from the command line instead of
+// from a diff. A path this tree does not hold, or a file that is not a test file, is refused by name before anything
+// starts - a named set that silently ran nothing would read as a green gate.
+if (named.length) {
+  if (all) {
+    console.log("test:changed - --files names a set and --all is the whole suite; name one of them.");
+    process.exit(2);
+  }
+  const unique = [...new Set(named)];
+  const missing = unique.filter((p) => !existsSync(path.join(root, p)));
+  const notTests = unique.filter((p) => p.endsWith(".test.js") === false);
+  if (missing.length || notTests.length) {
+    if (missing.length) console.log(`test:changed - --files names ${missing.length} path(s) this tree does not hold: ${missing.join(", ")}`);
+    if (notTests.length) console.log(`test:changed - --files names ${notTests.length} path(s) that are not a test file: ${notTests.join(", ")}`);
+    console.log("  a named set is a test file under test/, e.g. test/land-pr.test.js. Nothing was run.");
+    process.exit(2);
+  }
+  const namedFiles = unique.map((p) => path.join(root, p));
+  console.log(`test:changed - ${namedFiles.length} file(s) named by --files; the diff and the selector were not read:`);
+  for (const p of unique) console.log(`  ${p}`);
+  printPlan(namedFiles);
+  if (listOnly) process.exit(0);
+  await run(namedFiles);
 }
 
 if (all) {
@@ -324,56 +421,77 @@ if (cut.length) {
   }
 }
 
-// The runs the set needs, printed for `--list` and used by run(): one place decides what "the set" costs and how it
-// is split, so the printed plan is the run that follows.
 const files = chosen.map((p) => path.join(root, p.file));
-const runs = planRuns(files, { limit: argvLimit });
-console.log(
-  `test:changed - the set is ${argvChars(files)} argv chars; ${runs.length} run${runs.length === 1 ? "" : "s"} ` +
-    `within ${argvLimit}: ${runs.map((r) => r.length).join(" + ")} file${chosen.length === 1 ? "" : "s"}`,
-);
-// THE PLAN, IN MINUTES, BEFORE ANY TEST STARTS. A worker reads this and decides; the alternative, which row 1349
-// measured, is finding out at the budget with the later batches never started.
-const verdict = budgetVerdict({ count: files.length, budget });
-const range = `about ${humanDuration(verdict.low)} to ${humanDuration(verdict.high)} at ${SECONDS_PER_FILE.fast} to ${SECONDS_PER_FILE.slow} s/file`;
-const state =
-  verdict.state === "fits"
-    ? `fits the ${humanDuration(budget)} budget`
-    : verdict.state === "close"
-      ? `is close: the fast end fits the ${humanDuration(budget)} budget and the slow end does not`
-      : `is OVER the ${humanDuration(budget)} budget`;
-console.log(
-  `test:changed - the plan: ${files.length} file${files.length === 1 ? "" : "s"} in ${runs.length} batch${runs.length === 1 ? "" : "es"} ` +
-    `(${runs.map((r) => r.length).join(" + ")}), ${range}: ${state}`,
-);
-if (verdict.state !== "fits") {
-  console.log(
-    "test:changed - narrow it knowingly: --only self,text keeps the rules you believe in, --without <changed path> drops one " +
-      "you judge inert, --budget <seconds> states your own ceiling, or npm run test:module <file> runs one file's set. " +
-      "The rate is a property of the set as much as of the count (this gate's own 10 file set measured 485 s on this host, " +
-      "48.5 s/file, against the 11.6 above), so read the estimate as a floor on a loaded host, not as a promise.",
-  );
-}
-// The second ceiling, and the one a worker is actually cancelled by: a suite run past twenty minutes answers nothing
-// (docs/agents/driving-the-board.md). A plan judged against a 45 minute turn budget can still be past this one, and a
-// worker should hear that now, not at the cancellation.
-if (verdict.low > CEILING_20_MIN) {
-  console.log(
-    `test:changed - even the fast end is past the ${humanDuration(CEILING_20_MIN)} ceiling a cancelled suite run answers nothing at; ` +
-      "the set is honest, the run is not affordable. Narrow it or run the full suite deliberately.",
-  );
-}
-console.log(`test:changed - ${concurrency} file(s) at a time on ${cores} core(s); --test-force-exit on every file that can take it`);
-
+// THE PLAN, THE ALONE FILES AND THE BUDGET, IN ONE PLACE, BEFORE ANY TEST STARTS (rows 1349 and 1590): the printed
+// plan is the run that follows, for a selected set and for a set named with --files.
+printPlan(files);
 if (listOnly) process.exit(0);
 await run(files);
 
+// THE PLAN, IN MINUTES, BEFORE ANY TEST STARTS (row 1349), and the files that run alone (row 1590). A worker reads
+// this and decides; the alternative, which row 1349 measured, is finding out at the budget with the later batches
+// never started. The estimate is the PACKED set's, at the rate tools/test-runs.mjs measured; an alone file's own
+// measured cost is printed as its own fact rather than folded into a rate that was never measured on it.
+function printPlan(files) {
+  const { alone, packed } = splitAlone(files);
+  const runs = planRuns(packed, { limit: argvLimit });
+  const batches = runs.length + alone.length;
+  console.log(
+    `test:changed - the set is ${files.length} file${files.length === 1 ? "" : "s"}: ${packed.length} packed into ` +
+      `${runs.length} run${runs.length === 1 ? "" : "s"} (${argvChars(packed)} argv chars within ${argvLimit})` +
+      (alone.length ? ` and ${alone.length} run alone` : ""),
+  );
+  if (alone.length) {
+    const total = alone.reduce((n, f) => n + (ALONE.get(repoPath(f)).measured || 0), 0);
+    console.log(
+      `test:changed - ${alone.length} file${alone.length === 1 ? "" : "s"} run ALONE, one at a time with the host to itself, ` +
+        `before the batch (${humanDuration(total)} measured; that cost is outside the estimate below):`,
+    );
+    for (const file of alone) console.log(`  ${repoPath(file)}  (${ALONE.get(repoPath(file)).solo})`);
+  }
+  const verdict = budgetVerdict({ count: packed.length, budget });
+  const range = `about ${humanDuration(verdict.low)} to ${humanDuration(verdict.high)} at ${SECONDS_PER_FILE.fast} to ${SECONDS_PER_FILE.slow} s/file`;
+  const state =
+    verdict.state === "fits"
+      ? `fits the ${humanDuration(budget)} budget`
+      : verdict.state === "close"
+        ? `is close: the fast end fits the ${humanDuration(budget)} budget and the slow end does not`
+        : `is OVER the ${humanDuration(budget)} budget`;
+  console.log(
+    `test:changed - the plan: ${files.length} file${files.length === 1 ? "" : "s"} in ${batches} batch${batches === 1 ? "" : "es"} ` +
+      `(${[...runs.map((r) => r.length), ...alone.map(() => "1 alone")].join(" + ")}), ${range}: ${state}`,
+  );
+  if (verdict.state !== "fits") {
+    console.log(
+      "test:changed - narrow it knowingly: --only self,text keeps the rules you believe in, --without <changed path> drops one " +
+        "you judge inert, --budget <seconds> states your own ceiling, or npm run test:module <file> runs one file's set. " +
+        "The rate is a property of the set as much as of the count (this gate's own 10 file set measured 485 s on this host, " +
+        "48.5 s/file, against the 11.6 above), so read the estimate as a floor on a loaded host, not as a promise.",
+    );
+  }
+  // The second ceiling, and the one a worker is actually cancelled by: a suite run past twenty minutes answers nothing
+  // (docs/agents/driving-the-board.md). A plan judged against a 45 minute turn budget can still be past this one, and
+  // a worker should hear that now, not at the cancellation.
+  if (verdict.low + alone.reduce((n, f) => n + (ALONE.get(repoPath(f)).measured || 0), 0) > CEILING_20_MIN) {
+    console.log(
+      `test:changed - even the fast end is past the ${humanDuration(CEILING_20_MIN)} ceiling a cancelled suite run answers nothing at; ` +
+        "the set is honest, the run is not affordable. Narrow it or run the full suite deliberately.",
+    );
+  }
+  console.log(
+    `test:changed - ${concurrency} file(s) at a time on ${cores} core(s); ` +
+      (alone.length ? `${alone.length} alone file(s) at 1; ` : "") +
+      "--test-force-exit on every file that can take it",
+  );
+}
+
 // One `node --test` run, waited on by promise so the watcher can be released when it ends. The watcher is the piece
 // that survives this process: it is detached on purpose, because a watcher inside the tree is killed by the same
-// kill that removed the runner, and then nothing is left to take the tree down.
-function runOne(batch, forceExit) {
+// kill that removed the runner, and then nothing is left to take the tree down. `lanes` is the run's own concurrency:
+// an alone file is given 1, so its children are not sharing the host with seven sibling files (row 1590).
+function runOne(batch, forceExit, lanes = concurrency) {
   return new Promise((resolve) => {
-    const argv = ["--test", `--test-concurrency=${concurrency}`, "--test-timeout=600000", ...(forceExit ? ["--test-force-exit"] : []), ...batch];
+    const argv = ["--test", `--test-concurrency=${lanes}`, "--test-timeout=600000", ...(forceExit ? ["--test-force-exit"] : []), ...batch];
     const child = spawn(process.execPath, argv, { cwd: root, stdio: "inherit", windowsHide: true });
     if (!child.pid) {
       console.log(`test:changed - a run of ${batch.length} file(s) did not start`);
@@ -416,9 +534,37 @@ function runOne(batch, forceExit) {
 
 async function run(files) {
   const started = Date.now();
-  const runs = planRuns(files, { limit: argvLimit });
+  const { alone, packed } = splitAlone(files);
+  const runs = planRuns(packed, { limit: argvLimit });
+  const batchCount = runs.length + alone.length;
   let failed = 0;
   let exit = 0;
+  // THE ALONE FILES FIRST, ONE AT A TIME (row 1590). First, because the file whose own measurement says it needs the
+  // machine should get the quietest host this run will have, and because a run cancelled at the twenty minute ceiling
+  // has then already paid the file that cannot survive a shared one. One at a time at one lane is the whole fix: the
+  // file that answers in 456 s alone took 709.7 s and a 420 s red when three other land-pr files shared the host.
+  for (const file of alone) {
+    // The shell that started this run is the reader's hand on it, exactly as in the batch below.
+    if (!isAlive(process.ppid)) {
+      console.log("test:changed - the shell that started this run is gone; stopping before the alone files.");
+      process.exit(exit || 1);
+    }
+    const name = repoPath(file);
+    console.log(`test:changed - alone: ${name} (${ALONE.get(name).solo}), with the host to itself at 1 lane`);
+    const { forced, safe } = splitForceExit([file]);
+    const parts = [
+      { batch: forced, forceExit: true },
+      { batch: safe, forceExit: false },
+    ];
+    for (const part of parts) {
+      if (!part.batch.length) continue;
+      const code = await runOne(part.batch, part.forceExit, 1);
+      if (code !== 0) {
+        failed += 1;
+        if (!exit) exit = code;
+      }
+    }
+  }
   for (let i = 0; i < runs.length; i += 1) {
     // The shell that started this run is the reader's hand on it. When it is gone - a terminal call timed out, a turn
     // ended - nobody is left to read this output or act on the exit code, and the watcher is already taking the batch
@@ -427,8 +573,8 @@ async function run(files) {
       console.log(`test:changed - the shell that started this run is gone; stopping after ${i} batch${i === 1 ? "" : "es"}.`);
       process.exit(exit || 1);
     }
-    if (runs.length > 1) {
-      console.log(`test:changed - batch ${i + 1}/${runs.length}: ${runs[i].length} file(s), ${argvChars(runs[i])} argv chars`);
+    if (batchCount > 1) {
+      console.log(`test:changed - batch ${alone.length + i + 1}/${batchCount}: ${runs[i].length} file(s), ${argvChars(runs[i])} argv chars`);
     }
     // The forced half first: it is the bulk of every batch, and the three files that cannot take the flag are
     // leaves whose own cost is small. Two runs, one exit code and one summary - the summary is the set's.
@@ -450,7 +596,7 @@ async function run(files) {
     }
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const batches = `${runs.length} batch${runs.length === 1 ? "" : "es"}`;
+  const batches = `${batchCount} batch${batchCount === 1 ? "" : "es"}`;
   const red = failed ? `, ${failed} failed` : "";
   console.log(`test:changed - ${files.length} file(s), ${batches}${red}, ${seconds}s, exit ${exit}`);
   process.exit(exit);

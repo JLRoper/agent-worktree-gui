@@ -7,7 +7,7 @@
 // the packing rule lived inside a script nobody can import. It lives in tools/test-runs.mjs now, and the wiring
 // test at the end keeps tools/test-changed.mjs using it.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -76,7 +76,7 @@ test("a single path longer than the budget is its own run, never dropped and nev
 test("test-changed runs the packed set and prints one summary and one exit code", () => {
   const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
   assert.match(source, /import \{[^}]*planRuns[^}]*\} from "\.\/test-runs\.mjs"/, "the tool uses the one packing rule");
-  assert.match(source, /planRuns\(files, \{ limit: argvLimit \}\)/, "the run packs the set at its budget");
+  assert.match(source, /planRuns\(packed, \{ limit: argvLimit \}\)/, "the run packs the set at its budget");
   // One summary line, one process.exit for the whole set: the exit code is a fact about every run.
   assert.match(source, /test:changed - \$\{files\.length\} file\(s\), \$\{batches\}/, "one summary across the batches");
   assert.equal((source.match(/process\.exit\(exit\)/g) || []).length, 1, "one exit for the whole set");
@@ -110,14 +110,18 @@ test("the plan's estimate is a range, and the budget is judged on the pessimisti
 
 test("test-changed prints the plan before it runs, and takes the two subset knobs", () => {
   const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
-  assert.match(source, /budgetVerdict\(\{ count: files\.length, budget \}\)/, "the plan is judged against a budget");
+  assert.match(source, /budgetVerdict\(\{ count: packed\.length, budget \}\)/, "the plan is judged against a budget");
   assert.match(source, /test:changed - the plan: \$\{files\.length\} file/, "the plan line names the count");
   assert.match(source, /about \$\{humanDuration\(verdict\.low\)\} to \$\{humanDuration\(verdict\.high\)\}/, "the estimate is a range, printed");
   assert.match(source, /CEILING_20_MIN/, "the twenty minute ceiling is reported as its own fact");
-  // The main() body prints the plan and only then awaits the run: the `--list` exit is before the first spawn.
-  const planAt = source.indexOf("test:changed - the plan:");
+  // The plan is printed before the run, for a selected set and for a named one: the `--list` exit is before the
+  // first spawn in both paths.
+  const planAt = source.indexOf("printPlan(files);");
   const runAt = source.indexOf("await run(files);");
   assert.ok(planAt > 0 && runAt > planAt, "the plan is printed before the set is run");
+  const namedPlanAt = source.indexOf("printPlan(namedFiles);");
+  const namedRunAt = source.indexOf("await run(namedFiles);");
+  assert.ok(namedPlanAt > 0 && namedRunAt > namedPlanAt, "a named set is planned before it runs");
   assert.ok(source.indexOf("if (listOnly) process.exit(0);") < runAt, "and `--list` leaves before anything runs");
   // The two knobs, each narrows the set and each says so.
   assert.match(source, /const only = onlyArg === null/, "`--only` keeps the rules a worker names");
@@ -132,7 +136,9 @@ test("test-changed prints the plan before it runs, and takes the two subset knob
 test("test-changed takes its concurrency, its force-exit split, its reap and its watcher from the shared modules", () => {
   const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
   assert.match(source, /from "\.\/test-concurrency\.mjs"/, "one concurrency rule");
-  assert.match(source, /`--test-concurrency=\$\{concurrency\}`/, "the flag carries the computed number");
+  assert.match(source, /function runOne\(batch, forceExit, lanes = concurrency\)/, "a run's lanes default to the rule");
+  assert.match(source, /`--test-concurrency=\$\{lanes\}`/, "the flag carries the run's number");
+  assert.match(source, /await runOne\(part\.batch, part\.forceExit, 1\)/, "an alone file is given one lane");
   assert.doesNotMatch(source, /"--test-concurrency=4"/, "the inherited literal is gone from the argv");
   assert.match(source, /from "\.\/test-force-exit\.mjs"/, "one force-exit rule");
   assert.match(source, /splitForceExit\(runs\[i\]\)/, "every batch is split by it");
@@ -142,4 +148,37 @@ test("test-changed takes its concurrency, its force-exit split, its reap and its
   assert.match(source, /"test-sentinel\.mjs"/, "a watcher is started beside each run");
   assert.match(source, /detached: true/, "the watcher has to be detached to survive the kill it guards against");
   assert.match(source, /windowsHide: true/, "no console window for the watcher or the runner");
+});
+
+// A FILE THAT NEEDS THE HOST TO ITSELF (row 1590). Eight files at once is right for a suite that mostly waits and
+// wrong for the two whose own time is a large share of the bound they carry: test/land-version-collision.test.js hit
+// the 420 s per-test bound it declares at four files in parallel, and test/clarify-reask.test.js's burst case went red
+// under eight-way load while 8 of 8 passed alone. What this pins is the MECHANISM, not the list's contents: an entry
+// is a file this tree holds, it is taken out of the packed set before planRuns sees it, and it runs in a run of its
+// own at one lane, before the batch.
+test("a measured-slow file runs alone, at one lane, and is never packed into the batch", () => {
+  const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
+  const alone = [...source.matchAll(/\[[\s]*"(test\/[^"]+\.test\.js)",[\s]*\{/g)].map((m) => m[1]);
+  assert.ok(alone.length >= 2, `the list holds the measured files (found ${alone.length})`);
+  for (const file of alone) {
+    assert.match(file, /^test\/.+\.test\.js$/, `${file} is a test file under test/`);
+    assert.ok(existsSync(path.join(ROOT, file)), `${file} is a file this tree holds`);
+  }
+  assert.match(source, /function splitAlone\(files\)/, "one rule decides which files go alone");
+  assert.match(source, /ALONE\.has\(repoPath\(file\)\)/, "the list decides it by the repo-relative path");
+  assert.match(source, /planRuns\(packed, \{ limit: argvLimit \}\)/, "packing sees only the files that share a batch");
+  assert.match(source, /const \{ alone, packed \} = splitAlone\(files\)/, "the run splits the set the same way");
+  assert.match(source, /await runOne\(part\.batch, part\.forceExit, 1\)/, "an alone file runs at one lane");
+});
+
+// A SET NAMED, NOT SELECTED (row 1590). A proof of the batch's own shape needs a set no diff on the branch produces -
+// a change to tools/land-pr.mjs is not in this branch's diff, so nothing here selects the four land-pr files. The
+// knob says it is not the gate's set, and refuses a path this tree does not hold rather than running nothing green.
+test("--files runs exactly the set it names, and refuses a path this tree does not hold", () => {
+  const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
+  assert.match(source, /has\("--files"\)/, "the knob exists");
+  assert.match(source, /named by --files; the diff and the selector were not read/, "a named set says it is not the gate's set");
+  assert.match(source, /const missing = unique\.filter\(\(p\) => !existsSync\(path\.join\(root, p\)\)\)/, "every named path has to exist");
+  assert.match(source, /not a test file/, "and has to be a test file");
+  assert.match(source, /--files names \$\{missing\.length\} path\(s\) this tree does not hold/, "the refusal names what was missing");
 });
