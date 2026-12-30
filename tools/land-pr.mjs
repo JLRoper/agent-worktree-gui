@@ -130,7 +130,7 @@
 // WHERE the working-tree half runs, and who may refuse whom.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -139,7 +139,13 @@ import { isSalvageSubject } from "./changelog-scope.mjs";
 import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
 import { checkReportVersions, writeLandingVersions } from "./report-landing-version.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
-import { landingReceiptStep } from "./verify-landing.mjs";
+import {
+  LANDING_TREE_FAMILY,
+  clearLandingRecord,
+  landingReceiptStep,
+  sweepLandingScratch,
+  writeLandingRecord,
+} from "./verify-landing.mjs";
 import {
   alignBranch,
   branchCommits as commitsInRange,
@@ -254,7 +260,7 @@ export function conflictedPaths({ root, base, tip }) {
 // ---------- the pure half: what is this landing ----------
 
 export function parseArgs(argv) {
-  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false, method: "rebase", admin: false };
+  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false, method: "rebase", admin: false, sweep: true };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--check") opt.check = true;
@@ -270,6 +276,10 @@ export function parseArgs(argv) {
     // A test seam, not a feature: the suite answers for gh with a script, so the orchestration (which gh
     // arguments, in which order, against which checkout) is proved without a live pull request.
     else if (a === "--gh-script") opt.gh = String(argv[(i += 1)] || "");
+    // THE SWEEP IS ON BY DEFAULT (queue row 1643): a landing in flight is the one thing that can finish what a killed
+    // landing could not, and its pre-flight is the only moment every landing pays anyway. `--no-sweep` exists for a
+    // fixture that must read a temp directory exactly as it wrote it.
+    else if (a === "--no-sweep") opt.sweep = false;
     else if (a === "--help" || a === "-h") opt.help = true;
     else if (/^\d+$/.test(a) || /^https?:\/\//.test(a)) opt.pr = a;
     else throw new Error(`unknown argument: ${a}`);
@@ -1641,8 +1651,10 @@ function localOnlyCommits(primary, baseRef, limit = 3) {
 
 // ---------- the landing tree: a scratch clone the lander cuts for itself (bug 20) ----------
 
-// The prefix of every tree this tool cuts, so a leftover one is recognisable in a temp directory.
-export const LANDING_TREE_PREFIX = "wag-landing-";
+// The prefix of every tree this tool cuts, so a leftover one is recognisable in a temp directory. The family token
+// itself lives in the sweep tool, which is the one module that reads a temp directory by name: two spellings of it
+// would be two matchers, and the sweep would keep missing the trees this file cuts.
+export const LANDING_TREE_PREFIX = LANDING_TREE_FAMILY;
 
 // THE CONFIG A LANDING TREE MUST INHERIT to behave like the checkout it was cut from: the identity its commits carry
 // (a clone does not copy local config, and a fixture's repository has no global one), the ignore file and line-ending
@@ -1663,15 +1675,49 @@ export const LANDING_TREE_CONFIG = [
 // will ever look at again, and Windows keeps a handle on a directory a child process still sits in.
 const liveTrees = new Set();
 
-export function removeLandingTrees() {
-  for (const dir of [...liveTrees]) {
-    try {
-      rmSync(dir, { recursive: true, force: true });
-      liveTrees.delete(dir);
-    } catch {
-      /* a temp directory left behind is not a failed landing; the next run cuts its own */
-    }
+// The record each live tree carries, so a PHASE can be stamped onto it without re-deriving the document. A leftover
+// tree then says not only who cut it but how far the landing got before it died - which is the first question a reader
+// asks of one.
+const treeDocs = new Map();
+
+// THE RECORD IS WHAT SURVIVES A KILL (queue row 1643). The removal below runs on every path that RETURNS - a refusal,
+// a failed step, a crash - and on a console interrupt, through the CLI's signal handlers. A process killed outright
+// runs no code at all, so the tree it cut is found again by the record `openLandingTree` writes, and the next landing's
+// pre-flight (`sweepLandingScratch`) or the reader's one command collects it. Without the record a leftover tree is
+// unattributable, and an unattributable tree is never deleted: `rm -rf` over a name pattern is how a live landing dies.
+function stampTree(dir, phase) {
+  const doc = treeDocs.get(dir);
+  if (!doc) return;
+  doc.phase = phase;
+  doc.updatedAt = new Date().toISOString();
+  treeDocs.set(dir, doc);
+  writeLandingRecord(dir, doc);
+}
+
+/**
+ * Stamp the phase a landing has reached onto its tree's record. Exported because the phases are worth naming at the
+ * places they happen (the pre-flight, the merge, the render), and a phase is the only part of a record that moves.
+ */
+export function setLandingPhase(tree, phase) {
+  if (tree && tree.dir) stampTree(tree.dir, phase);
+}
+
+function removeOneTree(dir) {
+  liveTrees.delete(dir);
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* a temp directory left behind is not a failed landing; the record below is what names it */
   }
+  // THE RECORDS GO ONLY WHEN THE TREE IS GONE. A tree the OS would not release keeps its record, which is exactly
+  // what lets the next sweep name the holder instead of forgetting the directory.
+  if (!existsSync(dir)) clearLandingRecord(dir);
+  treeDocs.delete(dir);
+}
+
+/** Remove every tree this process cut. Safe to call twice, and called from the exit and signal paths. */
+export function removeLandingTrees() {
+  for (const dir of [...liveTrees]) removeOneTree(dir);
 }
 
 /**
@@ -1692,15 +1738,46 @@ export function openLandingTree({ primary = null, remote = "origin", base = "mai
   } catch (e) {
     return fail(`the landing tree's directory could not be made - ${oneLine(e)}`);
   }
+  // THE RECORD GOES DOWN BEFORE THE CLONE (queue row 1643). `git clone` refuses a destination that is not empty, so
+  // the sidecar beside the directory is the only copy that can exist in the window between `mkdtemp` and the first
+  // object on disk - and that window is a real one: it is a second of a loaded host, and a kill inside it is exactly
+  // the leak this record exists to make collectable. The inside copy is written by `stampTree` once `.git` exists.
+  const doc = {
+    kind: "wag-landing-tree",
+    pid: process.pid,
+    host: os.hostname(),
+    at: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    pr: pr == null ? null : String(pr),
+    primary: path.resolve(primary),
+    remote,
+    base,
+    runId: process.env.WAG_RUN_ID || process.env.HERMES_RUN_ID || null,
+    phase: "cut",
+  };
+  treeDocs.set(dir, doc);
+  const recorded = writeLandingRecord(dir, doc);
+  if (!recorded) {
+    console.log(
+      `land-pr: note - the scratch record for ${dir} could not be written; this landing still removes its tree on every path it can, ` +
+        "but a landing killed outright would leave one no sweep can attribute",
+    );
+  }
+  liveTrees.add(dir);
   const scrap = () => {
     try {
       rmSync(dir, { recursive: true, force: true });
     } catch {
-      /* the exit hook retries; a handle on a temp directory is not a refusal */
+      /* the record beside it still names the tree; the next sweep reports it */
     }
+    if (!existsSync(dir)) clearLandingRecord(dir);
+    treeDocs.delete(dir);
+    liveTrees.delete(dir);
   };
   try {
     run("git", ["clone", "--shared", "--no-checkout", "--quiet", primary, dir], { timeout });
+    // THE INSIDE COPY, now that `.git` is there: it travels with the tree, and `git status` never sees it.
+    stampTree(dir, "cut");
     // THE REMOTES COME WITH IT. The render needs a GitHub remote for every section's links, and the push goes to the
     // remote the caller named; a clone's own `origin` points at the primary's PATH, which is never where a landing
     // publishes. Both lists are read in ONE spawn each: a landing is already ~60 git spawns, and on a loaded host a
@@ -1727,15 +1804,7 @@ export function openLandingTree({ primary = null, remote = "origin", base = "mai
       return fail(brought.error);
     }
     tree.sha = brought.sha;
-    tree.remove = () => {
-      liveTrees.delete(dir);
-      try {
-        rmSync(dir, { recursive: true, force: true });
-      } catch {
-        /* see removeLandingTrees */
-      }
-    };
-    liveTrees.add(dir);
+    tree.remove = () => removeOneTree(dir);
     return tree;
   } catch (e) {
     scrap();
@@ -1852,6 +1921,8 @@ const USAGE = [
   "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
   "              current, not done when the render is owed. Touch nothing",
   "  --base      the base branch this landing lands (default main)",
+  "  --no-sweep  do not reap the scratch trees a finished or killed landing left in the temp root before this run",
+  "              starts; the sweep takes only what a record attributes to a process that is gone, and is on by default",
 ];
 
 // Exported for `npm run land:pr`'s own command (tools/land-pr-command.mjs), which reads the pull request back
@@ -1924,6 +1995,29 @@ function main(argv) {
   if (opt.help) {
     for (const line of USAGE) console.log(line);
     return 0;
+  }
+
+  // THE PRE-FLIGHT SWEEP (queue row 1643). A landing that is STARTING is the one process guaranteed to be here after
+  // one was killed, so it finishes what that kill could not: a scratch tree whose record names a process that is gone
+  // is removed before this run reads anything else. The cost is one readdir of the temp root plus one record read per
+  // candidate - no tree is ever walked - and it takes nothing a record does not attribute to a finished or killed
+  // landing, so a landing in flight (this one included) cannot lose its tree to it. `--check` runs it not at all: that
+  // route is a judge and touches nothing. A sweep that fails is reported and stepped over: a temp directory is never
+  // a reason to refuse a landing.
+  if (opt.sweep && !opt.check) {
+    try {
+      const swept = sweepLandingScratch({ apply: true, commandLine: false });
+      if (swept.taken.length) {
+        for (const hit of swept.taken) console.log(`land-pr: reaped a killed landing's leftover ${hit.kind} at ${hit.path} - ${hit.why}`);
+        console.log(
+          `land-pr: reaped ${swept.taken.length} scratch ${swept.taken.length === 1 ? "tree" : "trees"} left by finished or killed landings ` +
+            `(${(swept.bytesTaken / 1e6).toFixed(1)} MB) after reading ${swept.scanned} temp entries in ${swept.ms} ms; ` +
+            `${swept.kept.length} kept, which are attributed to a live process or carry no record at all`,
+        );
+      }
+    } catch (e) {
+      console.log(`land-pr: note - the sweep of killed landings' scratch trees did not run - ${oneLine(e)}`);
+    }
   }
 
   let root;
@@ -2534,6 +2628,9 @@ function main(argv) {
           `so no checkout of yours has to be clean for this to land`,
       );
     }
+    // The phase a KILLED landing would be found in: the pre-flight is the ten to fifteen minutes of a landing with no
+    // output, and it is where the bound that kills one fires. The record says so, so a leftover tree explains itself.
+    setLandingPhase(landingTree, "preflight");
     // THE LANDING RECEIPT'S PRE-FLIGHT (queue row 1576), and the only test run this landing pays for. It rebases the
     // branch onto current origin/main in a THROWAWAY worktree that is never pushed, runs the touched test files there
     // whole (bounded, counts printed), records the tested sha and tree, and discards the worktree. That content is
@@ -2738,6 +2835,9 @@ function main(argv) {
   // reader who knows the landing is good and two workers who each had to reason past a "failed" that was untrue.
   const mergeCommit = pr.mergeCommit || null;
   landedMerge = mergeCommit;
+  // Past the merge the record says so: a tree left behind by a kill from here on belongs to a landing whose merge
+  // cannot be undone, and a reader needs to know that before anything else about the leftover.
+  setLandingPhase(landingTree, "after");
   console.log(
     `land-pr: merged - PR #${pr.number} is MERGED${mergeCommit ? ` at ${short(mergeCommit)} (merge commit ${mergeCommit})` : ""}${mergedVia === "squash" ? " via squash" : ""}`,
   );
@@ -3099,6 +3199,26 @@ if (invokedAsScript()) {
       /* an exit handler that throws would swallow the exit code; nothing here is worth that */
     }
   });
+  // THE KILL PATH THAT CAN BE CAUGHT (queue row 1643). A console interrupt - a reader pressing Ctrl+C, a manager
+  // closing a pty, a bound implemented as a signal - arrives as a signal the process can still act on, and acting on it
+  // is the difference between a cleanup and a leftover. SIGINT and SIGBREAK are the two Windows delivers from a
+  // console; SIGTERM and SIGHUP are registered for the hosts that deliver them. What canNOT be caught is
+  // TerminateProcess (`taskkill /F`, the platform's own kill), and that path is why the record exists: the next
+  // landing's pre-flight finds the tree by name and collects it.
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGBREAK", 149], ["SIGHUP", 129]]) {
+    try {
+      process.on(signal, () => {
+        try {
+          settleTheRun();
+        } catch {
+          /* the exit below is the promise; a cleanup that throws must not turn an interrupt into a hang */
+        }
+        process.exit(code);
+      });
+    } catch {
+      /* a signal this platform does not deliver is not a handler this process needs */
+    }
+  }
   // The last resort, and the reason it exists: a landing that reached its merge must never end as a bare stack
   // trace. Every post-merge step already runs through runStep and reports its own line; this
   // catches what is left (a fault in this file itself, or in a line added later) and reports the same way. Before

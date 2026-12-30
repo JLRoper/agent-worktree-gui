@@ -119,7 +119,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1601,6 +1601,566 @@ export function sweepSandboxes(repo, { root = os.tmpdir(), olderMs = 30 * 60 * 1
     }
   } catch {
     /* a temp directory this process cannot read is not a stale box it can prove */
+  }
+  return out;
+}
+
+// ---------- the landing scratch family, its records, and the sweep that finishes a kill (queue row 1643) ----------
+//
+// WHY IT LIVES HERE AND NOT IN ITS OWN MODULE. `land-pr.mjs` imports this file already, and a test fixture copies
+// `tools/` by an explicit LIST (`copyTools` in test/land-pr-repo.test.js) - so a module the lander imported but the
+// list did not name made every fixture landing die at import with ERR_MODULE_NOT_FOUND. The reader's command is a thin
+// CLI (`tools/sweep-landing-scratch.mjs`) over these exports, which is the only half a fixture never needs.
+// THE FAMILY A LANDING'S OWN SCRATCH TREE IS NAMED IN: `land-pr.mjs` cuts `mkdtemp(<tmp>/wag-landing-pr<N>-XXXXXX)`,
+// so the leaf carries the family token, the PR when one is known, and the six characters `mkdtemp` appends. Nothing
+// else in this repository writes that name, and a name is never the only gate - the record or the attribution below
+// is what decides.
+export const LANDING_TREE_FAMILY = "wag-landing-";
+
+// THE PROVING BOXES. A landing is also proved inside a sandbox its caller built, and those sandboxes are named by the
+// kit that makes them, not by the lander: `wtgui-land-pr-` (test/land-pr-repo.test.js, test/land-pr-command.test.js)
+// and `wag-landing-cut-` (test/landing-cut.test.js) are the two live families, and `wag-landing-no-ask-` is an older
+// generator's name that three directories still carry. They hold a whole fixture repository each (`origin.git`,
+// `work/`, `linked/`, `gh.json`, `gh.log`), they cost 289 MB here, and their owner stamp belongs in the kit that
+// makes them - outside this tool's remit, which is why they are only ever taken behind `--legacy-age`.
+export const PROVING_BOX_FAMILIES = ["wtgui-land-pr-", "wag-landing-cut-", "wag-landing-no-ask-"];
+
+// The record: inside the tree's `.git` (removed with the tree, invisible to `git status`), and beside it (covers the
+// clone). One document, two places, and either one is enough to find the tree.
+export const RECORD_INSIDE = "wag-landing-record.json";
+export const RECORD_BESIDE_SUFFIX = ".wag-landing.json";
+
+// A directory written to inside this window is never taken, whatever else says it is free: a landing in flight writes
+// its tree within seconds of cutting it, and the microsecond between `mkdtemp` and the record must not read as a dead
+// run. 30 minutes is the same bound `verify-landing.mjs` gives its own unstamped boxes.
+export const LIVE_BOUND_MS = 30 * 60 * 1000;
+
+const realPathOf = (at) => {
+  try {
+    return realpathSync.native ? realpathSync.native(at) : realpathSync(at);
+  } catch {
+    return path.resolve(at);
+  }
+};
+
+/** Where a tree's two records live. */
+export function recordPaths(dir) {
+  const at = path.resolve(dir);
+  return { inside: path.join(at, ".git", RECORD_INSIDE), beside: `${at}${RECORD_BESIDE_SUFFIX}` };
+}
+
+/**
+ * Write the landing's record. Best effort by design: a landing must never be refused because a note about its
+ * scratch directory could not be written, but the caller is told, so it can say that a killed landing would leave a
+ * tree nobody can attribute. The sidecar goes down first and the inside copy second (`<dir>/.git` exists only after
+ * the clone), so every moment of a landing's life carries at least one record.
+ */
+export function writeLandingRecord(dir, doc) {
+  const at = path.resolve(dir);
+  const body = `${JSON.stringify({ version: 1, tree: at, name: path.basename(at), ...doc }, null, 2)}${"\n"}`;
+  let wrote = false;
+  for (const target of [recordPaths(at).beside, recordPaths(at).inside]) {
+    try {
+      writeFileSync(target, body, "utf8");
+      wrote = true;
+    } catch {
+      /* the other copy is still a record; the caller reports the failure only when neither landed */
+    }
+  }
+  return wrote;
+}
+
+/** Read whichever record a tree carries: the inside copy first (it travels with the tree), then the sidecar. */
+export function readLandingRecord(dir) {
+  const at = path.resolve(dir);
+  const { inside, beside } = recordPaths(at);
+  for (const [file, from] of [[inside, "inside"], [beside, "beside"]]) {
+    try {
+      const doc = JSON.parse(readFileSync(file, "utf8"));
+      if (doc && typeof doc === "object") return { doc, from, file };
+    } catch {
+      /* a record that cannot be read is a record that is not there */
+    }
+  }
+  return null;
+}
+
+/** Remove both records. Called after the tree itself is gone, so a held tree keeps the record that names it. */
+export function clearLandingRecord(dir) {
+  const { inside, beside } = recordPaths(path.resolve(dir));
+  for (const file of [beside, inside]) {
+    try {
+      rmSync(file, { force: true });
+    } catch {
+      /* a record that will not delete is a candidate the next sweep reports as a record beside no tree */
+    }
+  }
+}
+
+// ---------- who owns a tree ----------
+
+// The command line of every live process, read ONCE and lazily. On Windows a process's working directory is not
+// readable, so a shell sitting in a directory with nothing on its command line is invisible here - a limit this tool
+// states rather than papers over. `null` means the read did not answer, and an answer this host cannot give is never
+// read as "the owner is gone": callers treat null as ALIVE.
+let processTable;
+export function processCommandLines({ force = false } = {}) {
+  if (processTable !== undefined && !force) return processTable;
+  const out = new Map();
+  try {
+    if (process.platform === "win32") {
+      const ps = spawnSync(
+        "powershell",
+        ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
+        { encoding: "utf8", timeout: 20000, windowsHide: true },
+      );
+      if (ps.status !== 0 || !ps.stdout) {
+        processTable = null;
+        return null;
+      }
+      for (const line of ps.stdout.split("\n")) {
+        const at = line.indexOf(" ");
+        if (at < 0) continue;
+        const pid = Number(line.slice(0, at).trim());
+        if (Number.isFinite(pid) && pid > 0) out.set(pid, line.slice(at + 1));
+      }
+    } else {
+      for (const name of readdirSync("/proc")) {
+        if (!/^\d+$/.test(name)) continue;
+        try {
+          out.set(Number(name), readFileSync(`/proc/${name}/cmdline`, "utf8").split("\0").join(" "));
+        } catch {
+          /* a process that ended between the listing and the read */
+        }
+      }
+    }
+  } catch {
+    processTable = null;
+    return null;
+  }
+  processTable = out;
+  return out;
+}
+
+// The lander's own command line, and NOT another program that merely shares four letters: `land-pr.mjs` is the tool,
+// `land-pr-command.mjs` is its npm route, and `land-pr-repo.test.js` (a test) is not a landing.
+const LANDER_COMMAND = /(?:^|[\\/\s"'])land-pr(?:-command)?\.mjs(?:$|[\s"'])/;
+
+/**
+ * Is the process named in a record still the landing that cut the tree? Three answers, and only one releases a tree:
+ *
+ *   alive   - the pid exists AND its command line is a lander. A recycled pid that now belongs to the gateway, a
+ *             shell or a test is NOT an owner, and that distinction is the whole reason the command line is read.
+ *   dead    - the pid does not exist, or it exists as some other program.
+ *   unknown - the process table cannot be read on this host, or the record names another host. A tree whose owner
+ *             cannot be judged is kept: the cost of keeping is disk, the cost of taking is somebody's landing.
+ *
+ * `readCommandLine: false` skips the table entirely and answers `alive` for any pid that exists. That is the CHEAP
+ * path a landing's own pre-flight takes: reading every process's command line is one PowerShell call of a second or
+ * more, and a pre-flight that pays it on every landing would cost the suite minutes. What the cheap path gives up is
+ * only the RECYCLED pid - a tree whose pid now belongs to another program is kept until that program exits, and the
+ * next sweep takes it. That is a leak of a minute, and it is the safe direction to guess in.
+ */
+export function ownerStatus(doc, { host = os.hostname(), table, readCommandLine = true } = {}) {
+  const pid = Number(doc && doc.pid);
+  if (!Number.isFinite(pid) || pid <= 0) return { state: "unknown", why: "its record names no pid" };
+  if (doc.host && String(doc.host).toLowerCase() !== String(host).toLowerCase()) {
+    return { state: "unknown", why: `it was cut on ${doc.host}, so this host cannot judge its pid ${pid}` };
+  }
+  try {
+    process.kill(pid, 0);
+  } catch (e) {
+    return e && e.code === "EPERM"
+      ? { state: "alive", why: `process ${pid} exists (this account cannot signal it)` }
+      : { state: "dead", why: `the process that cut it (pid ${pid}) is gone` };
+  }
+  if (!readCommandLine) return { state: "alive", why: `process ${pid} is still alive` };
+  const lines = table === undefined ? processCommandLines() : table;
+  if (!lines) return { state: "unknown", why: `process ${pid} is alive and this host will not read its command line` };
+  const line = String(lines.get(pid) || "");
+  if (LANDER_COMMAND.test(line)) return { state: "alive", why: `the landing that cut it (pid ${pid}) is still running` };
+  return { state: "dead", why: `pid ${pid} now belongs to another program (${line.trim().slice(0, 90) || "no command line"})` };
+}
+
+// ---------- what a directory is, and what it has cost ----------
+
+const REPARSE = 0x400;
+
+function isLinkOrReparse(at) {
+  try {
+    const st = lstatSync(at);
+    if (st.isSymbolicLink()) return true;
+    return Boolean((st.st_file_attributes || 0) & REPARSE);
+  } catch {
+    return false;
+  }
+}
+
+/** File count, logical bytes and the newest write under a directory. Junctions are pruned, never followed. */
+export function measureTree(root) {
+  let files = 0;
+  let bytes = 0;
+  let newest = 0;
+  const visit = (at) => {
+    let entries;
+    try {
+      entries = readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(at, entry.name);
+      try {
+        if (entry.isDirectory()) {
+          if (isLinkOrReparse(full)) continue;
+          visit(full);
+          continue;
+        }
+        const st = lstatSync(full);
+        files += 1;
+        bytes += st.size;
+        if (st.mtimeMs > newest) newest = st.mtimeMs;
+      } catch {
+        /* a file that vanished between the listing and the stat is already gone */
+      }
+    }
+    try {
+      const st = lstatSync(at);
+      if (st.mtimeMs > newest) newest = st.mtimeMs;
+    } catch {
+      /* see above */
+    }
+  };
+  visit(path.resolve(root));
+  return { files, bytes, newest };
+}
+
+/** The primary a `--shared` clone was cut from, read from the clone's own alternates file, or null. */
+export function sharedPrimary(dir) {
+  try {
+    const text = readFileSync(path.join(dir, ".git", "objects", "info", "alternates"), "utf8");
+    for (const line of text.split("\n")) {
+      const at = line.trim();
+      if (!at) continue;
+      // `<primary>/.git/objects` -> `<primary>`. A primary in a `.worktrees` directory or a bare repository keeps the
+      // answer it has, because that path is still the thing whose existence is being judged.
+      const cut = at.replace(/[\\/]\.git[\\/]objects[\\/]?$/, "");
+      if (cut !== at) return cut;
+    }
+  } catch {
+    /* a clone with no alternates file was not cut `--shared`, which is not this tool's business */
+  }
+  return null;
+}
+
+/** The MB a byte count reads as, one decimal, for a line a reader scans. */
+export const mb = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
+const hours = (ms) => `${(ms / 3600000).toFixed(1)}h`;
+
+// ---------- the sweep ----------
+
+/**
+ * Sweep the landing families under `root` (default `os.tmpdir()`).
+ *
+ * `apply`      false is a dry run: every candidate is printed with its verdict and its size, and nothing is removed.
+ * `legacyAge`  hours, or null. With null (the default) a directory with no record is NEVER removed, whatever its
+ *              age: the unrecorded pile is reported, counted and left standing, which is the rule that a scratch
+ *              tree with no record is unknown rather than garbage. With a number, the row-1643 bound applies to
+ *              those entries as a deliberate widening, and every line it takes says `legacy`.
+ * `sizes`      measure the KEPT entries too; the dry run always measures what it would take.
+ * `table`      the process table, injected by a fixture; undefined reads this host's.
+ * `onTake`     called with a candidate BEFORE it is removed, so a caller prints what it is about to do.
+ */
+export function sweepLandingScratch({
+  root = os.tmpdir(),
+  apply = false,
+  legacyAge = null,
+  sizes = false,
+  now = Date.now(),
+  table,
+  commandLine = true,
+  liveBoundMs = LIVE_BOUND_MS,
+  onTake = null,
+} = {}) {
+  const report = {
+    ok: true,
+    root: null,
+    error: null,
+    apply,
+    legacyAge,
+    scanned: 0,
+    trees: 0,
+    boxes: 0,
+    records: 0,
+    taken: [],
+    kept: [],
+    bytesTaken: 0,
+    bytesKept: 0,
+    ms: 0,
+  };
+  const started = Date.now();
+  if (!root || !path.isAbsolute(String(root))) {
+    report.ok = false;
+    report.error = `the sweep needs an absolute root to sweep, and ${JSON.stringify(String(root || ""))} is not one`;
+    return report;
+  }
+  const rootPath = path.resolve(String(root));
+  let rootReal;
+  try {
+    rootReal = realPathOf(rootPath);
+  } catch (e) {
+    report.ok = false;
+    report.error = `the sweep's root ${rootPath} cannot be resolved - ${(e && e.message) || e}`;
+    return report;
+  }
+  report.root = rootPath;
+
+  // BOTH proofs: abspath alone lets a junction through, and realpath alone cannot be spelled for a path that is not
+  // there. A candidate must be inside the root by both, and never under the repository's own tree directory.
+  const outside = (at) => {
+    const resolved = path.resolve(at);
+    const rel = path.relative(rootReal, realPathOf(resolved));
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return `it resolves outside ${rootPath}`;
+    if (resolved.split(/[\\/]/).includes(".worktrees")) return "it sits under a .worktrees directory, which is a different audit's subject";
+    return null;
+  };
+
+  let names = [];
+  try {
+    names = readdirSync(rootPath).filter(
+      (n) => n.startsWith(LANDING_TREE_FAMILY) || PROVING_BOX_FAMILIES.some((f) => n.startsWith(f)),
+    );
+  } catch (e) {
+    report.ok = false;
+    report.error = `the temp root ${rootPath} cannot be listed - ${(e && e.message) || e}`;
+    return report;
+  }
+
+  // The process table is read LAZILY - one PowerShell call is a second of a sweep, and only a candidate whose pid is
+  // still alive needs it. `table` is injected by a fixture; undefined means "read this host's, once"; `commandLine:
+  // false` means "do not read it at all", which is the cheap path the lander's own pre-flight takes.
+  const lines = () => (commandLine ? (table === undefined ? processCommandLines() : table) : null);
+  const namedByALiveProcess = (at) => {
+    const table = lines();
+    if (!table) return null;
+    const want = path.resolve(at).toLowerCase().replace(/\\/g, "/");
+    for (const [pid, line] of table) {
+      if (!line) continue;
+      const hay = String(line).toLowerCase().replace(/\\/g, "/");
+      let from = hay.indexOf(want);
+      while (from >= 0) {
+        const after = hay.slice(from + want.length, from + want.length + 1);
+        if (after === "" || /[\s"']/.test(after)) return { pid, line: String(line).trim().slice(0, 120) };
+        from = hay.indexOf(want, from + 1);
+      }
+    }
+    return null;
+  };
+
+  // A "quiet" read: the newest write anywhere under the directory, and how long ago it was. The walk is the
+  // expensive half of a sweep and it is only paid for a candidate that has already failed every other attribution.
+  const quietAge = (at) => {
+    const measured = measureTree(at);
+    return { bytes: measured.bytes, files: measured.files, quietMs: Math.max(0, now - measured.newest) };
+  };
+
+  // Every candidate is judged ONCE, and the verdict is a sentence a reader can act on: `why` is printed for a kept
+  // directory as well as for a taken one, so a pile left standing is explained instead of ignored.
+  const judge = (at, kind) => {
+    const reason = outside(at);
+    if (reason) return { verdict: "keep", why: reason };
+    if (isLinkOrReparse(at)) return { verdict: "keep", why: "it is a link or a junction, and a sweep never follows one" };
+
+    const record = readLandingRecord(at);
+    if (record) {
+      // No `table` here: `ownerStatus` reads the command line only when the pid is still alive, which is the one case
+      // that needs it, and the read is cached for the whole sweep.
+      const owner = ownerStatus(record.doc, { table, readCommandLine: commandLine });
+      const said = record.doc.pr ? `PR ${record.doc.pr}` : "no PR recorded";
+      const phase = record.doc.phase ? `, phase ${record.doc.phase}` : "";
+      if (owner.state === "alive") return { verdict: "keep", why: `${owner.why} (${said}${phase}, cut ${record.doc.at || "at an unrecorded time"})` };
+      if (owner.state === "unknown") return { verdict: "keep", why: `${owner.why} (${said}${phase})` };
+      return {
+        verdict: "take",
+        why: `${owner.why}, so its landing finished or was killed before it could remove it (${said}${phase})`,
+        by: `record ${record.from}`,
+      };
+    }
+
+    // A CUT THAT NEVER STARTED: no record and NOTHING in it. `mkdtemp` makes the directory, the record is written
+    // microseconds later, and the clone fills it after that - so an empty directory that has stood here for a minute
+    // is the leftover of a process that died inside that window. It holds nothing, which is why it is not the
+    // "unknown tree" the record rule protects: there is no work in it to lose. The minute is what keeps a cut that is
+    // starting this instant from being read as a dead one.
+    let entries = null;
+    try {
+      entries = readdirSync(at);
+    } catch {
+      entries = null;
+    }
+    if (entries && entries.length === 0) {
+      const age = quietAge(at);
+      if (age.quietMs >= 60 * 1000) {
+        return { verdict: "take", why: "an empty leftover with no record - nothing was ever written into it, so there is no work in it to keep", by: "empty", age };
+      }
+      return { verdict: "keep", why: "empty and younger than a minute, which is what a cut that is starting right now looks like", age };
+    }
+
+    if (kind === "box") {
+      if (legacyAge == null) {
+        return {
+          verdict: "keep",
+          why: "a proving box with no owner record; pass --legacy-age <hours> to take boxes nothing has written to inside the bound",
+        };
+      }
+      const age = quietAge(at);
+      const holder = namedByALiveProcess(at);
+      if (holder) return { verdict: "keep", why: `pid ${holder.pid} names it on its command line (${holder.line})`, age };
+      if (age.quietMs < legacyAge * 3600 * 1000) {
+        return { verdict: "keep", why: `no record; its newest write is ${hours(age.quietMs)} old, inside the ${legacyAge}h bound`, age };
+      }
+      return {
+        verdict: "take",
+        why: `legacy box: no owner record, its newest write is ${hours(age.quietMs)} old (past ${legacyAge}h) and no live process names it`,
+        by: "legacy-age",
+        age,
+      };
+    }
+
+    // A LANDING TREE with no record: the only proof this host can make for it is that the checkout it shared its
+    // objects with is GONE. A `--shared` clone cannot outlive its primary in any usable sense, and the landing that
+    // cut it cannot be working in it - the tree is already broken, which is what `unable to normalize alternate
+    // object path` is. Anything else is unknown, and unknown is kept.
+    const primary = sharedPrimary(at);
+    if (primary && !existsSync(primary)) {
+      const age = quietAge(at);
+      if (age.quietMs >= liveBoundMs) {
+        return {
+          verdict: "take",
+          why: `no record, and it was cut from ${primary}, which no longer exists - a landing cannot be working in a tree whose objects are gone`,
+          by: "shared-primary",
+          age,
+        };
+      }
+      return { verdict: "keep", why: `no record; its primary ${primary} is gone but it was written to ${hours(age.quietMs)} ago`, age };
+    }
+    if (legacyAge != null) {
+      const age = quietAge(at);
+      const holder = namedByALiveProcess(at);
+      if (holder) return { verdict: "keep", why: `pid ${holder.pid} names it on its command line (${holder.line})`, age };
+      if (age.quietMs >= legacyAge * 3600 * 1000) {
+        return {
+          verdict: "take",
+          why: `legacy tree: no record, its newest write is ${hours(age.quietMs)} old (past ${legacyAge}h), its primary is still there and no live process names it`,
+          by: "legacy-age",
+          age,
+        };
+      }
+    }
+    return {
+      verdict: "keep",
+      why: `no record, and no attribution: ${
+        primary ? `it was cut from ${primary}, which still exists` : "its alternates name no primary this tool can read"
+      } - a scratch tree with no record is unknown, not garbage`,
+    };
+  };
+
+  for (const name of names) {
+    const at = path.join(rootPath, name);
+    let st;
+    try {
+      st = lstatSync(at);
+    } catch {
+      continue;
+    }
+    report.scanned += 1;
+
+    if (!st.isDirectory()) {
+      // A record whose tree is gone is the one shape where the SIDECAR itself is the candidate: the landing finished
+      // or was killed before the clone completed, or removed its tree and could not remove its note.
+      if (!name.endsWith(RECORD_BESIDE_SUFFIX)) continue;
+      report.records += 1;
+      const target = path.join(rootPath, name.slice(0, -RECORD_BESIDE_SUFFIX.length));
+      if (existsSync(target)) {
+        report.kept.push({ path: at, kind: "record", why: "a record whose tree is still there; the tree's own verdict decides" });
+        continue;
+      }
+      const hit = { path: at, kind: "record", why: "a landing record whose tree is not on disk any more", by: "stray-record", bytes: 0 };
+      if (apply) {
+        if (onTake) onTake(hit);
+        try {
+          rmSync(at, { force: true });
+          report.taken.push(hit);
+        } catch (e) {
+          report.kept.push({ ...hit, why: `held (${(e && e.code) || "unknown"}), so its tree will be found by name again` });
+        }
+      } else {
+        report.taken.push(hit);
+      }
+      continue;
+    }
+
+    const kind = name.startsWith(LANDING_TREE_FAMILY) && existsSync(path.join(at, ".git")) ? "tree" : "box";
+    if (kind === "tree") report.trees += 1;
+    else report.boxes += 1;
+    const verdict = judge(at, kind);
+
+    if (verdict.verdict === "keep") {
+      const measured = sizes ? measureTree(at) : null;
+      report.kept.push({ path: at, kind, why: verdict.why, bytes: measured ? measured.bytes : 0, measured: Boolean(measured) });
+      if (measured) report.bytesKept += measured.bytes;
+      continue;
+    }
+
+    const measured = measureTree(at);
+    const hit = { path: at, kind, why: verdict.why, by: verdict.by, bytes: measured.bytes, files: measured.files };
+    if (!apply) {
+      report.taken.push(hit);
+      report.bytesTaken += measured.bytes;
+      continue;
+    }
+    // THE ORDER AT REMOVE TIME: the tree first, then the records. A tree the OS will not release keeps its record,
+    // which is what lets the next sweep name it again rather than forget it.
+    if (onTake) onTake(hit);
+    let held = null;
+    try {
+      rmSync(at, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
+      if (existsSync(at)) held = "still there after the delete";
+    } catch (e) {
+      held = (e && e.code) || (e && e.message) || "unknown";
+    }
+    if (held) {
+      report.kept.push({ ...hit, why: `held (${held}) - a process still has a handle on it, and its record is kept so the next sweep can name it`, measured: true, bytes: measured.bytes });
+      report.bytesKept += measured.bytes;
+      continue;
+    }
+    clearLandingRecord(at);
+    report.taken.push(hit);
+    report.bytesTaken += measured.bytes;
+  }
+
+  report.ms = Date.now() - started;
+  return report;
+}
+
+// ---------- the command ----------
+
+export function formatSweepReport(report) {
+  if (!report.ok) return [`sweep-landing-scratch: ${report.error}`];
+  const out = [`sweep-landing-scratch: root ${report.root}`];
+  out.push(
+    `sweep-landing-scratch: scanned ${report.scanned} entries - ${report.trees} landing tree(s), ${report.boxes} proving box(es), ${report.records} sidecar record(s) - in ${report.ms} ms`,
+  );
+  const verb = report.apply ? "removed" : "would remove";
+  for (const hit of report.taken) out.push(`${verb}: ${hit.path} (${mb(hit.bytes)}) - ${hit.why}`);
+  for (const hit of report.kept) out.push(`keep: ${hit.path}${hit.measured ? ` (${mb(hit.bytes)})` : ""} - ${hit.why}`);
+  out.push(
+    report.apply
+      ? `sweep-landing-scratch: removed ${report.taken.length} (${mb(report.bytesTaken)}), kept ${report.kept.length} (${mb(report.bytesKept)})`
+      : `sweep-landing-scratch: ${report.taken.length} removable (${mb(report.bytesTaken)}), ${report.kept.length} kept - a dry run; pass --apply to remove`,
+  );
+  if (report.legacyAge != null) {
+    out.push(`sweep-landing-scratch: --legacy-age ${report.legacyAge}h was given, so an entry with no owner record was judged by the age bound alone`);
   }
   return out;
 }
