@@ -4,18 +4,65 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.76.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1524 releases from v0.1.0 (2026-10-20) to v3.75.7 (2026-12-30), 4309 commits listed between the tags. The landing's own version bump
+1528 releases from v0.1.0 (2026-10-20) to v3.76.2 (2026-12-30), 4319 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.76.2 — 2026-12-30 · 4 commits
+
+[`ed7b1dc`](https://github.com/JLRoper/agent-worktree-gui/commit/ed7b1dc91d0330bc7d0686474c1e56c0fc5799d5) · [compare v3.76.1...v3.76.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.76.1...v3.76.2)
+
+### Added
+
+- feat: the jobs read pages its console tail, and the search waits a measured bound (row 1639) ([`6bb53c3`](https://github.com/JLRoper/agent-worktree-gui/commit/6bb53c368cee8621f6081c5c51dfe345258cbf69))
+
+### Docs & tests
+
+- docs: render the changelog - 1527 releases ([`51344ea`](https://github.com/JLRoper/agent-worktree-gui/commit/51344ea3204891dfa48be83dbc24140ee3c94fc0))
+- test: the popover pin counts mounts, not reads of the global (row 1639) ([`f313038`](https://github.com/JLRoper/agent-worktree-gui/commit/f313038d0766c5750318ce752b3483965387d3b3))
+- docs: the search's wait and the panel's read payloads, measured in two arms (row 1639) ([`db1ff83`](https://github.com/JLRoper/agent-worktree-gui/commit/db1ff83245df0bea8eadd890e2efb25d6145b0c4))
+
+## v3.76.1 — 2026-12-30 · 2 commits
+
+[`37a7f0c`](https://github.com/JLRoper/agent-worktree-gui/commit/37a7f0c2bd9a879f42a20f7fbd14173b6c2acf58) · [compare v3.76.0...v3.76.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.76.0...v3.76.1)
+
+### Fixed
+
+- fix(testkit): stop a sandbox panel through its own stdin door, and kill and name one that survives it (row 1660) ([`796b7eb`](https://github.com/JLRoper/agent-worktree-gui/commit/796b7eb0298c4970a2f69a7cf1f20e28faf6c601))
+
+### Docs & tests
+
+- docs: render the changelog - 1526 releases ([`42e5db8`](https://github.com/JLRoper/agent-worktree-gui/commit/42e5db827d13bc0049a8cb5f19ea8b004361ff04))
+
+## v3.76.0 — 2026-12-30 · 2 commits
+
+[`5d2ad8a`](https://github.com/JLRoper/agent-worktree-gui/commit/5d2ad8ada210a48dcf5c12edad065bbe4f128146) · [compare v3.75.8...v3.76.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.8...v3.76.0)
+
+### Added
+
+- feat: a latency meter for the panel - ten reads, seven presses and the panel's own self-report, as the baseline no wave had named (row 1648) ([`6c1b1cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6c1b1cb799b255263e62bb67ade6a5d44c1cc4a1))
+
+### Docs & tests
+
+- docs: render the changelog - 1525 releases ([`d5ee4e1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5ee4e1899260d97f04747f2b2481bd09e379a92))
+
+## v3.75.8 — 2026-12-30 · 2 commits
+
+[`ba6b574`](https://github.com/JLRoper/agent-worktree-gui/commit/ba6b57441d3055fc0880cd45ff487b44e7299064) · [compare v3.75.7...v3.75.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.7...v3.75.8)
+
+### Docs & tests
+
+- docs: render the changelog - 1524 releases ([`70b1c1c`](https://github.com/JLRoper/agent-worktree-gui/commit/70b1c1c3be60359e6f349d46a57adaf75de1e63d))
+- test: the handover stall case names the launcher by path, so the host's no-cwd-exe setting is not what it proves ([`ceb92e9`](https://github.com/JLRoper/agent-worktree-gui/commit/ceb92e92dd302b78e39b67c7b1b91b5bb946d567))
 
 ## v3.75.7 — 2026-12-30 · 2 commits
 
