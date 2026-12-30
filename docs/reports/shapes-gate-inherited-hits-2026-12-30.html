@@ -35,13 +35,13 @@
 <main>
 <h1>The shapes gate was red on main: two epoch stamps in a frozen report, and a gate that could not say which hits were already there</h1>
 <p class="sub">Queue row 1669. Measured 2026-12-30 on a clean <code>git archive</code> of <code>origin/main</code> at
-<code>dd8c7011</code> (<code>3.77.5</code>), and earlier the same day at <code>969a45c7</code> (<code>3.77.3</code>),
-where the row was first reported; the two hits and both counts are identical at both commits. The rest of the work was
-measured on the tree that carries this page. The build it measured is the base above; the release that carries the page
-is the number in this file's <code>landing-version</code> field, which the landing writes, and the file name deliberately
-carries no release number for that reason (row 1573: three pages whose names held a number went stale when the number
-moved). The two hits are quoted in the masked form the scanner itself prints, and the reason is stated under "Why the
-runs are masked".</p>
+<code>933d1f22</code> (<code>3.78.0</code>); the same two hits were measured earlier the same day at
+<code>969a45c7</code> (<code>3.77.3</code>), where the row was reported, and the hit counts are identical at both (59
+total, 57 justified, 2 new). The rest of the work was measured on the tree that carries this page. The build it
+measured is the base above; the release that carries the page is the number in this file's <code>landing-version</code>
+field, which the landing writes, and the file name deliberately carries no release number for that reason (row 1573:
+three pages whose names held a number went stale when the number moved). The two hits are quoted in the masked form
+the scanner itself prints, and the reason is stated under "Why the runs are masked".</p>
 
 <div class="cards">
   <div class="card"><b class="bad">2</b><span>new hits on a clean archive of origin/main</span></div>
@@ -52,7 +52,7 @@ runs are masked".</p>
 
 <h2>What was red, and where</h2>
 <p><code>npm run docs:shapes:check</code> (<code>node tools/docs-shape-scan.mjs docs AGENTS.md --check</code>) exits 1 on a
-clean archive of <code>origin/main</code> <code>dd8c7011</code>, with two new hits on one page that no landing in this
+clean archive of <code>origin/main</code> <code>933d1f22</code>, with two new hits on one page that no landing in this
 family touched:</p>
 
 <table>
@@ -126,7 +126,7 @@ never touched, with no line telling them which two were already on main. Now:</p
 <pre>$ npm run docs:shapes:check
 docs/reports/main-two-reds-2026-12-29.html  address 0  digit-run 2  credential 0  justified 2 (inherited)  new 0
 inherited: 59 hits in 6 files are inherited from tools/docs-shape-baseline.json - nothing fails the gate (--inherited prints each with its reason)
-scanned 1009 files (947 judged, 62 not judged as generated data): 6 with hits, address 0, digit-run 22, credential 37, 59 hits total (59 justified, 0 new, 0 stale)
+scanned 1010 files (948 judged, 62 not judged as generated data): 6 with hits, address 0, digit-run 22, credential 37, 59 hits total (59 justified, 0 new, 0 stale)
 $ echo $?
 0</pre>
 
@@ -137,7 +137,7 @@ docs/reports/main-two-reds-2026-12-29.html  address 0  digit-run 2  credential 0
 docs/reports/prove-one-new.html  address 0  digit-run 1  credential 0  justified 0  new 1
   line 1  digit-run  12 digits  col 37
 inherited: 59 hits in 6 files are inherited from tools/docs-shape-baseline.json - they were on the base before this tree, and only the 1 new hit above fails the gate
-scanned 1010 files (948 judged, 62 not judged as generated data): 7 with hits, address 0, digit-run 23, credential 37, 60 hits total (59 justified, 1 new, 0 stale)
+scanned 1011 files (949 judged, 62 not judged as generated data): 7 with hits, address 0, digit-run 23, credential 37, 60 hits total (59 justified, 1 new, 0 stale)
 $ echo $?
 1</pre>
 
@@ -149,10 +149,10 @@ that file also prints each inherited hit beside the new one with the reason it s
 <h2>The proof, in one table</h2>
 <table>
   <tr><th>tree</th><th>scanner</th><th>hits</th><th>exit</th></tr>
-  <tr><td>clean archive of <code>origin/main</code> <code>dd8c7011</code>, its own baseline (1008 files, 946 judged)</td><td><code>dd8c7011</code>'s</td><td>59 total, 57 justified, <b class="bad">2 new</b>, 0 stale</td><td class="bad">1</td></tr>
+  <tr><td>clean archive of <code>origin/main</code> <code>933d1f22</code>, its own baseline (1009 files, 947 judged)</td><td><code>933d1f22</code>'s</td><td>59 total, 57 justified, <b class="bad">2 new</b>, 0 stale</td><td class="bad">1</td></tr>
   <tr><td>the same archive</td><td>this landing's</td><td>59 total, 57 justified, <b class="bad">2 new</b>, 0 stale</td><td class="bad">1</td></tr>
-  <tr><td>this landing's tree (1009 files, 947 judged)</td><td>this landing's</td><td>59 total, <b class="ok">59 justified (inherited)</b>, 0 new, 0 stale</td><td class="ok">0</td></tr>
-  <tr><td>this landing's tree plus one planted naked run (1010 files, 948 judged)</td><td>this landing's</td><td>60 total, 59 justified, <b class="warn">1 new</b>, 0 stale</td><td class="warn">1</td></tr>
+  <tr><td>this landing's tree (1010 files, 948 judged)</td><td>this landing's</td><td>59 total, <b class="ok">59 justified (inherited)</b>, 0 new, 0 stale</td><td class="ok">0</td></tr>
+  <tr><td>this landing's tree plus one planted naked run (1011 files, 949 judged)</td><td>this landing's</td><td>60 total, 59 justified, <b class="warn">1 new</b>, 0 stale</td><td class="warn">1</td></tr>
 </table>
 <p>The second row is what separates the two halves of the change: the new scanner on the old tree still reports 2 new
 hits, so the tool change alone turned nothing green. Green comes from the two baseline entries, and the tool change is
