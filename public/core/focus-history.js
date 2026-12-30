@@ -19,10 +19,20 @@
 // (public/assistant.js) owns that, and hands this module a plain entry. `storage` is passed in rather than reached
 // for, the way public/core/hot-agent-list.js takes it, so this file imports into a node test with no browser.
 //
-// THE ENTRY. `{key, thread, assistant, role}`. `key` is the box's stable address: its id when the page gave it one
-// (every id the panel writes for a text box is unique in the document), else its card's `data-thread` plus its role
-// in that card (`reply`, `draft`, `qtext`, `pad`, ...). The stable key is what makes a stop one stop - a card that
-// repaints and a float that is closed and reopened still hold the same key, so the ledger can outlive the nodes.
+// THE ENTRY. `{key, thread, assistant, role, origin}`. `key` is the box's stable address: its id when the page gave
+// it one (every id the panel writes for a text box is unique in the document), else its card's `data-thread` plus its
+// role in that card (`reply`, `draft`, `qtext`, `pad`, ...). The stable key is what makes a stop one stop - a card
+// that repaints and a float that is closed and reopened still hold the same key, so the ledger can outlive the nodes.
+//
+// `origin` is WHOSE BOX IT IS, and it is the one field the walk is allowed to filter on (queue row 1624). A text box
+// drawn inside a turn carries that turn's own origin - the word on the purple chip its head draws (public/turns.js
+// `turnSource`): "assistant-spawn", "assistant-wake", "watchdog", "assistant-to", "subagent-delivery", ... A box
+// outside every turn - a card's composer, the board's prompt field - carries "" (and a reader's own turn, if a page
+// ever names it, "reader"). THE WALK IS THE READER'S RECENT INPUTS, so a box the reader did not type in is never a
+// stop: a non-human origin is refused at RECORD time (so it never enters the ledger, and the 100-stop cap is spent
+// on the reader's own boxes) and dropped by `clean` (so a ledger written before that rule heals the first time this
+// browser reads it). `isHumanOrigin` is that one predicate, and it is deliberately the only DOM-free half: what a
+// turn's origin IS comes from the page, which owns the DOM.
 //
 // Published on globalThis as `wtFocusHistory`, loaded as a classic script by public/index.html before assistant.js,
 // and imported by test/focus-history.test.js.
@@ -32,6 +42,16 @@
   // The reader's own key and cap: this browser's walk, and the hundred newest stops.
   const KEY = "wtgui.focusWalk";
   const CAP = 100;
+
+  // WHOSE BOXES THE WALK VISITS. "" is every box outside a turn (a card's composer, the board's prompt, the assistant's
+  // own panels) and "reader" is a turn the reader's own hand started, if a page ever records one; every OTHER origin is
+  // a turn the assistant, a wake, a question, a watch or another seat started, and that box is not the reader's.
+  const HUMAN_ORIGINS = new Set(["", "reader", "human"]);
+
+  /** Is this box the reader's own - the one question the ledger asks of an entry before it becomes, or stays, a stop? */
+  function isHumanOrigin(origin) {
+    return HUMAN_ORIGINS.has(String(origin || "").trim().toLowerCase());
+  }
 
   // The two shapes a key can have. An id is unique across the document, so it needs no owner; a thread key carries
   // its card's thread and the box's role in that card, split on the LAST colon so a thread with a colon in it (a
@@ -73,19 +93,22 @@
       thread: String(entry.thread || ""),
       assistant: String(entry.assistant || ""),
       role: String(entry.role || ""),
+      origin: String(entry.origin || ""),
     };
   }
 
   /**
-   * A whole ledger, normalised: entries with no key dropped, a repeated key kept once (the FIRST, because the ledger
-   * is most-recent-first and a repeat can only ever be a stale copy behind its head), and the list capped.
+   * A whole ledger, normalised: entries with no key dropped, a non-human box dropped (see `isHumanOrigin` - this is
+   * where a ledger written before queue row 1624 heals itself, on the first read), a repeated key kept once (the
+   * FIRST, because the ledger is most-recent-first and a repeat can only ever be a stale copy behind its head), and
+   * the list capped.
    */
   function clean(list) {
     const out = [];
     const seen = new Set();
     for (const raw of Array.isArray(list) ? list : []) {
       const entry = cleanEntry(raw);
-      if (!entry || seen.has(entry.key)) continue;
+      if (!entry || !isHumanOrigin(entry.origin) || seen.has(entry.key)) continue;
       seen.add(entry.key);
       out.push(entry);
       if (out.length >= CAP) break;
@@ -97,9 +120,14 @@
    * A box took focus: it becomes the head of the ledger, in front of everything else, without doubling. A box that
    * was already in the ledger is MOVED here, and everything else keeps its relative order. Returns a new list - the
    * caller decides when to write it, which is what keeps the writing in one place on the page.
+   *
+   * A BOX THE READER DID NOT TYPE IN IS NOT A STOP (queue row 1624): an entry whose origin is a turn's own - the
+   * assistant, a wake, a watch, a question, another seat - leaves the ledger exactly as it was, so the turn can never
+   * spend one of the hundred stops and the page's own refusal at the DOM is not the only line of defence.
    */
   function record(list, entry) {
     const one = cleanEntry(entry);
+    if (one && !isHumanOrigin(one.origin)) return clean(list);
     const rest = clean(list).filter((x) => !one || x.key !== one.key);
     return clean(one ? [one, ...rest] : rest);
   }
@@ -191,6 +219,7 @@
   root.wtFocusHistory = {
     KEY,
     CAP,
+    isHumanOrigin,
     stopKey,
     keyParts,
     cleanEntry,

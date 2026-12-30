@@ -4,18 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.70.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.71.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1505 releases from v0.1.0 (2026-10-20) to v3.70.0 (2026-12-30), 4255 commits listed between the tags. The landing's own version bump
+1507 releases from v0.1.0 (2026-10-20) to v3.71.1 (2026-12-30), 4260 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.71.1 — 2026-12-30 · 3 commits
+
+[`e673874`](https://github.com/JLRoper/agent-worktree-gui/commit/e673874fed6baa3530f593ea5fffb6a85e14faad) · [compare v3.71.0...v3.71.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.71.0...v3.71.1)
+
+### Fixed
+
+- fix: the queue head's browser half passes on its final tree - the counts line is read from the store, the press is a real mouse press, and the new mark's paint window is measured (row 1622) ([`150f0a6`](https://github.com/JLRoper/agent-worktree-gui/commit/150f0a6e22310a0cf0ff25fc9f9f3db3546e990a))
+
+### Other
+
+- initiative prompts: one button on the card head, the sheet, the served file and its route ([`9423e85`](https://github.com/JLRoper/agent-worktree-gui/commit/9423e851d912a153401d4f76a3a0e10c99d42067))
+- initiative prompts: the card-controls pin counts five, the ask-line slice ends at the new neighbour, and the gate waits for the page's own roster ([`37648fc`](https://github.com/JLRoper/agent-worktree-gui/commit/37648fc462c600b0e98a85b19b5c9fb8b94a0b6d))
+
+## v3.71.0 — 2026-12-30 · 2 commits
+
+[`b57546b`](https://github.com/JLRoper/agent-worktree-gui/commit/b57546b8b3ddef5172d5b61510980fde9dd2d8bb) · [compare v3.70.0...v3.71.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.70.0...v3.71.0)
+
+### Added
+
+- feat: every console turn carries a reply handle the assistant resolves on demand (row 1621) ([`c327dde`](https://github.com/JLRoper/agent-worktree-gui/commit/c327dde5d21214ea58af5faeef7052a5e86aea4c))
+
+### Docs & tests
+
+- docs: render the changelog - 1505 releases ([`b1d1fc5`](https://github.com/JLRoper/agent-worktree-gui/commit/b1d1fc5a1fc1b6c8cf8af09eec37df5367dd65e5))
 
 ## v3.70.0 — 2026-12-30 · 3 commits
 

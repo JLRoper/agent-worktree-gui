@@ -121,10 +121,10 @@ test("the ledger reads back from this browser, and a browser that refuses storag
   assert.deepEqual(
     JSON.parse(s.box.value),
     [
-      { key: "thread:a:reply", thread: "a", assistant: "", role: "reply" },
-      { key: "thread:b:reply", thread: "b", assistant: "", role: "reply" },
+      { key: "thread:a:reply", thread: "a", assistant: "", role: "reply", origin: "" },
+      { key: "thread:b:reply", thread: "b", assistant: "", role: "reply", origin: "" },
     ],
-    "the record is plain JSON, one entry per stop",
+    "the record is plain JSON, one entry per stop, and every entry says whose box it is",
   );
   s.box.value = "{not json";
   assert.deepEqual(F.read(s), [], "garbage reads as an empty ledger rather than a throw");
@@ -275,4 +275,153 @@ test("the flash is a class and a timer: on the landed box, back off after the fl
   // Nothing to flash is not a throw: a landing that did not resolve never reaches here, and a bare node must not.
   assert.doesNotThrow(() => kit.flash(null));
   assert.doesNotThrow(() => kit.flash({}));
+});
+
+// ---- the walk only visits boxes a PERSON typed in (queue row 1624) -------------------------------------------
+//
+// THE READER'S REPORT. Ctrl+P was walking boxes inside worker-agent turns: turns the assistant, a wake, a watch, a
+// question or another seat started, which he never typed in. The marker he named is the PURPLE CHIP at the start of
+// such a turn, whose word is the origin (assistant, steer, clarify, watch, queued, ...), while his own input carries
+// no chip. The fix he asked for is not a skip during the walk: the box must stay OUT of the ledger, so the hundred
+// stops are his own inputs.
+//
+// So the ledger gains one field - `origin`, the turn's own kind or "" for a box outside every turn - and one
+// predicate, `isHumanOrigin`. `record` refuses a non-human entry (it leaves the list exactly as it was), `clean`
+// drops one (a ledger written before this rule heals the first time it is read), and the page sets the field from
+// the chip its turn head already draws. What follows pins each half: the arithmetic here, and the DOM read and the
+// record-time refusal in public/assistant.js, read out of the file and driven with a fake turn.
+const humanStop = (name, origin = "") => stop(name, { origin });
+// The origins a turn can wear. Every one of them is a turn the reader did not start; the list is the chip's own
+// vocabulary (public/turns.js `turnSource`), so a rename on that surface fails here rather than quietly walking a
+// worker's box again.
+const TURN_ORIGINS = [
+  "assistant-spawn",
+  "assistant-wake",
+  "assistant-reply",
+  "assistant-message",
+  "assistant-to",
+  "watchdog",
+  "row-refresh",
+  "subagent-delivery",
+];
+
+test("a box inside a turn the reader did not start never enters the ledger", () => {
+  let list = [humanStop("mine")];
+  for (const origin of TURN_ORIGINS) {
+    const before = keys(list);
+    list = F.record(list, humanStop("theirs", origin));
+    assert.deepEqual(keys(list), before, `record refuses a ${origin} box, and leaves the ledger exactly as it was`);
+  }
+  assert.deepEqual(keys(list), ["thread:mine:reply"], "nothing was added and the reader's stop was not displaced");
+  list = F.record(list, humanStop("mine-2"));
+  assert.deepEqual(keys(list), ["thread:mine-2:reply", "thread:mine:reply"], "a human box still records at the head");
+  list = F.record(list, humanStop("theirs", "assistant-wake"));
+  assert.deepEqual(keys(list), ["thread:mine-2:reply", "thread:mine:reply"], "and a refused one cannot push the head down either");
+});
+
+test("the hundred stops are the reader's own inputs: a refused box spends none of the cap", () => {
+  let list = [];
+  for (let i = 0; i < F.CAP; i += 1) list = F.record(list, humanStop(`t${i}`));
+  assert.equal(list.length, F.CAP, "the cap is filled by the reader's boxes alone");
+  for (let i = 0; i < 20; i += 1) list = F.record(list, humanStop(`turn${i}`, TURN_ORIGINS[i % TURN_ORIGINS.length]));
+  assert.equal(list.length, F.CAP);
+  assert.equal(list[0].key, `thread:t${F.CAP - 1}:reply`, "a non-human focus never becomes the head");
+  assert.equal(list.some((e) => /^thread:turn\d+:reply$/.test(e.key)), false, "and none of them is in the ledger");
+  list = F.record(list, humanStop("new"));
+  assert.equal(list[0].key, "thread:new:reply");
+  assert.equal(list.length, F.CAP, "the cap still holds after a human box arrives");
+  assert.equal(list.some((e) => e.key === "thread:t0:reply"), false, "and the OLDEST stop is still the one that leaves");
+});
+
+test("a stored ledger that carries a non-human stop heals on the first read, and keeps the reader's order", () => {
+  const s = store(
+    JSON.stringify([
+      { key: "thread:a:reply", thread: "a", role: "reply", origin: "" },
+      { key: "thread:t:question-other", thread: "t", role: "question-other", origin: "assistant-wake" },
+      { key: "thread:b:reply", thread: "b", role: "reply", origin: "reader" },
+    ]),
+  );
+  assert.deepEqual(keys(F.read(s)), ["thread:a:reply", "thread:b:reply"], "the turn's box is gone, the reader's two keep their order");
+  F.write(s, F.read(s));
+  assert.equal(JSON.parse(s.box.value).length, 2, "writing the healed ledger back is what a press does, so it does not come back");
+  assert.equal(F.isHumanOrigin(""), true, "a box outside every turn is the reader's");
+  assert.equal(F.isHumanOrigin(" reader "), true, "and a turn the page names as the reader's is too");
+  assert.equal(F.isHumanOrigin("READER"), true, "the word is read case-insensitively");
+  assert.equal(F.isHumanOrigin("human"), true);
+  for (const origin of TURN_ORIGINS) assert.equal(F.isHumanOrigin(origin), false, `${origin} is not the reader's`);
+  assert.equal(F.isHumanOrigin("steer"), false, "a new word on the chip is non-human by default, never human by omission");
+  assert.equal(F.isHumanOrigin("clarify"), false);
+  assert.equal(F.isHumanOrigin("queued"), false);
+});
+
+// THE PAGE'S HALF. `turnOriginOf` reads the origin a turn head already draws: the chip's `data-origin-kind`, or a
+// `data-origin` stamped on the head itself. Driven in a sandbox with a fake turn, the way the flash's two functions
+// are driven above - no DOM, and every shape the turn surface can put a box in is one assertion.
+const originKit = () => {
+  const sandbox = { wtFocusHistory: F, assistantIdOfThread: () => "", CSS: { escape: (s) => String(s) } };
+  vm.createContext(sandbox);
+  vm.runInContext(
+    [
+      "const focusHistory = globalThis.wtFocusHistory;",
+      fnSource("turnOriginOf"),
+      fnSource("boxRole"),
+      fnSource("stopOf"),
+      "globalThis.__origin = turnOriginOf; globalThis.__stop = stopOf;",
+    ].join("\n"),
+    sandbox,
+  );
+  return { origin: sandbox.__origin, stop: sandbox.__stop };
+};
+const fakeTurnBox = ({ headOrigin = null, chipKind = null, insideTurn = true, thread = "fx-agent-1" } = {}) => {
+  const chip = chipKind === null ? null : { getAttribute: (k) => (k === "data-origin-kind" ? chipKind : null) };
+  const head = {
+    getAttribute: (k) => (k === "data-origin" ? headOrigin : null),
+    querySelector: (sel) => (sel === ".turn-origin[data-origin-kind]" ? chip : null),
+  };
+  const turn = { querySelector: (sel) => (sel === "[data-turn-head]" || sel === ".turn-head" ? head : null) };
+  const card = { dataset: { thread } };
+  return {
+    id: "",
+    tagName: "TEXTAREA",
+    dataset: { reply: thread },
+    classList: { contains: () => false },
+    closest: (sel) => (sel === ".turn" ? (insideTurn ? turn : null) : sel === ".job[data-thread]" ? card : null),
+  };
+};
+
+test("the page reads a box's origin from the turn head's chip, and human for a box outside every turn", () => {
+  const kit = originKit();
+  for (const origin of TURN_ORIGINS) {
+    assert.equal(kit.origin(fakeTurnBox({ chipKind: origin })), origin, `the chip's ${origin} is what the page reads`);
+    assert.equal(kit.stop(fakeTurnBox({ chipKind: origin })).origin, origin, "and the entry the ledger is handed carries it");
+  }
+  assert.equal(kit.origin(fakeTurnBox({ headOrigin: "reader", chipKind: "assistant-spawn" })), "reader", "a head that stamps its own origin wins over its chip");
+  assert.equal(kit.origin(fakeTurnBox({ chipKind: null })), "", "a turn with no chip is the reader's turn, or one older than the record");
+  assert.equal(kit.origin(fakeTurnBox({ insideTurn: false, chipKind: "assistant-spawn" })), "", "a card's composer is outside every turn");
+  assert.equal(kit.origin({ closest: () => null }), "", "and so is the board's prompt field");
+  assert.equal(kit.origin(null), "", "nothing to ask is not a throw");
+  assert.equal(kit.stop(fakeTurnBox({ insideTurn: false })).origin, "", "a composer's stop carries no origin, so it records as it always did");
+  assert.equal(kit.stop(fakeTurnBox({ chipKind: "assistant-to" })).key, "thread:fx-agent-1:reply", "the key is unchanged: the origin rides beside it");
+});
+
+test("the page refuses a non-human box at record time, before anything is written, and prunes the stored stops first", () => {
+  const handlerAt = assistantSource.indexOf('document.addEventListener(\n    "focusin"');
+  assert.ok(handlerAt > 0, "public/assistant.js still records stops on focusin");
+  const keysAt = assistantSource.indexOf("// ---- keys", handlerAt);
+  const handler = assistantSource.slice(handlerAt, keysAt > handlerAt ? keysAt : undefined);
+  const refuseAt = handler.indexOf("if (!stop || !focusHistory.isHumanOrigin(stop.origin)) return;");
+  const writeAt = handler.indexOf("focusHistory.record(focusStops, stop)");
+  assert.ok(refuseAt > 0, "the focus handler asks whose box it is");
+  assert.ok(writeAt > refuseAt, "and the refusal stands BEFORE the write, so the stop never reaches the ledger");
+  assert.equal(handler.split("focusHistory.write(").length - 1, 1, "the handler writes the ledger once, and that write is the record");
+  assert.match(fnSource("stopOf"), /origin: turnOriginOf\(box\)/, "stopOf carries the origin the filter needs");
+  const walk = fnSource("walkFocus");
+  const pruneAt = walk.indexOf("pruneFocusLedger()");
+  assert.ok(pruneAt > 0, "a press prunes the stored ledger first");
+  assert.ok(pruneAt < walk.indexOf("focusHistory.walk("), "before it walks a single stop");
+  const prune = fnSource("pruneFocusLedger");
+  assert.match(prune, /isHumanOrigin\(entry\.origin\)/, "the prune drops a stored stop whose origin is not the reader's");
+  assert.match(prune, /isHumanOrigin\(turnOriginOf\(box\)\)/, "and a stored stop whose box now sits in a non-human turn");
+  assert.match(prune, /return !box \|\|/, "but a stop the page cannot resolve this second is KEPT: not drawn is not not-the-reader's");
+  assert.match(prune, /focusHistory\.write\(/, "and what survives is written back, so the ledger itself is cured");
 });
