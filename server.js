@@ -8083,13 +8083,23 @@ function snapshotCore() {
 
 // The panes, assigned into the core object in the order its literal declared them: one step per pane, with the same
 // calls `snapshotBody` always made, so the spliced bytes and the built bytes are the same bytes.
+//
+// EVERY STEP IS HANDED THE PASS: `step(snap, ctx)`, where `ctx` is the one object a single build may carry between two
+// of its steps (queue row 1692). It is created per build - `snapshotBody` and `snapshotBodyAsync` each make their own -
+// so two builds in flight cannot read each other's values, which is the whole reason the jobs list below rides here
+// instead of on a module variable: a route that asks for a list while a build is yielding must build its own.
 const SNAPSHOT_PANE_STEPS = [
   ["paths", (snap) => { snap.paths = pathsInfo(); }],
   // THE JOB CARDS AND PROVIDER'S PACE (queue row 1286): `turnLatencyPool` is the median and p95 of the completed turn
   // gaps across the LIVE runs, computed by lib/turn-latency.js from the same records the cards are drawn from. Served
   // beside the jobs so the header figure and the cards cannot disagree, and so the page prints a measured number
   // instead of computing a second one.
-  ["jobs", (snap) => { snap.jobs = boardJobs(jobs.list()); snap.turnLatencyPool = turnLatencyPoolNow(); }],
+  //
+  // AND THE ONE LIST THIS PASS IS BUILT FROM (queue row 1692). `ctx.summaries` is the untrimmed list the pane's own
+  // cards are cut from, kept for the approvals step below: `assistant.state()` needs the same run cards four times
+  // over (the roster's `live` flag, `assistantLive`, and the digest's items and head), and a V8 profile of this pass on
+  // a live-size board put 82% of the pass inside those four repeats. The page is served the cut list as it always was.
+  ["jobs", (snap, ctx = {}) => { ctx.summaries = jobs.list(); snap.jobs = boardJobs(ctx.summaries); snap.turnLatencyPool = turnLatencyPoolNow(); }],
   // The tree list this response carries, and whether it is the CACHED one (lib/tree-cache.js): the pages that used to
   // open with no rows at all now open on the board the last scan had, marked as cached.
   ["tree list", (snap) => { snap.treeList = treeListInfo(); }],
@@ -8098,10 +8108,12 @@ const SNAPSHOT_PANE_STEPS = [
   // ride beside them (a push a worker's guard parked, a merge the panel itself wants to write to a remote for), and the
   // assistant's own state (its scratchpad, its open alerts and its thread id), so a reload comes back to the same open
   // question and the same conversation.
-  ["approvals", (snap) => {
+  ["approvals", (snap, ctx = {}) => {
     snap.approvals = approvalFeed({ approvals, jobs });
     snap.remoteWrites = remoteWrites.state();
-    snap.assistant = assistant.state();
+    // THE PASS'S OWN RUN CARDS, NOT FOUR MORE READS OF THEM (queue row 1692). A step that runs before "jobs" (or a
+    // caller that skips it) hands nothing in, and `state()` then builds its own list exactly as it always did.
+    snap.assistant = assistant.state({ jobs: ctx.summaries });
   }],
   // Where the board's links go: the host records a reader can choose from, plus what each project resolves to right
   // now. One object, because the header's chip and the Discover strip must read the same answer.
@@ -8122,13 +8134,14 @@ const SNAPSHOT_PANE_STEPS = [
   }],
 ];
 
-function snapshotPanes(snap) {
-  for (const [, step] of SNAPSHOT_PANE_STEPS) step(snap);
+function snapshotPanes(snap, ctx = {}) {
+  for (const [, step] of SNAPSHOT_PANE_STEPS) step(snap, ctx);
   return snap;
 }
 
 function snapshotBody() {
-  return snapshotPanes(snapshotCore());
+  // ONE PASS, ONE CONTEXT (queue row 1692): the same object every step of this build may read from.
+  return snapshotPanes(snapshotCore(), {});
 }
 
 // A turn back to the loop, promised. `setImmediate` runs after the current turn's I/O callbacks are registered and
@@ -8170,8 +8183,16 @@ async function snapshotBodyAsync() {
   }
   syncTiming.note("snapshot core", performance.now() - coreStartedAt);
   const paneStartedAt = performance.now();
+  // ONE CONTEXT FOR THE PANES OF THIS BUILD (queue row 1692): the jobs step puts this pass's run cards in it and the
+  // approvals step reads them, so the frame is built from one list rather than five.
+  const ctx = {};
   for (const [name, step] of SNAPSHOT_PANE_STEPS) {
-    step(snap);
+    const stepStartedAt = performance.now();
+    step(snap, ctx);
+    // WHICH PANE STEP GREW, NAMED (queue row 1692): the core steps have been noted one by one since row 1641, and a
+    // pane's total that names no step is a number nobody can move - the pass this row cut was 82% one step, and the
+    // ledger could not say which. Same shape, same ring, as `snapshot step <name>` above.
+    syncTiming.note(`snapshot pane ${name}`, performance.now() - stepStartedAt);
     await yieldTo();
   }
   syncTiming.note("snapshot panes", performance.now() - paneStartedAt);
