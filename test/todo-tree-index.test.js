@@ -11,10 +11,10 @@ import test from "node:test";
 import { buildTreeIndex, TodoLists, treeInIndex } from "../lib/todos.js";
 
 const trees = [
-  { project: "p", path: "C:/repos/p", branch: "main" },
-  { project: "p", path: "C:/repos/p/.worktrees/one", branch: "feature/one" },
-  { project: "q", path: "C:/repos/q", branch: "main" },
-  { project: "q", path: "C:/repos/q/lib", branch: "main" },
+  { project: "p", path: "/repos/p", branch: "main" },
+  { project: "p", path: "/repos/p/.worktrees/one", branch: "feature/one" },
+  { project: "q", path: "/repos/q", branch: "main" },
+  { project: "q", path: "/repos/q/lib", branch: "main" },
 ];
 
 const counter = () => {
@@ -29,17 +29,17 @@ const counter = () => {
 };
 
 const PATHS = [
-  "C:/repos/p",
-  "c:/repos/p",
-  "C:/repos/p/",
-  "C:/repos/p/lib",
-  "C:/repos/p/docs/answer.html",
-  "C:/repos/p/.worktrees/one",
-  "C:/repos/p/.worktrees/one/lib",
-  "C:/repos/p/.worktrees/two/lib",
-  "C:/repos/q/lib",
-  "C:/repos/q",
-  "C:/elsewhere/thing",
+  "/repos/p",
+  "/REPOS/P",
+  "/repos/p/",
+  "/repos/p/lib",
+  "/repos/p/docs/answer.html",
+  "/repos/p/.worktrees/one",
+  "/repos/p/.worktrees/one/lib",
+  "/repos/p/.worktrees/two/lib",
+  "/repos/q/lib",
+  "/repos/q",
+  "/elsewhere/thing",
   "",
 ];
 
@@ -53,8 +53,8 @@ test("the index answers what treeFor answers, for every spelling in the fleet an
     assert.equal(lists.keyFor({ project: null, path: p, index }), lists.keyFor({ project: null, path: p }), `different keys for ${JSON.stringify(p)}`);
   }
   // The rule the walk exists for, stated on its own: a worktree path is its own tree, never a directory inside its host.
-  assert.equal(treeInIndex(index, "C:/repos/p/.worktrees/two/lib"), null);
-  assert.equal(treeInIndex(index, "C:/repos/p/lib").project, "p");
+  assert.equal(treeInIndex(index, "/repos/p/.worktrees/two/lib"), null);
+  assert.equal(treeInIndex(index, "/repos/p/lib").project, "p");
 });
 
 test("a pass asks the provider once, however many rows it resolves", () => {
@@ -72,9 +72,9 @@ test("a pass asks the provider once, however many rows it resolves", () => {
 
 test("buildTreeIndex keeps the first tree when two spellings are the same path", () => {
   const index = buildTreeIndex([
-    { project: "p", path: "C:/repos/p", branch: "main" },
-    { project: "p", path: "C:/repos/p/", branch: "duplicate" },
+    { project: "p", path: "/repos/p", branch: "main" },
+    { project: "p", path: "/repos/p/", branch: "duplicate" },
   ]);
-  assert.equal(treeInIndex(index, "C:/repos/p").branch, "main", "the first spelling wins, as all.find did");
+  assert.equal(treeInIndex(index, "/repos/p").branch, "main", "the first spelling wins, as all.find did");
   assert.equal(index.exact.size, 1);
 });
