@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.75.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.75.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1522 releases from v0.1.0 (2026-10-20) to v3.75.5 (2026-12-30), 4304 commits listed between the tags. The landing's own version bump
+1523 releases from v0.1.0 (2026-10-20) to v3.75.6 (2026-12-30), 4307 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.75.6 — 2026-12-30 · 3 commits
+
+[`8f9df53`](https://github.com/JLRoper/agent-worktree-gui/commit/8f9df530896c9146f07ce1f95e501c4071c36fed) · [compare v3.75.5...v3.75.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.75.5...v3.75.6)
+
+### Fixed
+
+- fix: a handover hands the panel log lock on, instead of a successor waiting out a live owner (row 1645) ([`c18dbdb`](https://github.com/JLRoper/agent-worktree-gui/commit/c18dbdbdfbc57e15b3fcb20bb6373b41de123900))
+
+### Docs & tests
+
+- docs: render the changelog - 1522 releases ([`cde0522`](https://github.com/JLRoper/agent-worktree-gui/commit/cde05223dd5ef1b9978a0ead1c8126e6cd474597))
+- test: the launcher case names its script by path, so the host's no-cwd-exe setting is not what it proves ([`02a2879`](https://github.com/JLRoper/agent-worktree-gui/commit/02a2879111361f4096bc736e384bb16590bfe7e6))
 
 ## v3.75.5 — 2026-12-30 · 4 commits
 
