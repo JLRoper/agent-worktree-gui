@@ -4,18 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.67.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.67.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1498 releases from v0.1.0 (2026-10-20) to v3.67.0 (2026-12-30), 4238 commits listed between the tags. The landing's own version bump
+1500 releases from v0.1.0 (2026-10-20) to v3.67.2 (2026-12-30), 4243 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.67.2 — 2026-12-30 · 2 commits
+
+[`a66b706`](https://github.com/JLRoper/agent-worktree-gui/commit/a66b7068fa31878fe7cc755ec6af7cc5da3de2fb) · [compare v3.67.1...v3.67.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.1...v3.67.2)
+
+### Added
+
+- feat: a Ctrl+P stop flashes the box it lands in, never the card (row 1613) ([`e3858ba`](https://github.com/JLRoper/agent-worktree-gui/commit/e3858ba9fed129285b06d5da089a2474d129b95c))
+
+### Docs & tests
+
+- docs: render the changelog - 1499 releases ([`a3ced01`](https://github.com/JLRoper/agent-worktree-gui/commit/a3ced019bf9328334fd30d44fe5f1b2e8613a7fe))
+
+## v3.67.1 — 2026-12-30 · 3 commits
+
+[`fe47bb8`](https://github.com/JLRoper/agent-worktree-gui/commit/fe47bb880290aeb9f872397e92ed960ae4f8b40e) · [compare v3.67.0...v3.67.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.67.0...v3.67.1)
+
+### Fixed
+
+- fix: the parked segment in the wave ledger is the full row (row 1612) ([`ebbe5ea`](https://github.com/JLRoper/agent-worktree-gui/commit/ebbe5eaf166921c8312f54d12b92c6b36d7729c9))
+
+### Docs & tests
+
+- docs: render the changelog - 1498 releases ([`0751334`](https://github.com/JLRoper/agent-worktree-gui/commit/07513342a2817fb936f0856576297457d5c9aabc))
+- docs: name the landing's release in the evidence page's own head (row 1612) ([`0c68a91`](https://github.com/JLRoper/agent-worktree-gui/commit/0c68a91c7e967ade7b6608b2ac49962310a0deb0))
 
 ## v3.67.0 — 2026-12-30 · 3 commits
 

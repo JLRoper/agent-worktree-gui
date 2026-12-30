@@ -5673,9 +5673,9 @@ async function sendHeldReply(entry, { by = "reader" } = {}) {
   }
   const thread = claimed.thread;
   // WHAT KIND OF MESSAGE this hold carries, from the record the page wrote when it queued it: a clarify re-ask names
-  // itself `clarify-reask`, so the turn it starts is never counted as the reader answering the question it asks again
-  // (lib/clarify-history.js `readerReplies` skips that kind). A typed reply has no origin on its record and keeps the
-  // held-reply kind this path has always written.
+  // itself `clarify-reask`, so the turn it starts stays attributable to the record it re-asks. Nothing reads that kind as
+  // an answer: a clarify card is answered only by what the store recorded, never by a later turn on its thread. A typed
+  // reply has no origin on its record and keeps the held-reply kind this path has always written.
   const heldOrigin = claimed.origin && typeof claimed.origin === "object" ? claimed.origin : null;
   const origin = { kind: String(heldOrigin?.kind || "held-reply"), heldId: claimed.id, by };
   if (heldOrigin?.clarifyKey) origin.clarifyKey = String(heldOrigin.clarifyKey);

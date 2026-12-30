@@ -43,12 +43,14 @@ const quiet = () => {};
 const iso = (ms) => new Date(ms).toISOString();
 const ASKED = "2026-12-14T20:34:58.122Z";
 
-// The entry shape every build has written for one single-question card, field for field. Case 3 compares against it
-// so a fix for the multi-question call cannot change the row a single-question call produces.
+// The entry shape one single-question card is written with, field for field. Case 3 compares against it so a fix for
+// the multi-question call cannot change the row a single-question call produces. `via` and `reply` are the two fields
+// that say HOW an answer arrived (a reply turn, and which one); both are empty/null on an unanswered ask.
 const SINGLE_ENTRY_FIELDS = [
   "agent", "answer", "answeredAt", "answeredBy", "askedAt", "assistantId", "assistantName", "base", "choices",
   "closedAt", "closedWhy", "context", "deadline", "jobId", "key", "links", "multiSelect", "ownerAsk", "question",
   "reask", "reasks", "requestId", "seq", "shape", "status", "thread", "timeoutSeconds", "tree", "treePath", "project",
+  "reply", "via",
 ];
 
 function tempStore(t) {

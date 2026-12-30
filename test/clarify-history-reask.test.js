@@ -25,13 +25,12 @@ import path from "node:path";
 import test from "node:test";
 import {
   ClarifyHistory,
+  clarifyItems,
   collapseItems,
-  readerReplies,
   reaskDigest,
   reaskQuoteCheck,
   reaskText,
   REASK_LINE,
-  withReplyEvidence,
 } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
 import "../public/core/clarify-history.js";
@@ -391,7 +390,10 @@ test("a sender's refusal is answered with its own status and records nothing", a
   }
 });
 
-test("the re-ask's OWN turn is not evidence of an answer, so the row stays missed after the button is used", () => {
+test("the re-ask's OWN turn is not evidence of an answer, because no turn is", () => {
+  // This used to prove a narrower thing: that the re-ask turn was skipped while a real reply turn still softened the
+  // row. The rule is now the wider one - a card is settled by what the store recorded and by nothing on the thread - so
+  // the button cannot make a question look answered, and neither can any later turn at all.
   const at = Date.UTC(2026, 0, 2, 10);
   const closedItem = {
     seq: 1,
@@ -407,17 +409,26 @@ test("the re-ask's OWN turn is not evidence of an answer, so the row stays misse
     attempts: [],
   };
   const item = { ...closedItem, attempts: [closedItem], state: "closed" };
-  const reaskTurn = { id: "j2", thread: "th-a", reply: true, startedAt: iso(at + 120_000), origin: { kind: "clarify-reask", by: "reader" }, prompt: "please re-ask" };
-  const realReply = { id: "j3", thread: "th-a", reply: true, startedAt: iso(at + 180_000), origin: { kind: "assistant-reply", by: "reader" }, prompt: "yes, do it" };
-
-  assert.deepEqual(readerReplies([reaskTurn]), [], "a re-ask turn is the reader's, and it is not an answer");
-  assert.equal(readerReplies([reaskTurn, realReply]).length, 1, "a real reply turn still counts");
-
-  // With only the re-ask turn on the store the item is still missed, and the popup keeps the record instead of the
-  // button.
-  const after = withReplyEvidence([{ ...item }], readerReplies([reaskTurn]));
+  const after = clarifyItems([item]);
   assert.equal(after[0].state, "closed", "using the button does not make the question look answered");
-  assert.equal(after[0].reply, undefined, "and it points at no reply turn");
+  assert.ok(!after[0].reply, "and it points at no reply turn");
+
+  // What CAN settle it is the store's own record: an answer delivered as a reply, with the turn it landed on written
+  // down by the panel (`Assistant.noteAnswerByReply`), reads as the reply row and opens that turn.
+  const recorded = clarifyItems([
+    {
+      ...closedItem,
+      status: "answered",
+      answer: "the first one",
+      answeredBy: "reader",
+      answeredAt: iso(at + 180_000),
+      via: "reply",
+      reply: { jobId: "j3", thread: "th-a", at: iso(at + 180_000), text: "the first one" },
+    },
+  ]);
+  assert.equal(recorded[0].state, "answered", "a recorded answer is an answer, and its via: reply is what the page draws");
+  assert.equal(recorded[0].via, "reply");
+  assert.equal(recorded[0].jobId, "j3", "and the press lands on the turn the answer landed on");
 });
 
 test("the read hands the popup each item's re-ask record, so the button cannot be drawn twice", async () => {

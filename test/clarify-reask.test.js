@@ -173,7 +173,8 @@ async function panel(t, { routePresent = true, park = "run_1", refuse = null } =
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const jobs = new Jobs({
-    config: { apiServer: { url: gw.base, key: "test-key" }, jobsFile, defaultCwd: dir },
+    // The clarify store is a temp file too: a test that reads the history must never touch the live one.
+    config: { apiServer: { url: gw.base, key: "test-key" }, jobsFile, clarifyHistoryFile: path.join(dir, "clarify-history.json"), defaultCwd: dir },
     onLog: () => {},
   });
   // The sweep's clock, as a variable: an hour is a rewritten timestamp, not a sleep.
@@ -339,6 +340,72 @@ test("a build with no clarify route still gets the prose path, before and after 
   assert.match(bodies[bodies.length - 1].input, /ask it in prose/, "and the next turn is still told to ask in prose");
   assert.doesNotMatch(bodies[bodies.length - 1].input, /comes back into this same turn/);
   assert.ok(jobs.get(second.id), "the second run was created");
+});
+
+// ── a queued message is never a card's answer ───────────────────────────────────────────────
+//
+// BUG 17, on the shipped path. Measured 2026-12-30 06:08Z on assistant-2's board: a message the reader had QUEUED
+// arrived as a turn after the node service restarted, and the Clarify popup drew a card that closed unanswered as
+// "answered in a reply" with that queued message - a new question about another row - as the answer. The store never
+// agreed: status closed, answer "", answeredAt null. The pairing that produced it is gone, and this drives the shape
+// end to end: the turn really ends, the queued message really arrives as a turn, and the popup's read still calls the
+// card closed with no answer text.
+test("a queued message delivered as a turn after the card closed never becomes the card's answer", async (t) => {
+  const { jobs, dir } = await panel(t);
+  const first = await spawn(jobs, dir, "w7");
+  const parked = await until(() => jobs.get(first.id)?.question, "the run to park on its question");
+  const key = parked.key;
+
+  // The turn ends under the card: nothing was answered, and the store says exactly that.
+  jobs.get(first.id).status = "done";
+  jobs.closeQuestion(jobs.get(first.id), { why: "the turn ended" });
+  const closed = jobs.clarifyHistory.find(key);
+  assert.equal(closed.status, "closed", "the card closed with no answer");
+  assert.equal(closed.answer, "");
+  const closedAt = closed.closedAt;
+
+  // The message the reader had queued, delivered as a turn once the panel came back. This is the record `sendHeldReply`
+  // writes (`reply: true`, origin `held-reply`, `by: reader`), and its text is a NEW question about another row.
+  const queued = "I have a question about #1575 - Give me an update on how close we are to merging ezekiels PR";
+  await jobs.create({
+    prompt: queued,
+    thread: first.thread,
+    existing: true,
+    reply: true,
+    worktree: false,
+    anchorCwd: false,
+    cwd: dir,
+    origin: { kind: "held-reply", heldId: "held-1", by: "reader" },
+  });
+  assert.equal(jobs.list().filter((j) => j.thread === first.thread).length, 2, "the queued message is a real turn on the asking thread");
+
+  // THE RESTART TRIMS THE TURN THAT ASKED. The queued message arrived on a thread whose asking turn the new process no
+  // longer held - the state the defect was measured in - so the card is read as the leftover it is, and the queued turn
+  // on the same thread is the only thing standing where an answer might have been.
+  const asking = jobs.get(first.id);
+  clearTimeout(asking.timer);
+  clearTimeout(asking.poller);
+  asking.ctrl?.abort();
+  jobs.jobs.delete(first.id);
+  assert.equal(jobs.get(first.id), null, "the asking turn is gone from the board");
+
+  // THE POPUP'S OWN READ, over the job list the route hands it.
+  const view = jobs.clarifyHistory.items({
+    jobOf: (id) => jobs.list().find((j) => j.id === id) || null,
+    settled: (j) => String(j?.status || "") !== "running",
+  });
+  const item = view.items.find((i) => i.key === key);
+  assert.equal(item.state, "closed", "the later turn does not answer the card");
+  assert.equal(item.answer, "", "and no answer text is adopted");
+  assert.equal(String(item.reply?.text || ""), "", "and no reply line is drawn");
+  assert.ok(!JSON.stringify(item).includes("1575"), "the queued message never reaches the row");
+
+  // THE STORE AGREES WITH ITS OWN VIEW, before and after the read: the view is a derivation, not a write.
+  const after = jobs.clarifyHistory.find(key);
+  assert.equal(after.status, "closed");
+  assert.equal(after.answer, "");
+  assert.equal(after.answeredAt, null);
+  assert.equal(after.closedAt, closedAt, "the read did not rewrite the row");
 });
 
 // ── the alert the reader answers ──────────────────────────────────────────────────────────────

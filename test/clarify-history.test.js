@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { ClarifyHistory, CLARIFY_HISTORY_KEEP, clarifyHistoryEntry, clarifyItems, closedWhyFor, collapseItems, collapseKey, outstandingOf, readerReplies } from "../lib/clarify-history.js";
+import { ClarifyHistory, CLARIFY_HISTORY_KEEP, clarifyHistoryEntry, clarifyItems, closedWhyFor, collapseItems, collapseKey, outstandingOf } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
 import { Jobs } from "../lib/jobs.js";
 import "../public/core/clarify-history.js";
@@ -392,110 +392,166 @@ test("the outstanding count is items still waiting, never attempts and never an 
   assert.equal(outstandingOf(undefined), 0, "a route with no store answers zero, not a throw");
 });
 
-test("a reader's reply is evidence an answer exists; an assistant's own reply turn is not", () => {
-  const replies = readerReplies([
-    {
-      id: "job-r",
-      reply: true,
-      thread: "thread-1",
-      startedAt: iso(Date.UTC(2026, 0, 1, 0, 30)),
-      prompt: "yes, once CI is green",
-      origin: { kind: "assistant-reply", by: "reader" },
-    },
-    {
-      id: "job-x",
-      reply: true,
-      thread: "thread-1",
-      startedAt: iso(Date.UTC(2026, 0, 1, 0, 31)),
-      prompt: "assistant autonomy",
-      origin: { kind: "assistant-reply", by: "assistant" },
-    },
-    { id: "job-y", reply: true, thread: "thread-1", startedAt: iso(Date.UTC(2026, 0, 1, 0, 32)), prompt: "an older reply with no origin" },
-    { id: "job-z", thread: "thread-1", startedAt: iso(Date.UTC(2026, 0, 1, 0, 33)), prompt: "not a reply turn" },
-    {
-      id: "job-c",
-      reply: true,
-      thread: "thread-1",
-      startedAt: iso(Date.UTC(2026, 0, 1, 0, 34)),
-      prompt: "the panel delivered the card's answer",
-      origin: { kind: "assistant-reply", by: "clarify-answer" },
-    },
-  ]);
-  assert.deepEqual(replies.map((r) => r.jobId), ["job-r", "job-c"], "only the reader's own hand and the panel answering for them");
-});
+// ---- AN INFERRED ANSWER IS NOT AN ANSWER ------------------------------------------------------------------------
+//
+// Measured on this board 2026-12-30 06:08Z: a message the reader had QUEUED for an assistant arrived as a turn on the
+// asking thread after the node service restarted, and the popup drew the card as "answered in a reply" with that queued
+// message - a new question about another row - as the answer. The store row read status closed, answer "", answeredAt
+// null the whole time. These pin the rule that replaces the pairing: a row is settled by what the STORE recorded, and a
+// turn on a thread is never evidence about a card, however near it in time.
 
-test("a closed item with a reader reply reads answered in a reply and lands on that turn", () => {
+test("a card closed unanswered stays closed unanswered however many turns its thread has", () => {
   const closed = entry(
     1,
     { question: "push the tag?", agent: "hot-9", thread: "thread-9" },
     { status: "closed", closedWhy: "closed unanswered", closedAt: iso(Date.UTC(2026, 0, 1, 0, 20)) },
   );
-  const replies = readerReplies([
-    {
-      id: "job-reply",
-      reply: true,
-      thread: "thread-9",
-      startedAt: iso(Date.UTC(2026, 0, 1, 0, 25)),
-      prompt: "yes, push it",
-      origin: { kind: "assistant-reply", by: "reader" },
-    },
-  ]);
-  const [item] = clarifyItems([closed], { replies });
-  assert.equal(item.state, "replied");
-  assert.equal(item.jobId, "job-reply", "the press lands on the turn the reader wrote");
-  assert.equal(item.reply.text, "yes, push it");
-  assert.equal(outstandingOf([item]), 0, "a replied item is not waiting on anything");
+  // The reader's own reply turns, right after the ask: the derivation that was removed called the first of these an
+  // answer and moved the row's press onto it.
+  const turns = [
+    { id: "job-reply", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 25)), prompt: "yes, push it", origin: { kind: "assistant-reply", by: "reader" } },
+    { id: "job-later", reply: true, thread: "thread-9", startedAt: iso(Date.UTC(2026, 0, 1, 0, 40)), prompt: "and the docs pair too", origin: { kind: "held-reply", by: "reader" } },
+  ];
+  const jobOf = (id) => turns.find((t) => t.id === id) || null;
+  const [item] = clarifyItems([closed]);
+  assert.equal(item.state, "closed", "two later turns do not answer a card the store closed");
+  assert.equal(Core.stateOf(item), "closed");
+  assert.equal(item.answer, "", "no answer text is adopted");
+  assert.ok(!item.reply, "and it points at no turn as the answer");
+  assert.equal(Core.replyText(item), "", "so the row has no reply line to draw either");
+  assert.equal(item.closedWhy, "closed unanswered");
+  assert.equal(outstandingOf([item]), 0, "and nothing is waiting on the reader");
+  // The same row through the read that DOES take the job list: `jobOf`/`settled` decide whether an OPEN row is still
+  // answerable, and are never consulted for an answer.
+  const store = new ClarifyHistory({});
+  store.ask({ key: closed.key, jobId: closed.jobId, thread: closed.thread, agent: closed.agent, question: closed.question, askedAt: closed.askedAt });
+  store.closed(closed.key, { why: "closed unanswered", at: closed.closedAt });
+  const [read] = store.items({ jobOf, settled: () => true }).items;
+  assert.equal(read.state, "closed", "and the job list changes nothing about a closed row");
+  assert.equal(read.answer, "");
 });
 
-test("a reply does not answer an item asked after it, and no reply still reads as missed", () => {
-  const before = entry(
-    1,
-    { question: "older question?", agent: "hot-9", thread: "thread-9", askedAt: iso(Date.UTC(2026, 0, 1, 1, 0)) },
-    { status: "closed", closedWhy: "cancelled", closedAt: iso(Date.UTC(2026, 0, 1, 1, 5)) },
-  );
-  const after = entry(
-    2,
-    { question: "newer question?", agent: "hot-9", thread: "thread-9", askedAt: iso(Date.UTC(2026, 0, 1, 2, 0)) },
-    { status: "closed", closedWhy: "timed out", closedAt: iso(Date.UTC(2026, 0, 1, 2, 5)) },
-  );
-  // A reply between the two questions belongs to the older one: that was the card open when the reader wrote.
-  const between = readerReplies([
+test("the measured bug shape: a queued message that is a new question about another row never becomes the card's answer", () => {
+  const store = new ClarifyHistory({});
+  const askedAt = "2026-12-30T06:04:18.519Z";
+  const key = "clarify:15c535fe:1b1709ddc7";
+  store.ask({
+    key,
+    requestId: "1b1709ddc7",
+    jobId: "15c535fe",
+    thread: "panel-assistant-2-r5",
+    agent: "Review task queue before board #11",
+    question: "poc-guidelines: how should the drop-in pack deliver the rules?",
+    choices: ["bundle the rules as text", "fetch them live", "both", "keep today's layout"],
+    askedAt,
+  });
+  store.closed(key, { why: "the turn ended", at: "2026-12-30T06:06:27.360Z" });
+  // The message the reader had queued for Assistant #2, delivered as a turn after the restart. It is a NEW question
+  // about another row, and it is the text the popup printed as this card's answer.
+  const queued =
+    "I have a question about #1575 - Give me an update on how close we are to merging ezekiels PR";
+  const jobs = [
     {
-      id: "job-b",
+      id: "queued-turn",
+      thread: "panel-assistant-2-r5",
       reply: true,
-      thread: "thread-9",
-      startedAt: iso(Date.UTC(2026, 0, 1, 1, 30)),
-      prompt: "about the older one",
-      origin: { kind: "assistant-reply", by: "reader" },
+      status: "done",
+      startedAt: "2026-12-30T06:08:02.000Z",
+      prompt: queued,
+      origin: { kind: "held-reply", by: "reader" },
     },
-  ]);
-  const items = clarifyItems([before, after], { replies: between });
-  assert.equal(items.find((i) => i.question === "older question?").state, "replied");
-  assert.equal(items.find((i) => i.question === "newer question?").state, "closed", "a reply before the ask is not an answer to it");
-  // With no reply at all, a genuinely missed item still says so, in the store's own words.
-  const missed = clarifyItems([before, after], { replies: [] });
-  const row = missed.find((i) => i.question === "older question?");
-  assert.equal(row.state, "closed");
-  assert.equal(Core.stateOf(row), "closed");
-  assert.equal(row.closedWhy, "cancelled");
+  ];
+  const jobOf = (id) => jobs.find((j) => j.id === id) || null;
+  const view = store.items({ jobOf, settled: () => true });
+  const item = view.items.find((i) => i.key === key);
+  assert.equal(item.state, "closed", "the card the store holds closed is still closed");
+  assert.equal(item.answer, "", "and carries no answer");
+  assert.equal(Core.replyText(item), "", "and no reply line");
+  assert.equal(item.jobId, "15c535fe", "the press stays on the turn that ASKED, not on the queued message");
+  assert.ok(!JSON.stringify(item).includes("1575"), "the queued message never reaches the row");
+  const stored = store.find(key);
+  assert.equal(stored.status, "closed", "the store row is not rewritten by the view");
+  assert.equal(stored.answer, "");
+  assert.equal(stored.answeredAt, null);
+});
+
+test("a card the panel recorded as answered in a reply reads answered in a reply with that text", () => {
+  const t = tempFile();
+  try {
+    const store = new ClarifyHistory({ file: t.file });
+    const answer = "bundle the rules as text and pin the pack version";
+    ask(store, 1, { askedAt: "2026-12-30T06:00:00.000Z" });
+    store.answered("clarify:job-1:prompt-1", {
+      answer,
+      by: "reader",
+      at: "2026-12-30T06:09:00.000Z",
+      via: "reply",
+      reply: { jobId: "job-reply", thread: "thread-1", at: "2026-12-30T06:09:00.000Z", text: answer },
+    });
+    const [item] = store.items().items;
+    assert.equal(item.state, "answered", "the store recorded an answer, so the row is an answered row");
+    assert.equal(Core.stateOf(item), "answered");
+    assert.equal(item.via, "reply", "which the page draws as 'answered in a reply' (public/clarify-history.js)");
+    assert.equal(Core.answerText(item), answer, "the answer the reader gave is what the row shows");
+    assert.equal(item.jobId, "job-reply", "and the press lands on the turn the answer landed on");
+    // THE RESTART KEEPS IT: `via` and `reply` are on the row, so the same words and the same turn come back. A read that
+    // dropped them turned this row into "answered by the reader" and lost the turn it names.
+    const again = new ClarifyHistory({ file: t.file });
+    const [back] = again.items().items;
+    assert.equal(back.state, "answered");
+    assert.equal(back.via, "reply");
+    assert.equal(Core.answerText(back), answer);
+    assert.equal(back.reply?.jobId, "job-reply", "and the reply turn the answer landed on came back too");
+    // The stored answer itself is untouched: the derivation adds nothing to the record.
+    const stored = again.find("clarify:job-1:prompt-1");
+    assert.equal(stored.status, "answered");
+    assert.equal(stored.answer, answer);
+    assert.equal(stored.via, "reply");
+
+    // A CARD ANSWERED FROM ITS OWN BOX IS STILL ANSWERED, and is never called a reply.
+    ask(store, 2, { askedAt: "2026-12-30T06:10:00.000Z" });
+    store.answered("clarify:job-2:prompt-2", { answer: "two", by: "reader", at: "2026-12-30T06:11:00.000Z" });
+    const plain = store.items().items.find((i) => i.key === "clarify:job-2:prompt-2");
+    assert.equal(plain.state, "answered");
+    assert.equal(Core.answerText(plain), "two");
+    assert.ok(!plain.reply, "no reply turn is invented for an answer the card itself took");
+  } finally {
+    t.done();
+  }
+});
+
+test("the read never rewrites the store: items, head and cards are derived, not saved", () => {
+  const t = tempFile();
+  try {
+    const store = new ClarifyHistory({ file: t.file });
+    ask(store, 1, { askedAt: "2026-12-30T06:00:00.000Z" });
+    ask(store, 2, { askedAt: "2026-12-30T06:01:00.000Z" });
+    store.closed("clarify:job-2:prompt-2", { why: "closed unanswered", at: "2026-12-30T06:02:00.000Z" });
+    const before = readFileSync(t.file, "utf8");
+    const entriesBefore = JSON.stringify(store.entries);
+    const view = store.items();
+    store.head({ count: 50 });
+    store.cards({});
+    assert.equal(view.items.length, 2);
+    assert.equal(readFileSync(t.file, "utf8"), before, "the file is byte for byte what the writes left");
+    assert.equal(JSON.stringify(store.entries), entriesBefore, "and the loaded rows were not mutated by the read");
+    // A second process reading the same file agrees with the first, which is the point of not writing.
+    const again = new ClarifyHistory({ file: t.file });
+    assert.deepEqual(
+      again.items().items.map((i) => [i.key, i.state]),
+      view.items.map((i) => [i.key, i.state]),
+    );
+  } finally {
+    t.done();
+  }
 });
 
 test("an open or answered item is never softened into a reply", () => {
   const open = entry(1, { question: "still waiting?", agent: "hot-9", thread: "thread-9" }, { status: "open" });
   const answered = entry(2, { question: "already answered?", agent: "hot-9", thread: "thread-9" }, answeredState("yes"));
-  const replies = readerReplies([
-    {
-      id: "job-r",
-      reply: true,
-      thread: "thread-9",
-      startedAt: iso(Date.UTC(2026, 0, 1, 0, 50)),
-      prompt: "some reply",
-      origin: { kind: "assistant-reply", by: "reader" },
-    },
-  ]);
-  const items = clarifyItems([open, answered], { replies });
+  const items = clarifyItems([open, answered]);
   assert.equal(items.find((i) => i.question === "still waiting?").state, "open");
-  assert.equal(outstandingOf(items), 1, "an open card is waiting even when a reply follows it");
+  assert.equal(outstandingOf(items), 1, "an open card is waiting");
   assert.equal(items.find((i) => i.question === "already answered?").state, "answered");
 });
 
