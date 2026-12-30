@@ -77,6 +77,16 @@
 //      the two here whose own time is a large share of the child and test bounds they declare: both were measured red
 //      under this concurrency and green alone, so each is given the host to itself, first and one at a time. The list
 //      and the measurement beside each entry are the ALONE map below (row 1590).
+//   6. TWO LANDINGS ON ONE HOST (row 1647). Every number above was measured for ONE landing, and a host that takes
+//      eight lanes from one takes none from two: two landings overlapped on this 16 core host, their pools put
+//      sixteen test processes on sixteen cores beside the panel, both landing parents and every panel a test boots -
+//      the panel's own loop climbed into seconds, a ten minute landing took twenty, a child died as a libuv crash
+//      (exit 3221226505) inside a batch whose file passed 15/15 alone, and three release numbers went to landings
+//      that overlapped. So the pool has a CAP of its own, derived from this host's core count rather than guessed
+//      (one lane per four logical cores, four here): two landings at once now share the eight lanes one used to take.
+//      `--concurrency` may narrow the cap; a request ABOVE it is clamped and the clamp is printed, never obeyed. Every
+//      run ends with the pool's own line - files selected, the cap, the lanes it used, the wall clock - so the next
+//      concurrency question is answered by a number.
 //
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
 //   node tools/test-changed.mjs --list          # print the set and the plan it would take, run nothing
@@ -86,7 +96,7 @@
 //   node tools/test-changed.mjs --deep          # climb the shared hubs too (the unbounded walk)
 //   node tools/test-changed.mjs --budget 600    # judge the plan against a different ceiling, in seconds
 //   node tools/test-changed.mjs --argv-limit 3000   # pack at a smaller command-line budget (proof and tuning)
-//   node tools/test-changed.mjs --concurrency 4     # a different file concurrency (proof and tuning)
+//   node tools/test-changed.mjs --concurrency 2     # a NARROWER file concurrency; a wider one is clamped to the cap
 //   node tools/test-changed.mjs --files test/a.test.js,test/b.test.js   # run exactly these - the set is named, not selected
 //   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
 import { execFileSync, spawn } from "node:child_process";
@@ -137,6 +147,29 @@ const ALONE = new Map([
   ],
 ]);
 
+// THE LANDING'S POOL CAP, ONE NUMBER IN THIS ONE PLACE (row 1647). `tools/test-concurrency.mjs` answers how many
+// lanes ONE landing may use on this host, and eight is that answer. It is not the answer to what the host can take: a
+// lane here is not a core's worth of CPU (a test file boots a panel, pushes to a git sandbox or waits on a child
+// server), and landings overlap. So a landing's own share is ONE LANE PER FOUR LOGICAL CORES - four on this 16 core
+// host - which makes two landings at once cost the eight lanes one landing used to take, and leaves the rest for the
+// panel, for the landing parents and for every `server.js` a test boots. The share is never above the per-run rule.
+const CORES_PER_TEST_LANE = 4;
+
+// A host too small to divide still gets lanes rather than a serial run: two on a four core machine, one on one core.
+const MIN_TEST_LANES = 2;
+
+// `available` is injectable so the rule can be read off a fixture instead of the machine that runs it; the pool takes
+// its answer from the host, never from a number written at a call site.
+function landingPoolCap(available = null) {
+  let cores = Number(available);
+  if (!Number.isFinite(cores) || cores < 1) {
+    cores = Number(typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length);
+  }
+  if (!Number.isFinite(cores) || cores < 1) return 1;
+  const share = Math.max(MIN_TEST_LANES, Math.floor(cores / CORES_PER_TEST_LANE));
+  return Math.max(1, Math.min(testConcurrency(Math.floor(cores)), share));
+}
+
 // The repo-relative key a file is decided by, in the shape tools/test-force-exit.mjs uses: an absolute path under
 // this root becomes `test/foo.test.js` whatever the worktree is called.
 const repoPath = (file) => {
@@ -170,7 +203,12 @@ const limitArg = has("--argv-limit");
 const argvLimit = typeof limitArg === "string" && Number(limitArg) > 0 ? Number(limitArg) : ARGV_LIMIT;
 const concurrencyArg = has("--concurrency");
 const cores = Number(typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length) || 1;
-const concurrency = typeof concurrencyArg === "string" && Number(concurrencyArg) > 0 ? Number(concurrencyArg) : testConcurrency(cores);
+// THE CAP IS THE POOL'S ANSWER AND A REQUEST MAY ONLY NARROW IT (row 1647): `--concurrency` above the host's share is
+// clamped to it and the clamp is printed, so a landing can never ask for the lanes that would saturate the machine.
+const poolCap = landingPoolCap(cores);
+const askedLanes = typeof concurrencyArg === "string" && Number(concurrencyArg) > 0 ? Math.floor(Number(concurrencyArg)) : null;
+const clamped = askedLanes !== null && askedLanes > poolCap;
+const concurrency = askedLanes === null ? poolCap : Math.min(askedLanes, poolCap);
 
 // THE TWO KNOBS THAT MAKE A SUBSET A CHOICE (row 1349). `--only` keeps the picks one of the selector's rules made,
 // and `--without` leaves a changed path out of the diff the selector reads. Both narrow the set and both say so in
@@ -479,10 +517,19 @@ function printPlan(files) {
     );
   }
   console.log(
-    `test:changed - ${concurrency} file(s) at a time on ${cores} core(s); ` +
+    `test:changed - ${concurrency} file(s) at a time on ${cores} core(s), this host's landing cap ${poolCap} ` +
+      `(one lane per ${CORES_PER_TEST_LANE} cores); ` +
       (alone.length ? `${alone.length} alone file(s) at 1; ` : "") +
       "--test-force-exit on every file that can take it",
   );
+  // A REQUEST ABOVE THE CAP IS CLAMPED AND SAID, NOT OBEYED (row 1647). Silence here would be a landing that asked for
+  // sixteen lanes, got four, and reported nothing - the exact shape that let two landings saturate this host.
+  if (clamped) {
+    console.log(
+      `test:changed - --concurrency ${askedLanes} asked for ${askedLanes} lane(s) and the landing cap on ${cores} core(s) is ` +
+        `${poolCap}; CLAMPED to ${poolCap} rather than obeyed, so a landing cannot saturate the host`,
+    );
+  }
 }
 
 // One `node --test` run, waited on by promise so the watcher can be released when it ends. The watcher is the piece
@@ -599,5 +646,12 @@ async function run(files) {
   const batches = `${batchCount} batch${batchCount === 1 ? "" : "es"}`;
   const red = failed ? `, ${failed} failed` : "";
   console.log(`test:changed - ${files.length} file(s), ${batches}${red}, ${seconds}s, exit ${exit}`);
+  // THE POOL'S OWN LINE, ONE PER LANDING RUN (row 1647): files selected, the cap this host allows, the lanes the run
+  // actually used and its wall clock. That is the whole of the next concurrency question, and it is a number here
+  // rather than a feeling in a later brief.
+  console.log(
+    `test:changed - the landing's pool: ${files.length} file(s) selected, cap ${poolCap} lane(s) on ${cores} core(s)` +
+      `${clamped ? ` (--concurrency ${askedLanes} clamped to ${poolCap})` : ""}, ${concurrency} at a time, ${seconds}s wall, exit ${exit}`,
+  );
   process.exit(exit);
 }
