@@ -88,6 +88,18 @@ const ARM_GAP_S = Math.max(0, Number(opt("arm-gap", 0)) || 0);
 const TOKEN = "verify-latency";
 const AID = String(opt("assistant", "assistant-3"));
 const VIEWPORT = { width: 1440, height: 900 };
+// THE COLLISION SWEEP'S OWN ARM (queue row 1681): the sweep that files N row-notices used to hold the loop for seconds,
+// and a burst like that is invisible to a read table - it is not a request, it is one synchronous stretch inside the
+// panel. `--sweep` plants N records a worker reported (none of them filed yet) in the sandbox's collision book, asks ONE
+// sweep through POST /api/collisions {op:"sweep"}, and reads the hold finder's own account of it; a second, identical
+// sweep that has nothing left to file is the control. The count the route answers with is the outcome proof: the same
+// N rows have to be filed after the fix as before it.
+const SWEEP = flag("sweep");
+const SWEEP_ROWS = Math.max(1, Number(opt("sweep-rows", 41)) || 41);
+// `--sweep-only` boots the sandbox and runs the sweep arm alone: the read table is 40 requests and 40 diagnostics reads,
+// and every diagnostics read can rebuild a snapshot, which is noise a burst measurement does not want to carry.
+const SWEEP_ONLY = flag("sweep-only");
+
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const slash = (p) => String(p || "").replace(/\\/g, "/");
@@ -250,8 +262,127 @@ function storeShape(stateDir) {
   };
 }
 
-// A turn handle the store really carries: the newest finished card with at least two console lines. The turn read is
-// keyed on `<jobId>:<lid>`, and the reply chord reads the same handle with ?stub=1, so both are measured on one row.
+// THE SWEEP FIXTURE (queue row 1681). A sweep files a notice per collision record that nobody has filed yet, so the
+// cheapest honest fixture is N records a WORKER reported: `source: "reported"`, no ruling, no `filed` entry. Nothing in
+// the fixture needs a repository, a branch or a checkout - the reported pass files each one from the record alone, and
+// the row it writes carries the same carriedKey, the same notice flag and the same words the detected path writes.
+// Written over the copied book, so the sandbox's own pairs cannot add filings this arm did not ask for.
+function sweepFixture(stateDir, rows = 41) {
+  const at = new Date().toISOString();
+  // THE SIDES EXIST ON DISK. A pair whose trees are gone is a pair the panel SETTLES, and the close it performs is a
+  // different burst (row 1668's path) - so a fixture with dangling paths measures the close, not the filing. Real
+  // directories keep a control sweep to the thing this arm is about: nothing to file, nothing to close.
+  const sides = path.join(path.dirname(stateDir), "sides");
+  mkdirSync(sides, { recursive: true });
+  const records = [];
+  for (let i = 1; i <= rows; i += 1) {
+    const id = String(i).padStart(3, "0");
+    const sideA = path.join(sides, `sweep-${id}-a`);
+    const sideB = path.join(sides, `sweep-${id}-b`);
+    mkdirSync(sideA, { recursive: true });
+    mkdirSync(sideB, { recursive: true });
+    records.push({
+      key: `path:${slash(sideA)}|path:${slash(sideB)}`,
+      project: "sweep-fixture",
+      source: "reported",
+      reportedAt: at,
+      a: { path: slash(sideA), branch: `sweep-${id}-a`, head: "0123456789abcdef0123456789abcdef01234567" },
+      b: { path: slash(sideB), branch: `sweep-${id}-b`, head: "89abcdef0123456789abcdef0123456789abcdef" },
+      files: ["lib/shared.js", "server.js"],
+      relations: [],
+      // THE EVIDENCE IS ALREADY MEASURED, as it is on a board whose records have been swept before: step 4's git probe
+      // is a bounded drain of NEW records, and leaving it in the fixture would put one `git` spawn per record inside the
+      // window this arm is about (row 1681 measures the FILING burst, not the probe).
+      evidence: { at, ok: false, base: null, files: [], error: "the fixture did not measure this pair" },
+      filed: {},
+      stoodDown: {},
+      passes: 0,
+    });
+  }
+  const file = path.join(stateDir, "collisions.json");
+  writeFileSync(file, `${JSON.stringify({ version: 1, records }, null, 1)}\n`, "utf8");
+  return { file, records: records.length, bytes: statSync(file).size };
+}
+
+// ONE ASKED SWEEP, with the hold finder's own account of it. The arm is the route's own door (POST /api/collisions
+// {op:"sweep"}), so what is measured is the panel's real tick and not a private call into it. Holds are accrued from the
+// diagnostics ring before and after, and only those that BEGAN inside the arm are kept - the ring outlives it.
+async function sweepArm({ label, base, headers, rows = null }) {
+  const startedAt = new Date().toISOString();
+  const armStartedAtMs = Date.parse(startedAt);
+  const startDiag = await diagOnce(base, headers);
+  const seen = new Map();
+  const accrue = (d) => {
+    for (const h of d?.holds?.recent || []) {
+      const beganAt = Date.parse(h.startedAt);
+      if (Number.isFinite(beganAt) && beganAt < armStartedAtMs) continue;
+      seen.set(`${h.startedAt}|${h.ms}`, h);
+    }
+  };
+  accrue(startDiag);
+  const t0 = performance.now();
+  let body = null;
+  let status = 0;
+  let error = null;
+  try {
+    const res = await fetch(`${base}/api/collisions`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ op: "sweep" }),
+    });
+    status = res.status;
+    body = await res.json();
+  } catch (err) {
+    error = String((err && err.message) || err);
+  }
+  const ms = round(performance.now() - t0);
+  const endDiag = await diagOnce(base, headers);
+  accrue(endDiag);
+  const holdsList = [...seen.values()].sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt)));
+  return {
+    label,
+    asked: rows,
+    status,
+    error,
+    ms,
+    filed: Array.isArray(body?.report?.filed) ? body.report.filed.length : null,
+    settled: Array.isArray(body?.report?.settled) ? body.report.settled.length : null,
+    escaped: Array.isArray(body?.report?.escalated) ? body.report.escalated.length : null,
+    say: String(body?.say || "").trim(),
+    startedAt,
+    endedAt: new Date().toISOString(),
+    holds: {
+      floorMs: endDiag?.holds?.thresholdMs ?? startDiag?.holds?.thresholdMs ?? null,
+      count: holdsList.length,
+      named: holdsList.filter((h) => h.named).length,
+      unnamed: holdsList.filter((h) => !h.named).length,
+      findings: holdsList.filter((h) => h.finding).length,
+      maxMs: holdsList.length ? round(Math.max(...holdsList.map((h) => h.ms))) : null,
+      gate: endDiag?.holds?.gate ?? null,
+      list: holdsList,
+    },
+    loop: {
+      maxMs: endDiag?.loop?.maxMs ?? null,
+      stalls: endDiag?.loop?.stalls ?? null,
+    },
+    // THE SWEEP'S OWN PHASES, as the arm moved them (queue row 1681): the panel counts every wrapped call per phase, so
+    // the count delta is exactly this arm's calls and p50/p95/max are the panel's lifetime figures for that phase.
+    phases: (() => {
+      const beforePhases = startDiag?.sync?.byPhase || {};
+      const afterPhases = endDiag?.sync?.byPhase || {};
+      const out = [];
+      for (const [name, entry] of Object.entries(afterPhases)) {
+        const was = Number(beforePhases[name]?.count || 0);
+        const calls = Number(entry?.count || 0) - was;
+        if (calls > 0) out.push({ phase: name, calls, p50Ms: entry.p50Ms ?? null, p95Ms: entry.p95Ms ?? null, maxMs: entry.maxMs ?? null });
+      }
+      return out;
+    })(),
+    diagnostics: { start: startDiag, end: endDiag },
+  };
+}
+
+
 function pickHandle(stateDir) {
   const jobs = readJson(path.join(stateDir, "jobs.json"), { jobs: [] });
   const rows = Array.isArray(jobs.jobs) ? jobs.jobs : [];
@@ -314,7 +445,7 @@ function diagSummary(d) {
   return {
     version: d.version || null,
     uptimeSeconds: d.uptimeSeconds ?? null,
-    sync: { thresholdMs: sp.thresholdMs ?? null, count: sp.count ?? null, maxMs: sp.maxMs ?? null, recent: (sp.recent || []).map((e) => ({ phase: e.phase, ms: e.ms, at: e.at })) },
+    sync: { thresholdMs: sp.thresholdMs ?? null, count: sp.count ?? null, maxMs: sp.maxMs ?? null, byPhase: sp.byPhase || {}, recent: (sp.recent || []).map((e) => ({ phase: e.phase, ms: e.ms, at: e.at })) },
     // THE HOLD FINDER (row 1661): every gap at or over its floor, with the phase open when it began, how much of it
     // any phase covered, and the classification the sampler made. `gate.met` is the exit gate's own statement.
     holds: d.holds
@@ -988,9 +1119,12 @@ const WANT_LIVE = (ONLY === "all" || ONLY === "live") && Boolean(LIVE_BASE);
 const WORK = path.join(os.tmpdir(), `wag-verify-latency-${Date.now().toString(36)}`);
 mkdirSync(WORK, { recursive: true });
 const store = snapshotStore(STATE_DIR, WORK);
+quiesce(store.state);
+// THE SWEEP FIXTURE GOES IN BEFORE THE SHAPE IS COUNTED (queue row 1681), so the table below quotes the book the arm
+// actually swept: N reported records, none filed, and no detected pair of the reader's own in the way.
+const sweepPlan = SWEEP ? sweepFixture(store.state, SWEEP_ROWS) : null;
 const shape = storeShape(store.state);
 const picked = pickHandle(store.state);
-quiesce(store.state);
 
 say(`verify-latency - ${version} at ${head} - ${new Date().toISOString()} - ${os.cpus().length} cpu(s), ${round(os.freemem() / 1e9)} GB free`);
 say(`store     ${slash(STATE_DIR)} (${store.copied.length} files copied)`);
@@ -998,6 +1132,7 @@ say(`shape     ${shape.jobs} jobs (${shape.live} live), queues ${shape.queues.ma
 say(`handle    ${picked ? picked.handle : "none - the turn reads will answer 404"}`);
 say(`samples   ${SAMPLES} cold + ${SAMPLES} warm per read, ${ROUNDS} interaction round(s) at ${VIEWPORT.width}x${VIEWPORT.height}`);
 say(`arms      ${ARMS}${ARM_GAP_S ? `, ${ARM_GAP_S}s apart on the same panel` : ""}`);
+if (sweepPlan) say(`sweep     ${sweepPlan.records} reported collision records planted, none filed (${sweepPlan.bytes} B) - one asked sweep files them all`);
 
 const payload = {
   at: new Date().toISOString(),
@@ -1018,6 +1153,7 @@ const payload = {
   interactions: null,
   probe: null,
   profile: null,
+  sweep: null,
 };
 
 let panel = null;
@@ -1083,7 +1219,7 @@ try {
       }
       const sandboxArms = [];
       let sandbox = null;
-      for (let i = 0; i < ARMS; i += 1) {
+      for (let i = 0; i < (SWEEP_ONLY ? 0 : ARMS); i += 1) {
         if (i > 0) {
           if (ARM_GAP_S) {
             say(`\n   waiting ${ARM_GAP_S}s before arm ${i + 1} of ${ARMS} (the panel stays up and keeps serving)`);
@@ -1099,6 +1235,31 @@ try {
       }
       payload.sandbox = sandbox;
       payload.sandboxArms = sandboxArms;
+      // THE SWEEP ARM (queue row 1681), inside the profiler's window: the 41-row sweep that has to stop holding the
+      // loop, then the same sweep again as the control (nothing left to file, so a hold it causes is not the filing).
+      if (SWEEP) {
+        say(`\n== the collision sweep (${SWEEP_ROWS} reported records, one asked sweep)`);
+        const measured = await sweepArm({ label: "sweep-41", base: panel.base, headers, rows: SWEEP_ROWS });
+        const control = await sweepArm({ label: "sweep-control", base: panel.base, headers, rows: 0 });
+        payload.sweep = { fixture: { records: sweepPlan.records, bytes: sweepPlan.bytes }, measured, control };
+        for (const arm of [measured, control]) {
+          say(
+            `   ${arm.label.padEnd(14)} ${String(arm.ms).padStart(8)} ms  filed ${String(arm.filed).padStart(3)}  status ${arm.status}` +
+              `  holds >= ${arm.holds.floorMs ?? "?"} ms: ${arm.holds.count} (named ${arm.holds.named}, unnamed ${arm.holds.unnamed}, findings ${arm.holds.findings})` +
+              `  worst ${arm.holds.maxMs ?? "-"} ms  gate met: ${arm.holds.gate ? arm.holds.gate.met : "not reported"}`,
+          );
+          say(`     say        ${arm.say}`);
+          if (arm.phases.length) {
+            say(`     phases     ${arm.phases.map((p) => `${p.phase}: ${p.calls} call(s), p50 ${p.p50Ms ?? "-"} / p95 ${p.p95Ms ?? "-"} / max ${p.maxMs ?? "-"} ms`).join(" | ")}`);
+          }
+          for (const hold of arm.holds.list) say(`     ${hold.line}`);
+        }
+        say(`   loop       max ${measured.loop.maxMs} ms, ${measured.loop.stalls} stalls over 1 s (the panel's own sampler)`);
+        if (measured.filed !== SWEEP_ROWS) {
+          say(`   OUTCOME    ${measured.filed} rows filed for a ${SWEEP_ROWS}-record fixture - a sweep that files fewer rows is a regression`);
+          process.exitCode = 1;
+        }
+      }
       if (PROFILE) {
         if (!profiler) {
           payload.profile = { ran: false, why: profileWhy || "no profiler" };
@@ -1106,7 +1267,10 @@ try {
           try {
             const { profile } = await profiler.send("Profiler.stop");
             profiler.close();
-            const everyHold = sandboxArms.flatMap((arm) => arm.holds.list);
+            const everyHold = [
+              ...sandboxArms.flatMap((arm) => arm.holds.list),
+              ...(payload.sweep ? [...payload.sweep.measured.holds.list, ...payload.sweep.control.holds.list] : []),
+            ];
             const sliced = sliceProfile(profile, profileStartedWall, everyHold);
             payload.profile = { ran: true, startedAt: new Date(profileStartedWall).toISOString(), samples: profile.samples.length, nodes: profile.nodes.length, holds: sliced };
             const file = PROFILE_OUT || path.join(WORK, `latency-profile-${Date.now().toString(36)}.cpuprofile`);

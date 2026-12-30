@@ -252,6 +252,10 @@ import { clarifyWindowSeconds, approvalWindowSeconds } from "./lib/hermes-config
 import { hermesSessionTail, activityStats, hermesStoreRead } from "./lib/activity.js";
 import { createMemoryWatch, HIGH_WATER_BYTES } from "./lib/memory-watch.js";
 import { Assistant, ASSISTANT_THREAD, ElementChannel, createBridgeChannel } from "./lib/assistant.js";
+// THE QUEUE'S OWN PIECES, for the collision sweep's batched filing (queue row 1681): `addTask` is the pure add the queue
+// door applies, `readQueueFile` is the same stat-cached read its view uses, and `writeQueue` (on the assistant) is its
+// one writer. The batch composes those three so N filed notices cost one file read and one write instead of N of each.
+import { addTask, readQueueFile } from "./lib/assistant/queue.js";
 // The page's held reply, made durable: state/held-replies.json. The store owns the record and the claim; server.js
 // owns the one acceptance a claim turns into (`startThreadReply`).
 import { createHeldReplies } from "./lib/held-replies.js";
@@ -6333,14 +6337,19 @@ const collisionNameOf = (id) => {
 // and takes a new worktree). The record then holds both sides' tasks - id, title, state and whose queue - which is
 // what lets the card tell two agents on one piece of work from two agents merely both landing into main.
 //
-// The queues are read ONCE per sweep: `queueView` decorates every row against the job store, and asking it per tree
-// would decorate the same files once per side of every pair.
+// RAW ROWS, READ ONCE (queue row 1681). The sweep asks two things of a queue row - is this row still open, and does its
+// own `worktree` field name that tree - and both are the FILE's fields. A decorated view (`assistant.queueView`) costs a
+// `jobs.list()` summary per job, a todo read and two stat calls per row, and an initiatives walk per row, and none of it
+// is read here: on the 41-record sweep that decoration was most of the burst. One stat-cached file read per assistant is
+// the whole cost, and it is the same file the view reads.
 function collisionQueues() {
   const out = [];
   for (const rec of assistant.roster()) {
     try {
-      const view = assistant.queueView(rec.id);
-      out.push({ assistantId: rec.id, assistant: rec.name || rec.id, tasks: view?.tasks || [] });
+      const corner = assistant.queuePathOf(rec);
+      if (!corner) continue;
+      const view = readQueueFile(corner);
+      out.push({ assistantId: rec.id, assistant: rec.name || rec.id, tasks: Array.isArray(view.tasks) ? view.tasks : [] });
     } catch (err) {
       // A queue that cannot be read is said, not silently treated as empty: every side it owns would read "no task
       // row on this tree" and the card would be wrong in the one direction that matters.
@@ -6418,35 +6427,112 @@ jobs.collisionContext = () => {
   }
   return { rows, queues: collisionQueues() };
 };
-// The queue write for one filed row. It goes through `assistant.queueMutate` - the same writer the queue tab, the
-// assistant's own QUEUE lines and a stage link use - so the file, the journal and the repaint stay in one place, and
-// the carried key makes a restart's second sweep find the row it already filed instead of a duplicate.
-function fileCollisionRow(payload) {
-  if (!payload?.assistantId) return null;
-  // THE KEY MOVES ON WHEN ITS ROW IS CLOSED (queue row 1668). `addTask` reuses the row that already carries a filing
-  // key, and a CLOSED notice carries its key forever - so a pair detected again after its notice was answered would be
-  // handed back the closed row, recorded as already filed, and stood down on the very next sweep: the lane guard
-  // silenced for a pair that is colliding again. The pair's own key stands while no row carries it, or while the row
-  // that does is still open (a restart's second sweep finds its own notice); once that row is closed the key moves to
-  // `:2`, `:3`, ... and the live pair gets a notice of its own.
-  let key = filingKey("collision", payload.pairKey, payload.assistantId);
-  try {
-    const rows = assistant.queueView(payload.assistantId)?.tasks || [];
-    key = filingKeyFor("collision", payload.pairKey, payload.assistantId, rows.map((t) => ({ carriedKey: t.carriedKey, open: taskOpen(t.state) })));
-  } catch (err) {
-    // A queue that cannot be read keeps the plain key: the filing still happens, and the next sweep can correct it.
-    log(`collisions: could not read ${payload.assistantId}'s queue before filing (${String((err && err.message) || err)})`);
-  }
-  const out = assistant.queueMutate(
-    payload.assistantId,
-    "add",
-    { title: payload.title, detail: payload.detail, files: payload.files, project: payload.project, worktree: payload.worktree },
-    // ... AS A NOTICE (queue row 1387). The flag is the caller's, exactly like the carried key: the row is filed as a
-    // notice, the queue stores `notice: true` on it, and its close is counted apart from work that landed.
-    { by: "panel", carriedKey: key, notice: payload.notice === true },
-  );
-  return out?.ok && out.task ? { taskId: out.task.id } : null;
+// THE SWEEP'S FILING BATCH (queue row 1681). One sweep can file a notice for every pair it sees, and the panel used to
+// hand each of those to `assistant.queueMutate("add")` on its own: that door re-reads the queue, rewrites the whole file,
+// journals, repaints, decorates the queue for its answer (a `jobs.list()` summary per job, twice per row) and ranks the
+// wave suggestion over every queue - all of it per filed row. MEASURED on a 41-record sweep: 82 full `jobs.list()` walks
+// and 41 whole-queue rewrites inside one synchronous stretch that held the loop for seconds.
+//
+// This is the same write, batched: each assistant's queue is read ONCE, `addTask` (the door's own pure operation, with
+// the same carried key, the same notice flag and the same words) is applied once per row, and the file is written ONCE.
+// The journal gets the same line per row and the repaint is one frame instead of N. Nothing about the ROW changed - same
+// id, same fields, same order, same carried key - which is what keeps a second sweep finding its own notices.
+//
+// It is a DRAFT, not a writer: `file()` answers a task id the way `queueMutate` did, and `flush()` is what touches the
+// disk. The sweep's own filing stretch is synchronous from the first `file()` to the flush, so no other task can write
+// the queue underneath the draft; a flush that fails drops the filings it could not write (the next sweep re-files them
+// rather than leaving a book entry for a notice nobody can see).
+function collisionFiler() {
+  const drafts = new Map();
+  const failed = [];
+  const draftOf = (assistantId) => {
+    const known = drafts.get(assistantId);
+    if (known) return known;
+    const rec = assistant.assistantRecord(assistantId);
+    if (!rec) return null;
+    const file = assistant.queuePathOf(rec);
+    const read = readQueueFile(file);
+    const draft = { rec, file, tasks: Array.isArray(read.tasks) ? read.tasks.slice() : [], nextId: read.nextId, added: [] };
+    drafts.set(assistantId, draft);
+    return draft;
+  };
+  return {
+    // The rows this assistant's queue holds AS THIS SWEEP HAS LEFT IT: the file's own rows plus the notices already
+    // filed in this pass. That is exactly what a second `queueMutate` would have read, so the carried-key decision
+    // (filingKeyFor) answers the same thing it always did.
+    rowsOf(assistantId) {
+      const draft = draftOf(assistantId);
+      return draft ? draft.tasks : null;
+    },
+    file(payload) {
+      if (!payload?.assistantId) return null;
+      const draft = draftOf(payload.assistantId);
+      if (!draft) return null;
+      // THE KEY MOVES ON WHEN ITS ROW IS CLOSED (queue row 1668). `addTask` reuses the row that already carries a filing
+      // key, and a CLOSED notice carries its key forever - so a pair detected again after its notice was answered would be
+      // handed back the closed row, recorded as already filed, and stood down on the very next sweep. The pair's own key
+      // stands while no row carries it, or while the row that does is still open; once that row is closed the key moves
+      // to `:2`, `:3`, ... and the live pair gets a notice of its own.
+      let key = filingKey("collision", payload.pairKey, payload.assistantId);
+      try {
+        key = filingKeyFor(
+          "collision",
+          payload.pairKey,
+          payload.assistantId,
+          draft.tasks.map((t) => ({ carriedKey: t.carriedKey, open: taskOpen(t.state) })),
+        );
+      } catch (err) {
+        // A queue that cannot be read keeps the plain key: the filing still happens, and the next sweep can correct it.
+        log(`collisions: could not read ${payload.assistantId}'s queue before filing (${String((err && err.message) || err)})`);
+      }
+      const added = addTask(
+        draft.tasks,
+        { title: payload.title, detail: payload.detail, files: payload.files, project: payload.project, worktree: payload.worktree },
+        // ... AS A NOTICE (queue row 1387). The flag is the caller's, exactly like the carried key.
+        { by: "panel", at: new Date(), nextId: draft.nextId, carriedKey: key, notice: payload.notice === true },
+      );
+      if (!added?.task) return null;
+      if (added.duplicate) {
+        // The row already stands for this pair: nothing is written, and the id it names is the notice this sweep means.
+        return { taskId: added.task.id };
+      }
+      // The write `queueMutate` does after `addTask`: the wave's initiative is resolved on the row (null for a notice,
+      // which names no wave), and the row is what the file carries.
+      const row = { ...added.task, initiativeId: null };
+      draft.tasks = added.tasks.map((t) => (Number(t.id) === Number(row.id) ? row : t));
+      draft.nextId = added.nextId;
+      draft.added.push(row);
+      return { taskId: row.id };
+    },
+    // ONE write per assistant, the same journal line per filed row, one repaint. Returns the ids the disk now carries.
+    flush() {
+      const written = [];
+      for (const draft of drafts.values()) {
+        if (!draft.added.length) continue;
+        try {
+          // The write itself; the flow's own `collision queue write` phase wraps this call, so it is not measured twice.
+          assistant.writeQueue(draft.file, draft.tasks, draft.nextId);
+        } catch (err) {
+          const why = String((err && err.message) || err);
+          log(`collisions: could not write ${draft.rec.id}'s queue for ${draft.added.length} filed notice(s) (${why})`);
+          for (const row of draft.added) failed.push({ assistantId: draft.rec.id, taskId: row.id, error: why });
+          draft.added = [];
+          continue;
+        }
+        for (const row of draft.added) {
+          const title = String(row.title || "");
+          const clipped = title.length > 90 ? `${title.slice(0, 89)}\u2026` : title;
+          assistant.journalAdd("queue", draft.rec.threadId, `${draft.rec.name}: added #${row.id} ${clipped} \u2014 by panel`);
+          written.push({ assistantId: draft.rec.id, taskId: row.id });
+        }
+        draft.added = [];
+        assistant.emit();
+      }
+      return { written, failed };
+    },
+  };
 }
+
 // THE CLOSE ONE FILED NOTICE OWES (queue row 1668). The sweep decides WHEN (a pair whose every side is settled); this
 // performs the writes the queue owns. Two, in this order:
 //
@@ -6501,26 +6587,43 @@ async function sweepCollisionsNow() {
     // passed through a phase wrapper, and a hold it caused read `idle` with nothing named. The mark does not claim the
     // sweep was measured; it names the operation a hold began inside, which is what a reader needs first.
     syncTiming.mark("collision sweep");
+    // THE ONE FILING BATCH FOR THIS SWEEP (queue row 1681): every notice the sweep files lands in a draft, and the queue
+    // files are written once each instead of once per row. See `collisionFiler` above.
+    const filer = collisionFiler();
     // Every assistant's queue, read ONCE for this sweep: each side's task is resolved out of these rows by the row's
     // own `worktree` field (lib/collisions.js `owningTaskFor`), which is the fact a spawn wrote - never a branch name.
-    const queues = collisionQueues();
+    // The rows are the FILE's own (no decorated view): the two questions the sweep asks of a task are `state` and
+    // `worktree`, and a `jobs.list()` summary per job is not one of them (row 1681).
+    const queues = syncTiming.measure("collision queues", () => collisionQueues());
     report = await sweepCollisions({
-      rows: rowsWithProject(),
+      rows: syncTiming.measure("collision rows", () => rowsWithProject()),
       book: collisions,
       ownerOf: collisionOwnerOf,
       nameOf: collisionNameOf,
       taskFor: (row) => owningTaskFor(row?.path, queues),
       tasksFor: (id) => {
         try {
+          // THE SWEEP'S OWN QUEUES FIRST: they are already read, and a filing this pass has not been written yet. A
+          // queue the read above failed for is read again here, so an unreadable file is still said by the sweep.
+          const known = queues.find((q) => String(q.assistantId) === String(id));
+          if (known) return known.tasks || [];
           return assistant.queueView(id)?.tasks || [];
         } catch {
           return [];
         }
       },
-      fileQueue: fileCollisionRow,
+      // THE FILING BATCH (queue row 1681): `fileQueue` drafts a row and answers its id, `flushQueue` is the ONE write per
+      // assistant's queue. Called by the flow at the end of its filing stretch, so the row ids it recorded are on disk
+      // before anything reads them again.
+      fileQueue: (payload) => filer.file(payload),
+      flushQueue: () => filer.flush(),
       // THE NOTICE'S CLOSE (queue row 1668): a notice whose pair has SETTLED is closed by the sweep that saw the
       // settle, with the evidence in its reason. The write itself is the queue's, in `closeCollisionNotice` above.
       closeQueue: closeCollisionNotice,
+      // EVERY STRETCH THAT CAN HOLD THE LOOP NAMES ITSELF (queue row 1681). The sweep runs as one synchronous design -
+      // detection, the pair loop, the filings, the git probes - and a hold it causes used to read `no synchronous
+      // phase` with only a bare mark before it. These wrap the units, so the hold finder can name what held the loop.
+      measure: (name, fn) => syncTiming.measure(name, fn),
       // THE MERGE QUESTION, on the panel's own tick: merge-tree in both directions against the pair's two tips, in the
       // object database. No checkout, no model, no worker turn.
       probeMerge: (pair) => probePairMerge(pair),
@@ -6531,6 +6634,7 @@ async function sweepCollisionsNow() {
       probeShared: (pair) => probeSharedFiles(pair),
       probeLanded: (side, opts) => probeLanded(side, opts),
       mainFor: (name) => collisionMainBranch(name),
+
       // THE ABSENCE QUESTION: is every side of a record waiting on the reader still a tree on this disk? A record
       // whose trees are all gone leaves the count by itself (lib/collision-flow.js step 3b), so the badge cannot
       // outlive the work it was about.
