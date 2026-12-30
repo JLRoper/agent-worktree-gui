@@ -4,18 +4,135 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.77.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.79.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1533 releases from v0.1.0 (2026-10-20) to v3.77.4 (2026-12-30), 4337 commits listed between the tags. The landing's own version bump
+1542 releases from v0.1.0 (2026-10-20) to v3.79.3 (2026-12-30), 4364 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.79.3 — 2026-12-30 · 2 commits
+
+[`b4167cb`](https://github.com/JLRoper/agent-worktree-gui/commit/b4167cbe5258d4224d433e2ff2debf9c86e9bf33) · [compare v3.79.2...v3.79.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.2...v3.79.3)
+
+### Performance
+
+- perf(clarify): one derivation for the 4 s tick, head-shaped queue writes, a warm paint that says its age, and an include press (row 1675) ([`cba24c9`](https://github.com/JLRoper/agent-worktree-gui/commit/cba24c9d79bdf9015faf85524c548c04cdbab5d0))
+
+### Docs & tests
+
+- docs: render the changelog - 1541 releases ([`e213216`](https://github.com/JLRoper/agent-worktree-gui/commit/e213216dbdd4a5f43ace532f1737292bbb67c851))
+
+## v3.79.2 — 2026-12-30 · 2 commits
+
+[`2b593a8`](https://github.com/JLRoper/agent-worktree-gui/commit/2b593a82c2043f1146f1fc58d360ca8e410fbb31) · [compare v3.79.1...v3.79.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.1...v3.79.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1540 releases ([`339d68f`](https://github.com/JLRoper/agent-worktree-gui/commit/339d68f8223525e61717d38e7d966989c699d09f))
+- docs: the retained-maps report names the test counts it measured (row 1644) ([`a7035d4`](https://github.com/JLRoper/agent-worktree-gui/commit/a7035d4cbb0b77e9e346565eb437f6d73194b92b))
+
+## v3.79.1 — 2026-12-30 · 2 commits
+
+[`1c96584`](https://github.com/JLRoper/agent-worktree-gui/commit/1c96584905a8aae8cf636c81ea30ff46a486ac26) · [compare v3.79.0...v3.79.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.79.0...v3.79.1)
+
+### Fixed
+
+- fix: the reap dry run ages its rows from the clock the test sets (row 1679) ([`4fc94b0`](https://github.com/JLRoper/agent-worktree-gui/commit/4fc94b06c2a1f217ed0c52cefdec9041392b1b2c))
+
+### Docs & tests
+
+- docs: render the changelog - 1539 releases ([`cd6cf7f`](https://github.com/JLRoper/agent-worktree-gui/commit/cd6cf7f05c2b355ca92bd23dbd389737ff7b1134))
+
+## v3.79.0 — 2026-12-30 · 2 commits
+
+[`41f83f9`](https://github.com/JLRoper/agent-worktree-gui/commit/41f83f95a7c74e519cb20554a7ed47dae458a5cd) · [compare v3.78.3...v3.79.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.3...v3.79.0)
+
+### Added
+
+- feat: the activity memo cache is bounded by the rows the panel serves, and the size report carries the bound (row 1644) ([`c311c87`](https://github.com/JLRoper/agent-worktree-gui/commit/c311c8799e3bb9ef53ce26841d83de742b2c12a6))
+
+### Docs & tests
+
+- docs: render the changelog - 1538 releases ([`fc71704`](https://github.com/JLRoper/agent-worktree-gui/commit/fc717046d77374a08b7ec3cc6fd1c1510b996f6c))
+
+## v3.78.3 — 2026-12-30 · 3 commits
+
+[`914230c`](https://github.com/JLRoper/agent-worktree-gui/commit/914230c4bea4b56ae4ddcccff190021273526911) · [compare v3.78.2...v3.78.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.2...v3.78.3)
+
+### Fixed
+
+- fix: a landing's conflict refusals name the file and the checkout they read it in (bug 20, row 1632) ([`dc3a114`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3a114d3087fdefef582f53c62868c9b237f8b3))
+- fix: the re-planned conflict refusal names the paths too, and says when its own merge is clean (bug 20, row 1632) ([`f53b3dd`](https://github.com/JLRoper/agent-worktree-gui/commit/f53b3dd88c16b2792333b1e312f4aa7ad9042296))
+
+### Docs & tests
+
+- docs: render the changelog - 1537 releases ([`6c8dab1`](https://github.com/JLRoper/agent-worktree-gui/commit/6c8dab17f8254233c10fb36639beb5adb54a5431))
+
+## v3.78.2 — 2026-12-30 · 2 commits
+
+[`cc39f36`](https://github.com/JLRoper/agent-worktree-gui/commit/cc39f36a0acc29d00a18b4cea9a121386ca1e021) · [compare v3.78.1...v3.78.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.1...v3.78.2)
+
+### Fixed
+
+- fix: a collision notice closes itself when its pair settles (row 1668) ([`9cff312`](https://github.com/JLRoper/agent-worktree-gui/commit/9cff312519e2edc75fd0f9cfdd6ddfae4b7edee3))
+
+### Docs & tests
+
+- docs: render the changelog - 1536 releases ([`3e231ea`](https://github.com/JLRoper/agent-worktree-gui/commit/3e231eadf91957488d7eaf26d911525f484517a5))
+
+## v3.78.1 — 2026-12-30 · 5 commits
+
+[`30620ae`](https://github.com/JLRoper/agent-worktree-gui/commit/30620ae4bc9aad542df9d99cfa77c71d1abeffa6) · [compare v3.78.0...v3.78.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.78.0...v3.78.1)
+
+### Fixed
+
+- fix(tools): the shapes gate says which hits are inherited, and main's two epoch stamps are baselined (row 1669) ([`b768cb2`](https://github.com/JLRoper/agent-worktree-gui/commit/b768cb20132e966d47b0cf8b6217e922b5b35672))
+
+### Docs & tests
+
+- docs: render the changelog - 1535 releases ([`c73eeff`](https://github.com/JLRoper/agent-worktree-gui/commit/c73eeffef089bafc35e1f57d3866188725882073))
+- docs(reports): the shapes gate's two standing hits on main - the evidence kept, the gate readable (row 1669) ([`df9b73e`](https://github.com/JLRoper/agent-worktree-gui/commit/df9b73e42c4616fa2e48b480522af7029e28e518))
+- docs: the landing version the page now names ([`fcb3464`](https://github.com/JLRoper/agent-worktree-gui/commit/fcb34645d61ef06683116206c357f4f643357e4e))
+- docs(reports): the page is measured on the base it names, 933d1f22, and the counts follow it ([`8714905`](https://github.com/JLRoper/agent-worktree-gui/commit/8714905d208f0cd7cb83396f412254b13cc55a48))
+
+## v3.78.0 — 2026-12-30 · 4 commits
+
+[`933d1f2`](https://github.com/JLRoper/agent-worktree-gui/commit/933d1f2273878d1533ce2fc108522c64053766c9) · [compare v3.77.5...v3.78.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.5...v3.78.0)
+
+### Added
+
+- feat: every loop hold is recorded and named, and a 500 ms hold nothing explains is a finding (row 1661) ([`35bb558`](https://github.com/JLRoper/agent-worktree-gui/commit/35bb558e1cdef746d43fd1d3f514acd884e81a80))
+
+### Fixed
+
+- fix(tool): an arm owns only the holds that began inside it, and the canary accepts a phase that covered the hold ([`72f6c08`](https://github.com/JLRoper/agent-worktree-gui/commit/72f6c08df97a9c409193bd09c773a377ee514105))
+
+### Docs & tests
+
+- docs: render the changelog - 1534 releases ([`dd8c701`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8c70115150e91ca15ebb250adc9cd49cfbb2d2))
+- docs: the hold finder, its canary, three arms before and after, and the sweep the 3.7 s hold was inside (row 1661) ([`fdcaca7`](https://github.com/JLRoper/agent-worktree-gui/commit/fdcaca77ea358dba7d9831c713ae91184fca44c7))
+
+## v3.77.5 — 2026-12-30 · 5 commits
+
+[`d705def`](https://github.com/JLRoper/agent-worktree-gui/commit/d705def96520cb3770a5c5cd4a0e4cbce50229bf) · [compare v3.77.4...v3.77.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.4...v3.77.5)
+
+### Added
+
+- feat: the todos pass yields inside its own loop and the first paint decorates itself (row 1655) ([`472ecd7`](https://github.com/JLRoper/agent-worktree-gui/commit/472ecd72a32921159a666e78909844a336d5dc3e))
+
+### Docs & tests
+
+- docs: render the changelog - 1533 releases ([`505e85a`](https://github.com/JLRoper/agent-worktree-gui/commit/505e85a38670c1138f5d470600be45adda1333b2))
+- docs: the todos pass and the write's turn, measured in two arms (row 1655) ([`f944994`](https://github.com/JLRoper/agent-worktree-gui/commit/f94499427c9db40a0db50c75a912cdbbf206eadb))
+- docs: name the landing version in the todos report (row 1655) ([`2fd0125`](https://github.com/JLRoper/agent-worktree-gui/commit/2fd0125cf5e766962078334caccaeb736e46739f))
+- test: the index fixtures name paths the absolute-path gate can read (row 1655) ([`5eed4b0`](https://github.com/JLRoper/agent-worktree-gui/commit/5eed4b09bef06979414292741d8b353210de3061))
 
 ## v3.77.4 — 2026-12-30 · 6 commits
 

@@ -1,0 +1,288 @@
+{
+  "version": "3.77.4",
+  "branch": "20261230_1531_ASSISTANT-3_emptyBand",
+  "tag": "after",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "states": {
+    "closed": {
+      "thread": "probe-empty-band",
+      "card": {
+        "left": 73,
+        "top": 248.078125,
+        "right": 1577,
+        "bottom": 819.96875,
+        "width": 1504,
+        "height": 571.890625
+      },
+      "body": {
+        "rect": {
+          "left": 88,
+          "top": 307.6875,
+          "right": 1562,
+          "bottom": 801.96875,
+          "width": 1474,
+          "height": 494.28125
+        },
+        "display": "block",
+        "flex": "0 1 auto",
+        "minHeight": "0px"
+      },
+      "reply": {
+        "rect": {
+          "left": 106,
+          "top": 685.578125,
+          "right": 1562,
+          "bottom": 801.96875,
+          "width": 1456,
+          "height": 116.390625
+        },
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "margin": "8px 0px 0px 18px",
+        "display": "flex",
+        "height": "116.391px"
+      },
+      "box": {
+        "rect": {
+          "left": 106,
+          "top": 694.578125,
+          "right": 1562,
+          "bottom": 773.578125,
+          "width": 1456,
+          "height": 79
+        },
+        "minHeight": "79px",
+        "height": "79px",
+        "scrollMarginBottom": "0px",
+        "scrollMarginTop": "0px"
+      },
+      "footer": {
+        "left": 106,
+        "top": 779.578125,
+        "right": 1562,
+        "bottom": 801.96875,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "band": 18,
+      "points": [
+        {
+          "y": 805,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        },
+        {
+          "y": 811,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        },
+        {
+          "y": 817,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        }
+      ],
+      "page": {
+        "scrollHeight": 1672,
+        "clientHeight": 900,
+        "scrollY": 509,
+        "mainPadTop": "14px",
+        "mainPadBottom": "40px"
+      },
+      "dock": {
+        "open": "0",
+        "hRaw": "0px",
+        "hResolved": "24px",
+        "hidden": true,
+        "cls": "approval-dock dock-br is-quiet",
+        "rect": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      "running": {
+        "pill": "running",
+        "placeholder": "a turn is running - Enter holds yours for the next turn; Ctrl+Enter steers it"
+      }
+    },
+    "open": {
+      "thread": "probe-empty-band",
+      "card": {
+        "left": 73,
+        "top": 248.078125,
+        "right": 1577,
+        "bottom": 819.96875,
+        "width": 1504,
+        "height": 571.890625
+      },
+      "body": {
+        "rect": {
+          "left": 88,
+          "top": 307.6875,
+          "right": 1562,
+          "bottom": 801.96875,
+          "width": 1474,
+          "height": 494.28125
+        },
+        "display": "block",
+        "flex": "0 1 auto",
+        "minHeight": "0px"
+      },
+      "reply": {
+        "rect": {
+          "left": 106,
+          "top": 685.578125,
+          "right": 1562,
+          "bottom": 801.96875,
+          "width": 1456,
+          "height": 116.390625
+        },
+        "paddingTop": "8px",
+        "paddingBottom": "0px",
+        "margin": "8px 0px 0px 18px",
+        "display": "flex",
+        "height": "116.391px"
+      },
+      "box": {
+        "rect": {
+          "left": 106,
+          "top": 694.578125,
+          "right": 1562,
+          "bottom": 773.578125,
+          "width": 1456,
+          "height": 79
+        },
+        "minHeight": "79px",
+        "height": "79px",
+        "scrollMarginBottom": "360px",
+        "scrollMarginTop": "0px"
+      },
+      "footer": {
+        "left": 106,
+        "top": 779.578125,
+        "right": 1562,
+        "bottom": 801.96875,
+        "width": 1456,
+        "height": 22.390625
+      },
+      "band": 18,
+      "points": [
+        {
+          "y": 805,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        },
+        {
+          "y": 811,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        },
+        {
+          "y": 817,
+          "top": "div.job [248..820 h572]",
+          "chain": [
+            "div.job [248..820 h572]",
+            "div.agents-block [193..839 h646]",
+            "div.detail-inner [142..839 h697]",
+            "td. [132..849 h718]",
+            "tr.detail [132..849 h718]",
+            "tbody. [75..849 h775]"
+          ]
+        }
+      ],
+      "page": {
+        "scrollHeight": 2032,
+        "clientHeight": 900,
+        "scrollY": 509,
+        "mainPadTop": "14px",
+        "mainPadBottom": "400px"
+      },
+      "dock": {
+        "open": "1",
+        "hRaw": "336px",
+        "hResolved": "360px",
+        "hidden": false,
+        "cls": "approval-dock dock-br",
+        "rect": {
+          "left": 1024,
+          "top": 547.53125,
+          "right": 1424,
+          "bottom": 884,
+          "width": 400,
+          "height": 336.46875
+        }
+      },
+      "running": {
+        "pill": "running",
+        "placeholder": "a turn is running - Enter holds yours for the next turn; Ctrl+Enter steers it"
+      }
+    }
+  },
+  "clear": {
+    "box": {
+      "left": 59,
+      "top": 460.578125,
+      "right": 1515,
+      "bottom": 539.578125,
+      "width": 1456,
+      "height": 79
+    },
+    "dock": {
+      "left": 1024,
+      "top": 547.53125,
+      "right": 1424,
+      "bottom": 884,
+      "width": 400,
+      "height": 336.46875,
+      "hidden": false
+    },
+    "at": "div.reply-box",
+    "inside": true,
+    "scrollY": 743,
+    "gap": 8
+  },
+  "checks": 15,
+  "failures": 0
+}

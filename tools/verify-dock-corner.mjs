@@ -14,11 +14,13 @@
 //     class is on the dock at FIRST PAINT (public/settings-display.js applies it at load and public/board/
 //     approvals.js applies it again before a snapshot can reveal the dock), so there is no frame of the wrong
 //     corner. The folded and quiet variants are class toggles on the same element and work in all four.
-//   * THE ROOM A CARD KEEPS. public/board/approvals.js writes the dock's MEASURED height to `--dock-h` on <html>,
+//   * THE ROOM THE DOCK NEEDS. public/board/approvals.js writes the dock's MEASURED height to `--dock-h` on <html>,
 //     with `data-dock-open`, refreshed by a ResizeObserver (a fold is a class toggle, not a repaint). public/board-
-//     table.css reserves that height plus the dock's 16px inset and an 8px gap on the dock's side of every card's
-//     composer: padding at the BOTTOM of `.reply` in a bottom corner, at its TOP in a top corner, with the matching
-//     `scroll-margin` so a box scrolled into view also lands clear.
+//     table.css keeps that height plus the dock's 16px inset and an 8px gap at the PAGE's edge on the dock's side
+//     (main's padding), which is the one place every card can be scrolled clear of, and gives the composer the
+//     matching `scroll-margin` so a box scrolled into view also lands clear. It used to pad every card's composer
+//     instead, and a card the dock was nowhere near grew by the dock's whole height and showed a blank band under its
+//     token footer (queue row 1673, tools/verify-empty-band.mjs).
 //
 // WHAT IS DRIVEN, on a throwaway panel of this checkout (real server.js, temp config, its own port) in real
 // Chromium, at 1440x900, with the page's own EventSource kept live so every request below is a real POST:
@@ -30,8 +32,8 @@
 //     dock; the Send reply button and the token footer are what `elementFromPoint` finds at their own centres, so a
 //     press on either lands on the control rather than on the dock
 //   * folding the dock (the head's own chevron) shrinks the reservation to the folded head, leaves the typing row
-//     its full height, and still leaves it clear; clearing the last record closes the dock and the composer is its
-//     own height again with no reservation at all
+//     its full height, and still leaves it clear; clearing the last record closes the dock and the page is its own
+//     height again with no reservation at all
 //   * the quiet variant still draws in every corner (a decided receipt keeps the dock up with no pending request)
 //   * the choice survives a reload, and the dock is drawn in the stored corner on the FIRST paint (a MutationObserver
 //     installed before any script runs records every class/hidden state the dock ever holds; the first one that is
@@ -201,6 +203,10 @@ const readGeometry = async (page, thread) => {
       })(),
       padTop: style ? style.paddingTop : "",
       padBottom: style ? style.paddingBottom : "",
+      // The room the dock needs is the PAGE's now (queue row 1673): a card may never carry it, because a card the dock
+      // does not cover grew by the dock's whole height and drew a blank band under its token footer.
+      mainPadTop: getComputedStyle(document.querySelector("main")).paddingTop,
+      mainPadBottom: getComputedStyle(document.querySelector("main")).paddingBottom,
       scrollMarginTop: boxStyle ? boxStyle.scrollMarginTop : "",
       scrollMarginBottom: boxStyle ? boxStyle.scrollMarginBottom : "",
       dockH: getComputedStyle(root).getPropertyValue("--dock-h").trim(),
@@ -389,11 +395,20 @@ async function main() {
           await sleep(250);
           const g = await readGeometry(page, THREAD);
           const bottom = corner === "br" || corner === "bl";
-          const reserve = bottom ? g.padBottom : g.padTop;
-          const wantReserve = bottom ? `${round(g.dock.height) + 24}px` : `${round(g.dock.height) + 24}px`; // 8px base + 16 inset + 8 gap
+          const reserve = bottom ? g.mainPadBottom : g.mainPadTop;
+          const need = round(g.dock.height) + 24;
           check(g.corner === corner && String(g.dockClass).includes(`dock-${corner}`), `the dock carries the ${corner} corner class`, `class ${JSON.stringify(g.dockClass)} · <html> ${g.corner}`);
           check(g.dockH === `${round(g.dock.height)}px`, "--dock-h is the dock's measured height", `--dock-h ${g.dockH} · rect height ${round(g.dock.height)}`);
-          check(reserve === wantReserve, `the composer reserves the dock's height on the ${bottom ? "bottom" : "top"}`, `padding ${bottom ? `bottom ${g.padBottom}` : `top ${g.padTop}`} · want ${wantReserve}`);
+          check(
+            round(Number.parseFloat(reserve)) >= need,
+            `the PAGE keeps the dock's room on the ${bottom ? "bottom" : "top"}, where every card can be scrolled clear`,
+            `main padding ${bottom ? `bottom ${g.mainPadBottom}` : `top ${g.mainPadTop}`} against dock ${round(g.dock.height)} + 24 = ${need}px`,
+          );
+          check(
+            Number.parseFloat(bottom ? g.padBottom : g.padTop) <= 8,
+            "and no card claims any of it (the empty band row 1673)",
+            `composer padding ${bottom ? `bottom ${g.padBottom}` : `top ${g.padTop}`}`,
+          );
           check(!intersects(g.dock, g.box), "the dock's rectangle and the typing row's do not intersect", `dock ${rectText(g.dock)} · typing row ${rectText(g.box)}`);
           check(!intersects(g.dock, g.footer), "nor the dock and the token footer", `dock ${rectText(g.dock)} · footer ${rectText(g.footer)}`);
           check(!intersects(g.dock, g.composer), "so the composer as a whole is clear of it", `composer ${rectText(g.composer)}`);
@@ -412,13 +427,18 @@ async function main() {
           await page.click("#btn-dock-approvals");
           await sleep(350);
           const folded = await readGeometry(page, THREAD);
-          const foldedReserve = bottom ? folded.padBottom : folded.padTop;
+          const foldedReserve = bottom ? folded.mainPadBottom : folded.mainPadTop;
           check(String(folded.dockClass).includes("is-folded") && folded.listShown === false, "the folded variant still folds in this corner", `class ${JSON.stringify(folded.dockClass)} · list drawn ${folded.listShown}`);
           check(round(folded.box.height) === boxHeight, "folding leaves the typing row its own height", `before ${boxHeight}px · folded ${round(folded.box.height)}px`);
           check(
             Number.parseFloat(foldedReserve) < Number.parseFloat(reserve),
-            "and the reservation shrinks to the folded head, so the composer comes back down",
+            "and the reservation shrinks to the folded head, so the page comes back down",
             `${reserve} -> ${foldedReserve}`,
+          );
+          check(
+            Number.parseFloat(bottom ? folded.padBottom : folded.padTop) <= 8,
+            "still with nothing reserved inside the card",
+            `composer padding ${bottom ? `bottom ${folded.padBottom}` : `top ${folded.padTop}`}`,
           );
           check(!intersects(folded.dock, folded.box), "the folded dock still keeps off the typing row", `dock ${rectText(folded.dock)} · typing row ${rectText(folded.box)}`);
           check(!intersects(folded.dock, folded.footer), "and off the token footer", `footer ${rectText(folded.footer)}`);
@@ -451,7 +471,12 @@ async function main() {
             "with the dock closed nothing is reserved over the composer at all",
             `padding top ${closed.padTop} · bottom ${closed.padBottom}`,
           );
-          facts.corners[corner].closed = { paddingTop: closed.padTop, paddingBottom: closed.padBottom, open: closed.open };
+          check(
+            Number.parseFloat(closed.mainPadBottom) <= 40 && Number.parseFloat(closed.mainPadTop) <= 14,
+            "and the page is back to its own padding, so no card or page keeps a stale reserve",
+            `main padding ${closed.mainPadTop} / ${closed.mainPadBottom}`,
+          );
+          facts.corners[corner].closed = { paddingTop: closed.padTop, paddingBottom: closed.padBottom, open: closed.open, mainPadTop: closed.mainPadTop, mainPadBottom: closed.mainPadBottom };
         }
 
         // ---- 3. a dock that gains a second row pushes the composer further ----------------------------------
@@ -481,11 +506,12 @@ async function main() {
         await showComposer();
         const after = await readGeometry(page, THREAD);
         const grew = round(after.dock.height) - round(before.dock.height);
+        const pageGrew = round(Number.parseFloat(after.mainPadBottom)) - round(Number.parseFloat(before.mainPadBottom));
         check(grew > 20, "the second row makes the dock taller", `${round(before.dock.height)}px -> ${round(after.dock.height)}px`);
         check(
-          round(Number.parseFloat(after.padBottom)) - round(Number.parseFloat(before.padBottom)) === grew,
-          "the reservation grows by exactly that much instead of the dock growing over the composer",
-          `padding ${before.padBottom} -> ${after.padBottom}`,
+          pageGrew === grew,
+          "the page's reserve grows by exactly that much instead of the dock growing over a composer",
+          `main padding-bottom ${before.mainPadBottom} -> ${after.mainPadBottom}`,
         );
         check(
           round(after.composer.bottom) <= round(after.dock.top) - GAP + 1,
@@ -632,9 +658,10 @@ dock's own rectangle.</p>
   <tr><th>corner</th><th>dock</th><th>typing row</th><th>token footer</th><th>reserved (open)</th><th>reserved (folded)</th><th>intersects?</th></tr>
   ${rows}
 </table>
-<p class="dim">The reservation is the composer's own padding on the dock's side: <code>--dock-h + 24px</code>, which is
-the dock's measured height plus its 16px inset and an 8px gap. Folding the dock measures a head instead of the whole
-stack, so the column shrinks and the composer comes back down while keeping its own height.</p>
+<p class="dim">The reservation is the PAGE's padding on the dock's side: <code>--dock-h + 24px</code> plus
+<code>main</code>'s own base padding, which is the dock's measured height plus its 16px inset and an 8px gap. Folding the
+dock measures a head instead of the whole stack, so the page's reserve shrinks while the composer keeps its own height.
+No card carries the room: a card the dock does not cover must not grow (queue row 1673, <code>verify-empty-band</code>).</p>
 
 <h2>The rest of the gate</h2>
 <div class="facts mono">
@@ -648,9 +675,10 @@ stack, so the column shrinks and the composer comes back down while keeping its 
 <p>The dock is a floating window, so anything can be scrolled underneath it - including a composer, by the reader's own
 hand. What is guaranteed is the state the reader reported and the state this gate measures: with a dock open and a
 composer in use at the end of the page (or scrolled into view, which is what a focus does), the typing row, its
-buttons and its token footer are clear of the dock in all four corners, and the card has reserved the room rather than
-the dock drawing over it. The folded and quiet variants are unchanged and work in every corner, and no approval
-decision, Keep, Unwind or landing path was touched.</p>
+buttons and its token footer are clear of the dock in all four corners, and the page has kept the room rather than
+the dock drawing over the composer. The card itself carries none of it: the reserve that used to sit inside every
+composer drew a blank band in cards the dock was nowhere near (row 1673). The folded and quiet variants are unchanged
+and work in every corner, and no approval decision, Keep, Unwind or landing path was touched.</p>
 <p class="dim">Regenerate with <code>node tools/verify-dock-corner.mjs --report docs/reports/dock-corner/index.html</code>.</p>
 </body></html>
 `;

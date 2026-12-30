@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="landing-version" content="3.77.4"><title>the tall empty band in a thread card - 3.77.4 (after)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 34px 60px; background: #0e1117; color: #d7dde5; font: 14px/1.55 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 28px 0 8px; color: #a9b6c6; }
+  p { max-width: 94ch; } .dim { color: #7f8b9b; } .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .ok { color: #8fd6a0; } .bad { color: #ffb3ad; }
+  table { border-collapse: collapse; margin: 10px 0 6px; } th, td { border: 1px solid #222a35; padding: 5px 9px; text-align: left; vertical-align: top; }
+  th { background: #141a23; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #93a1b3; }
+  img { width: 100%; max-width: 1440px; display: block; border: 1px solid #222a35; border-radius: 6px; }
+  ul { margin: 6px 0 12px; padding-left: 18px; } li { margin: 2px 0; }
+  code { background: #161d26; padding: 1px 5px; border-radius: 4px; }
+</style></head><body>
+<h1>The tall empty band in a thread card</h1>
+<p class="dim">Measured on <strong>3.77.4</strong> (20261230_1531_ASSISTANT-3_emptyBand), tag <strong>after</strong>, at 1440x900 in real Chromium on a throwaway panel of this checkout. Queue row 1673. The card is mid-turn (a running turn, an approval receipt, the three controls, the token footer), which is the state in the reader's screenshot.</p>
+
+<h2>What drew it</h2>
+<p>Until this change, the band between the token footer and the card's bottom edge was the approvals dock's reserve: <code>public/board-table.css</code> padded <code>.job-body &gt; .reply</code> by <code>calc(var(--dock-h) + 24px)</code> on the dock's side whenever <code>html[data-dock-open="1"]</code>, and the rule was scoped to every card on the board rather than to the card the dock hangs over. The four candidates are separated by the numbers below: with the dock closed the band is the card's own 17px padding plus its 1px border (18px); with the dock open it was exactly <code>--dock-h + 24px</code> of reserve on top of that. The card's body computes <code>display: block</code> (so no flex remainder), the composer is present while the turn runs (placeholder and all three controls are its children, and the box keeps its 79px), and the card's bottom border is the last thing before the add-agent bar (so no pane remainder). The fix keeps the room at the page's foot and leaves no card carrying it.</p>
+
+<h2>The box model, state by state</h2>
+<table>
+  <tr><th>arm</th><th>state</th><th>card</th><th>token footer</th><th>band</th><th>--dock-h raw / used</th><th>main pad-bottom</th><th>.reply pad-bottom</th></tr>
+  <tr><td class="mono">before</td><td>dock closed, turn running</td><td class="mono">73,248 1504x572</td><td class="mono">106,780 1456x22</td><td class="mono">18px</td><td class="mono">0px / 24px</td><td class="mono">40px</td><td class="mono">0px</td></tr>
+  <tr><td class="mono">before</td><td>dock open, turn running</td><td class="mono">73,-112 1504x932</td><td class="mono">106,420 1456x22</td><td class="mono">378px</td><td class="mono">336px / 360px</td><td class="mono">40px</td><td class="mono">360px</td></tr>
+  <tr><td class="mono">after</td><td>dock closed, turn running</td><td class="mono">73,248 1504x572</td><td class="mono">106,780 1456x22</td><td class="mono">18px</td><td class="mono">0px / 24px</td><td class="mono">40px</td><td class="mono">0px</td></tr>
+  <tr><td class="mono">after</td><td>dock open, turn running</td><td class="mono">73,248 1504x572</td><td class="mono">106,780 1456x22</td><td class="mono">18px</td><td class="mono">336px / 360px</td><td class="mono">400px</td><td class="mono">0px</td></tr>
+</table>
+<p class="dim">Rectangles are <span class="mono">left,top WxH</span> read off <code>getBoundingClientRect()</code>. The band is the card's bottom edge minus the footer's bottom edge: the space the reader circled. The two arms are the same card in the same state, one build apart.</p>
+
+<h2>What elementFromPoint finds inside the band</h2>
+<p class="dim mono">before - the reserve (378px band)</p>
+<ul><li><span class="mono">y 499</span> <span class="dim">-></span> <span class="mono">div.reply [326..802 h476]  &lt;  div.job-body [-52..802 h854]  &lt;  div.job [-112..820 h932]  &lt;  div.agents-block [-167..839 h1006]</span></li><li><span class="mono">y 631</span> <span class="dim">-></span> <span class="mono">div.reply [326..802 h476]  &lt;  div.job-body [-52..802 h854]  &lt;  div.job [-112..820 h932]  &lt;  div.agents-block [-167..839 h1006]</span></li><li><span class="mono">y 763</span> <span class="dim">-></span> <span class="mono">div.reply [326..802 h476]  &lt;  div.job-body [-52..802 h854]  &lt;  div.job [-112..820 h932]  &lt;  div.agents-block [-167..839 h1006]</span></li></ul>
+<p class="dim mono">after - the card's own padding (18px band)</p>
+<ul><li><span class="mono">y 805</span> <span class="dim">-></span> <span class="mono">div.job [248..820 h572]  &lt;  div.agents-block [193..839 h646]  &lt;  div.detail-inner [142..839 h697]  &lt;  td. [132..849 h718]</span></li><li><span class="mono">y 811</span> <span class="dim">-></span> <span class="mono">div.job [248..820 h572]  &lt;  div.agents-block [193..839 h646]  &lt;  div.detail-inner [142..839 h697]  &lt;  td. [132..849 h718]</span></li><li><span class="mono">y 817</span> <span class="dim">-></span> <span class="mono">div.job [248..820 h572]  &lt;  div.agents-block [193..839 h646]  &lt;  div.detail-inner [142..839 h697]  &lt;  td. [132..849 h718]</span></li></ul>
+<p class="dim">Before, every point under the footer is the card's own background, all the way down to its bottom border: that is the reserve, a card carrying room the dock was not asking it for. After, the band is the card's 17px padding plus its 1px border and the points there are the card's own box, not a void.</p>
+
+<h2>The composer still clears the dock</h2>
+<div class="mono dim">
+  <div>composer 59,461 1456x79 · dock 1024,548 400x336 · gap 8px</div>
+  <div>press at the composer's centre lands on div.reply-box (inside: true)</div>
+  <div>scrollY 743 · dock hidden false</div>
+</div>
+
+<h2>Screenshots</h2>
+<p><a href="band-before-open.png"><img src="band-before-open.png" alt="the card before the fix, dock open"></a></p>
+<p class="dim">before: the band under the token footer is the reserve - 378px of the card's own background down to its bottom border.</p>
+<p><a href="band-after-open.png"><img src="band-after-open.png" alt="the card after the fix, dock open"></a></p>
+<p class="dim">after: no band; the card ends at its token footer and the room the dock needs is the page's, at its foot.</p>
+<p><a href="band-after-closed.png"><img src="band-after-closed.png" alt="the card with the dock closed"></a></p>
+<p class="dim">Dock closed: the same card, unchanged.</p>
+
+<h2>The other arm (before)</h2>
+<div class="mono dim">
+  <div>before: dock-open band 378px · main pad-bottom 40px · .reply pad-bottom 360px</div>
+</div>
+
+<h2>The gate</h2>
+<div class="mono ok">15/15 checks passed</div>
+<p class="dim">Regenerate with <code>node tools/verify-empty-band.mjs --report docs/reports/empty-band/index.html</code>.</p>
+</body></html>
