@@ -22,6 +22,8 @@
 //   the dock               APPROVAL_LABEL, APPROVALS_FOLDED_KEY and approvalsFolded,
 //                          approvalThreadsShown, approvalAgentName, approvalCard and renderApprovals,
 //                          dockRequestId and dockAsks (ONE card per request id across both live feeds),
+//                          and paintDockRoom and watchDockRoom (the dock's measured height, and the
+//                          corner it carries from the one stored preference in public/settings-display.js),
 //                          orphanedAskHtml and askIsOrphaned (an ask whose asker is gone: one Dismiss, no
 //                          choices), retireAnsweredAsk (an accepted press retires its card at once) and
 //                          dismissAsk (the orphan's one control), and the gestures that walk the reader from a
@@ -485,6 +487,49 @@ function approvalsFolded() {
   }
 }
 
+// ---- the room the dock takes from the composer (queue row 1640) -----------------------------------------------
+// The dock is pinned OVER the board, so whatever it hangs above is covered - and the reader's screenshot has the
+// reply box he is being asked to type in under it: the placeholder line, the Send reply button and the card's token
+// footer. The dock is not going anywhere (he likes it), so the panel's half of the repair is a MEASUREMENT: this
+// block writes the dock's real height to `--dock-h` on <html>, says with `data-dock-open` whether it is on screen at
+// all, and public/board-table.css reserves that height on the dock's side of every card's composer. The corner
+// itself is public/settings-display.js's (one stored preference, four classes), and this file only makes sure the
+// dock carries it before it is ever un-hidden.
+//
+// WHY A MEASURED PROPERTY AND NOT A CONSTANT. The dock is a head (36px) when folded, a head plus one row when a
+// request lands, a head plus a row plus a review group when a write is allowed, and it is capped by `max-height`, so
+// no number here could be right twice. A ResizeObserver on the dock is what keeps it current: folding is a CLASS
+// toggle, not a repaint, so a measurement taken only inside renderApprovals would leave the composer reserving the
+// unfolded height after the reader folded the dock away. The observer's callback runs after layout and before the
+// same frame paints, so the reserve and the box never disagree on screen.
+//
+// The 24px the stylesheet adds is the dock's own 16px inset plus an 8px gap; it lives in the CSS beside the
+// reservation, not here, because this file's job is the measurement alone.
+let dockRoomObserver = null;
+
+// The dock's height, and whether it is on screen. `0` and `data-dock-open="0"` when the dock is hidden: no request,
+// no room, and the composer is its own height again.
+function paintDockRoom(dock = document.getElementById("approvals")) {
+  const root = document.documentElement;
+  if (!root) return 0;
+  const open = Boolean(dock) && !dock.hidden;
+  const h = open ? Math.round(dock.getBoundingClientRect().height) : 0;
+  root.style.setProperty("--dock-h", `${h}px`);
+  root.dataset.dockOpen = open ? "1" : "0";
+  return h;
+}
+
+// ONE observer for the page's one dock. Created on the first render rather than at load, because this file declares
+// and nothing else: the load-time read of a `state` field or a DOM node is what makes a classic script sit before
+// app.js and still break it.
+function watchDockRoom(dock = document.getElementById("approvals")) {
+  if (!dock || typeof ResizeObserver !== "function") return null;
+  if (dockRoomObserver) return dockRoomObserver;
+  dockRoomObserver = new ResizeObserver(() => paintDockRoom(dock));
+  dockRoomObserver.observe(dock);
+  return dockRoomObserver;
+}
+
 // Which agent this request belongs to, by the name the reader knows it by: the card's title, else its label,
 // else the thread id. "agent" alone was the surface and said nothing about who was blocked.
 function approvalAgentName(r) {
@@ -798,6 +843,13 @@ function renderApprovals() {
   sec.classList.toggle("is-quiet", pending === 0);
   sec.hidden = pending === 0 && decided.length === 0 && reviews.length === 0;
   applyApprovalsFold(sec);
+  // The corner before the dock is ever shown: the stored preference is public/settings-display.js's, and applying it
+  // here means a dock revealed by THIS snapshot is positioned by that snapshot (the load-time call is the other
+  // half, so an already-painted dock never moves). Then the room a card keeps for it: the measured height, written
+  // on <html> where board-table.css reads it, refreshed again by the observer after the list below is filled.
+  if (typeof applyDockCorner === "function") applyDockCorner();
+  paintDockRoom(sec);
+  watchDockRoom(sec);
   // The card that says "waiting on you →" is part of the same fact: repaint the threads whose answer changed,
   // instead of leaving the chip on a stale card until the next job event happens to arrive.
   const threadsNow = new Set(asks.map((a) => a.record && a.record.thread).filter(Boolean));

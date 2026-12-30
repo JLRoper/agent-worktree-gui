@@ -602,6 +602,105 @@ function initCommandCardLook() {
 // public/assistant.js's keydown calls this by name on window.
 window.__openSkillsSearch = focusSkillsSearch;
 
+// ---- which corner the approvals dock hangs in (Settings > Display) -------------------------------
+// THE REPORT (queue row 1640). The dock is pinned over the board's corner, and it covers the reply box it is
+// asking the reader to type in: his screenshot has the placeholder line, the Send reply button and the card's token
+// footer underneath it. He likes the dock and wants to keep it, so it does not move by default - what he gets is a
+// CHOICE about the corner it hangs in, remembered in this browser like the rest of Display, plus a card that keeps
+// out of its way in whichever corner he picks.
+//
+// THE OTHER HALF IS MEASURED, NOT CHOSEN. public/board/approvals.js writes `--dock-h` (the dock's real height, kept
+// current by a ResizeObserver) and `data-dock-open` on <html>, and public/board-table.css reserves that height on
+// the dock's side of every card's composer. So this row decides WHERE the room is kept, never WHETHER it is kept:
+// the composer, its Send button and the token footer are clear of the dock in all four corners.
+//
+// WHY THE ROW IS BUILT HERE AND NOT IN index.html. The label, the stored value and the applier are one promise -
+// "the composer is always kept clear" - and this row's own files are the three that draw it. A label written in a
+// second file is the one that can go stale without anything failing, so the markup travels with the applier.
+const DOCK_CORNER_KEY = "wtgui.dockCorner";
+const DOCK_CORNER_DEFAULT = "br"; // where the dock has always been: the reader's dock does not move unless he moves it
+// The four, in the order the row offers them: today's corner first, then the three he can move it to. `cls` is the
+// class public/board-table.css positions the dock with; the id is also the value the row stores and the corner
+// named on <html> for the room a card reserves.
+const DOCK_CORNERS = Object.freeze([
+  { id: "br", label: "bottom right", cls: "dock-br" },
+  { id: "bl", label: "bottom left", cls: "dock-bl" },
+  { id: "tr", label: "top right", cls: "dock-tr" },
+  { id: "tl", label: "top left", cls: "dock-tl" },
+]);
+
+// The stored choice, or the default. A value this build does not offer - a key written by a later one, a hand-edited
+// localStorage - is not a corner at all, so it reads as the default rather than as a dock with no position class.
+function dockCorner() {
+  try {
+    const raw = localStorage.getItem(DOCK_CORNER_KEY);
+    if (DOCK_CORNERS.some((c) => c.id === raw)) return raw;
+  } catch {
+    /* private mode: the default, which is where the dock already is */
+  }
+  return DOCK_CORNER_DEFAULT;
+}
+
+// ONE applier, called from two places: this file at load (so the very FIRST paint is the stored corner, with no
+// frame of the dock in the wrong place) and public/board/approvals.js inside renderApprovals (a dock drawn from a
+// snapshot carries it before it is ever un-hidden). It writes the class on the DOCK - the four the CSS positions -
+// and the corner on <html>, which is the one hook board-table.css reads for the room a card keeps: the composer's
+// padding and its scroll-margin follow that same attribute, so the two halves cannot disagree about which side the
+// room belongs on. `save` is set only by the row's own change, so a repaint can never decide for the reader.
+function applyDockCorner(corner = dockCorner(), { save = false } = {}) {
+  const want = DOCK_CORNERS.some((c) => c.id === corner) ? corner : DOCK_CORNER_DEFAULT;
+  const dock = document.getElementById("approvals");
+  if (dock) for (const c of DOCK_CORNERS) dock.classList.toggle(c.cls, c.id === want);
+  document.documentElement.dataset.dockCorner = want;
+  const sel = document.getElementById("dock-corner");
+  if (sel && sel.value !== want) sel.value = want;
+  if (save) {
+    try {
+      localStorage.setItem(DOCK_CORNER_KEY, want);
+    } catch {
+      /* private mode: the corner still applies for this page, it just will not survive a reload */
+    }
+  }
+  return want;
+}
+
+// The row: the label (so the whole line is the control), the four corners, and one visible line saying what the
+// dock does to the composer - the promise the reader asked for, on the row, not only inside a tooltip.
+function dockCornerRowHtml() {
+  const options = DOCK_CORNERS.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+  const title =
+    "Which corner of the window the approvals dock hangs in. It stays out of the board's way by cost, not by luck: " +
+    "the card whose composer you are typing in reserves the dock's measured height on the side it hangs from, so " +
+    "the reply box, its Send and Queue buttons and the token footer are pushed clear of it, never covered - in every " +
+    "corner. bottom right is where the dock has always been. Saved in this browser.";
+  return (
+    `<label class="settings-row settings-gap" for="dock-corner" title="${title.replace(/"/g, "&quot;")}">` +
+    `<span>Approvals dock <span class="settings-info">\u24d8</span></span>` +
+    `<select id="dock-corner">${options}</select>` +
+    `<span class="settings-unit mono">the composer is always kept clear</span>` +
+    `</label>`
+  );
+}
+
+// Built once and wired once, at load: the row is static after this, and the choice is read from storage on every
+// open, so the value a reader sees is the value the dock is drawn with.
+function initDockCorner() {
+  const panel = document.getElementById("settings-panel-display");
+  if (panel && !document.getElementById("dock-corner")) {
+    const holder = document.createElement("div");
+    holder.innerHTML = dockCornerRowHtml();
+    const row = holder.firstElementChild;
+    if (row) panel.appendChild(row);
+  }
+  const sel = document.getElementById("dock-corner");
+  if (sel) {
+    sel.value = applyDockCorner();
+    sel.addEventListener("change", () => applyDockCorner(sel.value, { save: true }));
+  } else {
+    applyDockCorner(); // the panel is not on this page: the dock and <html> still get the stored corner
+  }
+}
+
 // Wired once, at load: the two controls are static markup (index.html), and the editor they drive is rebuilt under
 // them on every read. `pipeline-select`'s `change` is the press; a keyboard user never has to open the dropdown twice.
 document.getElementById("pipeline-select")?.addEventListener("change", (e) => selectPipelineTab(e.target.value));
@@ -648,6 +747,10 @@ initBundlesPanel();
 void loadChangelog();
 // The window's own gestures: the head drags it, the corner grip sizes it, and the rect is remembered in this browser.
 initSettingsWindow();
+// The dock's corner: the row is built into the Display tab and the stored corner is applied to the dock and to
+// <html> HERE, before the first snapshot can reveal the dock - that is what makes the first paint the right corner
+// rather than a frame of bottom-right followed by a jump.
+initDockCorner();
 // A second way in that is always on screen at the top left: the title opens Settings.
 $("title-settings")?.addEventListener("click", (e) => {
   e.stopPropagation();
