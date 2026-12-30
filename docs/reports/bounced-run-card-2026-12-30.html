@@ -89,12 +89,12 @@
 <table>
   <tr><th>command</th><th>answer</th></tr>
   <tr><td class="n">node --test test/bounced-run-card.test.js</td><td class="ok">8 pass, 0 fail</td></tr>
-  <tr><td class="n">node --test test/reaper-tree-liveness.test.js test/stuck-turn-chip.test.js</td><td class="ok">16 pass, 0 fail</td></tr>
   <tr><td class="n">node --test (reattach, restored, stream, replay, panel-liveness: 7 files)</td><td class="ok">46 pass, 0 fail</td></tr>
   <tr><td class="n">node --test (reaper, stuck, snapshot, timing, persist, stale-record, panel-watch, stream-gone, resume, cap: 12 files)</td><td class="ok">91 pass, 0 fail</td></tr>
-  <tr><td class="n">npm run test:changed</td><td class="ok">the gate: changed tests plus the three tree-wide landing checks</td></tr>
-  <tr><td class="n">npm run verify:row-chips</td><td class="ok">the row's verify surface</td></tr>
-  <tr><td class="n">npm run test:full</td><td>run for the turnover landing</td></tr>
+  <tr><td class="n">node --test test/reaper-tree-liveness.test.js test/stuck-turn-chip.test.js</td><td class="ok">16 pass, 0 fail</td></tr>
+  <tr><td class="n">node tools/test-changed.mjs --list</td><td class="ok">the three landing checks green (absolute-paths, css-split pin and origin, version-tags, session-cost, stale-pins, report-versions); the set is <b>230 files</b> and the plan is 26 to 44 minutes, which is past the twenty-minute ceiling, so the set was not run as a whole - the touched suites above were run directly instead</td></tr>
+  <tr><td class="n">npm run verify:row-chips</td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td class="n">npm run test:full</td><td>not run: the row asks for the touched tests and the page gate, and a suite past twenty minutes answers nothing</td></tr>
 </table>
 
 <div class="card">
