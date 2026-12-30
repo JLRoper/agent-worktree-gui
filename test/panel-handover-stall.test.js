@@ -202,8 +202,14 @@ test("the boot settles, and it settles before the launcher decides anything", ()
 
 // ---- the end to end: the launcher the machine watchdog runs ------------------------------------------------
 
+// THE SCRIPT IS NAMED BY PATH, NOT BY BARE NAME. `cmd /c start-background.cmd` resolves the name through the
+// current directory only while `NoDefaultCurrentDirectoryInExePath` is unset; on a host that sets it the command is
+// refused with "'start-background.cmd' is not recognized", and this case then proved the host setting instead of the
+// launcher. The absolute path is the same script, run the same way, on every host (the sibling fix, d0517507).
+const launcherScript = path.join(ROOT, "start-background.cmd");
+
 const startBackground = (env) => new Promise((resolve, reject) => {
-  const child = spawn("cmd.exe", ["/d", "/c", "start-background.cmd"], { cwd: ROOT, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn("cmd.exe", ["/d", "/c", launcherScript], { cwd: ROOT, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout.on("data", (s) => { out += s; });
   child.stderr.on("data", (s) => { out += s; });
