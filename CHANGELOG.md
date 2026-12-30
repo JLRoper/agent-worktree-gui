@@ -4,18 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.77.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.78.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1534 releases from v0.1.0 (2026-10-20) to v3.77.5 (2026-12-30), 4342 commits listed between the tags. The landing's own version bump
+1535 releases from v0.1.0 (2026-10-20) to v3.78.0 (2026-12-30), 4346 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.78.0 — 2026-12-30 · 4 commits
+
+[`933d1f2`](https://github.com/JLRoper/agent-worktree-gui/commit/933d1f2273878d1533ce2fc108522c64053766c9) · [compare v3.77.5...v3.78.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.77.5...v3.78.0)
+
+### Added
+
+- feat: every loop hold is recorded and named, and a 500 ms hold nothing explains is a finding (row 1661) ([`35bb558`](https://github.com/JLRoper/agent-worktree-gui/commit/35bb558e1cdef746d43fd1d3f514acd884e81a80))
+
+### Fixed
+
+- fix(tool): an arm owns only the holds that began inside it, and the canary accepts a phase that covered the hold ([`72f6c08`](https://github.com/JLRoper/agent-worktree-gui/commit/72f6c08df97a9c409193bd09c773a377ee514105))
+
+### Docs & tests
+
+- docs: render the changelog - 1534 releases ([`dd8c701`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8c70115150e91ca15ebb250adc9cd49cfbb2d2))
+- docs: the hold finder, its canary, three arms before and after, and the sweep the 3.7 s hold was inside (row 1661) ([`fdcaca7`](https://github.com/JLRoper/agent-worktree-gui/commit/fdcaca77ea358dba7d9831c713ae91184fca44c7))
 
 ## v3.77.5 — 2026-12-30 · 5 commits
 
