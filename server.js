@@ -7751,12 +7751,37 @@ function snapshot() {
 // answer the whole record: they are read on demand by the pane that shows the timings, not on every board poll.
 const BOARD_JOB_LINES = 40;
 
+// THE FIELDS THIS PANE NEVER SHIPS (queue row 1632), audited against the page rather than guessed: a property read of
+// each name across every script under public/ answers zero. Each is a record of something that happened, persisted for
+// the store, a repair or a route that reads the job itself - never for a board that has 732 rows to paint:
+//   answerSalvage   what the run's answer salvage decided  (16,046 B over 100 live cards)
+//   projectPath     the project a run was posted for        ( 4,985 B)
+//   clarifyUnavailable  a turn that hit a gateway without clarify
+//   reapHeld        the reaper's stand-down                 (read from `stuck.held`, which still ships)
+//   streamReset     a turn whose stream was reset at line 0
+//   resolvedWithoutStream  how a card settled with no stream
+// The pane is polled every few seconds by every open tab; a field no script reads is a field the poll pays for with
+// nothing drawn for it. A field a SURFACE does read stays: `lastLine` (the queue's requeue reason), `lastEvent` (the
+// standing rule a manager is told to follow) and `prompt` are not on this list for that reason.
+const BOARD_JOB_DROPS = Object.freeze([
+  "answerSalvage",
+  "projectPath",
+  "clarifyUnavailable",
+  "reapHeld",
+  "streamReset",
+  "resolvedWithoutStream",
+]);
+
 function boardJob(job) {
   if (!job || typeof job !== "object") return job;
   const { toolTimings, completion, lines, ...rest } = job;
+  for (const key of BOARD_JOB_DROPS) delete rest[key];
   const all = Array.isArray(lines) ? lines : [];
   const tail = all.slice(-BOARD_JOB_LINES);
-  return { ...rest, lines: tail, linesOmitted: all.length - tail.length };
+  // The page-left-behind count is the CARD's own (lib/jobs.js summary), plus whatever this pane cuts on top of it: a
+  // card the jobs read already paged must not read as a card that never had console lines.
+  const already = Number(job.linesOmitted) || 0;
+  return { ...rest, lines: tail, linesOmitted: already + (all.length - tail.length) };
 }
 
 function boardJobs(list) {

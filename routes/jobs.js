@@ -45,11 +45,32 @@
 import path from "node:path";
 import { stat, unlink } from "node:fs/promises";
 import { gitIn } from "../lib/scan.js";
+// THE PAGE THE JOBS READ SHIPS (queue row 1639). `isLiveJobStatus` is the store's own answer to "is this run still
+// going", `UNKNOWN_JOB_STATUS` is the third state a card can be in (the panel owes the gateway an answer about it), and
+// `JOB_TAIL` is the tail a card holds in the store: the read asks for all three from lib/jobs.js so the projection
+// below cannot disagree with the card the store builds. The predicate reads the RECORD, because that is what `list`
+// hands it - `unresolved` and `restoredPending` are the summary's names for these two facts, computed later.
+import { isLiveJobStatus, JOB_TAIL, UNKNOWN_JOB_STATUS } from "../lib/jobs.js";
 // The one answer to "may this run take a steer right now?", the same file the page loads as a classic script and
 // lib/jobs.js imports for its own status guard (public/core/steerable.js, published on globalThis).
 import "../public/core/steerable.js";
 
 const { PARKED: STEER_PARKED, PAST_BOUNDARY: STEER_PAST_BOUNDARY, GONE: STEER_GONE } = globalThis.wtSteerable;
+
+// THE CONSOLE TAIL IS PAGED ON THIS READ (queue row 1639). MEASURED: /api/jobs answered 2,050,368 bytes for 99 cards,
+// `lines` was 548,447 of them (26.7 percent) and the only reader of this route in the page (public/board/
+// queue-detail.js) keeps `thread`, `startedAt` and `status` from the card and draws none of its console. The shape is
+// the queue read's own (row 1649): the OPEN SET always ships its whole tail - a live run's lines are what its card is
+// doing now, and the panel's tools read them (tools/dogfood-chat.mjs, tools/pop-cmd) - and the ARCHIVE (every settled
+// card) ships this page, with `lineCount` and `linesOmitted` stating the cut on the card itself. `?lines=<n>` raises
+// the page for a caller that wants more, bounded at the store's own tail.
+const JOBS_ARCHIVE_LINES = 8;
+
+/** A card the read treats as still open: a live run, one the panel owes the gateway an answer about, or a restored
+ *  card nobody has answered for yet. All three are drawn as "in flight" by the page, so their lines are shipped. */
+function openCard(card) {
+  return isLiveJobStatus(card?.status) || card?.status === UNKNOWN_JOB_STATUS || Boolean(card?.awaitingGateway);
+}
 
 /** The prefix every path below sits under, and the row the mount table in server.js matches on. */
 export const JOBS_PATH = "/api/jobs";
@@ -82,11 +103,29 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
       // in place (same project + path, so the same key - one row, never two). `treeList.cached` is the same flag
       // /api/state carries, so the page says the list is the cached one from either read.
       const { transport, probing } = jobs.transportForRead();
-      const list = jobs.list();
+      // THE PAGE THIS ANSWER SHIPS (queue row 1639). `?lines=<n>` names the tail an ARCHIVED card carries; the open set
+      // always carries the store's whole tail. A parameter that is not a whole number in 0..JOB_TAIL is a 400, not a
+      // silent coercion: a typo must not quiet a card the caller meant to read.
+      const params = new URL(String(req.url || "/api/jobs"), "http://127.0.0.1").searchParams;
+      const asked = params.has("lines") ? String(params.get("lines")).trim() : null;
+      let archive = JOBS_ARCHIVE_LINES;
+      if (asked !== null && asked !== "") {
+        // DIGITS ONLY, not `Number()`: `Number("0x10")` is 16 and `Number(" 4 ")` is 4, and either would quietly answer
+        // a page nobody asked for. A whole number written with digits, or a 400.
+        const n = /^\d+$/.test(asked) ? Number(asked) : NaN;
+        if (!Number.isInteger(n) || n < 0 || n > JOB_TAIL) {
+          sendJson(res, 400, { error: `lines is how many console lines a settled card ships - a whole number from 0 to ${JOB_TAIL}, not ${JSON.stringify(asked)}` });
+          return true;
+        }
+        archive = n;
+      }
+      const list = jobs.list({ lines: (card) => (openCard(card) ? JOB_TAIL : archive) });
       // `bootedAt` rides beside the feed: the long-run watchdog needs the panel's own boot to tell a run it has
       // watched from a card it inherited, and a watchdog outside this process (tools/panel-watch.mjs) has no other
       // way to know it (queue row 1207).
-      const body = { jobs: list, transport, probing, defaultCwd: config.defaultCwd, bootedAt: jobs.bootedAt || null };
+      // `lines` states the page this answer served - the open set's tail, the archive's, and the parameter that asked -
+      // so a caller can tell a cut answer from a short one without diffing two reads.
+      const body = { jobs: list, transport, probing, lines: { open: JOB_TAIL, archived: archive, asked }, defaultCwd: config.defaultCwd, bootedAt: jobs.bootedAt || null };
       if (typeof treeList === "function") body.treeList = treeList();
       sendJson(res, 200, body);
       return true;
