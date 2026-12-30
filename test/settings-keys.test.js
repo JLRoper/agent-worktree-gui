@@ -20,9 +20,10 @@
 // are the literals it compares against `.key`, `.code` or a `key`/`k` parameter; its modifiers are the `*Key` flags
 // it tests. " " and "Spacebar" are the one key, and a `code` name is its key ("KeyQ" is "Q", "BracketLeft" is "[").
 //
-// TWO CHORDS ARE PENDING, and the mark is pinned in both directions: Ctrl+P and Ctrl+Shift+P are landing in this
-// release from the focus-walk worker (row 1606), so they are documented with no source. The moment a handler in the
-// tree tests them, the pending mark is a lie and this file says to drop it.
+// THE MARK FOR A CHORD THAT IS WAITING is pinned in both directions: a row with `pending` names no handler, and the
+// moment any handler in the tree tests that chord the mark is a lie and this file says to drop it. Ctrl+P and
+// Ctrl+Shift+P were written that way while the focus-walk worker (row 1606) was landing them, and are read from
+// their handler now that it is in the tree.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -213,9 +214,17 @@ test("the table is data the tab can draw: a group, a chord, what it does, where,
     assert.ok(KEYS.rowsOf(group.key).length > 0, `the "${group.label}" group has rows`);
     assert.match(group.note, /\S/, `the "${group.label}" group says which part of the panel it covers`);
   }
-  // The two chords a parallel worker is landing in this release are marked, and nothing else is.
-  const pending = KEYS.TABLE.filter((row) => row.pending).map((row) => row.chord);
-  assert.deepEqual(pending, ["Ctrl+P", "Ctrl+Shift+P"], "exactly the focus-walk worker's two chords are marked pending");
+  // A chord waits for its handler only with no source and the mark; the focus-walk chords that waited for row 1606
+  // are in the tree now, so they are ordinary rows and nothing is marked.
+  for (const row of KEYS.TABLE.filter((r) => r.pending)) {
+    assert.deepEqual(row.sources, [], `${row.chord}: a pending chord names no handler, because there is none yet`);
+  }
+  for (const chord of ["Ctrl+P", "Ctrl+Shift+P"]) {
+    const row = KEYS.TABLE.find((r) => r.chord === chord);
+    assert.ok(row, `${chord} is documented`);
+    assert.ok(!row.pending, `${chord} landed with the focus walk: it is read from its handler, not marked as waiting`);
+    assert.ok(row.sources.length > 0, `${chord} names the handler that answers it`);
+  }
 });
 
 test("every row's source is a keydown handler that tests the row's keys and modifiers", () => {
@@ -255,23 +264,26 @@ test("every key a public/** keydown handler tests is in the table, or in the exp
   }
 });
 
-test("the pending chords are not in the source yet, and stop being pending the moment they are", () => {
-  const workout = [];
-  for (const [ref, region] of HANDLERS) {
-    for (const key of region.tokens) {
-      if (key !== "p" && key !== "P") continue;
-      if (!region.mods.includes("ctrlKey")) continue;
-      workout.push(ref);
+test("a chord marked as waiting is not in the tree yet, and stops being marked the moment it is", () => {
+  for (const row of KEYS.TABLE.filter((r) => r.pending)) {
+    for (const [ref, region] of HANDLERS) {
+      const same = row.keys.some((key) => region.tokens.includes(normKey(key)));
+      const modifiers = row.mods.every((mod) => region.mods.includes(mod));
+      assert.ok(!(same && modifiers), `${row.chord} is in the tree at ${ref}: drop \`pending\` from its row in public/settings-keys.js`);
     }
+    assert.match(KEYS.PENDING_NOTE, /landing in this release/, `${row.chord}: the mark says why`);
   }
-  assert.deepEqual(
-    workout,
-    [],
-    `Ctrl+P / Ctrl+Shift+P are in the tree at ${workout.join(", ")}: drop \`pending\` from their two rows in public/settings-keys.js`,
-  );
-  const marked = KEYS.TABLE.filter((row) => row.pending);
-  assert.equal(marked.length, 2, "the two rows the mark exists for");
-  for (const row of marked) assert.match(KEYS.PENDING_NOTE, /landing in this release/, `${row.chord}: the mark says why`);
+  // The chords that waited for the focus walk are read from their handler now: both are answered by one branch of
+  // the float's own keydown handler, which tests Ctrl and (for the forward half) Shift.
+  const walk = KEYS.TABLE.filter((row) => row.chord === "Ctrl+P" || row.chord === "Ctrl+Shift+P");
+  assert.equal(walk.length, 2, "the walk's two chords are documented");
+  for (const row of walk) {
+    const [ref] = row.sources;
+    const region = HANDLERS.get(ref);
+    assert.ok(region, `${row.chord}: ${ref} must be a handler in the tree`);
+    assert.ok(region.tokens.includes("p") || region.tokens.includes("P"), `${row.chord}: ${ref} tests the P key`);
+    assert.ok(region.mods.includes("ctrlKey"), `${row.chord}: ${ref} tests Ctrl`);
+  }
 });
 
 // ---- the table, drawn ------------------------------------------------------------------------------------------
@@ -319,7 +331,7 @@ function stubDocument() {
   return { createElement: (tag) => node(tag) };
 }
 
-test("the render draws one section per group and one line per row, with the pending mark on the two waiting chords", () => {
+test("the render draws one section per group and one line per row, with the mark only on a chord that is waiting", () => {
   const doc = stubDocument();
   const host = doc.createElement("div");
   const drawn = KEYS.renderSettingsKeys(host, doc);
@@ -342,7 +354,7 @@ test("the render draws one section per group and one line per row, with the pend
   const chords = lines.map((line) => line.getAttribute("data-chord"));
   assert.deepEqual(chords, KEYS.TABLE.map((row) => row.chord), "every line carries its row's chord, in the table's order");
   const marked = lines.filter((line) => line.getAttribute("data-keys-pending") === "1").map((line) => line.getAttribute("data-chord"));
-  assert.deepEqual(marked, ["Ctrl+P", "Ctrl+Shift+P"], "only the two waiting chords carry the mark");
+  assert.deepEqual(marked, KEYS.TABLE.filter((row) => row.pending).map((row) => row.chord), "exactly the waiting chords carry the mark");
   for (const line of lines) {
     const says = line.querySelectorAll(".keys-does")[0];
     const where = line.querySelectorAll(".keys-where")[0];
