@@ -24,8 +24,15 @@
 //   7. THE CHORD IS HONOURED WHERE THE READER WRITES (row 1602). Ctrl+Q pressed with the caret in a card's reply
 //      box, and in the board's own prompt field, lands in the search box with the filter it already holds SELECTED,
 //      and the words being written are still in the box afterwards. Those two hosts used to be refused.
-//   8. `mine` NARROWS ONE SEARCH, NOT A SESSION. The chip is unpressed as the page boots, a press presses it, Ctrl+Q
-//      resets it, and closing and reopening the bar resets it again - so a toggled-on session cannot carry over.
+//   8. THE WORD IN VIEW (queue row 1603). Every arrow step brings the matched WORD into the band below the fixed
+//      popover, centred; a match inside a folded call row opens THAT row and leaves the sibling folded; and Enter
+//      lands on the word (centred, list closing) rather than on the turn's head.
+//   9. ENTER BEFORE THE WALK. A filter that has just been typed and not stepped is stepped DOWN by Enter (and up by
+//      Shift+Enter), with the list left up; once the walk has moved, Enter lands. A new query and a cleared box
+//      reset that, so Enter steps again.
+//  10. `mine` IS THE DEFAULT AND IT PERSISTS (2026-12-30, REVERSING 3.63.5). The chip boots pressed, a press
+//      widens the corpus and writes the choice to this browser, and Ctrl+Q, a close-and-reopen and even a reload
+//      leave the reader's choice alone. The open-reset 3.63.5 added is gone.
 //
 // HOW TO RUN:  node tools/verify-assistant-search-keys.mjs
 //              node tools/verify-assistant-search-keys.mjs --out <dir>   (defaults to the committed asset dir)
@@ -70,6 +77,7 @@ const fail = (msg) => {
 const ONE_TURN_FILTER = "zephyr";
 const FIVE_TURNS_FILTER = "quasar";
 const CAPPED_FILTER = "common";
+const BAND_FILTER = "beacon";
 const THREAD = "panel-assistant";
 
 const utc = (h, m, s = 0) => new Date(Date.UTC(2026, 10, 12, h, m, s)).toISOString();
@@ -122,7 +130,45 @@ const CAPPED = [1, 2, 3, 4].map((i) => ({
   finalMessage: `${CAPPED_FILTER} reply ${i}: nothing to do`,
   lines: [line(`c${i}`, `grep ${CAPPED_FILTER} board.json`, Date.parse(utc(8, i * 5 + 1, 0)))],
 }));
-const TURNS = [...CAPPED, ...FIVE_TURNS, ONE_TURN];
+// BAND: one newest turn whose console is taller than the card, with a match high in it (b1), a match inside a
+// folded tool group (b2) and a match near its end (b3). That is the reader's own shape: a long console, a card that
+// shows one screen of it, and a hit the walk has to bring INTO that screen - which the old walk never did (it moved
+// only the popover's list), and a hit behind a folded call row, which the old walk marked inside a `hidden` body.
+//
+// The three rows are FAR APART on purpose: b1 and b3 sit more than a band apart, so a step from one to the other is
+// a step whose mark really does start off screen rather than one that was already in front of the reader.
+const BAND_TURN = {
+  id: "beacon-turn",
+  thread: THREAD,
+  turn: 30,
+  origin: "assistant",
+  status: "done",
+  startedAt: utc(13, 0, 0),
+  endedAt: utc(13, 6, 0),
+  lastActiveAt: utc(13, 6, 0),
+  prompt: "put the word in the band",
+  finalMessage: "the band holds",
+  lines: [
+    // 16 filler rows above the first match: enough content that centring it is a scroll the card can actually make.
+    ...Array.from({ length: 16 }, (_, i) => ({ kind: "raw", lid: `f${i}`, text: `filler row ${i} keeps the console tall`, at: Date.parse(utc(13, 0, 0)) + (10 + i) * 1000 })),
+    { kind: "raw", lid: "b1", text: `${BAND_FILTER} one: high in the console, off screen at the bottom`, at: Date.parse(utc(13, 0, 0)) + 40 * 1000 },
+    ...Array.from({ length: 3 }, (_, i) => ({ kind: "raw", lid: `g${i}`, text: `gap row ${i} above the folded call`, at: Date.parse(utc(13, 0, 0)) + (50 + i) * 1000 })),
+    // ONE folded call row whose result carries the second match: the row the walk must open, and only it.
+    { kind: "tool", lid: "c1", text: `⚡ terminal · cat docs/script-a.md`, at: Date.parse(utc(13, 0, 0)) + 60 * 1000 },
+    { kind: "tool-out", lid: "r1", text: `  ↳ terminal · 0.40s`, at: Date.parse(utc(13, 0, 0)) + 61 * 1000 },
+    { kind: "tool-out", lid: "b2", text: `${BAND_FILTER} two: inside the folded call row`, at: Date.parse(utc(13, 0, 0)) + 62 * 1000 },
+    { kind: "tool-out", lid: "x1", text: "a result line with nothing to find", at: Date.parse(utc(13, 0, 0)) + 63 * 1000 },
+    ...Array.from({ length: 4 }, (_, i) => ({ kind: "raw", lid: `h${i}`, text: `gap row ${i} between the two calls`, at: Date.parse(utc(13, 0, 0)) + (70 + i) * 1000 })),
+    // A SECOND folded call row, with no match in it: the sibling the walk must leave exactly as it found it.
+    { kind: "tool", lid: "c2", text: `⚡ read_file · lib/script-b.md`, at: Date.parse(utc(13, 0, 0)) + 80 * 1000 },
+    { kind: "tool-out", lid: "r2", text: `  ↳ read_file · 0.20s`, at: Date.parse(utc(13, 0, 0)) + 81 * 1000 },
+    { kind: "tool-out", lid: "x2", text: "this row matched nothing at all", at: Date.parse(utc(13, 0, 0)) + 82 * 1000 },
+    ...Array.from({ length: 3 }, (_, i) => ({ kind: "raw", lid: `i${i}`, text: `gap row ${i} below the second call`, at: Date.parse(utc(13, 0, 0)) + (90 + i) * 1000 })),
+    { kind: "raw", lid: "b3", text: `${BAND_FILTER} three: near the bottom of the console`, at: Date.parse(utc(13, 0, 0)) + 100 * 1000 },
+    ...Array.from({ length: 4 }, (_, i) => ({ kind: "raw", lid: `j${i}`, text: `last row ${i} under the third match`, at: Date.parse(utc(13, 0, 0)) + (110 + i) * 1000 })),
+  ],
+};
+const TURNS = [...CAPPED, ...FIVE_TURNS, ONE_TURN, BAND_TURN];
 const jobsFile = { version: 3, savedAt: new Date().toISOString(), jobs: TURNS };
 const assistantsFile = { version: 2, assistants: [{ id: "assistant-1", name: "Assistant #1", threadId: THREAD }] };
 const logsDir = path.join(dir, "logs");
@@ -132,7 +178,7 @@ writeFileSync(path.join(logsDir, "jobs.json"), JSON.stringify(jobsFile, null, 1)
 writeFileSync(path.join(logsDir, "assistants.json"), JSON.stringify(assistantsFile, null, 1), "utf8");
 
 console.log(
-  `store: ${TURNS.length} turns; ${ONE_TURN_FILTER} = 5 rows in 1 turn, ${FIVE_TURNS_FILTER} = 1 row in 5 turns, ${CAPPED_FILTER} = 12 rows in 4 turns`,
+  `store: ${TURNS.length} turns; ${ONE_TURN_FILTER} = 5 rows in 1 turn, ${FIVE_TURNS_FILTER} = 1 row in 5 turns, ${CAPPED_FILTER} = 12 rows in 4 turns, ${BAND_FILTER} = 3 rows in 1 long turn (${BAND_TURN.lines.length} console lines)`,
 );
 
 // ---- the browser -------------------------------------------------------------------------------------------
@@ -280,6 +326,18 @@ try {
       await page.waitForSelector("#assistant:not([hidden]) #as-chat [data-turn]", { timeout: 20000 });
       const drawn = await page.evaluate(() => [...document.querySelectorAll("#as-chat [data-turn]")].map((el) => el.dataset.turn));
       v.ok("the panel opened on the keyboard and drew its turns", drawn.length > 0, `${drawn.length} turns on screen`);
+
+      // SECTIONS 1-11 READ EVERY FIELD, so the setup widens the corpus once: `mine` is the default now (this run's
+      // section 13 owns that, and the served page and the boot read below are where its default is measured), and a
+      // walk whose counts include console rows and replies cannot run under a corpus that holds only the reader's
+      // typed prompts. This is the same press the reader makes; the choice it writes is put back by section 13.
+      await page.click("#as-search-scope");
+      const widenedForWalk = await chipState();
+      v.ok(
+        "the setup press widens the corpus the walk's own counts are read over",
+        widenedForWalk.pressed === "false",
+        JSON.stringify(widenedForWalk),
+      );
 
       // ---- 1. Ctrl+Q lands in the box, and selects what it holds -------------------------------------------------
       await page.keyboard.press("Control+q");
@@ -478,25 +536,240 @@ try {
       const keptPrompt = await page.evaluate(() => document.getElementById("job-prompt")?.textContent || "");
       v.ok("the prompt being written is not eaten", keptPrompt.includes("a start prompt"), keptPrompt);
 
-      // ---- 12. the `mine` chip: OFF as served, OFF after Ctrl+Q, OFF after the bar is reopened -------------------
-      v.ok("the `mine` chip is unpressed as the page boots", bootChip.pressed === "false", JSON.stringify(bootChip));
-      v.ok("and its title speaks the OFF corpus", bootChip.title === OFF_TITLE, String(bootChip.title));
+      // ---- 12. THE WORD IN VIEW: the band, the one fold, and Enter (queue row 1603) -------------------------------
+      // THE DEFECT. The walk marked the hit and moved only the popover's list, so a match below the card's own
+      // viewport was marked where nobody could read it; a match inside a folded tool group was marked inside a
+      // `hidden` body; and Enter centred the turn rather than the word. The three checks below are the reader's three
+      // decisions, each measured on the live page: the band is this verifier's own arithmetic over the measured
+      // rects, so a page that got it wrong cannot pass by agreeing with itself.
+      const bandOf = (g) => {
+        if (!g.box) return null;
+        let top = g.box.top;
+        if (g.pop && g.pop.bottom > top && g.pop.bottom < g.box.bottom) top = g.pop.bottom;
+        return { top, bottom: g.box.bottom, centre: (top + g.box.bottom) / 2 };
+      };
+      const markCentre = (rect) => (rect ? (rect.top + rect.bottom) / 2 : null);
+      const inBand = (g, rect) => {
+        const b = bandOf(g);
+        if (!b || !rect) return false;
+        const c = markCentre(rect);
+        return c >= b.top - 0.5 && c <= b.bottom + 0.5;
+      };
+      const centredAt = (g, rect, tol = 2) => {
+        const b = bandOf(g);
+        if (!b || !rect) return false;
+        return Math.abs(markCentre(rect) - b.centre) <= tol;
+      };
+      // Everything one press can be judged by: the count, the card's own scroller, the popover, the mark, the three
+      // rows the walk is meant to reach and the fold each call row is in.
+      const bandView = () =>
+        page.evaluate(() => {
+          const pop = document.getElementById("as-search-pop");
+          const box = document.querySelector("#as-chat > .job > .job-body");
+          const mark = document.querySelector("#as-chat mark.as-search-mark.is-current");
+          const br = box ? box.getBoundingClientRect() : null;
+          const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+          const mr = mark ? mark.getBoundingClientRect() : null;
+          const rowOf = (lid) => {
+            const el = document.querySelector(`#as-chat [data-lid="${lid}"]`);
+            const r = el ? el.getBoundingClientRect() : null;
+            return r ? { top: r.top, bottom: r.bottom, height: r.height } : null;
+          };
+          const n = document.getElementById("as-search-n");
+          return {
+            text: n.textContent.trim(),
+            current: Number(n.dataset.searchCurrent),
+            popHidden: pop ? pop.hidden : null,
+            box: br ? { top: br.top, bottom: br.bottom, scrollTop: Math.round(box.scrollTop), max: Math.round(box.scrollHeight - box.clientHeight) } : null,
+            pop: pr ? { top: pr.top, bottom: pr.bottom } : null,
+            mark: mr
+              ? {
+                  top: mr.top,
+                  bottom: mr.bottom,
+                  height: mr.height,
+                  text: mark.textContent,
+                  lid: mark.closest("[data-lid]") ? mark.closest("[data-lid]").dataset.lid : null,
+                }
+              : null,
+            rows: { b1: rowOf("b1"), b2: rowOf("b2"), b3: rowOf("b3") },
+            folds: [...document.querySelectorAll("#as-chat .tgrp-call")].map((call) => ({
+              holds: [...call.querySelectorAll("[data-lid]")].map((r) => r.dataset.lid),
+              open: !call.querySelector(":scope > .tgrp-out").hidden,
+            })),
+            pageY: Math.round(window.scrollY),
+            marks: document.querySelectorAll("#as-chat mark.as-search-mark").length,
+          };
+        });
+      const openFoldHolding = (g, lid) => (g.folds.find((f) => f.holds.includes(lid)) || {}).open;
+
+      // The first read of the long turn: three matching rows, the first of them the console's high one.
+      await page.keyboard.press("Control+q");
+      await page.keyboard.type(BAND_FILTER);
+      const bandFirst = await waitCount("1 of 3", BAND_FILTER);
+      const seed = await bandView();
+      v.ok("the long turn answers three matching rows", bandFirst.text === "1 of 3" && bandFirst.current === 1, bandFirst.text);
+      v.ok("the seeded match is the console's HIGH row", seed.mark && seed.mark.lid === "b1", JSON.stringify(seed.mark));
+      v.ok(
+        "and the answer marks it OFF SCREEN - outside the band the reader can read, which is the defect's premise",
+        !inBand(seed, seed.mark),
+        JSON.stringify({ mark: seed.mark, band: bandOf(seed), box: seed.box }),
+      );
+      await shoot("06-band-seeded-off-screen.png");
+
+      // (2) THE ONE FOLD. The first Down steps into the match inside a folded call row. Exactly that row opens: its
+      // own `.tgrp-out` (and the box inside it), and the sibling call row is left exactly as the reader folded it.
+      const beforeFold = await bandView();
+      await page.keyboard.press("ArrowDown");
+      const bandTwo = await waitCount("2 of 3", BAND_FILTER);
+      const folded = await bandView();
+      v.ok("one Down steps to the folded row's match", bandTwo.text === "2 of 3" && folded.mark && folded.mark.lid === "b2", JSON.stringify({ count: bandTwo.text, mark: folded.mark }));
+      v.ok(
+        "the folded call row was SHUT before the press",
+        openFoldHolding(beforeFold, "b2") === false,
+        JSON.stringify(beforeFold.folds),
+      );
+      v.ok(
+        "the step UNFOLDS the row holding the match",
+        openFoldHolding(folded, "b2") === true,
+        JSON.stringify(folded.folds),
+      );
+      v.ok(
+        "and leaves the sibling call row folded exactly as it was",
+        openFoldHolding(folded, "x2") === false,
+        JSON.stringify(folded.folds),
+      );
+      v.ok("the match now has a box on screen", Boolean(folded.mark && folded.mark.height > 0), JSON.stringify(folded.mark));
+      v.ok("the word is inside the band below the popover", inBand(folded, folded.mark), JSON.stringify({ mark: folded.mark, band: bandOf(folded) }));
+      v.ok("and it is centred there", centredAt(folded, folded.mark), JSON.stringify({ mark: folded.mark, band: bandOf(folded) }));
+      await shoot("07-band-folded-row-opened.png");
+
+      // (1) THE BAND on a step whose mark starts off screen: the walk goes to the low row, then wraps back up to the
+      // high one - a jump of more than a band, so the high mark really is out of sight before the press.
+      await page.keyboard.press("ArrowDown");
+      await waitCount("3 of 3", BAND_FILTER);
+      const atLow = await bandView();
+      const beforeWrap = await pageScroll();
+      await page.keyboard.press("ArrowDown");
+      const wrapped = await waitCount("1 of 3", BAND_FILTER);
+      const afterWrap = await pageScroll();
+      const atHigh = await bandView();
+      v.ok("the wrap lands on the high row again", wrapped.text === "1 of 3" && atHigh.mark && atHigh.mark.lid === "b1", JSON.stringify({ count: wrapped.text, mark: atHigh.mark }));
+      v.ok(
+        "that mark was OFF SCREEN before the press - outside the band, above the card",
+        Boolean(atLow.rows.b1 && !inBand(atLow, atLow.rows.b1)),
+        JSON.stringify({ row: atLow.rows.b1, band: bandOf(atLow) }),
+      );
+      v.ok(
+        "the arrow step brings the WORD itself into the band",
+        inBand(atHigh, atHigh.mark),
+        JSON.stringify({ mark: atHigh.mark, band: bandOf(atHigh) }),
+      );
+      v.ok(
+        "centred in that band, not against an edge of it",
+        centredAt(atHigh, atHigh.mark),
+        JSON.stringify({ mark: atHigh.mark, band: bandOf(atHigh) }),
+      );
+      v.ok("the mark is a drawn word, not a hidden one", Boolean(atHigh.mark && atHigh.mark.height > 0), JSON.stringify(atHigh.mark));
+      v.ok("the press moved the card, never the page", afterWrap === beforeWrap, `${beforeWrap} -> ${afterWrap}`);
+      await shoot("08-band-step-brings-the-word.png");
+
+      // (3) ENTER LANDS ON THE WORD. A fresh page puts every fold back the way a reader leaves it after a reload, so
+      // the Enter cases below meet the same shut call row the arrow cases did.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#btn-assistant", { timeout: 45000 });
+      await page.keyboard.press("a");
+      await page.waitForSelector("#assistant:not([hidden]) #as-chat [data-turn]", { timeout: 20000 });
+      await page.keyboard.press("Control+q");
+      await page.keyboard.type(BAND_FILTER);
+      const fresh = await waitCount("1 of 3", BAND_FILTER);
+      const freshView = await bandView();
+      v.ok("a fresh page reads the filter from its first row", fresh.text === "1 of 3", fresh.text);
+      v.ok("with the folded call row shut again", openFoldHolding(freshView, "b2") === false, JSON.stringify(freshView.folds));
+
+      // ENTER BEFORE THE WALK HAS MOVED is the walk's first press: one row down, and the list stays up.
+      await page.keyboard.press("Enter");
+      const steppedByEnter = await waitCount("2 of 3", BAND_FILTER);
+      const afterEnterStep = await bandView();
+      v.ok(
+        "Enter before any step moves the walk one row DOWN, exactly like ArrowDown",
+        steppedByEnter.text === "2 of 3" && steppedByEnter.current === 2,
+        steppedByEnter.text,
+      );
+      v.ok("and leaves the list up, because it stepped rather than landed", afterEnterStep.popHidden === false, JSON.stringify({ popHidden: afterEnterStep.popHidden }));
+
+      // ENTER AFTER THE WALK HAS MOVED lands on the word: the fold opens, the word is centred, the list closes.
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(
+        () => document.getElementById("as-search-pop").hidden === true,
+        null,
+        { timeout: 8000 },
+      );
+      const entered = await bandView();
+      const afterEnter = await count();
+      v.ok("Enter after a step lands on the current match and does not move the count", afterEnter.text === "2 of 3", afterEnter.text);
+      v.ok("Enter gets the list out of the way", entered.popHidden === true);
+      v.ok("Enter opens the fold that hides the word", openFoldHolding(entered, "b2") === true, JSON.stringify(entered.folds));
+      v.ok("and marks the word where the reader can read it", Boolean(entered.mark && entered.mark.height > 0 && entered.mark.lid === "b2"), JSON.stringify(entered.mark));
+      v.ok(
+        "the WORD is centred in the card (the list has closed, so the band is the whole card)",
+        centredAt(entered, entered.mark),
+        JSON.stringify({ mark: entered.mark, band: bandOf(entered) }),
+      );
+      await shoot("09-enter-centres-the-word.png");
+
+      // A NEW QUERY RESETS THE WALK: Enter steps again, rather than landing on the row the last query left.
+      await page.keyboard.press("Control+q");
+      await page.keyboard.type(BAND_FILTER);
+      await waitCount("1 of 3", BAND_FILTER);
+      await page.keyboard.press("Enter");
+      const afterNewQuery = await waitCount("2 of 3", BAND_FILTER);
+      const afterNewView = await bandView();
+      v.ok("a new query resets the walk: Enter steps it again", afterNewQuery.text === "2 of 3", afterNewQuery.text);
+      v.ok("and the list is still up", afterNewView.popHidden === false, JSON.stringify({ popHidden: afterNewView.popHidden }));
+
+      // CLEARING THE BOX RESETS IT TOO: Escape, the same filter again, and Enter steps once more.
+      await page.keyboard.press("Escape");
+      await page.keyboard.type(BAND_FILTER);
+      await waitCount("1 of 3", BAND_FILTER);
+      await page.keyboard.press("Enter");
+      const afterEscapeQuery = await waitCount("2 of 3", BAND_FILTER);
+      const afterEscapeView = await bandView();
+      v.ok("clearing the box resets the walk too: Enter steps it again", afterEscapeQuery.text === "2 of 3", afterEscapeQuery.text);
+      v.ok("and the list is still up", afterEscapeView.popHidden === false, JSON.stringify({ popHidden: afterEscapeView.popHidden }));
+
+      // ---- 14. `mine` is the default, and the reader's choice persists (this REVERSES 3.63.5) -------------------
+      // The chip boots PRESSED (the served markup, read at the top of this run), a press narrows the corpus back to
+      // `mine` and writes the choice to this browser, and neither Ctrl+Q nor a close-and-reopen nor a reload takes it
+      // back. There is no open-reset any more: the scope is the reader's, not a session's.
+      const ON_SCOPE_TITLE = "searching your own input only - press for every field";
+      const OFF_SCOPE_TITLE = "search your own input only - every turn the store kept, not just the page on screen";
+      v.ok("the `mine` chip is PRESSED as the page boots", bootChip.pressed === "true", JSON.stringify(bootChip));
+      v.ok("and its title speaks the narrowed corpus", bootChip.title === ON_SCOPE_TITLE, String(bootChip.title));
 
       await page.click("#as-search-scope");
-      const narrowed = await chipState();
-      v.ok("a press narrows the corpus and the chip says so", narrowed.pressed === "true", JSON.stringify(narrowed));
-      v.ok("and the title names the narrower read", /^searching your own input only/.test(String(narrowed.title)), String(narrowed.title));
+      const narrowedAgain = await chipState();
+      v.ok("a press narrows the corpus back to `mine`, and the chip presses", narrowedAgain.pressed === "true", JSON.stringify(narrowedAgain));
+      v.ok("and the title names the narrowed read", /^searching your own input only/.test(String(narrowedAgain.title)), String(narrowedAgain.title));
+      const storedScope = await page.evaluate(() => {
+        try {
+          return localStorage.getItem("wtgui.searchScope");
+        } catch {
+          return "unreadable";
+        }
+      });
+      v.ok("the choice is written to this browser", storedScope === "input", String(storedScope));
 
       await page.keyboard.press("Control+q");
-      const afterChord = await chipState();
+      const afterChordScope = await chipState();
       v.ok(
-        "Ctrl+Q starts the search it opens at the default scope",
-        afterChord.pressed === "false" && afterChord.title === OFF_TITLE,
-        JSON.stringify(afterChord),
+        "Ctrl+Q leaves the reader's scope alone",
+        afterChordScope.pressed === "true" && afterChordScope.title === ON_SCOPE_TITLE,
+        JSON.stringify(afterChordScope),
       );
 
-      await page.click("#as-search-scope");
-      v.ok("the chip is pressed again for the reopen case", (await chipState()).pressed === "true");
+      // The caret is in the search box, where Escape means "clear the filter" and stays. Focus the chip first - a
+      // setup step, not the subject - so this Escape is the panel's own and closes the float.
+      await page.focus("#as-search-scope");
       await page.keyboard.press("Escape");
       v.ok(
         "the caret was in the float, so Escape closed it",
@@ -504,12 +777,35 @@ try {
       );
       await page.keyboard.press("a");
       await page.waitForSelector("#assistant:not([hidden])", { timeout: 10000 });
-      const reopened = await chipState();
+      const reopenedScope = await chipState();
       v.ok(
-        "reopening the bar resets the scope: a toggled-on session does not carry over",
-        reopened.pressed === "false" && reopened.title === OFF_TITLE,
-        JSON.stringify(reopened),
+        "reopening the float keeps the reader's choice instead of resetting it",
+        reopenedScope.pressed === "true" && reopenedScope.title === ON_SCOPE_TITLE,
+        JSON.stringify(reopenedScope),
       );
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#btn-assistant", { timeout: 45000 });
+      await page.keyboard.press("a");
+      await page.waitForSelector("#assistant:not([hidden])", { timeout: 20000 });
+      const afterReloadScope = await chipState();
+      v.ok(
+        "a reload reads the choice back out of this browser",
+        afterReloadScope.pressed === "true" && afterReloadScope.title === ON_SCOPE_TITLE,
+        JSON.stringify(afterReloadScope),
+      );
+
+      await page.click("#as-search-scope");
+      const widenedAgain = await chipState();
+      v.ok("a press widens the corpus and the chip unpaints", widenedAgain.pressed === "false" && widenedAgain.title === OFF_SCOPE_TITLE, JSON.stringify(widenedAgain));
+      const storedAgain = await page.evaluate(() => {
+        try {
+          return localStorage.getItem("wtgui.searchScope");
+        } catch {
+          return "unreadable";
+        }
+      });
+      v.ok("and the widening is written back too", storedAgain === "all", String(storedAgain));
 
       // ---- 13. no page error came from any of it ------------------------------------------------------------------
       v.ok("no page error was raised by the run", errors.length === 0, errors.slice(0, 3).join(" | "));

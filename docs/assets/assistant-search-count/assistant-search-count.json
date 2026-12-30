@@ -25,13 +25,13 @@
       "press": "ArrowDown",
       "count": "2 of 5",
       "lid": null,
-      "top": 439
+      "top": 366
     },
     {
       "press": "Shift+ArrowUp",
       "count": "1 of 5",
       "lid": null,
-      "top": 405
+      "top": 332
     }
   ],
   "screenshots": [
@@ -39,6 +39,10 @@
     "02-down-2-of-5-1440x900.png",
     "03-shift-up-back-to-1-of-5-1440x900.png",
     "04-five-turns-2-of-5-1440x900.png",
-    "05-capped-amber-1-of-10-1440x900.png"
+    "05-capped-amber-1-of-10-1440x900.png",
+    "06-band-seeded-off-screen-1440x900.png",
+    "07-band-folded-row-opened-1440x900.png",
+    "08-band-step-brings-the-word-1440x900.png",
+    "09-enter-centres-the-word-1440x900.png"
   ]
 }

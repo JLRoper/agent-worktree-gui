@@ -17,17 +17,18 @@ Everything below is doable without the mouse, because a search you have to reach
 | Key | Where | What it does |
 | --- | --- | --- |
 | `Ctrl+Q` | Anywhere in the open assistant panel | Puts the caret in the search box and **selects what it already holds**, so the first character typed replaces the last filter. Ignored while the caret is in a textarea or in the composer. |
-| `Down` | In the search box | Steps the current match to the next matching **row** - one press, one match, in the list's order (newest message first, rows in reading order inside it). Marks it in the transcript, and moves the list's current row with it, scrolling the list so that row is fully visible. A match that belongs to another assistant switches the panel to that assistant's tab and puts the turn in view. Wraps at the end. |
-| `Up` | In the search box | The same step backwards. Wraps at the start. |
+| `Down` | In the search box | Steps the current match to the next matching **row** - one press, one match, in the list's order (newest message first, rows in reading order inside it). **Brings the matched word itself into view**, centred in the band below the list, opening the one folded row that hides it; the list's current row moves with it. A match that belongs to another assistant switches the panel to that assistant's tab first. Wraps at the end. |
+| `Up` | In the search box | The same step backwards, with the same placement of the word. Wraps at the start. |
 | `Shift+Down` | In the search box | Steps **backwards** - the same move `Up` makes, for a reader who learned that Shift reverses the direction. Wraps like `Up`. |
 | `Shift+Up` | In the search box | Steps backwards too. With `Shift+Down` and `Shift+Enter` it is the reverse of `Down`: all three land on the same row from the same start. |
-| `Shift+Enter` | In the search box | Steps backwards, without opening anything. |
-| `Enter` | In the search box | Opens the current match where the reader is standing: switches to the assistant whose turn it is, unfolds the turn if it was folded, scrolls it into view, marks the match and gets the list out of the way. It does not step. |
+| `Shift+Enter` | In the search box | Steps backwards, without opening anything - and **never lands**, so it keeps stepping whatever the walk has done. It counts as a step, so a later `Enter` lands. |
+| `Enter` | In the search box | **Before the walk has moved** (a filter has just been typed and nothing stepped since): one row **down**, exactly like `Down`, with the list left up. **After the walk has moved**: lands on the current match - switches to its assistant, unfolds the turn and the one folded row that hides it, centres the **word** in the card and gets the list out of the way. A new query, or a cleared box, makes it step again. |
 | `Esc` | In the search box | Clears the filter, the count, the list and the highlight, and leaves the caret **in the box**. The panel stays open - `Esc` on the panel itself still closes it. |
 
-No arrow press scrolls the page: `Down` and `Up` in the box move the highlight, never the document. A press that
-asks for a row outside the card's current page pages the card to it (the turn pager, not the window), which is why
-the ring can appear without the page jumping under the reader.
+No arrow press scrolls the **page**: the assistant float scrolls its own card body (`overflow: auto`), so the card
+moves and the document does not - and a card drawn somewhere the page itself scrolls is the one case where the page
+is the scroller that moves. A press that asks for a row outside the card's current page pages the card to it (the
+turn pager, not the window), which is why the ring can appear without the page jumping under the reader.
 
 `Ctrl+Q` is the panel's own key. A caret in a textarea or the reply composer is you writing, so the chord is left
 alone there and nothing is stolen mid-sentence.

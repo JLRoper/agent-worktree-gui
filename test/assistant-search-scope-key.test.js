@@ -10,11 +10,13 @@
 //      (`preventDefault` and `stopPropagation`) so no browser default also fires. Ctrl+Shift+S KEEPS its own
 //      text-field refusal, because a bare capital S in a composer must never jump tabs.
 //
-//   2. `mine` NARROWS ONE SEARCH, NOT A SESSION. The chip is OFF on the served page - `aria-pressed="false"` and
-//      the title the OFF state speaks - the reads boot at `all`, and every open of the bar resets the scope to
-//      `all` and repaints the chip, so a session that pressed it does not carry the narrower corpus into the next
-//      search. The chip's paint has ONE writer (`paintSearchScope`), so the attribute, the title and the state a
-//      read sends cannot disagree.
+//   2. `mine` IS THE DEFAULT, AND IT IS THE READER'S TO KEEP (2026-12-30: this REVERSES the default row 1602
+//      shipped in 3.63.5). The chip is PRESSED on the served page - `aria-pressed="true"` and the title the ON
+//      state speaks - the reads boot at `input`, and the choice PERSISTS in this browser (`wtgui.searchScope`):
+//      a press writes it, a boot reads it back, and Ctrl+Q or a close-and-reopen of the float changes nothing.
+//      There is no open-reset any more: a scope the reader set is not a session's accident to undo. The chip's
+//      paint still has ONE writer (`paintSearchScope`), so the attribute, the title and the state a read sends
+//      cannot disagree.
 //
 // HOW IT IS PROVED. The page's own sources are sliced out of public/assistant.js and RUN here: the window
 // keydown's two chord branches, the whole `// ---- the header's turn search` marked region (its state, the chip's
@@ -85,8 +87,8 @@ function searchPage(as$) {
   const body =
     '"use strict";\n' +
     region +
-    "\nreturn { focusSearch, resetSearchScope, paintSearchScope, scope: () => searchScope, " +
-    "setScope: (value) => { searchScope = value; } };";
+    "\nreturn { focusSearch, paintSearchScope, storedSearchScope, storeSearchScope, scope: () => searchScope, " +
+    "setScope: (value) => { searchScope = value; }, key: SEARCH_SCOPE_KEY, fallback: SCOPE_DEFAULT };";
   return new Function("as$", body)(as$);
 }
 
@@ -253,7 +255,7 @@ test("Ctrl+Shift+S still opens the Skills search from the page at large", () => 
 
 // ---- 3. The chip's default, measured on the served page ---------------------------------------------------
 
-test("the `mine` chip is OFF on the served page, and says so in its title", async (t) => {
+test("the `mine` chip is PRESSED on the served page, and says so in its title", async (t) => {
   const panel = await startPanel();
   t.after(() => panel.stop());
   const res = await fetch(`${panel.base}/`);
@@ -265,89 +267,146 @@ test("the `mine` chip is OFF on the served page, and says so in its title", asyn
   const open = html.lastIndexOf("<button", at);
   const close = html.indexOf("</button>", at);
   const button = html.slice(open, close);
-  assert.match(button, /aria-pressed="false"/, `the chip is unpressed as served: ${button}`);
-  assert.doesNotMatch(button, /aria-pressed="true"/, "no second attribute disagrees with it");
-  assert.ok(button.includes(`title="${OFF_TITLE}"`), `the title speaks the OFF state as served: ${button}`);
+  assert.match(button, /aria-pressed="true"/, `the chip is pressed as served: ${button}`);
+  assert.doesNotMatch(button, /aria-pressed="false"/, "no second attribute disagrees with it");
+  assert.ok(button.includes(`title="${ON_TITLE}"`), `the title speaks the ON state as served: ${button}`);
   assert.match(button.trim(), /mine$/, "and the chip's own word is still `mine`");
 });
 
-test("the boot state is `all`, and the one painter writes both the attribute and the title", () => {
+test("the boot state is `input`, and the one painter writes both the attribute and the title", () => {
   const scope = chip();
   const page = searchPage((id) => (id === "as-search-scope" ? scope : null));
 
-  assert.equal(page.scope(), "all", "the reads boot on every field, which is what the served chip names");
+  assert.equal(page.scope(), "input", "the reads boot on the reader's own input, which is what the served chip names");
+  assert.equal(page.fallback, "input", "and the default the storage read falls back to is the same corpus");
   page.paintSearchScope();
-  assert.equal(scope.pressed(), "false", "painting the boot state leaves the chip unpressed");
-  assert.equal(scope.title, OFF_TITLE, "and gives it the OFF sentence");
+  assert.equal(scope.pressed(), "true", "painting the boot state presses the chip");
+  assert.equal(scope.title, ON_TITLE, "and gives it the ON sentence");
 
-  page.setScope("input");
+  page.setScope("all");
   page.paintSearchScope();
-  assert.equal(scope.pressed(), "true", "the narrowed corpus presses the chip");
-  assert.equal(scope.title, ON_TITLE, "and the title says which corpus the next read asks about");
+  assert.equal(scope.pressed(), "false", "a press that widens the corpus unpaints the chip");
+  assert.equal(scope.title, OFF_TITLE, "and the title says which corpus the next read asks about");
 });
 
-// ---- 4. Every open of the bar resets the scope -------------------------------------------------------------
+// ---- 4. The reader's choice persists, and nothing resets it -----------------------------------------------
 
-test("the reset returns the scope to all, repaints the chip, and is idle the second time", () => {
+// A browser's own store, installed for the length of one case: the region reads `globalThis.localStorage`, which is
+// this test realm's global, so the fake is put there and taken away again in a finally.
+function withStorage(value, fn) {
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const store = new Map(value == null ? [] : [["wtgui.searchScope", String(value)]]);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  });
+  try {
+    return fn(store);
+  } finally {
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete globalThis.localStorage;
+  }
+}
+
+test("a boot reads the reader's stored choice, and an empty store boots on `mine`", () => {
+  withStorage("all", () => {
+    const page = searchPage(() => null);
+    assert.equal(page.key, "wtgui.searchScope", "the key the choice lives under");
+    assert.equal(page.storedSearchScope(), "all", "a stored `all` is read back as every field");
+  });
+  withStorage("input", () => {
+    assert.equal(searchPage(() => null).storedSearchScope(), "input");
+  });
+  withStorage(null, () => {
+    assert.equal(searchPage(() => null).storedSearchScope(), "input", "nothing stored boots on the reader's own input");
+  });
+  // A junk value is not a corpus: the default stands rather than a scope the reads cannot send.
+  withStorage("everything", () => {
+    assert.equal(searchPage(() => null).storedSearchScope(), "input");
+  });
+  // No storage at all (private mode): the default, and a press still holds for this page's life.
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem() {
+        throw new Error("denied");
+      },
+      setItem() {
+        throw new Error("denied");
+      },
+    },
+  });
+  try {
+    const page = searchPage(() => null);
+    assert.equal(page.storedSearchScope(), "input", "a store that throws falls back to `mine` rather than failing");
+  } finally {
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("a press writes the choice to this browser, under the one key", () => {
+  withStorage(null, (store) => {
+    const page = searchPage(() => null);
+    page.storeSearchScope("all");
+    assert.equal(store.get("wtgui.searchScope"), "all", "the widening is written where the boot reads");
+    page.storeSearchScope("input");
+    assert.equal(store.get("wtgui.searchScope"), "input", "and so is the return to `mine`");
+    // The value written is always one of the two corpora a read may send, whatever it was handed.
+    page.storeSearchScope("junk");
+    assert.equal(store.get("wtgui.searchScope"), "input");
+  });
+});
+
+test("the chip's press writes the choice, then repaints, then re-asks the filter it still holds", () => {
+  // The three statements of the press, in the one handler the page binds, and in the order that keeps a repaint from
+  // describing a corpus the store does not hold: the write, the paint, and the re-ask under the non-empty guard.
+  const handler = blockAt(source, 'as$("as-search-scope")?.addEventListener("click"');
+  const write = handler.indexOf("storeSearchScope(searchScope)");
+  const paint = handler.indexOf("paintSearchScope()", write >= 0 ? write : 0);
+  const ask = handler.indexOf("runSearch()");
+  assert.ok(write >= 0, "the press writes the reader's choice to this browser");
+  assert.ok(paint > write, "the chip is repainted after the choice is written");
+  assert.ok(ask > paint, "and the filter is asked again after the paint");
+  assert.match(
+    handler,
+    /if \(String\(input\.value \|\| ""\)\.trim\(\)\) \{[\s\S]*runSearch\(\)/,
+    "the re-ask stands under the non-empty guard: an empty box has nothing to re-ask",
+  );
+});
+
+test("Ctrl+Q does not move the scope: the reader's standing choice survives the chord", () => {
   const scope = chip();
   const input = box("");
   const page = searchPage((id) => (id === "as-search-scope" ? scope : id === "as-search-q" ? input : null));
 
-  // A session that pressed the chip: the narrower corpus is in force.
-  page.setScope("input");
-  page.paintSearchScope();
-  assert.equal(scope.pressed(), "true");
-
-  assert.equal(page.resetSearchScope(), true, "the reset reports that it changed something");
-  assert.equal(page.scope(), "all", "the next search asks about every field");
-  assert.equal(scope.pressed(), "false", "the chip says so");
-  assert.equal(scope.title, OFF_TITLE);
-  assert.equal(page.resetSearchScope(), false, "already at the default: nothing to repaint, nothing to re-ask");
-});
-
-test("Ctrl+Q's own path starts the search it is about to ask at the default scope", () => {
-  const scope = chip();
-  const input = box("");
-  const page = searchPage((id) => (id === "as-search-scope" ? scope : id === "as-search-q" ? input : null));
-
-  page.setScope("input");
+  page.setScope("all");
   page.paintSearchScope();
   assert.equal(page.focusSearch(), true, "the box is on the page, so the chord succeeds");
-  assert.equal(page.scope(), "all", "focusSearch resets the scope before the caret lands");
-  assert.equal(scope.pressed(), "false", "and the chip is repainted with it");
+  assert.equal(page.scope(), "all", "focusSearch leaves the scope alone");
+  assert.equal(scope.pressed(), "false", "and the chip still says every field");
   assert.equal(input.focused, 1);
   assert.equal(input.selected, 1);
 });
 
-test("every open of the bar resets the scope - and a close does not", () => {
-  // The open block of toggleAssistant, taken whole: the call has to stand in the OPEN half, before the paint, and
-  // the close half must not reset a scope the reader cannot see the chip of.
+test("no open of the float resets the scope, and the reset is gone from the page", () => {
+  // The open block of toggleAssistant, taken whole: it repaints the chip it was left with and never rewrites the
+  // scope. The close half moves nothing either.
   const toggle = blockAt(source, "function toggleAssistant(open");
   const openBlock = blockAt(toggle, "if (state.assistantOpen)");
   const elseAt = toggle.indexOf("else {");
   assert.ok(elseAt > 0, "the open and the close halves are still told apart");
   const closeBlock = blockAt(toggle.slice(elseAt), "else");
 
-  assert.match(openBlock, /\bresetSearchScope\(\)/, "opening the float starts the next search at the default scope");
-  assert.ok(
-    openBlock.indexOf("resetSearchScope()") < openBlock.indexOf("renderAssistant()"),
-    "the reset runs before the paint, so the chip and the rows are drawn from the same state",
-  );
-  assert.doesNotMatch(closeBlock, /\bresetSearchScope\(\)/, "closing does not move a state the reader cannot see");
-});
-
-test("the reset re-asks a filter that is still in the box, so no count describes the old corpus", () => {
-  // Two edges of the reset, both of them statements in its own body: it clears the pending debounce and resets the
-  // popover's placement, then asks the search again - but only while the box holds text, because an empty box has
-  // no answer to replace.
-  const reset = blockAt(source, "function resetSearchScope()");
-  assert.match(reset, /if \(searchScope !== "input"\) return false;/, "the default is already the answer");
-  assert.match(reset, /searchTimer = null;/, "a debounced filter is not left to land under the new scope");
-  assert.match(reset, /searchBar\(\)\?\.resetPlacement\(\)/, "the list is placed again for the rows that come back");
-  assert.match(reset, /runSearch\(\)/, "and the filter is asked again");
-  assert.match(
-    reset,
-    /if \(String\(as\$\("as-search-q"\)\?\.value \|\| ""\)\.trim\(\)\) \{[\s\S]*runSearch\(\)/,
-    "the re-ask stands under the non-empty guard: an empty box has nothing to re-ask",
-  );
+  assert.doesNotMatch(openBlock, /resetSearchScope\(\)/, "opening the float does not reset a scope the reader set");
+  assert.match(openBlock, /paintSearchScope\(\)/, "it paints the chip it was left with");
+  assert.doesNotMatch(closeBlock, /resetSearchScope\(\)/, "and closing moves nothing");
+  // The reset helper itself is removed rather than left for a later caller: one writer of the scope is the rule.
+  assert.doesNotMatch(source, /\bresetSearchScope\b/, "the open-reset is removed from the page, not merely uncalled");
+  assert.doesNotMatch(source, /searchScope = "all";/, "nothing in the page forces the corpus back to every field");
 });

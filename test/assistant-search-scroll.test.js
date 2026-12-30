@@ -177,7 +177,7 @@ const revealBody = revealAt >= 0 ? page.slice(revealAt, page.indexOf("// One pre
 const keepAt = page.indexOf("function keepSearchRowVisible");
 const keepBody = keepAt >= 0 ? page.slice(keepAt, page.indexOf("\n  }\n", keepAt)) : "";
 
-test("the keyboard step scrolls the popover, not the transcript", () => {
+test("the keyboard step moves the card's band and the popover's list, never the page", () => {
   assert.ok(revealBody, "revealSearchHit exists in public/assistant.js");
   assert.match(revealBody, /if \(keepList\) keepSearchRowVisible\(\)/, "a keyboard step keeps the current row in the list");
   assert.doesNotMatch(revealBody, /if \(keepList\)[^\n]*scrollIntoView/, "the removed defect: a keyboard step scrolling the transcript");
@@ -186,12 +186,19 @@ test("the keyboard step scrolls the popover, not the transcript", () => {
     revealBody.indexOf("const pageY = window.scrollY;"),
     revealBody.indexOf("if (keepList) keepSearchRowVisible"),
   );
-  assert.equal(
-    (movement.match(/scrollIntoView\(/g) || []).length,
-    2,
-    "two reveals, both inside the !keepList block: the turn and the mark",
+  // THE WORD, IN THE BAND. The placement is the module's arithmetic over the mark, not a `scrollIntoView`, and the
+  // band is measured from the popover's own bottom edge while the list is up (the keyboard's case).
+  assert.match(movement, /const placed = placeMarkInBand\(/, "the mark is placed in the band on every press");
+  assert.match(movement, /keepList && popOpen \? pop : null/, "the listed band starts under the popover the step keeps up");
+  // ONE `scrollIntoView` SURVIVES, and it is the fallback for text the card does not draw (a line older than the
+  // console's window): the turn is centred there because there is no mark to centre.
+  assert.equal((movement.match(/scrollIntoView\(/g) || []).length, 1, "one reveal, and it is the no-mark fallback");
+  assert.match(
+    movement,
+    /if \(!placed\) turnEl\.scrollIntoView\(\{ block: "center" \}\)/,
+    "the fallback runs only when the mark could not be placed",
   );
-  assert.ok(movement.indexOf("if (pop && !keepList) {") < movement.indexOf("scrollIntoView("), "and no reveal outside that block");
+  assert.match(movement, /placed\?\.how !== "window"/, "the window is put back only when it was not the scroller placed");
   assert.ok(movement.includes("window.scrollTo({ top: pageY })"), "the window is still put back where the reader had it");
   assert.ok(keepBody, "keepSearchRowVisible exists in public/assistant.js");
   // The arithmetic MOVED into the shared popover module (public/core/search-popover.js), which both the turn search
@@ -213,4 +220,8 @@ test("the page loads the scroll module before the page that calls it", () => {
   const assistantAt = index.indexOf('src="/assistant.js"');
   assert.ok(modAt >= 0, "public/index.html loads public/core/search-scroll.js");
   assert.ok(assistantAt > modAt, "the module is loaded before assistant.js, which reads it");
+  // The band's arithmetic is a second module the page calls on every press, and it has the same load contract.
+  const revealAt = index.indexOf('src="/core/search-reveal.js"');
+  assert.ok(revealAt >= 0, "public/index.html loads public/core/search-reveal.js");
+  assert.ok(assistantAt > revealAt, "and it is loaded before assistant.js, which calls it");
 });

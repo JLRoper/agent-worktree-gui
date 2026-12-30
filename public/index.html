@@ -1498,7 +1498,7 @@
         <span class="as-search" id="as-search">
           <input id="as-search-q" class="as-search-q" type="search" placeholder="search turns" aria-label="search this assistant's turns - Ctrl+Q focuses this box; a space means every word has to be there, and double quotes keep a phrase together" title="Ctrl+Q focuses this box from anywhere in the panel; Up and Down step one matching row per press" autocomplete="off" spellcheck="false" />
           <span class="as-search-n mono" id="as-search-n" hidden></span>
-          <button type="button" id="as-search-scope" class="as-search-scope" aria-pressed="false" title="search your own input only - every turn the store kept, not just the page on screen">mine</button>
+          <button type="button" id="as-search-scope" class="as-search-scope" aria-pressed="true" title="searching your own input only - press for every field">mine</button>
         </span>
         <!-- The Hot Agent search's OPENING moved out of this bar: #ha-search-open is now a control in the floating
              header, beside Clarify (the topbar above), because what it searches is the whole board - the turns the
@@ -1752,7 +1752,13 @@
        Published on globalThis as `wtSearchScroll`; test/assistant-search-scroll.test.js imports this same file.
        Loaded before assistant.js, which calls it on every keyboard step. -->
   <script src="/core/search-scroll.js"></script>
-  <!-- The popover, the keyboard walk and the scroller follow, in ONE place for BOTH header searches: the assistant's
+  <!-- Where the matched WORD has to sit, and which fold it is behind: the band below the fixed popover that a mark is
+       centred in, and the shut folds on the path from the turn to the match (and only those). One pure module of
+       rectangles and fold states - band/target/place/foldsToOpen/enterAction. Published on globalThis as
+       `wtSearchReveal`; test/assistant-search-reveal.test.js imports this same file. Loaded before assistant.js,
+       which calls it on every press. -->
+  <script src="/core/search-reveal.js"></script>
+  <!-- The popover, the keyboard walk and the scroller follow, in ONE place for BOTH header searches:
        turn search (Ctrl+Q) and the Hot Agent search (Ctrl+Shift+Q) mount this module with their own readout and rows,
        so the two bars cannot drift - the same keys, the same placement arithmetic, the same count's DOM and the same
        follow through search-scroll.js. Published on globalThis as `wtSearchPopover`;
