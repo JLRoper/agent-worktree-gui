@@ -17,7 +17,9 @@
 //      `done=` (a page), and the browser half holds any `?assistantId=` read that names neither, unresolved, for the
 //      whole check - so a pane that still wanted the store would draw nothing.
 //   4. A TASK FILED MID-OPEN appears at its place, marked `new`, with the counts line moved - and no old row that came
-//      into view with it is marked.
+//      into view with it is marked. The counts line is read against the STORE's own numbers, which at the store's 200
+//      row cap is one queued row up and one closed row out: a fixture that names both numbers cannot drift from a
+//      hardcoded one, which is how this check read a green line as a failure while the pane was right.
 //   5. A ROW SETTLING TO DONE DOES NOT MOVE THE READER'S SCROLL: the pane is scrolled into the list, the row above the
 //      reader is finished in the store, the head is re-read by the 4 s backstop, and the row the reader was looking at
 //      is still at the same offset from the top of the viewport.
@@ -31,7 +33,15 @@
 //      control for a line that says every finished task is shown.
 //   9. NO PAGE IS READ THAT THE READER DID NOT ASK FOR: the pane's page reads are counted against its presses - none
 //      before a press, one per press, and none from a jobs frame or the 4 s backstop.
-//  10. A PRESS APPENDS THE NEXT 30 AND KEEPS THE SCROLL ON THE ROW IT WAS ON, measured in the real pane in Chromium.
+//  10. A PRESS APPENDS THE NEXT 30 AND KEEPS THE SCROLL ON THE ROW IT WAS ON, measured in the real pane in Chromium - and
+//      pressed with a REAL MOUSE at the control's own pixels, because Playwright's own click scrolls the control into
+//      view first and that scroll is the harness's, not the pane's: measured on this tree, page.click moved the scroller
+//      900 to 2217 before the page read anything, and every press read as a lost place. The same pane pressed in-page at
+//      900 kept 900 and the anchor to the tenth of a pixel.
+//  11. THE NEW MARK ARRIVES WITH NO REPAINT STORM (queue row 1622). The pane floors a moved stamp at QUEUE_MOVED_GUARD_MS
+//      (2.5 s, public/board/queue-row.js), which is what stopped the ~70 ms repaint the head's first landing was measured
+//      with. Over the twelve seconds that carry three 4 s backstop reads and the paint that shows the new mark, the pane
+//      paints at most four times and no two paints are closer than 800 ms - a pane boiling at 70 ms would paint ~170.
 //
 // THE MEASUREMENT (printed, and written with --json): the full read, the head at its default page, the head at the page
 // a press used to ask for, the ceiling, and ONE PAGE OF THE ARCHIVE under a cursor - bytes, cold and warm milliseconds,
@@ -41,7 +51,7 @@ import os from "node:os";
 import path from "node:path";
 import { Assistant } from "../lib/assistant.js";
 import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
-import { readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+import { readQueueFile, writeQueueFile, TASK_CAP } from "../lib/assistant/queue.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import { loadPlaywright, openPage } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
@@ -74,6 +84,9 @@ const median = (list) => {
   const s = [...list].filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
   return s.length ? s[Math.floor(s.length / 2)] : null;
 };
+// One number off the pane's counts line (`3 queued · 2 running ... · 195 done`), for the checks that compare the line
+// against the store's own arithmetic rather than against a literal.
+const countIn = (line, name) => Number((new RegExp(`(\\d+) ${name}\\b`).exec(String(line || "")) || [])[1]) || 0;
 
 // ---- the fixture: a 200 row queue, the shape the live panel reaches (assistant-3 held 200 on 2026-12-30) ----------
 const ROWS = 200;
@@ -401,7 +414,7 @@ async function main() {
 // ---- the browser half: a real panel, a real page, and the four things a stub cannot prove ------------------------
 async function browserPane(playwright, fixtureDir) {
   const lines = [];
-  const out = { headReads: 0, fullReadsHeld: 0, pageReads: 0, pageUrls: [], intervals: 0, marked: 0, counts: "", settle: null, adds: null, paged: null };
+  const out = { headReads: 0, headReadAt: [], fullReadsHeld: 0, pageReads: 0, pageUrls: [], intervals: 0, marked: 0, counts: "", settle: null, adds: null, paged: null, storm: null };
   const data = path.join(fixtureDir, "panel");
   mkdirSync(path.join(data, "state"), { recursive: true });
   // The panel reads the store `seatStore` wrote; this copy exists because startPanel insists on its own data dir.
@@ -449,6 +462,22 @@ async function browserPane(playwright, fixtureDir) {
         window.__intervals.push({ ms, at: at.trim().slice(0, 160) });
         return real.call(window, fn, ms, ...rest);
       };
+      // THE PAINT COUNTER, installed in the same place and for the storm check (queue row 1622): a paint of this pane is
+      // `host.innerHTML = '<div class="as-group as-qpane">...'`, so ONE added `.as-qpane` node is one paint of the whole
+      // list - the deferred first fill appends CARDS into that pane and is not counted, which is what makes a gap
+      // between two entries the gap between two paints of the list the reader is looking at. The observer is put on
+      // `document` and not on `document.documentElement`: an init script runs before the parser has made one, and
+      // observing `null` throws inside the page and counts nothing (measured on this tree before the fix).
+      window.__paints = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== 1 || !node.classList || !node.classList.contains("as-qpane")) continue;
+            window.__paints.push({ at: performance.now(), rows: node.querySelectorAll(".as-task").length });
+          }
+        }
+      });
+      observer.observe(document, { childList: true, subtree: true });
     });
     // THE FULL READ IS HELD. Any queue request that names neither a head nor a page is answered by a promise that never
     // settles, for the whole check: a pane that still needed the store would have no rows at all. A PAGE is counted as
@@ -462,6 +491,7 @@ async function browserPane(playwright, fixtureDir) {
       }
       if (/[?&]head=/.test(url)) {
         out.headReads += 1;
+        out.headReadAt.push(Date.now());
         return route.continue();
       }
       out.fullReadsHeld += 1;
@@ -490,8 +520,12 @@ async function browserPane(playwright, fixtureDir) {
     // 2. a task filed mid-open
     const before = await readRows();
     const tasks = JSON.parse(readFileSync(queueFile, "utf8"));
+    const filedId = Number(tasks.nextId) || ROWS + 2;
+    // THE WINDOW THE STORM CHECK BELOW IS MEASURED IN starts here, on the page's own clock, before the row is written:
+    // a window that started when the row happened to be drawn would miss the paint that drew it.
+    const filedAt = { perf: await page.evaluate(() => performance.now()), wall: Date.now() };
     tasks.tasks.push({
-      id: Number(tasks.nextId) || ROWS + 2,
+      id: filedId,
       title: "filed while the reader was reading",
       state: "queued",
       createdBy: "reader",
@@ -504,12 +538,39 @@ async function browserPane(playwright, fixtureDir) {
     // THE BACKSTOP IS WHAT CARRIES IT (the 4 s head read), so this waits for the next tick rather than pressing anything.
     const filed = await waitForRows(page, (seen) => seen.rows > before.rows, 9000);
     ok("a task filed mid-open appears on the pane without a press", filed.rows === before.rows + 1, `${before.rows} to ${filed.rows} rows`);
-    ok("with the new mark, and only on the row that arrived", filed.newMarks.length === 1 && filed.newMarks[0] === Number(tasks.nextId), `marked ${JSON.stringify(filed.newMarks)}`);
-    ok("and the counts line moved with it", /1 queued/.test(filed.counts), filed.counts);
-    const orderOk = filed.ids.indexOf(Number(tasks.nextId)) < filed.ids.indexOf(Math.min(...filed.ids.filter((id) => id !== Number(tasks.nextId))));
-    ok("the new row is drawn in its place, above the finished ones", orderOk, `drawn at position ${filed.ids.indexOf(Number(tasks.nextId))}`);
+    ok("with the new mark, and only on the row that arrived", filed.newMarks.length === 1 && filed.newMarks[0] === filedId, `marked ${JSON.stringify(filed.newMarks)}`);
+    // THE COUNTS LINE IS THE STORE'S OWN NUMBERS AFTER THE FILE, read here out of the file itself and not out of a
+    // literal: 200 rows is the store's cap (lib/assistant/queue.js TASK_CAP), so a row filed into a full store moves
+    // `queued` up one AND takes the oldest CLOSED row out - 195 done becomes 194. A hardcoded `1 queued` was never this
+    // fixture's line, and read the pane's right answer as a failure; the store's own arithmetic is the check.
+    const afterFile = readQueueFile(queueFile);
+    const storeQueued = afterFile.tasks.filter((row) => row.state === "queued").length;
+    const storeDone = afterFile.tasks.filter((row) => row.state === "done").length;
+    ok(
+      "and the counts line moved with it, to the store's own numbers",
+      countIn(filed.counts, "queued") === storeQueued && countIn(filed.counts, "done") === storeDone && countIn(filed.counts, "queued") === countIn(before.counts, "queued") + 1,
+      `${before.counts} -> ${filed.counts} (the store now holds ${storeQueued} queued and ${storeDone} done, ${afterFile.tasks.length} rows at the ${TASK_CAP} row cap)`,
+    );
+    const orderOk = filed.ids.indexOf(filedId) < filed.ids.indexOf(Math.min(...filed.ids.filter((id) => id !== filedId)));
+    ok("the new row is drawn in its place, above the finished ones", orderOk, `drawn at position ${filed.ids.indexOf(filedId)}`);
     out.marked = filed.newMarks.length;
     out.counts = filed.counts;
+
+    // 2b. THE STORM THE STAMP FLOOR STOPPED (queue row 1622, claim 11)
+    const storm = await stormWindow(page, out, filedAt);
+    out.storm = storm;
+    ok("the window that carried the new mark read the head at least twice", storm.reads >= 2, `${storm.reads} head read(s) in ${storm.ms} ms`);
+    // ONE CHECK, NOT TWO: a run that painted once has no gap to measure, and a second check that passed on a gap it never
+    // saw would be a gate that reads green without evidence. The count is the assertion; the gap is asserted when the
+    // window has two paints to put a gap between.
+    ok(
+      "and the pane painted the list at most four times, never twice within 800 ms - not the ~70 ms storm the floor stopped",
+      storm.paints >= 1 && storm.paints <= 4 && (storm.paints < 2 || storm.closest >= 800),
+      storm.paints < 2
+        ? `${storm.paints} paint(s) for ${storm.reads} head read(s): a pane boiling at 70 ms would paint ~${Math.floor(storm.ms / 70)}`
+        : `${storm.paints} paint(s) for ${storm.reads} head read(s), closest gap ${storm.closest} ms`,
+    );
+    for (const line of storm.lines) console.log(line);
 
     // 3. a row settling to done does not move the reader's scroll
     const settle = await settleProof(page, queueFile);
@@ -524,6 +585,9 @@ async function browserPane(playwright, fixtureDir) {
 
     // 5. the read starts no interval
     const intervals = await page.evaluate(() => window.__intervals || []);
+    // THE WHOLE RUN'S CADENCE, for the record next to the storm window's: every paint of the list, over the whole check,
+    // against every head read it made. A pane in the ~70 ms storm the floor stopped would have painted hundreds.
+    out.paintsTotal = await page.evaluate(() => (window.__paints || []).length);
     const fromQueue = intervals.filter((entry) => /queue-detail|queue-row|queue-cards|queue-drag/.test(String(entry.at)));
     ok("the queue pane starts no interval at all", fromQueue.length === 0, `${intervals.length} interval(s) on the page, none from the queue's own files`);
     ok("and the backstop fired: the head was read again while the page sat still", out.headReads >= 3, `${out.headReads} head read(s)`);
@@ -532,7 +596,7 @@ async function browserPane(playwright, fixtureDir) {
   } finally {
     await browser.close();
     await panel.stop();
-    lines.push(`BROWSER  head reads ${out.headReads} · pages ${out.pageReads} · full reads held ${out.fullReadsHeld} · intervals from the queue ${out.intervals} · new marks ${out.marked}`);
+    lines.push(`BROWSER  head reads ${out.headReads} · pages ${out.pageReads} · full reads held ${out.fullReadsHeld} · intervals from the queue ${out.intervals} · new marks ${out.marked} · paints ${Number(out.paintsTotal) || 0}`);
   }
   return { lines, report: out };
 }
@@ -589,6 +653,24 @@ async function pageProof(page, out) {
       const rect = pick.getBoundingClientRect();
       return { id: Number(pick.dataset.asQrow), offset: Math.round((rect.top - base) * 10) / 10, scrollTop: Math.round(scroller.scrollTop) };
     }, wantId);
+  // WHERE THE READER'S OWN PRESS LANDS (claim 10). The control is brought into view by THIS function - the scroll a reader
+  // makes to reach it - and its centre is returned in viewport pixels, so the press is `page.mouse.click` at exactly that
+  // point. Playwright's own `page.click` would do that scroll itself and the scroll, not the pane, is what moves the list:
+  // measured on this tree, page.click moved the scroller 900 to 2217 BEFORE the page read anything, and every press then
+  // read as a lost place. Nothing below this line scrolls the list except the page's own code.
+  const pressPoint = () =>
+    page.evaluate(() => {
+      const btn = document.querySelector("#as-queue .as-qmore-btn");
+      if (!btn) return null;
+      btn.scrollIntoView({ block: "nearest" });
+      let rect = btn.getBoundingClientRect();
+      // A control half off the edge of the window is not a press a reader can make either: centre it and press that.
+      if (rect.bottom > innerHeight - 8 || rect.top < 8) {
+        btn.scrollIntoView({ block: "center" });
+        rect = btn.getBoundingClientRect();
+      }
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2), top: Math.round(rect.top), viewport: Math.round(innerHeight) };
+    });
 
   const before = await readPane();
   lines.push({ label: "no page was read before the first press", ok: out.pageReads === started, detail: `${out.pageReads} page read(s) while the pane sat on the head` });
@@ -596,18 +678,24 @@ async function pageProof(page, out) {
   await scrollInto(900);
   await sleep(200);
 
-  const report = { presses: 0, appended: [], anchor: null, endControl: false, endLine: false, done: 0, counted: 0, pageReads: 0, heldEveryPress: true, onePerPress: true };
+  const report = { presses: 0, appended: [], anchor: null, endControl: false, endLine: false, done: 0, counted: 0, pageReads: 0, heldEveryPress: true, onePerPress: true, pressPoints: [] };
   let held = null;
   for (let press = 0; press < 10; press += 1) {
     const now = await readPane();
     if (!now.more) break;
+    // THE CONTROL FIRST, THEN THE ANCHOR: a reader scrolls until the control is on screen and presses it; the row at the
+    // top of their viewport at THAT moment is the one the append must leave alone. Taking the anchor before this scroll
+    // measured the harness's own jump instead of the pane's (claim 10).
+    const point = await pressPoint();
+    if (!point) break;
     const anchor = await anchorOf();
     if (!anchor) break;
     if (!held) {
       held = anchor;
       report.anchor = anchor;
     }
-    await page.click("#as-queue .as-qmore-btn");
+    report.pressPoints.push(point);
+    await page.mouse.click(point.x, point.y);
     const grown = await waitForRows(page, (seen) => seen.rows > now.rows, 12_000);
     report.presses += 1;
     const added = grown.rows - now.rows;
@@ -615,7 +703,7 @@ async function pageProof(page, out) {
     lines.push({
       label: `press ${report.presses} appended a page, and one page read was made for it`,
       ok: added > 0 && added <= QUEUE_HEAD_DONE && out.pageReads - started === report.presses,
-      detail: `${added} row(s), ${out.pageReads - started} page read(s) for ${report.presses} press(es)`,
+      detail: `${added} row(s), ${out.pageReads - started} page read(s) for ${report.presses} press(es), pressed at ${point.x},${point.y}`,
     });
     if (!(out.pageReads - started === report.presses)) report.onePerPress = false;
     // THE READER'S PLACE IS HELD: the row that was at the top of the viewport is at the same offset, and the scroll was
@@ -623,7 +711,7 @@ async function pageProof(page, out) {
     const after = await anchorOf(anchor.id);
     const same = after && Math.abs(after.offset - anchor.offset) < 2 && after.scrollTop > 0;
     if (!same) report.heldEveryPress = false;
-    lines.push({ label: `press ${report.presses} left row #${anchor.id} where it sat`, ok: Boolean(same), detail: after ? `offset ${anchor.offset} to ${after.offset}, scrollTop ${anchor.scrollTop} to ${after.scrollTop}` : "the row is gone from the pane" });
+    lines.push({ label: `press ${report.presses} left row #${anchor.id} where it sat`, ok: Boolean(same), detail: after ? `offset ${anchor.offset} to ${after.offset}, scrollTop ${anchor.scrollTop} to ${after.scrollTop}, pressed at ${point.x},${point.y}` : "the row is gone from the pane" });
     await sleep(120);
   }
 
@@ -675,6 +763,32 @@ async function waitForRows(page, predicate, timeoutMs = 8000) {
     if (Date.now() - started > timeoutMs) return seen;
     await sleep(120);
   }
+}
+
+// THE STORM WINDOW (queue row 1622, claim 11). Twelve seconds from the file, which is three of the pane's 4 s backstop
+// reads, and every paint of the list inside it with the gap under it. The window is opened before the row is written, so
+// the paint that carries the new mark is inside it by construction; a pane boiling at ~70 ms - the storm the head's
+// first landing was measured with, and what the 2.5 s floor on a moved stamp stopped - would put ~170 paints here.
+const STORM_MS = 12_000;
+async function stormWindow(page, out, since) {
+  const elapsed = (await page.evaluate(() => performance.now())) - since.perf;
+  if (elapsed < STORM_MS) await sleep(Math.ceil(STORM_MS - elapsed));
+  const paints = await page.evaluate(
+    (from) => (window.__paints || []).filter((p) => p.at >= from).map((p) => ({ at: Math.round(p.at), rows: Number(p.rows) || 0 })),
+    since.perf,
+  );
+  const gaps = paints.slice(1).map((p, i) => p.at - paints[i].at);
+  const reads = out.headReadAt.filter((t) => t >= since.wall).length;
+  const rowsDrawn = paints.length ? paints[paints.length - 1].rows : 0;
+  return {
+    ms: STORM_MS,
+    reads,
+    paints: paints.length,
+    rowsDrawn,
+    gaps,
+    closest: gaps.length ? Math.min(...gaps) : null,
+    lines: [`STORM    ${STORM_MS / 1000} s from the file: ${reads} head read(s), ${paints.length} paint(s)${gaps.length ? `, gaps ${gaps.join(", ")} ms` : ""}`],
+  };
 }
 
 // THE SCROLL PROOF. The pane's own scroller is found by the page's rule (`overflow-y: auto` with more content than box),
