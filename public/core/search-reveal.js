@@ -19,14 +19,13 @@
 //     that ONE row is unfolded. `foldsToOpen()` answers the shut folds on the path from the turn to the match and
 //     nothing else - never a sibling group, never another turn, never the card's paging.
 //
-// `enterAction()` is the third rule this walk needed, kept here because it is a decision about the WALK's state and
-// not about the DOM: Enter before the walk has moved steps the walk one row DOWN (exactly what ArrowDown does), and
-// only a walk that has already moved lands on the word. A reader who typed a filter and pressed Enter without
-// looking at the list gets the next match, not the first one already in front of them.
+// WHAT ENTER MEANS is not a question about this file any more. The walk's direction is the bar's own: Enter is the
+// same press Down is, on every press, and a click on a row is the only thing that lands (see public/assistant.js
+// `revealSearchHit`). Nothing here decides between a step and a landing.
 //
 // Published on globalThis as `wtSearchReveal`, loaded as a classic script by public/index.html before assistant.js
 // and imported by test/assistant-search-reveal.test.js - the load contract public/core/search-scroll.js has.
-// `band`, `target`, `foldsToOpen` and `enterAction` are pure over plain numbers and plain objects; `place`,
+// `band`, `target` and `foldsToOpen` are pure over plain numbers and plain objects; `place`,
 // `placeWindow` and `shows` read two nodes, and take stubs, which is what keeps the test a unit test.
 (function (root) {
   "use strict";
@@ -176,14 +175,5 @@
     return out;
   }
 
-  /**
-   * What Enter means to the walk. `stepped` is whether the walk has moved since this answer was read - an arrow
-   * press, a Shift+Enter, a click on a row. Before it has moved, Enter is the walk's first press and steps one row
-   * down; after it has moved, Enter lands on the current row. A new query resets the flag, so Enter steps again.
-   */
-  function enterAction({ stepped = false } = {}) {
-    return stepped === true ? "land" : "step-forward";
-  }
-
-  root.wtSearchReveal = { band, target, place, placeWindow, shows, foldsToOpen, enterAction };
+  root.wtSearchReveal = { band, target, place, placeWindow, shows, foldsToOpen };
 })(globalThis);

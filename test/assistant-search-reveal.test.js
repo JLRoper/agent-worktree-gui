@@ -11,10 +11,11 @@
 //   * the same mark always asks for the same offset, so a walk down and the same walk back land in the same places;
 //   * only the SHUT folds on the path to the match open - never a sibling group, never a second turn.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import "../public/core/search-reveal.js";
 
-const { band, target, place, shows, foldsToOpen, enterAction } = globalThis.wtSearchReveal;
+const { band, target, place, shows, foldsToOpen } = globalThis.wtSearchReveal;
 
 // The assistant float at 1440x900: the card's chat body is the scroller, and the fixed popover sits over the top of
 // it. These are the numbers the browser gate measures (tools/verify-assistant-search-keys.mjs), kept here so the
@@ -189,8 +190,71 @@ test("only the shut folds on the path to the match open - never a sibling", () =
   assert.deepEqual(foldsToOpen([null, { open: false }]), [{ kind: "", key: "" }]);
 });
 
-test("Enter steps before the walk has moved, and lands after it", () => {
-  assert.equal(enterAction({ stepped: false }), "step-forward", "a fresh filter: Enter is the walk's first press");
-  assert.equal(enterAction({ stepped: true }), "land", "a walk that has moved: Enter lands on the current row");
-  assert.equal(enterAction({}), "step-forward", "the default is the walk's own first press");
+// ---- Enter ----------------------------------------------------------------------------------------------------
+// ENTER IS THE WALK'S FORWARD STEP, ON EVERY PRESS (queue row 1605, REVERSING the land rule 3.63.8 shipped). That
+// rule used to live in this module as `enterAction({stepped})`, answering `land` for a walk that had moved - so the
+// second Enter opened the second result and closed the list instead of stepping to the third. There is no such
+// answer any more and no flag to ask it from: the bar's Enter handler is a plain forward step, which is what the
+// first test below RUNS out of public/assistant.js rather than reading. The other three pin what the reversal must
+// leave behind: the module carries no landing decision, the page carries no stepped flag, and the only landing left
+// is the click on a result row.
+const source = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+
+// One statement, its own braces, quotes skipped: a missing anchor or an unbalanced statement THROWS, so a rewrite of
+// the handler is a red rather than a silent pass. The same walker test/assistant-search-scope-key.test.js uses.
+function blockAt(text, anchor) {
+  const at = text.indexOf(anchor);
+  assert.ok(at >= 0, `the page still carries this statement: ${anchor}`);
+  const open = text.indexOf("{", at);
+  assert.ok(open >= 0, `the statement at ${anchor} still opens a block`);
+  let depth = 0;
+  let quote = null;
+  for (let i = open; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(at, i + 1);
+    }
+  }
+  throw new Error(`the statement at ${anchor} does not balance on this file`);
+}
+
+test("the page's Enter handler steps the walk forward on every press, and has no other answer", () => {
+  const handler = blockAt(source, "function enterSearch(");
+  assert.doesNotMatch(handler, /\bland\b/, "no branch in the Enter path answers a landing");
+  assert.doesNotMatch(handler, /\bif\s*\(/, "the handler is one press, not a decision");
+  const seen = [];
+  const enter = new Function("stepSearch", `${handler}; return enterSearch;`)((delta) => seen.push(delta));
+  enter();
+  enter();
+  enter();
+  assert.deepEqual(seen, [1, 1, 1], "three presses are three forward steps - the second never lands");
 });
+
+test("the search-reveal module no longer decides what Enter means", () => {
+  assert.equal(globalThis.wtSearchReveal.enterAction, undefined, "the land answer is gone from the module's exports");
+  const mod = readFileSync(new URL("../public/core/search-reveal.js", import.meta.url), "utf8");
+  assert.doesNotMatch(mod, /enterAction\s*\(/, "no `enterAction` is left in the module");
+  assert.doesNotMatch(mod, /"land"|'land'/, "no landing answer is left in the module");
+});
+
+test("the stepped flag is gone from the page, so no press can turn the next Enter into a landing", () => {
+  assert.doesNotMatch(source, /searchStepped/, "the `searchStepped` flag is gone, and with it the land branch");
+  assert.doesNotMatch(source, /openCurrentSearchHit/, "the handler is `enterSearch` (one forward step), not the two-answer one");
+});
+
+test("a click on a result row is the one landing left, and it asks for no step", () => {
+  // The pick's own wiring, as the bar mounts it: `onPick` reveals the row it was given, with no `keepList`, which is
+  // the landing (the list hides and the word is centred in the whole card). It must not go through the walk.
+  const pick = blockAt(source, "onPick: (at) =>");
+  assert.match(pick, /revealSearchHit\(at\)/, "the click lands on the row it names");
+  assert.doesNotMatch(pick, /stepSearch/, "a click is not a step");
+});
+

@@ -12,14 +12,14 @@
 //   A. THE CROSS-TAB FIND. Assistant #1 is the tab on screen, its card holds no `sextant` at all, and the filter
 //      answers one row that names Assistant #2. The header reads 1 of 1 and the footer 1 hit matched, 1 displayed,
 //      in 1 turn.
-//   B. ENTER LANDS THERE. Enter switches the tab to Assistant #2, its card draws the turn, the turn is ringed
-//      (.is-search-current), the matched text is the bright mark, and the turn is inside the float's visible band
-//      and under the pointer (elementFromPoint finds it).
+//   B. ENTER STEPS THERE. Enter is the walk's forward step (row 1605, reversing the 3.63.8 landing): it switches the
+//      tab to Assistant #2, its card draws the turn, the turn is ringed (.is-search-current), the matched text is the
+//      bright mark, the word is inside the band the OPEN list leaves, and the list stays up. Only a CLICK lands.
 //   C. TWO ASSISTANTS, NEWEST FIRST. `beacon` exists in both: the list holds both rows, the newer Assistant #1 row
 //      first and the older Assistant #2 row second, each naming its assistant, and the footer's 2 hits matched, 2
 //      displayed, in 2 turns agrees with the two rows on screen.
-//   D. A STEP CROSSES TABS TOO. One Down from 1 of 2 lands on 2 of 2, switches the panel to Assistant #2 and rings
-//      that assistant's turn.
+//   D. A STEP CROSSES TABS TOO. One Down from 1 of 2 steps to 2 of 2, switches the panel to Assistant #2, rings
+//      that assistant's turn and puts its word in that card's band.
 //   E. THE COST IS CAPPED. `common` matches a hundred and twenty turns across the two assistants: the answer says
 //      120 matched, the popover draws ten rows, the header reads 1 of 10 in its amber cap, and the answer's own hits
 //      carry ten rows. The time from the last keystroke to the count is recorded, not bounded by a sleep.
@@ -181,6 +181,9 @@ try {
           const turnEl = host ? host.querySelector(".turn.is-search-current") : null;
           const turnRect = turnEl ? turnEl.getBoundingClientRect() : null;
           const bodyRect = body ? body.getBoundingClientRect() : null;
+          const popRect = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+          const bandTop = bodyRect ? (popRect && popRect.bottom > bodyRect.top && popRect.bottom < bodyRect.bottom ? popRect.bottom : bodyRect.top) : null;
+          const markCentre = turnRect ? (turnRect.top + turnRect.bottom) / 2 : null;
           const center = turnRect ? { x: Math.round(turnRect.left + turnRect.width / 2), y: Math.round(turnRect.top + Math.min(40, turnRect.height / 2)) } : null;
           const atPoint = center ? document.elementFromPoint(center.x, center.y) : null;
           return {
@@ -226,6 +229,9 @@ try {
             currentMarks: host ? host.querySelectorAll("mark.as-search-mark.is-current").length : 0,
             rowEdges: host ? host.querySelectorAll(".is-search-current-row").length : 0,
             inBand: Boolean(turnRect && bodyRect && turnRect.top >= bodyRect.top - 2 && turnRect.bottom <= bodyRect.bottom + 2),
+            // The band the OPEN list leaves: the same reading the reader has, since the list floats over the card's top.
+            inBandUnderList: Boolean(turnRect && bodyRect && markCentre >= bandTop - 0.5 && markCentre <= bodyRect.bottom + 0.5),
+            atTopOfCard: Boolean(body && body.scrollTop <= 0),
             underPointer: Boolean(atPoint && turnEl && (turnEl === atPoint || turnEl.contains(atPoint))),
             turnRect: turnRect ? { top: Math.round(turnRect.top), bottom: Math.round(turnRect.bottom) } : null,
             bodyRect: bodyRect ? { top: Math.round(bodyRect.top), bottom: Math.round(bodyRect.bottom) } : null,
@@ -298,18 +304,53 @@ try {
       record.filters.sextant = { text: found.s.count.text, foot: found.s.foot, rows: found.s.rows.map((r) => `${r.who}: ${r.text}`), answer: foundAnswer.hits.map((h) => `${h.id}:${h.assistantId}`) };
       await shoot("01-cross-tab-found-1-of-1.png");
 
-      // ---- B. Enter lands on THAT assistant, with the turn in view and ringed ---------------------------------------
+      // THE PLACED WORD, WAITED FOR. The ring appears with the press and the placement can land a frame or two after
+      // it (a card drawn by a tab switch is laid out in those frames), so the band is read once the word is in it -
+      // never on a sleep. The top-of-card case is part of the wait: a card that cannot scroll cannot bring a word lower.
+      const waitWordInBand = (chat = "as-chat") =>
+        page
+          .waitForFunction(
+            (chatId) => {
+              const pop = document.getElementById("as-search-pop");
+              const body = document.querySelector(`#${chatId} .job > .job-body`);
+              const mark = document.querySelector(`#${chatId} mark.as-search-mark.is-current`);
+              if (!body || !mark) return false;
+              const box = body.getBoundingClientRect();
+              const pr = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+              const bandTop = pr && pr.bottom > box.top && pr.bottom < box.bottom ? pr.bottom : box.top;
+              const r = mark.getBoundingClientRect();
+              const centre = (r.top + r.bottom) / 2;
+              return (centre >= bandTop - 0.5 && centre <= box.bottom + 0.5) || (body.scrollTop <= 0 && r.top >= box.top - 0.5);
+            },
+            chat,
+            { timeout: 4000 },
+          )
+          .catch(() => {});
+
+      // ---- B. Enter STEPS onto THAT assistant, with the turn in view and ringed -------------------------------------
+      // Enter is the walk's forward step on every press now (row 1605, reversing the 3.63.8 landing): it walks to the
+      // hit, switches the tab, draws that card and puts the word in the band - and the list stays up, because the
+      // footer under it is half of the count's promise. A CLICK on a row is the one landing left.
       await page.keyboard.press("Enter");
       await page.waitForSelector("#as-chat-2 .turn.is-search-current", { timeout: 10000 });
+      await waitWordInBand("as-chat-2");
       const landed = await state("as-chat-2");
-      v.ok("Enter switched the panel to Assistant #2's tab", landed.tab.join() === A2 && landed.view?.assistant === A2, JSON.stringify({ tab: landed.tab, view: landed.view }));
+      v.ok("Enter stepped to the hit and switched the panel to Assistant #2's tab", landed.tab.join() === A2 && landed.view?.assistant === A2, JSON.stringify({ tab: landed.tab, view: landed.view }));
       v.ok("and its card is drawing the thread the turn is on", landed.chatMode === "card", landed.chatMode);
       v.ok("the turn the filter found is the one ringed", landed.ring === "sextant-two" && landed.rings === 1, JSON.stringify({ ring: landed.ring, rings: landed.rings }));
       v.ok("the matched text is marked inside it, and it is the bright current mark", landed.marks >= 1 && landed.currentMarks === 1, JSON.stringify({ marks: landed.marks, currentMarks: landed.currentMarks }));
-      v.ok("the turn was scrolled into the float's visible band", landed.inBand === true && landed.underPointer === true, JSON.stringify({ rect: landed.turnRect, band: landed.bodyRect, underPointer: landed.underPointer }));
-      v.ok("the popover got out of the way of the turn it opened", landed.popHidden === true, landed.popHidden);
-      record.steps.push({ press: "Enter", tab: landed.tab.join(), ring: landed.ring, inBand: landed.inBand, underPointer: landed.underPointer });
-      await shoot("02-enter-landed-on-assistant-2.png");
+      v.ok(
+        "the popover stayed up, as a step's does - the step never lands",
+        landed.popHidden === false,
+        landed.popHidden,
+      );
+      v.ok(
+        "the word is inside the band the open list leaves (or the card cannot move it lower, being at its top)",
+        landed.inBandUnderList === true || (landed.atTopOfCard === true && landed.turnRect && landed.turnRect.top >= (landed.bodyRect?.top ?? 0) - 2),
+        JSON.stringify({ rect: landed.turnRect, band: landed.bodyRect, atTop: landed.atTopOfCard, popHidden: landed.popHidden }),
+      );
+      record.steps.push({ press: "Enter", tab: landed.tab.join(), ring: landed.ring, inBandUnderList: landed.inBandUnderList, popHidden: landed.popHidden });
+      await shoot("02-enter-stepped-to-assistant-2.png");
 
       // ---- C. a phrase in BOTH assistants: both rows, newest first, each naming its assistant ----------------------
       await openOn(A1);
@@ -337,11 +378,16 @@ try {
       await page.keyboard.press("ArrowDown");
       const second = await waitCount("2 of 2", "beacon");
       await page.waitForSelector("#as-chat-2 .turn.is-search-current", { timeout: 10000 });
+      await waitWordInBand("as-chat-2");
       const stepped = await state("as-chat-2");
       v.ok("one Down reads 2 of 2 on the second assistant's hit", stepped.count.current === 2 && stepped.count.text === "2 of 2", stepped.count.text);
       v.ok("and the step switched the panel to Assistant #2", stepped.tab.join() === A2, JSON.stringify(stepped.tab));
       v.ok("the turn that step landed on is ringed in its own card", stepped.ring === "beacon-two" && stepped.rings === 1, JSON.stringify({ ring: stepped.ring, rings: stepped.rings }));
-      v.ok("the step put that turn in the visible band", stepped.inBand === true && stepped.underPointer === true, JSON.stringify({ rect: stepped.turnRect, band: stepped.bodyRect }));
+      v.ok(
+        "the step put that turn in the visible band (under the open list, or at the top of a card that cannot move)",
+        stepped.inBandUnderList === true || (stepped.atTopOfCard === true && stepped.turnRect && stepped.turnRect.top >= (stepped.bodyRect?.top ?? 0) - 2),
+        JSON.stringify({ rect: stepped.turnRect, band: stepped.bodyRect, atTop: stepped.atTopOfCard }),
+      );
       v.ok("the list stayed up while stepping (its footer is half of the count)", second.s.popHidden === false, second.s.popHidden);
       record.steps.push({ press: "ArrowDown", count: second.s.count.text, tab: stepped.tab.join(), ring: stepped.ring });
       await shoot("04-stepped-to-assistant-2-2-of-2.png");

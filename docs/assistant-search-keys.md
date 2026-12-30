@@ -21,14 +21,16 @@ Everything below is doable without the mouse, because a search you have to reach
 | `Up` | In the search box | The same step backwards, with the same placement of the word. Wraps at the start. |
 | `Shift+Down` | In the search box | Steps **backwards** - the same move `Up` makes, for a reader who learned that Shift reverses the direction. Wraps like `Up`. |
 | `Shift+Up` | In the search box | Steps backwards too. With `Shift+Down` and `Shift+Enter` it is the reverse of `Down`: all three land on the same row from the same start. |
-| `Shift+Enter` | In the search box | Steps backwards, without opening anything - and **never lands**, so it keeps stepping whatever the walk has done. It counts as a step, so a later `Enter` lands. |
-| `Enter` | In the search box | **Before the walk has moved** (a filter has just been typed and nothing stepped since): one row **down**, exactly like `Down`, with the list left up. **After the walk has moved**: lands on the current match - switches to its assistant, unfolds the turn and the one folded row that hides it, centres the **word** in the card and gets the list out of the way. A new query, or a cleared box, makes it step again. |
+| `Shift+Enter` | In the search box | Steps **backwards**, without opening anything - and **never lands**, so it keeps stepping whatever the walk has done. |
+| `Enter` | In the search box | Steps one row **forward**, exactly like `Down`, on **every** press - the first one after a filter and the one after two `Down`s alike. The list stays up and nothing lands. A **click** on a result row is the one landing: it switches to the hit's assistant, unfolds the turn and the one folded row that hides it, centres the **word** in the card and gets the list out of the way. (This reverses the rule 3.63.8 shipped, where a second `Enter` landed and closed the list.) |
 | `Esc` | In the search box | Clears the filter, the count, the list and the highlight, and leaves the caret **in the box**. The panel stays open - `Esc` on the panel itself still closes it. |
 
-No arrow press scrolls the **page**: the assistant float scrolls its own card body (`overflow: auto`), so the card
+No step key scrolls the **page**: the assistant float scrolls its own card body (`overflow: auto`), so the card
 moves and the document does not - and a card drawn somewhere the page itself scrolls is the one case where the page
 is the scroller that moves. A press that asks for a row outside the card's current page pages the card to it (the
-turn pager, not the window), which is why the ring can appear without the page jumping under the reader.
+turn pager, not the window), switches to the hit's assistant when it is another one, unfolds the turn and the row
+that hides the word, and centres the **word** in the band below the list - which is why the ring can appear without
+the page jumping under the reader. A step that cannot place its word says so on the result row it is standing on.
 
 `Ctrl+Q` is the panel's own key. A caret in a textarea or the reply composer is you writing, so the chord is left
 alone there and nothing is stolen mid-sentence.
@@ -157,8 +159,9 @@ card behind it. A keyboard step therefore moves the popover's scroller - never t
   walk arrived from, so stepping `Up` from the last result scrolls the list up by exactly the rows the `Down` walk
   scrolled down, and the first result comes back at the top where it started.
 
-`Enter` and a click on a row are unchanged: they open the turn in the card, scroll the transcript to it and get the
-list out of the way. A click on a partly visible row still selects that row.
+A click on a row lands: it opens the turn in the card, scrolls the word into view and gets the list out of the way.
+A click on a partly visible row still selects that row. `Enter` does not land any more - it steps (see the table
+above), so the list stays up and the transcript still moves with it.
 
 The arithmetic is `public/core/search-scroll.js` (`wtSearchScroll.target`, `place` and `shows`), a pure function of
 the row's offset, its height, the band's height and the scroller's reach, loaded as a classic script by
@@ -197,8 +200,10 @@ a page function that acts. The pictures committed under `docs/assets/assistant-s
 landed on, and the file names of the shots.
 
 The script also checks that `Shift+Down` and `Shift+Enter` step backwards, that `Down` on the last row wraps, that
-`Enter` opens without stepping, that `Esc` empties the filter and leaves the caret in the box, and that no page
-error came out of any of it.
+three `Enter`s walk 1, 2, 3 with the list still up and the card on the same message, that a step across a page of the
+card pages it and keeps the word in the band, that a step to another assistant's tab switches it and places the word,
+that a click still lands, that `Esc` empties the filter and leaves the caret in the box, and that no page error came
+out of any of it. It is 165 checks at `node tools/verify-assistant-search-keys.mjs`.
 
 The order script is the second half: a store whose `harbor` hits are six hours, five hours, two hours and five
 minutes old, one in a different field each, and one `lantern` message matching in its prompt, three console rows and
