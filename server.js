@@ -84,6 +84,7 @@ import { deleteWorktreeRow, discardHalfCutTree } from "./lib/worktree-remove.js"
 import { ReleaseRequests, agentCleanupFrom, releaseWorktree, releasesEnabled } from "./lib/worktrees.js";
 import { INITIATIVE_TIER_INFO, initiativeTierFrom } from "./lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_INFO, initiativeOrderModeFrom } from "./lib/initiative-view-order.js";
+import { LINK_SORT_INFO, linkSortModeFrom } from "./lib/link-view-order.js";
 import { DELIVER_KINDS, IMAGE_SUFFIXES, Deliverables, rootAdmitting } from "./lib/deliverables.js";
 import { ReviewInbox } from "./lib/review-inbox.js";
 // The collisions between two live runs (lib/collisions.js): the detector, the record per pair and the reader's ruling.
@@ -1014,6 +1015,10 @@ async function loadConfig() {
   // which is `recency`; the key is not written for the default, so the file stays keyless until the header switch is
   // pressed. Read live on every request, like the tier.
   cfg.initiativeOrder = initiativeOrderModeFrom(cfg.initiativeOrder);
+  // The order the Links tab draws in: `edited` (newest change first) or `created` (newest filed first).
+  // lib/link-view-order.js owns the two and the default, which is `edited`; the key is not written for the default, so
+  // the file stays keyless until the control is pressed. Read live on every request, like the tier.
+  cfg.linksSort = linkSortModeFrom(cfg.linksSort);
   // The Matrix bridge the Gateway tab starts. Paths and a room id ONLY: the password lives in bridge.env beside
   // the script, and neither this server nor the page ever reads that file (lib/matrix-bridge.js states the rule
   // and existsSync is the whole of what it does with the path). A missing block normalises to empty strings, so a
@@ -5217,6 +5222,11 @@ const settingsOut = () => ({
   // a tab opened before another browser moved the switch has to agree with the file.
   initiativeOrder: initiativeOrderModeFrom(config.initiativeOrder),
   initiativeOrders: INITIATIVE_ORDER_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
+  // THE LINKS TAB'S ORDER, AND THE TWO ROWS THE CONTROL DRAWS. It travels with every snapshot for the same reason:
+  // the pane sorts the rows it already holds from this value, so a reload (or a tab opened after the save) reads the
+  // order the file carries instead of a URL or a page-local guess. lib/link-view-order.js owns the ids and the words.
+  linksSort: linkSortModeFrom(config.linksSort),
+  linksSorts: LINK_SORT_INFO.map((row) => ({ id: row.id, label: row.label, hint: row.hint })),
   spawnEnabled: true,
 });
 

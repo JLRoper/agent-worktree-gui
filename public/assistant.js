@@ -8390,6 +8390,17 @@
   const linkEditDrafts = new Map(); // link id -> { name, url, description, kind, initiatives: Set, tagIds: Set }
   const linkSearchApi = () => globalThis.wtLinkSearch || null;
   const linkRuleApi = () => globalThis.wtLinksTab || null;
+  // THE TAB'S ORDER (lib/link-view-order.js, public/core/links-tab.js). The mode is the PANEL's, read from the
+  // snapshot's `settings.linksSort` on every paint, so a save made anywhere is what the next frame draws and a reload
+  // needs no page-local memory. A snapshot that predates the key reads as `edited`, the registry's own order.
+  const linkSortMode = () => {
+    const api = linkRuleApi();
+    return api && typeof api.sortModeOf === "function" ? api.sortModeOf(state.settings?.linksSort) : "edited";
+  };
+  const linkSortRows = (rows) => {
+    const api = linkRuleApi();
+    return api && typeof api.sortLinks === "function" ? api.sortLinks(rows, linkSortMode()) : rows;
+  };
   const linkKnown = () => (Array.isArray(linkDoc?.initiatives) ? linkDoc.initiatives : []);
   // THE BOARD'S ONE TAG REGISTRY rides the same read (`linkDoc.tags`), so the chips, the filter and the New tag form
   // draw from the document the Initiatives tab draws from. A tag created here is that tag; nothing is copied onto a
@@ -8498,6 +8509,25 @@
   function linkFilterTitle() {
     const api = linkRuleApi();
     return api ? api.filterTitle(linkKnown(), linkFilter) : "";
+  }
+  // THE ORDER CONTROL (row 1610): two states, one press each, drawn from the module's own rows so the ids and the
+  // words have one home. A real pressed state (aria-pressed) rather than colour alone, and the tooltip carries the
+  // rule. It sorts the rows the three narrowings LEFT, so it is an order and never a fourth filter.
+  function linkSortControlHtml() {
+    const api = linkRuleApi();
+    const rows = api && Array.isArray(api.SORT_INFO)
+      ? api.SORT_INFO
+      : [
+          { id: "edited", label: "edited", hint: "newest change first" },
+          { id: "created", label: "created", hint: "newest filed first" },
+        ];
+    const mode = linkSortMode();
+    return `<span class="links-sortseg" role="group" aria-label="the order the links are drawn in - edited is newest change first, created is newest filed first">${rows
+      .map(
+        (row) =>
+          `<button type="button" class="links-sortbtn" data-links-sort="${esc(row.id)}" aria-pressed="${mode === row.id ? "true" : "false"}" title="${esc(`draw the rows ${row.hint || row.label} - the choice is the panel's, saved in config.json and read back on a reload`)}">${esc(row.label)}</button>`,
+      )
+      .join("")}</span>`;
   }
   function linkKindChipsHtml(key, chosen, disabled) {
     return linkKindsNow()
@@ -8710,7 +8740,7 @@
       </article>`;
   }
   function linkRowsHtml() {
-    const shown = linkShown();
+    const shown = linkSortRows(linkShown());
     const total = linkSource().length;
     if (shown.length) return shown.map(linkRowHtml).join("");
     const api = linkSearchApi();
@@ -8774,6 +8804,7 @@
     const searchRow = `<div class="links-searchrow">
         <input type="search" class="links-search" data-links-search value="${esc(linkSearch)}" spellcheck="false" placeholder="search name, description, url or tag" aria-label="search the links - every word has to be there, and double quotes keep a phrase together" title="a case-insensitive search over each row's name, description, url and every tag's ident and name (its own tags and the ones it inherits): a space means every word has to be there, and double quotes keep a phrase together">
         <button type="button" class="links-clearx" data-links-clearfilter title="clear the initiative filter" aria-label="clear the initiative filter"${linkFilter ? "" : " disabled"}>✕</button>
+        ${linkSortControlHtml()}
         <span class="links-count" data-links-count>${esc(linkCountText())}</span>
       </div>`;
     const filterLine = linkFilter
@@ -8960,6 +8991,27 @@
     else cur.add(id);
     linkTagSel = cur;
   }
+  // A PRESS ON THE ORDER IS A WRITE TO THE PANEL, and the answer is the settings document itself: the pane adopts it and
+  // repaints, so the rows reorder on this frame and every other open tab follows at its next settings event. A refused
+  // save says so on the tab's status line and leaves the order where the server still has it; a press on the mode
+  // already in force does nothing at all.
+  async function linkSortSet(mode) {
+    const api = linkRuleApi();
+    const want = api && typeof api.sortModeOf === "function" ? api.sortModeOf(mode) : "edited";
+    if (want === linkSortMode()) return;
+    try {
+      const d = await linkSend("POST", "/api/settings/links-sort", { mode: want });
+      if (d && d.settings) state.settings = { ...(state.settings || {}), ...d.settings };
+      else state.settings = { ...(state.settings || {}), linksSort: want };
+      linkStatus = {
+        text: `links are drawn ${want === "created" ? "newest filed first" : "newest change first"} - the choice is saved in config.json and comes back on a reload`,
+        bad: false,
+      };
+    } catch (err) {
+      linkStatus = { text: `the order could not be saved: ${String((err && err.message) || err)}`, bad: true };
+    }
+    renderLinks(true);
+  }
   function linkEditStart(id) {
     const link = linkFind(id);
     if (!link) return;
@@ -9030,12 +9082,17 @@
       const el =
         e.target && e.target.closest
           ? e.target.closest(
-              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip], [data-links-owner], [data-links-tagtoggle], [data-links-tagclear], [data-links-tagnew], [data-links-tagsave], [data-links-tagcancel], [data-links-tagmode]",
+              "[data-links-refresh], [data-links-add], [data-links-away-toggle], [data-links-clearfilter], [data-links-clearall], [data-links-edit], [data-links-away], [data-links-restore], [data-links-cancel], [data-links-save], [data-links-copy], [data-links-chip], [data-links-owner], [data-links-tagtoggle], [data-links-tagclear], [data-links-tagnew], [data-links-tagsave], [data-links-tagcancel], [data-links-tagmode], [data-links-sort]",
             )
           : null;
       if (!el) return;
       // A control answers for itself: the row's own press must not also do anything else.
       e.preventDefault();
+      // ---- the order control: a two-state write to the panel's settings, so the rows reorder on this frame --------
+      if (el.dataset.linksSort !== undefined) {
+        void linkSortSet(String(el.dataset.linksSort || ""));
+        return;
+      }
       // ---- the tag bar: a filter toggle, its Clear, the any/all switch and the New tag form ---------------------------------
       if (el.dataset.linksTagtoggle !== undefined) {
         linkTagToggle(String(el.dataset.linksTagtoggle || ""));

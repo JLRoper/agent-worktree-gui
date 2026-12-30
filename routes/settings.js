@@ -32,6 +32,7 @@
 //   POST /api/settings/cleanup            {agentCleanup} - the board's veto on an agent releasing its own tree.
 //   POST /api/settings/initiative-tier    {tier} - how often a change to an initiative asks the reader: all, remove, own, none.
 //   POST /api/settings/initiative-order   {mode} - the order the Initiatives tab draws in: recency (sort on entry) or position.
+//   POST /api/settings/links-sort         {mode} - the order the Links tab draws in: edited (newest change first) or created.
 //   POST /api/settings/chart-top          {count} - how many trees a project's chart draws before its arrow.
 //   POST /api/settings/tree-caps          {perAssistant?, perBranch?} - the live-tree caps a SPAWN is refused on.
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
@@ -84,6 +85,7 @@ import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf, treeCapAccepted } from ".
 // The initiative permission tier: the four levels, the value a save may write, and the row the Settings select draws.
 import { INITIATIVE_TIERS, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_MODES, initiativeOrderModeFrom, initiativeOrderModeInfo } from "../lib/initiative-view-order.js";
+import { LINK_SORT_MODES, linkSortModeFrom, linkSortModeInfo } from "../lib/link-view-order.js";
 // Where config.yaml and the skill roots live: the same function the CLI patch and the gateway client read, so the
 // Permissions tab and the Skills tab report on the home a run actually uses rather than a guessed one.
 import { hermesHome } from "../lib/jobs.js";
@@ -749,6 +751,42 @@ export function createSettingsRoutes({
       dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, mode: config.initiativeOrder, orderMode: { id: info.id, label: info.label, hint: info.hint }, settings: settingsOut() });
+      return true;
+    }
+
+    // THE ORDER THE LINKS TAB DRAWS IN (lib/link-view-order.js): `edited` sorts the rows by their newest change (the
+    // registry's own answer, and the default), `created` by the instant they were filed. Server-side like the switch
+    // above and for the same reasons: the mode lives in this panel's config.json, so it survives a reload and a restart
+    // and applies to whichever browser is open. The tag filter, the initiative chip and the search box are unchanged -
+    // they narrow which rows are drawn, and this decides the order those rows are drawn in. A value outside the two is
+    // refused by name rather than stored as a third, unreadable mode.
+    if (route === "/api/settings/links-sort" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const asked = String(body.mode ?? body.linksSort ?? "")
+        .trim()
+        .toLowerCase();
+      if (!LINK_SORT_MODES.includes(asked)) {
+        sendJson(res, 400, { error: `the links order is one of ${LINK_SORT_MODES.join(", ")}, not ${asked || "(none)"}` });
+        return true;
+      }
+      try {
+        await patchPanelConfig({ linksSort: asked });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      config.linksSort = linkSortModeFrom(asked);
+      const info = linkSortModeInfo(asked);
+      log(`links: the tab is drawn ${info.label} - ${info.hint}`);
+      // The mode travels with every snapshot (`settings.linksSort`) and the pane sorts what it already holds from it,
+      // so the board text is dropped before the repaint: /api/state answers the last built text while a rebuild runs.
+      dropBoardText(["settings"]);
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, mode: config.linksSort, sort: { id: info.id, label: info.label, hint: info.hint }, settings: settingsOut() });
       return true;
     }
 
