@@ -21,11 +21,20 @@
 //   (2) the released card is inside ONE COLLAPSED group whose line carries its count
 //   (3) the count line matches the rows drawn: "N unattached" = the open cards, "N released" = the group's cards,
 //       "N archived" = the archived cards while they are shown
-//   (4) the head carries "Show archived (1)" and pressing it draws the archived card again, with its transcript still
-//       opening (the turn head is pressed and the console prints the fixture's own line)
-//   (5) pressing it again puts the archived card away, and the record is still in /api/jobs all along
+//   (4) the head carries "Show archived (1)" and pressing it draws the archived card again, with its transcript DRAWN
+//       (the fixture's turn is the reader's own - no `origin` - so the fold book opens it, and the marker line is on
+//       the card), its turn head CLOSING and REOPENING that console, and the same press working on a released and an
+//       open card; and /api/turn/<jobId>:<lid> reads the archived turn back, line for line, while the archive stands
+//   (5) pressing the head's control again puts the archived card away, and the record is still in /api/jobs all along
 //   (6) the stranded agent is in the open group at every step, and no page error was raised
 //   (7) a screenshot of the card before and after the archived list is shown
+//
+// THE ONE READING THIS TOOL GOT WRONG (queue row 1627). Its first version asserted that "the archived card's newest turn
+// is folded on a settled card" and pressed the head to unfold it. It is not folded: a turn with no `origin` is the
+// reader's own send, and public/core/turn-fold.js opens exactly that turn, so the press SHUT it and the check then asked
+// a closed turn for its console - 32 checks, 1 failure, the card drawing `outs: 1` with the marker already on screen.
+// The page was never broken; the assertion was. Both directions are pinned below instead, and the archived record is
+// read back through the route an assistant actually uses.
 //
 //   node tools/verify-unattached.mjs                       # this checkout
 //   node tools/verify-unattached.mjs --shots <dir>          # where the screenshots go (default: a temp dir)
@@ -281,40 +290,72 @@ try {
       check(card.chips.includes("2 unattached"), "the open group's count did not move", card.chips.join(" | "));
       check(card.stranded?.group === "open", "the stranded agent is still in the open group", `${card.stranded?.group}`);
 
-      // The transcript: the archived card's newest turn is folded on a settled card, so its head is pressed and the
-      // console has to print the fixture's own line - the record was never touched, only not drawn.
-      const headSelector = `#agents #jobs .job[data-thread="${ARCHIVED}"] .turn-head`;
-      await page.click(headSelector);
-      await page.waitForFunction(
-        (want) => {
-          const card = document.querySelector(`#agents #jobs .job[data-thread="${want}"]`);
-          const out = card && card.querySelector("pre.job-out");
-          return Boolean(out && out.textContent.trim());
-        },
-        ARCHIVED,
-        { timeout: 20_000 },
-      ).catch(() => {});
+      // THE TRANSCRIPT, IN BOTH DIRECTIONS. A settled card's newest turn is not folded when the reader sent it: no
+      // `origin` on the fixture's turn is his own send, and public/core/turn-fold.js opens that turn by default. So the
+      // first reading is the DRAWING (the marker is on the card with no press at all), the press SHUTS it, and a second
+      // press opens it again. Asking a closed turn for its console - which is what this check did until row 1627 - was
+      // an assertion about the wrong default, not a page defect.
+      const pressHead = async (thread) => {
+        await page.click(`#agents #jobs .job[data-thread="${thread}"] .turn-head`);
+        await page.waitForTimeout(700);
+        return page.evaluate(readConsole, thread);
+      };
       const consoleText = await page.evaluate(readConsole, ARCHIVED);
-      const turnState = await page.evaluate(
-        (args) => {
-          const card = document.querySelector(`#agents #jobs .job[data-thread="${args.thread}"]`);
-          if (!card) return { card: false };
-          return {
-            card: true,
-            turns: card.querySelectorAll(".turn").length,
-            heads: card.querySelectorAll(".turn-head").length,
-            folded: [...card.querySelectorAll(".turn")].map((t) => t.classList.contains("folded")),
-            outs: card.querySelectorAll("pre.job-out").length,
-            body: (card.querySelector(".job-body") || card).textContent.replace(/\s+/g, " ").trim().slice(0, 300),
-          };
-        },
-        { thread: ARCHIVED },
-      );
       check(
         Boolean(consoleText) && consoleText.includes(MARKER),
-        "the archived agent's transcript still OPENS",
-        `${(consoleText || "no console").slice(0, 60)} | ${JSON.stringify(turnState).slice(0, 400)}`,
+        "the archived card's transcript is DRAWN after the archive fired, with no press",
+        `${(consoleText || "no console").slice(0, 60)}`,
       );
+      const shut = await pressHead(ARCHIVED);
+      check(shut === null, "pressing its turn head CLOSES the transcript", shut === null ? "no console" : String(shut).slice(0, 50));
+      const reopened = await pressHead(ARCHIVED);
+      check(
+        Boolean(reopened) && reopened.includes(MARKER),
+        "and pressing it again OPENS it, printing the record's own line",
+        `${(reopened || "no console").slice(0, 60)}`,
+      );
+
+      // THE READ THE ARCHIVE MUST NOT BREAK. /api/turn/<jobId>:<lid> is the route an assistant resolves a turn handle
+      // through (routes/turn-read.js), and an archived card's turn is the one a reader is most likely to point at later -
+      // it is off the list until he presses "show archived". The archive stamps a time; it must not touch the record or
+      // the read. The answer's own text is printed, so the run quotes what came back rather than summarising it.
+      const archivedLines = archivedRow?.lines || [];
+      const markerLine = archivedLines.find((l) => String(l.text || "").includes(MARKER)) || archivedLines[0] || {};
+      const turnPath = `/api/turn/${encodeURIComponent(String(archivedRow?.id || ARCHIVED))}:${markerLine.lid}`;
+      const turnRes = await fetch(`${panel.base}${turnPath}`);
+      const turnBody = await turnRes.json().catch(() => ({}));
+      const readBack = (turnBody.lines || []).map((l) => String(l.text || ""));
+      const recordLine = String(markerLine.text || "");
+      check(turnRes.status === 200 && turnBody.ok === true, "the archived turn READS BACK through /api/turn/<jobId>:<lid>", `${turnRes.status} ${turnPath}`);
+      check(
+        String(turnBody.jobId || "") === String(archivedRow?.id || "") && String(turnBody.lid) === String(markerLine.lid),
+        "and the answer names the scoped handle it was asked for",
+        `${turnBody.jobId}:${turnBody.lid}`,
+      );
+      check(readBack.includes(recordLine), "the read's own line is the record's, byte for byte", JSON.stringify(readBack).slice(0, 220));
+      check(
+        turnBody.turn?.status === archivedRow?.status && turnBody.turn?.endedAt === archivedRow?.endedAt,
+        "the answer still describes the turn as the store holds it - the archive rewrote nothing",
+        `${turnBody.turn?.status} ${turnBody.turn?.endedAt || "no end"}`,
+      );
+      console.log(`      ${turnPath} answered ${JSON.stringify({ handle: turnBody.handle, status: turnBody.turn?.status, archivedAt: archivedRow?.archivedAt, lines: readBack })}`);
+
+      // THE SAME PRESS ON THE OTHER TWO CARDS, so the archived card's behaviour is the shared one and not a path of its
+      // own: yesterday's released card and the open stranded card each draw their transcript, close on the press, and
+      // open again on it.
+      for (const [thread, label] of [
+        [RELEASED, "released"],
+        [STRANDED, "open"],
+      ]) {
+        const shown = await page.evaluate(readConsole, thread);
+        const closed = await pressHead(thread);
+        const again = await pressHead(thread);
+        check(
+          Boolean(shown) && shown.includes(MARKER) && closed === null && Boolean(again) && again.includes(MARKER),
+          `the ${label} card's turn head opens and closes the same transcript`,
+          `drawn ${Boolean(shown)} | closed ${closed === null} | reopened ${Boolean(again)}`,
+        );
+      }
       const archivedShot = await shot("02-archived-open", "#agents");
 
       // ---- (6) hiding them puts the card away again, and the record is still served ---------------------------

@@ -138,6 +138,39 @@ test("the read keeps the text and tool lines with their lids, and says what the 
 
 const droppedKinds = (body) => body.dropped.kinds;
 
+// ---- the archive does not reach the read (queue row 1627) ---------------------------------------------------
+// The unattached card archives a released agent once its last turn ended more than two days ago (lib/jobs.js
+// sweepUnattachedArchive). Archiving is a STAMP on the summary, not a delete: the record keeps its lines, and the card
+// is off the list until the reader presses "show archived" - so the turn an assistant is asked about by handle is
+// exactly the archived one. A stamped record therefore has to read like any other, and the answer must not start
+// describing the archive either.
+test("an ARCHIVED agent's turn still reads back line for line, and the answer says nothing about the archive", () => {
+  const archived = job({
+    id: "unatt-archived",
+    thread: "unatt-archived",
+    releasedAt: new Date(at - 3 * 86_400_000).toISOString(),
+    archivedAt: new Date(at - 2 * 86_400_000).toISOString(),
+  });
+  const out = turnRead({ raw: "unatt-archived:88", job: archived });
+  assert.equal(out.ok, true, "the read is a GET over the record; an archive is not a refusal");
+  assert.equal(out.body.jobId, "unatt-archived");
+  assert.equal(out.body.lid, 88);
+  assert.deepEqual(out.body.lines.map((l) => l.lid), [83, 84, 86, 87, 88]);
+  assert.equal(out.body.lines.find((l) => l.lid === 88).text, "Landing now. Cleaning up the probe leftovers");
+  assert.equal(out.body.turn.status, "done");
+  assert.equal(out.body.turn.endedAt, archived.endedAt, "the turn is described as the store holds it");
+  // The stamps belong to the summary: nothing in the answer reports an archive, and the read writes neither field.
+  assert.equal("archivedAt" in out.body.turn, false);
+  assert.equal("releasedAt" in out.body.turn, false);
+  assert.ok(archived.archivedAt, "the fixture really is an archived record");
+  // The stub the chip quotes is the same read over the same handle, so a chip copied off an archived card still
+  // resolves to that turn's own first and last drawn line.
+  const stub = turnStubRead({ raw: "unatt-archived:88", job: archived });
+  assert.equal(stub.ok, true);
+  assert.equal(stub.body.stub.first.lid, 83, "the first drawn line, projected as on any other card");
+  assert.equal(stub.body.stub.last.lid, 88);
+});
+
 // ---- the window ---------------------------------------------------------------------------------------------
 test("with no window the whole turned turn is answered from its first drawn line, capped and honest", () => {
   const out = read();
