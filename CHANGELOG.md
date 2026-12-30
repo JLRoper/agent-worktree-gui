@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.76.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.77.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1528 releases from v0.1.0 (2026-10-20) to v3.76.2 (2026-12-30), 4319 commits listed between the tags. The landing's own version bump
+1529 releases from v0.1.0 (2026-10-20) to v3.77.0 (2026-12-30), 4322 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.77.0 — 2026-12-30 · 3 commits
+
+[`fff1627`](https://github.com/JLRoper/agent-worktree-gui/commit/fff16272f0f5fb926a017ffaeb86d082e034039c) · [compare v3.76.2...v3.77.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.76.2...v3.77.0)
+
+### Added
+
+- feat: prune finished worktrees and the names nothing holds (row 1646) ([`0be91d9`](https://github.com/JLRoper/agent-worktree-gui/commit/0be91d9f326a1391203b92b70bbcd6d02d57c0dc))
+
+### Docs & tests
+
+- docs: render the changelog - 1528 releases ([`019535d`](https://github.com/JLRoper/agent-worktree-gui/commit/019535d7444e529fb8637a405f9ef8cab87a16d5))
+- docs: name the landing version in the reap report ([`6dce50a`](https://github.com/JLRoper/agent-worktree-gui/commit/6dce50a0af1428551f34411fcbe2033bedd09e0b))
 
 ## v3.76.2 — 2026-12-30 · 4 commits
 
