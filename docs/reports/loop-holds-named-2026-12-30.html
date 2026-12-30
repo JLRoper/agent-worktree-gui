@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The panel's biggest hold, named: a finder that records what no phase wrapped</title>
+<meta name="landing-version" content="3.78.0">
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; --warn:#8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .note { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warn); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The panel's biggest hold, named: a finder that records what no phase wrapped</h1>
+<p class="sub">The instrument this row builds (<code>lib/hold-finder.js</code>), the canary that keeps it from passing on an empty set, three sandbox arms and three live arms, and the code the 3.7 second hold was actually inside.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.77.3</strong>, commit <code>e015f95b</code>, measured 2026-12-30 between 19:57 and 20:26 UTC on this host (16 cpus). The three sandbox arms are this checkout over a copy of the reader's store at 1, 165, 322 seconds of panel uptime (1, 165 and 322), 120 seconds apart, five cold and five warm samples a read. The three live arms are the reader's own panel at 127.0.0.1:7331, serving build <code>385396fe534a</code> (semver 3.77.0, which predates this finder), at 2,125, 2,277 and 2,420 seconds of uptime. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class='card'><div class='k'>holds the finder recorded</div><div class='v'>1 in three arms</div><div class='d'>floor 500 ms; worst 3,749 ms; 1 of them named by no phase</div></div>
+  <div class='card'><div class='k'>the canary</div><div class='v'>PASS</div><div class='d'>600 ms inside a phase came back named (856 ms, 71% covered); 600 ms with nothing wrapped came back a finding (553 ms)</div></div>
+  <div class='card'><div class='k'>the slow-phase log, same arm</div><div class='v'>0 phases</div><div class='d'>the arm recorded no phase at or over 250 ms and still held the loop for 3,749 ms</div></div>
+  <div class='card'><div class='k'>one asked sweep, 41 rows filed</div><div class='v'>4,635 ms</div><div class='d'>one collision sweep = one hold of that size; a sweep with nothing to file recorded none</div></div>
+  <div class='card'><div class='k'>the profile, same window</div><div class='v'>1817 ms of JS</div><div class='d'>and 1933 ms of the 3,749 ms hold with no JS frame at all (inside the OS)</div></div>
+  <div class='card'><div class='k'>the live panel, three arms</div><div class='v'>4,216 ms</div><div class='d'>worst hold since its boot, 18 stalls over a second, and no way to name one until this lands</div></div>
+</div>
+
+<div class="verdict">
+<p><strong>The exit gate is red, and for the first time the panel can say why.</strong> Event-loop max at or under 250 ms: measured 3,749 ms on the sandbox and 4,216 ms on the reader's panel. Zero stalls over a second: measured 1 in the arm and 18 on the live panel since its boot. Every hold at or over 500 ms names a phase: 1 of the 1 holds recorded (0 named) name no phase.</p>
+<p><strong>None of those three numbers is the instrument failing.</strong> The canary proves the finder records a block it was handed and names the phase when a phase is there; the hold the arms caught is real, and the V8 profile puts it inside one function: the collision sweep the panel runs every ten seconds.</p>
+<p><strong>The biggest hold belongs to no row yet.</strong> The reads (row 1639) and the snapshot (row 1655) are both wrapped, and their phases do appear in the log when they run long; this hold recorded no phase at all, read <span class="mono">activity: idle</span>, and carried the collision sweep's mark. It needs its own row.</p>
+</div>
+
+<h2>1. What was built</h2>
+<p>Every earlier answer to "what held the loop" was a wrapper: <code>syncTiming.measure</code> around a phase someone already suspected, and a slow-phase log of the ones that passed the threshold. That is why the baseline's arms could report 6,594 to 9,228 ms of held loop and a phase log with nothing in it (<code>docs/reports/panel-latency-baseline-2026-12-30.html</code>, section 3.3). This row inverts it: a hold is recorded because <em>the loop did not run</em>, not because somebody remembered to wrap the suspect.</p>
+<ul>
+  <li><strong>The hold</strong> is a tick of the loop-lag sampler that arrived late (lib/loop-lag.js:216). At or over <code>holdMs</code> (500 ms) it reaches the finder with the monotonic instant it was <em>due</em> and the instant it ran, which is exactly the stretch the loop was not running.</li>
+  <li><strong>The phase</strong> is answered from CLOSED intervals (lib/sync-timing.js:134). A hold is noticed by a timer that fires after the blocking work has returned, so the phase that caused it has already ended; what is asked is which interval contained the hold's first instant, and how much of the hold any interval covered, as a union so a nested phase is not counted twice.</li>
+  <li><strong>Named</strong> means the phase explained at least half the hold (lib/hold-finder.js:113). A phase that was open for 7 ms of a 3,749 ms hold was open at its start and is not its cause; counting that as a name is the vacuous pass this finder exists to stop.</li>
+  <li><strong>A finding</strong> is a hold of <code>findingMs</code> (500 ms) or more that nothing named. It is counted, it writes one warning line, and it is served in <code>GET /api/diagnostics</code> as <code>holds.recent[].finding</code> (server.js:8244).</li>
+  <li><strong>The marks</strong> are named breadcrumbs with no span (lib/sync-timing.js:120). The request dispatcher writes one per <code>/api</code> request (server.js:8094) and the collision sweep writes one when it starts (server.js:6466), so a hold that begins inside work nobody wrapped still carries the name of the operation that had just started, and its age.</li>
+  <li><strong>The tick is finer than the floor.</strong> A hold is measured as tick lateness, so a 250 ms tick measures a 600 ms block as 350 to 600 ms late and can sit under the 500 ms floor. The panel now samples at 100 ms (server.js:1186), which bounds that error at 100 ms; the diagnostic asserts it (<code>test/hold-finder-http.test.js</code>).</li>
+</ul>
+<p>The readout is bounded: 25 holds, 8 covering phases each, 60 marks, and 400 closed intervals. Nothing here changes what a request does: the hold still happens, and the fixes stay with the rows that own the code.</p>
+
+<h2>2. The canary, and why the gate cannot pass vacuously</h2>
+<p>A panel where nothing blocked records no holds, and "every hold names a phase" is true over an empty set without the finder having seen anything. So a sandbox booted with <code>holdProbe: true</code> answers <code>POST /api/diagnostics/hold-probe</code> (server.js:8283): a busy-wait of <code>ms</code>, wrapped in a named phase when the caller names one. The route refuses by name (404) on a panel that was not booted to expect it, so the reader's own panel has no such door.</p>
+<table>
+<tr><th>injection</th><th>what came back</th></tr>
+<tr><td>600 ms inside the phase <code>hold-finder probe</code></td><td>loop hold 856ms at 2026-12-30T20:25:45.556Z: phase hold-finder probe (71% of it) (loop-pause, activity idle, cpu 82%), last mark route GET /api/diagnostics 87ms before</td></tr>
+<tr><td>600 ms with nothing wrapped</td><td>loop hold 553ms at 2026-12-30T20:25:47.273Z: no synchronous phase (loop-pause, activity idle, cpu 96%), last mark route POST /api/diagnostics/hold-probe 48ms before - FINDING</td></tr>
+</table>
+<p>The first is <span class="win">named</span> (71% of it covered by the phase the probe named) and the second is a <span class="loss">finding</span> with no phase at all. A finder that reported both the same way, or neither, fails the canary, and <code>tools/verify-latency.mjs</code> exits non-zero on it: the gate below is only worth reading on a panel that passed this.</p>
+
+<h2>3. Before and after, on three arms each</h2>
+<p><strong>Before</strong> is the reader's own panel on build 385396fe534a (3.77.0), which has no finder: its numbers are the loop-lag statistics only. <strong>After</strong> is this checkout's sandbox with the finder, a copy of the same store, every scan cadence parked an hour away and the assistant loop off. Each arm takes five cold samples per read (a query string the read cache has never answered) and five warm ones (a burst 120 ms apart, inside the cache's 1000 ms), which is the baseline's own shape.</p>
+
+<h3>After: the sandbox, three arms of the same panel</h3>
+<table>
+<tr><th>arm</th><th class="n">uptime</th><th class="n">/api/state cold med / p95</th><th class="n">/api/state warm med</th><th class="n">queue cold med / p95</th><th class="n">loop max</th><th class="n">stalls</th><th class="n">slow phases</th><th class="n">holds</th></tr>
+<tr><td>sandbox-1</td><td class="n">1 to 45 s</td><td class="n">23.3 / 24.9</td><td class="n">20.7</td><td class="n">90.0 / 3565.1</td><td class="n">3749</td><td class="n">1</td><td class="n">0</td><td class="n">1 (3,749 ms)</td></tr>
+<tr><td>sandbox-2</td><td class="n">165 to 202 s</td><td class="n">20.1 / 22.7</td><td class="n">19.5</td><td class="n">66.9 / 71.6</td><td class="n">3749</td><td class="n">1</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td>sandbox-3</td><td class="n">322 to 361 s</td><td class="n">21.3 / 33.6</td><td class="n">19.0</td><td class="n">132.5 / 385.1</td><td class="n">3749</td><td class="n">1</td><td class="n">0</td><td class="n">0</td></tr>
+</table>
+<p class="muted">Reads in milliseconds. <code>loop max</code> and <code>stalls</code> are the panel's own lifetime counters, so arms 2 and 3 carry arm 1's maximum; the <code>holds</code> column is scoped to its own arm (a hold that began before the arm started is not read as this arm's). The queue read's p95 in arm 1 is the read that waited behind the 3,749 ms hold, not the route's own cost: the same read answers in 66.9 ms at the median in arm 2, where no hold happened. Every arm's slow-phase count is 0: this is the row's whole point, in one column.</p>
+
+<h3>Before: the reader's panel, three arms</h3>
+<table>
+<tr><th>arm</th><th class="n">uptime</th><th class="n">/api/state cold med / p95</th><th class="n">/api/state warm med</th><th class="n">/api/state bytes</th><th class="n">loop max</th><th class="n">loop max 1m</th><th class="n">stalls</th><th class="n">phases / max</th></tr>
+<tr><td>live-1</td><td class="n">2125 to 2187 s</td><td class="n">1766.7 / 2320.7</td><td class="n">1637.2</td><td class="n">4695470 B</td><td class="n">4216</td><td class="n">1093</td><td class="n">18</td><td class="n">75 / 1465</td></tr>
+<tr><td>live-2</td><td class="n">2277 to 2330 s</td><td class="n">1438.2 / 1800.5</td><td class="n">588.1</td><td class="n">4728775 B</td><td class="n">4216</td><td class="n">801</td><td class="n">18</td><td class="n">81 / 1465</td></tr>
+<tr><td>live-3</td><td class="n">2420 to 2474 s</td><td class="n">1230.2 / 1856.4</td><td class="n">357.0</td><td class="n">4731399 B</td><td class="n">4216</td><td class="n">911</td><td class="n">18</td><td class="n">87 / 1465</td></tr>
+</table>
+<p class="muted">Reads in milliseconds. <code>loop max</code> is the worst hold since that panel's boot; <code>loop max 1m</code> is the worst in the minute before each arm. 3.77.0 answers the same board in 1230.2 ms cold at the median, against the baseline's 2,981 to 3,813 ms at 3.75.4, with row 1639's read work landing in between: measured here, claimed there. The holds are not: 4,216 ms happened with 75 to 87 slow phases recorded in total and nothing that names what held the loop for it.</p>
+
+<h2>4. The 3.7 second hold, named</h2>
+<h3>4.1 What the finder said</h3>
+<pre>loop hold 3749ms at 2026-12-30T20:19:55.562Z: no phase (response JSON.stringify touched 0% of it) (loop-pause, activity idle, cpu 85%), last mark collision sweep 0ms before - FINDING
+
+coverage    7 ms (0%) by response JSON.stringify, response UTF-8 encoding
+class       loop-pause, cpu 85% of this thread, 115% of the process, gc 44 ms
+marks       collision sweep 0 ms before; route GET /api/diagnostics 290 ms before; route GET /api/assistant/queue 381 ms before</pre>
+<p>The classifier says the panel's own thread burned 85% of the hold, so this is synchronous work on the panel's only thread, not a suspend and not a starved process. The slow-phase log is empty, so nothing the panel wraps contained it. The only mark close to its start is the collision sweep: it wrote that mark 0 ms before the hold's first instant.</p>
+
+<h3>4.2 What the profile said</h3>
+<p>A V8 CPU profile, started before the arm and sliced at the hold's own window (2026-12-30T20:19:45.940Z to the arm's end, 349959 samples at 500 us). 1817 ms of the 3,749 ms had a JS frame on the stack; the other 1933 ms had no sample at all, which is the thread inside the operating system - the synchronous file calls below.</p>
+<table>
+<tr><th>frame that burned the time (self time, inside the hold's window)</th><th class="n">ms</th></tr>
+<tr><td class="mono">existsSync :0</td><td class="n">615.5 ms</td></tr>
+<tr><td class="mono">stat :0</td><td class="n">154.0 ms</td></tr>
+<tr><td class="mono">treesFor .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/initiatives.js:781</td><td class="n">77.5 ms</td></tr>
+<tr><td class="mono">readFileUtf8 :0</td><td class="n">75.0 ms</td></tr>
+<tr><td class="mono">pickTask .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/assistant/queue.js:494</td><td class="n">62.5 ms</td></tr>
+<tr><td class="mono">writeQueueFile .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/assistant/queue.js:857</td><td class="n">54.0 ms</td></tr>
+<tr><td class="mono">summary .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/jobs.js:2206</td><td class="n">38.5 ms</td></tr>
+<tr><td class="mono">writeFileUtf8 :0</td><td class="n">31.5 ms</td></tr>
+<tr><td class="mono">turnLatencyPayload .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/turn-latency.js:260</td><td class="n">28.5 ms</td></tr>
+<tr><td class="mono">readQueueTasksRaw .worktrees/20261230_1422_ASSISTANT-3_holdFinder/lib/assistant/queue.js:775</td><td class="n">24.5 ms</td></tr>
+</table>
+<p>Collapsed to the call paths that matter:</p>
+<pre>existsSync                                       616 ms
+  &lt;- sessionIndex                  lib/session-usage.js:153
+  &lt;- sessionInfoFor                lib/jobs.js:10602
+  &lt;- summary                       lib/jobs.js:2206
+  &lt;- list                          lib/jobs.js:2522
+  &lt;- (the sweep's rows, the assistant's digest, the briefings)
+
+treesFor 78 + stat 154 + stampOf 33 ms
+  &lt;- suggestWaves                  lib/wave-suggest.js:158
+  &lt;- queueMutate                   lib/assistant/queue-ops.js:2000
+  &lt;- fileCollisionRow              server.js:6423
+  &lt;- sweepCollisions               lib/collision-flow.js:250
+  &lt;- sweepCollisionsNow            server.js:6458
+  &lt;- the 10 s timer                server.js:6533
+
+writeQueueFile 54 + readQueueTasksRaw 25 + readFileUtf8 75 + writeFileUtf8 32 ms
+  &lt;- writeQueue                    lib/assistant/queue-ops.js:483
+  &lt;- queueMutate -> fileCollisionRow (one whole queue rewritten per filed row)</pre>
+<p>One sweep does all of that synchronously: it reads every assistant's queue, lists every job through <code>summary()</code> (which walks a session index with <code>existsSync</code> per job), and for every pair it files it rewrites that assistant's whole queue file, then walks the initiatives tree for the wave suggestion. Nothing in that path passes through <code>syncTiming.measure</code>, which is why the phase log is empty.</p>
+
+<h3>4.3 One asked sweep, measured on purpose</h3>
+<p>The same sweep can be asked for (<code>POST /api/collisions {op:"sweep"}</code>). On the sandbox, the first asked sweep filed 41 rows and produced one hold; the next two had nothing to file and produced none.</p>
+<table>
+<tr><th class="n">sweep</th><th class="n">route answered in</th><th>the sweep's own report</th><th class="n">holds before to after</th><th class="n">loop max</th></tr>
+<tr><td class="n">1</td><td class="n">6364.2 ms</td><td>swept 0 pairs, settled 0 automatically, filed 41, handed over 0</td><td class="n">0 to 1</td><td class="n">4635 ms</td></tr>
+<tr><td class="n">2</td><td class="n">6152.0 ms</td><td>swept 0 pairs, settled 0 automatically, filed 0, handed over 0</td><td class="n">1 to 1</td><td class="n">4635 ms</td></tr>
+<tr><td class="n">3</td><td class="n">2434.7 ms</td><td>swept 0 pairs, settled 0 automatically, filed 0, handed over 0</td><td class="n">1 to 1</td><td class="n">4635 ms</td></tr>
+</table>
+<p>The route's 6364.2 ms is longer than the 4,635 ms hold because the sweep awaits git for its landing probes off the loop; the hold is the part that cannot yield. A sweep with nothing to file is a queue read and a detection pass, and it stays under the finder's floor.</p>
+
+<div class="note">
+<p><strong>One unnamed hold in a second measurement was NOT the panel.</strong> A separate set of three arms (3.77.1, commit <code>b13de4c4</code>) also caught <strong>712 ms</strong> classified <span class="mono">descheduled</span> at <strong>2% CPU on this thread</strong>: the loop did not run and the panel did not burn anything, so the host held it. The finder records it as a finding because nothing wrapped it, which is correct: a hold the diagnostics cannot explain is a finding until somebody explains it, and the classifier's own evidence is what says it was not this process.</p>
+</div>
+
+<h3>4.4 The baseline's 6.6 to 9.2 second holds</h3>
+<p>The baseline's sandbox arms caught 6,594, 6,861 and 9,228 ms with <span class="mono">activity: idle</span> and no phase, on a panel whose whole read table was tens of milliseconds. This build's arms catch the same shape at 3,749 ms: idle, no phase, on a sandbox whose whole read table is tens of milliseconds. What this page can prove is the MECHANISM, and it does: the profile above, the sweep's mark and the asked-sweep measurement all name the collision sweep. What it can only offer for the SIZE is the time that code spends inside the OS: 1933 ms of the 3,749 ms here had no JS frame at all, and the baseline's arms shared this host with a browser arm and three live runs, which is where a 3.7 second sweep and a 6.6 to 9.2 second one can differ without any change in the code.</p>
+
+<h2>5. The exit gate, read off the diagnostics</h2>
+<table>
+<tr><th>the gate the baseline proposed</th><th>target</th><th>measured, sandbox (3 arms)</th><th>measured, live panel</th><th>met</th></tr>
+<tr><td>event-loop max</td><td class="n">&lt;= 250 ms</td><td class="n">3,749 ms</td><td class="n">4,216 ms</td><td class="loss">no</td></tr>
+<tr><td>stalls over 1 s</td><td class="n">0</td><td class="n">1</td><td class="n">18</td><td class="loss">no</td></tr>
+<tr><td>every hold at or over 500 ms names a phase</td><td class="n">all named</td><td class="n">0 named, 1 unnamed</td><td class="n">not reported by 3.77.0</td><td class="loss">no</td></tr>
+</table>
+<p>The third row is the one this row was for, and it is red for a reason a reader can act on. The canary says the instrument sees what it is given; the arms say the panel gives it holds nothing names. The holds are named in this page: the collision sweep, caught by the arms and by the asked sweep, and one host deschedule caught by the second measurement. The gate becomes reachable by making the sweep yield, which is not row 1639's read path and not row 1655's snapshot - it is a third piece of work this report names so it can be cut.</p>
+
+<h2>6. What a reader does next</h2>
+<ul>
+<li><strong>After this lands, restart the panel once.</strong> The finder is in the process, so a panel still running an older build has no <code>holds</code> key. <code>GET /api/diagnostics</code> then answers <code>holds.recent</code> with one line per hold of 500 ms or more, and <code>holds.gate.met</code> is the exit gate's own statement about the holds it has seen since the boot.</li>
+<li><strong>Cut the sweep's row.</strong> One sweep that files N rows rewrites N whole queue files and walks the initiatives tree for each, then lists every job through the session index. It runs every ten seconds on every panel (server.js:6533). Its own fix is to do that work in a yield (or to file without re-reading the queue each time), and the finder will name it until it does.</li>
+<li><strong>Then 1639 and 1655.</strong> The reads and the snapshot still account for the live panel's 1,230 to 1,767 ms cold <code>/api/state</code> and its 977 ms builds in these arms (the baseline caught 1.2 to 2.1 s); those rows keep the numbers they had.</li>
+</ul>
+<p>To read the finder on the reader's own panel after a restart:</p>
+<pre>curl -s http://127.0.0.1:7331/api/diagnostics | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.holds.gate);for(const h of j.holds.recent)console.log(h.line)})"</pre>
+
+<footer>
+<p>Evidence, by the tool that wrote it: the sandbox arms and the canary are <code>node tools/verify-latency.mjs --only sandbox --no-browser --arms 3 --arm-gap 120 --profile --json out.json</code> on this checkout at e015f95b; the live arms are the same tool with <code>--only live --arms 3 --arm-gap 90</code>; the asked sweep is <code>POST /api/collisions {op:"sweep"}</code> on a sandbox over the same store; the profile slice is the tool's own <code>--profile</code> window read (frames and the no-sample share). Every number in this page is copied from those JSON payloads, not retyped from memory.</p>
+<p>Files this row touched: <code>lib/hold-finder.js</code> (new), <code>lib/sync-timing.js</code>, <code>lib/loop-lag.js</code>, <code>server.js</code>, <code>tools/verify-latency.mjs</code>, <code>tools/panel-testkit.mjs</code>, and the tests <code>test/hold-finder.test.js</code>, <code>test/hold-finder-http.test.js</code>, <code>test/sync-timing-window.test.js</code>, <code>test/loop-lag-hold.test.js</code>.</p>
+</footer>
+</main>
+</body>
+</html>
