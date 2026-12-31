@@ -14,13 +14,16 @@
 // handler tests that no row names. So a chord cannot land undocumented and a row cannot drift off its handler;
 // TEST_ONLY_CHORDS below is the explicit allowlist for the two keydown handlers that bind no chord at all.
 //
-// A ROW IS ONLY AS TRUE AS ITS LINE, AND MOST OF THIS TABLE'S HAVE MOVED. Queue row 1743 re-pointed the eleven rows
-// that read the float's one keydown (Ctrl+Q, Ctrl+Shift+Q, Ctrl+Shift+S, Ctrl+Shift+A, Alt+Shift+A, A, Escape, Ctrl+P,
-// Ctrl+Shift+P, Ctrl+U and Ctrl+B) at public/assistant.js:12488, where they live now: those eleven certify. The rest
-// of the table still names lines from earlier builds - 77 of its 131 refs no longer resolve to a keydown region,
-// measured at row 1743's landing, most of them in public/app.js - so the tab's pin is red on its first unresolvable
-// row and no other chord is certified yet. Re-pointing them is the same one-line-per-row repair and is not half done
-// here: a wrong row is worse than an uncertified one.
+// A ROW IS ONLY AS TRUE AS ITS LINE, SO EVERY LINE IS PINNED AND EVERY ROW SAYS WHICH IT IS. A source was written as
+// a path plus a line, and the number rots the first time a handler above it moves. Row 1797 resolved every ref against
+// the tree it landed on by the EXPRESSION it tested - not by the number, which is what had rotted - and re-pointed 79
+// of them; the table's 132 refs read from their handlers now. The pin is the other half: test/settings-keys.test.js
+// re-reads every handler out of public/** and asserts the FULL count per script file, so a partial table is a red and
+// a landing that moves a handler is caught at that landing rather than dozens of refs later. A row whose handler
+// cannot be found carries `uncertified` and UNCERTIFIED_NOTE below, and the tab draws that mark ON THE ROW (a chip
+// beside the chord's line, `data-keys-uncertified="1"`), never as a sentence in a heading: the row that cannot be
+// certified is the row that must look like it. No row carries the mark today - every one of the 132 refs resolves -
+// and the pin refuses a table that gains one without losing the source that made it uncertified.
 //
 // TWO CHORDS ARRIVED WITH THIS RELEASE. Ctrl+P (walk one step back through the recent input boxes) and Ctrl+Shift+P
 // (walk forward) landed from the focus-walk worker (queue row 1606) in the same build this tab ships in, so they are
@@ -69,10 +72,18 @@
 
   const PENDING_NOTE = "landing in this release from the focus-walk worker (row 1606)";
 
+  // A row whose handler is not in the tree says so ON THE ROW. `pending` is the other state (a chord documented before
+  // its handler lands); this one is the older chord whose `file:line` stopped resolving and whose behaviour could not
+  // be found again by the expression it tested. The tab draws it as a chip on the row, never as a heading sentence, so
+  // a reader scanning the table sees which lines are described rather than certified.
+  const UNCERTIFIED_NOTE = "handler not found - the behaviour is described, not certified";
+
   // ---- the table ----------------------------------------------------------------------------------------
   // `keys` are the literal tokens the handler compares (the pin test matches them against the handler's own
   // source). `mods` are the modifier flags it tests. `sources` are the handlers that accept the chord: a handler
-  // listed under two rows is named by both, which is how Ctrl+[ and Ctrl+] share one listener.
+  // listed under two rows is named by both, which is how Ctrl+[ and Ctrl+] share one listener. A row whose handler
+  // could not be found carries `uncertified: UNCERTIFIED_NOTE` INSTEAD of sources, and the pin counts it as
+  // uncertified rather than letting it pass as a row without a handler.
   const TABLE = [
     // ---- the assistant float -------------------------------------------------------------------------------
     {
@@ -145,7 +156,7 @@
       mods: [],
       does: "Open the agent turn of the queue sub-row under the caret",
       where: "the float's Queue tab",
-      sources: ["public/assistant.js:10232"],
+      sources: ["public/assistant.js:10641"],
     },
     {
       group: "assistant",
@@ -154,7 +165,7 @@
       mods: [],
       does: "Fold or unfold the worktrees group card under the caret",
       where: "the float's Worktrees tab",
-      sources: ["public/assistant.js:10245"],
+      sources: ["public/assistant.js:10654"],
     },
     {
       group: "assistant",
@@ -163,7 +174,7 @@
       mods: [],
       does: "Open the initiative task card under the caret",
       where: "the float's Initiatives tab",
-      sources: ["public/assistant.js:7754"],
+      sources: ["public/assistant.js:8105"],
     },
     {
       group: "assistant",
@@ -172,7 +183,7 @@
       mods: [],
       does: "Clear the Initiatives search box, and stop there so the float stays open behind it",
       where: "the Initiatives tab's own search box",
-      sources: ["public/assistant.js:7766"],
+      sources: ["public/assistant.js:8117"],
     },
     {
       group: "assistant",
@@ -181,7 +192,7 @@
       mods: [],
       does: "Close the Links tab's add or edit form and drop its draft",
       where: "the float's Links tab",
-      sources: ["public/assistant.js:9064"],
+      sources: ["public/assistant.js:9472"],
     },
     {
       group: "assistant",
@@ -190,7 +201,7 @@
       mods: [],
       does: "Close the queue-move picker",
       where: "the float's Queue tab, while a picker is open",
-      sources: ["public/assistant.js:10220"],
+      sources: ["public/assistant.js:10629"],
     },
     {
       group: "assistant",
@@ -199,7 +210,7 @@
       mods: [],
       does: "Close the wave reports list and hand the caret back to its chip, keeping the float open",
       where: "the Initiatives tab's waves lane",
-      sources: ["public/core/waves-lane.js:1241"],
+      sources: ["public/core/waves-lane.js:1263"],
     },
     {
       group: "assistant",
@@ -208,7 +219,7 @@
       mods: [],
       does: "Fold or unfold the wave under the caret",
       where: "the Initiatives tab's waves lane",
-      sources: ["public/core/waves-lane.js:1162"],
+      sources: ["public/core/waves-lane.js:1184"],
     },
     {
       group: "assistant",
@@ -218,6 +229,15 @@
       does: "Close the deliverable-scope list, keeping the float open",
       where: "the Initiatives tab's deliver chip",
       sources: ["public/core/deliver-scopes.js:1185"],
+    },
+    {
+      group: "assistant",
+      chord: "Escape",
+      keys: ["Escape"],
+      mods: [],
+      does: "Close the pre-written prompts sheet and hand the caret back to the chip that opened it",
+      where: "the Initiatives tab, while a prompts sheet is open",
+      sources: ["public/initiative-prompts.js:563"],
     },
     {
       group: "assistant",
@@ -264,7 +284,7 @@
       mods: ["ctrlKey"],
       does: "Peel one tier off the board: turn bodies, then cards, then rows, then projects",
       where: "the board, with the caret outside a field",
-      sources: ["public/app.js:5381"],
+      sources: ["public/app.js:5535"],
     },
     {
       group: "board",
@@ -273,7 +293,7 @@
       mods: ["ctrlKey"],
       does: "Open everything on the board",
       where: "the board, with the caret outside a field",
-      sources: ["public/app.js:5381"],
+      sources: ["public/app.js:5535"],
     },
     {
       group: "board",
@@ -282,7 +302,7 @@
       mods: ["ctrlKey"],
       does: "Open the Clarify history, the caret at the end of its search box",
       where: "the page, a text field included",
-      sources: ["public/app.js:5400"],
+      sources: ["public/app.js:5554"],
     },
     {
       group: "board",
@@ -311,7 +331,7 @@
       mods: ["ctrlKey"],
       does: "Open or close Settings",
       where: "the page",
-      sources: ["public/app.js:7322"],
+      sources: ["public/app.js:7493"],
     },
     {
       group: "board",
@@ -320,7 +340,7 @@
       mods: ["ctrlKey"],
       does: "Zoom the panel in one step",
       where: "the page",
-      sources: ["public/app.js:7322"],
+      sources: ["public/app.js:7493"],
     },
     {
       group: "board",
@@ -329,7 +349,7 @@
       mods: ["ctrlKey"],
       does: "Zoom the panel out one step",
       where: "the page",
-      sources: ["public/app.js:7322"],
+      sources: ["public/app.js:7493"],
     },
     {
       group: "board",
@@ -338,7 +358,7 @@
       mods: ["ctrlKey"],
       does: "Put the zoom back to 100%",
       where: "the page",
-      sources: ["public/app.js:7322"],
+      sources: ["public/app.js:7493"],
     },
     {
       group: "board",
@@ -347,7 +367,7 @@
       mods: [],
       does: "Open or close the Deliverables list",
       where: "the board, with the caret outside every field and the Deliverables button switched on",
-      sources: ["public/app.js:7451"],
+      sources: ["public/app.js:7622"],
     },
     {
       group: "board",
@@ -356,7 +376,7 @@
       mods: [],
       does: "Close the header's stats popover and hand the caret back to its button",
       where: "the top bar",
-      sources: ["public/app.js:5062"],
+      sources: ["public/app.js:5216"],
     },
     {
       group: "board",
@@ -365,7 +385,7 @@
       mods: [],
       does: "Walk the board's own stack: the produced-files list, then Settings, then a maximized card, then a cleanup confirm",
       where: "the board",
-      sources: ["public/app.js:6229"],
+      sources: ["public/app.js:6400"],
     },
     {
       group: "board",
@@ -374,7 +394,7 @@
       mods: [],
       does: "Clone the repository into the folder's clone row",
       where: "a folder's clone input",
-      sources: ["public/app.js:6229"],
+      sources: ["public/app.js:6400"],
     },
     {
       group: "board",
@@ -383,7 +403,7 @@
       mods: [],
       does: "Clear a folder's search box and give the keyboard back to the page",
       where: "a project folder's filter box",
-      sources: ["public/app.js:6127"],
+      sources: ["public/app.js:6298"],
     },
     {
       group: "board",
@@ -392,7 +412,7 @@
       mods: [],
       does: "Leave the folder's search box with its filter kept",
       where: "a project folder's filter box",
-      sources: ["public/app.js:6127"],
+      sources: ["public/app.js:6298"],
     },
     {
       group: "board",
@@ -401,7 +421,7 @@
       mods: [],
       does: "Spawn the agent the prompt describes",
       where: "the New agent prompt",
-      sources: ["public/app.js:5565"],
+      sources: ["public/app.js:5736"],
     },
     {
       group: "board",
@@ -410,7 +430,7 @@
       mods: ["shiftKey"],
       does: "A newline in the prompt rather than a spawn",
       where: "the New agent prompt",
-      sources: ["public/app.js:5565"],
+      sources: ["public/app.js:5736"],
     },
     {
       group: "board",
@@ -419,7 +439,7 @@
       mods: [],
       does: "Walk back through the prompts you have spawned, shell style, keeping what you were typing as the draft",
       where: "the New agent prompt, caret at its start in a multi-line prompt",
-      sources: ["public/app.js:5565"],
+      sources: ["public/app.js:5736"],
     },
     {
       group: "board",
@@ -428,7 +448,7 @@
       mods: [],
       does: "Walk forward through them, back to your draft",
       where: "the New agent prompt, caret at its end",
-      sources: ["public/app.js:5565"],
+      sources: ["public/app.js:5736"],
     },
     {
       group: "board",
@@ -437,7 +457,7 @@
       mods: [],
       does: "Save the label typed on a card's head",
       where: "a card's label editor",
-      sources: ["public/app.js:3354"],
+      sources: ["public/app.js:3486"],
     },
     {
       group: "board",
@@ -446,7 +466,7 @@
       mods: [],
       does: "Leave the label as it was",
       where: "a card's label editor",
-      sources: ["public/app.js:3354"],
+      sources: ["public/app.js:3486"],
     },
     {
       group: "board",
@@ -455,7 +475,7 @@
       mods: [],
       does: "Save a held turn's edit",
       where: "a held turn's editor",
-      sources: ["public/app.js:3710"],
+      sources: ["public/app.js:3842"],
     },
     {
       group: "board",
@@ -464,7 +484,7 @@
       mods: ["shiftKey"],
       does: "A newline in the edit rather than a save",
       where: "a held turn's editor",
-      sources: ["public/app.js:3710"],
+      sources: ["public/app.js:3842"],
     },
     {
       group: "board",
@@ -473,7 +493,7 @@
       mods: [],
       does: "Discard the edit and keep the entry as it was",
       where: "a held turn's editor",
-      sources: ["public/app.js:3710"],
+      sources: ["public/app.js:3842"],
     },
     {
       group: "board",
@@ -482,7 +502,7 @@
       mods: [],
       does: "Open the editor on a held reply from its own line",
       where: "a card's held-reply line",
-      sources: ["public/app.js:3710"],
+      sources: ["public/app.js:3842"],
     },
     {
       group: "board",
@@ -491,7 +511,7 @@
       mods: [],
       does: "Submit the inline add-agent field",
       where: "the inline add-agent field",
-      sources: ["public/app.js:3765"],
+      sources: ["public/app.js:3897"],
     },
     {
       group: "board",
@@ -500,7 +520,7 @@
       mods: ["shiftKey"],
       does: "Swallowed: this box is one line, so Shift+Enter adds no line to it",
       where: "the inline add-agent field",
-      sources: ["public/app.js:3765"],
+      sources: ["public/app.js:3897"],
     },
     {
       group: "board",
@@ -509,7 +529,7 @@
       mods: [],
       does: "Close the add-agent field without adding anything",
       where: "the inline add-agent field",
-      sources: ["public/app.js:3765"],
+      sources: ["public/app.js:3897"],
     },
     {
       group: "board",
@@ -518,7 +538,7 @@
       mods: [],
       does: "Send the answer typed in the question's other box",
       where: "a question card's other box",
-      sources: ["public/app.js:6620"],
+      sources: ["public/app.js:6791"],
     },
     {
       group: "board",
@@ -527,7 +547,7 @@
       mods: ["shiftKey"],
       does: "A newline in that answer rather than a send",
       where: "a question card's other box",
-      sources: ["public/app.js:6620"],
+      sources: ["public/app.js:6791"],
     },
     {
       group: "board",
@@ -536,7 +556,7 @@
       mods: [],
       does: "Press the initiative chip under the caret",
       where: "a project head's initiative chip",
-      sources: ["public/app.js:6837"],
+      sources: ["public/app.js:7008"],
     },
     {
       group: "board",
@@ -545,7 +565,7 @@
       mods: [],
       does: "Add the rule typed in the new-rule box",
       where: "a project card's Rules chip",
-      sources: ["public/app.js:8610"],
+      sources: ["public/app.js:8781"],
     },
     {
       group: "board",
@@ -554,7 +574,7 @@
       mods: [],
       does: "Close a row chip's card, and hand the caret back to the chip",
       where: "the row chips under a project's name and on a worktree row",
-      sources: ["public/board-scaffold.js:4325"],
+      sources: ["public/board-scaffold.js:4692"],
     },
     {
       group: "board",
@@ -563,7 +583,7 @@
       mods: [],
       does: "Step one row inside a row chip's card",
       where: "a row chip's card",
-      sources: ["public/board-scaffold.js:4325"],
+      sources: ["public/board-scaffold.js:4692"],
     },
     {
       group: "board",
@@ -590,7 +610,7 @@
       mods: [],
       does: "Close the bugs page and drop back to the board",
       where: "the Bugs page",
-      sources: ["public/board/bugs-page.js:371"],
+      sources: ["public/board/bugs-page.js:713"],
     },
     {
       group: "board",
@@ -707,7 +727,7 @@
       mods: [],
       does: "Clear the Deliverables filter first, then close the list and hand the caret back to its button",
       where: "the Deliverables list",
-      sources: ["public/app.js:7424"],
+      sources: ["public/app.js:7595"],
     },
     {
       group: "board",
@@ -716,7 +736,7 @@
       mods: [],
       does: "Close the Clarify history",
       where: "the Clarify history popup",
-      sources: ["public/app.js:7501"],
+      sources: ["public/app.js:7672"],
     },
     {
       group: "board",
@@ -725,7 +745,7 @@
       mods: [],
       does: "Close the collisions history",
       where: "the collisions history popup",
-      sources: ["public/app.js:7546"],
+      sources: ["public/app.js:7717"],
     },
     {
       group: "board",
@@ -734,7 +754,7 @@
       mods: [],
       does: "Close the permissions list",
       where: "the permissions history popup",
-      sources: ["public/app.js:7590"],
+      sources: ["public/app.js:7761"],
     },
     {
       group: "board",
@@ -743,7 +763,7 @@
       mods: [],
       does: "Apply the context size typed in the popover",
       where: "the context readout's popover",
-      sources: ["public/app.js:2601"],
+      sources: ["public/app.js:2671"],
     },
     {
       group: "board",
@@ -752,7 +772,7 @@
       mods: [],
       does: "Close the context readout's popover",
       where: "the context readout's popover",
-      sources: ["public/app.js:2601"],
+      sources: ["public/app.js:2671"],
     },
 
     // ---- search --------------------------------------------------------------------------------------------
@@ -763,7 +783,7 @@
       mods: [],
       does: "Step one hit forward through the list under the box",
       where: "every search box in the panel: the float's, the Hot Agent bar, the Initiatives find, a turn's search",
-      sources: ["public/core/search-popover.js:119"],
+      sources: ["public/core/search-popover.js:136"],
     },
     {
       group: "search",
@@ -772,7 +792,7 @@
       mods: [],
       does: "Step one hit back through the list under the box",
       where: "every search box in the panel",
-      sources: ["public/core/search-popover.js:119"],
+      sources: ["public/core/search-popover.js:136"],
     },
     {
       group: "search",
@@ -781,7 +801,7 @@
       mods: ["shiftKey"],
       does: "Step one hit back, the same as Up",
       where: "every search box in the panel",
-      sources: ["public/core/search-popover.js:119"],
+      sources: ["public/core/search-popover.js:136"],
     },
     {
       group: "search",
@@ -790,7 +810,7 @@
       mods: [],
       does: "Open the hit under the highlight",
       where: "every search box in the panel",
-      sources: ["public/core/search-popover.js:119"],
+      sources: ["public/core/search-popover.js:136"],
     },
     {
       group: "search",
@@ -799,7 +819,7 @@
       mods: ["shiftKey"],
       does: "Step one hit back instead of opening it",
       where: "every search box in the panel",
-      sources: ["public/core/search-popover.js:119"],
+      sources: ["public/core/search-popover.js:136"],
     },
     {
       group: "search",
@@ -808,7 +828,7 @@
       mods: [],
       does: "Clear the filter, and close the list with it",
       where: "every search box in the panel, and the list itself",
-      sources: ["public/core/search-popover.js:119", "public/core/search-popover.js:483"],
+      sources: ["public/core/search-popover.js:136", "public/core/search-popover.js:569"],
     },
     {
       group: "search",
@@ -817,7 +837,7 @@
       mods: [],
       does: "Step one row through the Clarify, collisions and permissions lists",
       where: "the three history popups",
-      sources: ["public/clarify-history.js:976", "public/collision-history.js:481", "public/permissions-history.js:614"],
+      sources: ["public/clarify-history.js:1473", "public/collision-history.js:481", "public/permissions-history.js:614"],
     },
     {
       group: "search",
@@ -826,7 +846,7 @@
       mods: [],
       does: "Jump to the first or the last row of those lists",
       where: "the three history popups",
-      sources: ["public/clarify-history.js:976", "public/collision-history.js:481", "public/permissions-history.js:614"],
+      sources: ["public/clarify-history.js:1473", "public/collision-history.js:481", "public/permissions-history.js:614"],
     },
     {
       group: "search",
@@ -835,7 +855,7 @@
       mods: [],
       does: "Open the row under the caret (the newest row when the caret is still on the popup)",
       where: "the three history popups",
-      sources: ["public/clarify-history.js:976", "public/collision-history.js:481", "public/permissions-history.js:614"],
+      sources: ["public/clarify-history.js:1473", "public/collision-history.js:481", "public/permissions-history.js:614"],
     },
     {
       group: "search",
@@ -844,7 +864,7 @@
       mods: [],
       does: "Leave the list - it closes behind the caret rather than walking fifty rows",
       where: "the three history popups, with no row focused",
-      sources: ["public/clarify-history.js:976", "public/collision-history.js:481", "public/permissions-history.js:614"],
+      sources: ["public/clarify-history.js:1473", "public/collision-history.js:481", "public/permissions-history.js:614"],
     },
     {
       group: "search",
@@ -854,7 +874,7 @@
       does: "Clear the popup's own filter first, then close the popup",
       where: "the three history popups",
       sources: [
-        "public/clarify-history.js:976",
+        "public/clarify-history.js:1473",
         "public/collision-history.js:481",
         "public/collision-history.js:167",
         "public/permissions-history.js:614",
@@ -917,18 +937,18 @@
       sources: [
         "public/board/banner.js:196",
         "public/charts.js:638",
-        "public/settings-display.js:761",
-        "public/app.js:8310",
-        "public/app.js:8317",
-        "public/app.js:8840",
-        "public/app.js:8847",
-        "public/app.js:8911",
-        "public/app.js:8929",
-        "public/app.js:8949",
-        "public/app.js:8958",
-        "public/app.js:9012",
-        "public/app.js:9050",
-        "public/app.js:9059",
+        "public/settings-display.js:864",
+        "public/app.js:8481",
+        "public/app.js:8488",
+        "public/app.js:9011",
+        "public/app.js:9018",
+        "public/app.js:9082",
+        "public/app.js:9100",
+        "public/app.js:9120",
+        "public/app.js:9129",
+        "public/app.js:9183",
+        "public/app.js:9221",
+        "public/app.js:9230",
       ],
     },
 
@@ -940,7 +960,7 @@
       mods: [],
       does: "Send the reply, or hold it for the next turn while the card offers Queue",
       where: "a card's reply box and the float's own composer",
-      sources: ["public/app.js:6363"],
+      sources: ["public/app.js:6534"],
     },
     {
       group: "console",
@@ -949,7 +969,7 @@
       mods: ["shiftKey"],
       does: "One newline in the reply. It posts nothing, so it lands on the first press",
       where: "a card's reply box and the float's own composer",
-      sources: ["public/app.js:6363"],
+      sources: ["public/app.js:6534"],
     },
     {
       group: "console",
@@ -958,7 +978,7 @@
       mods: ["ctrlKey"],
       does: "Steer the live turn, the same press the Steer button makes. One newline instead where the card offers no Steer",
       where: "a card's reply box, while its turn is live",
-      sources: ["public/app.js:6363"],
+      sources: ["public/app.js:6534"],
     },
     {
       group: "console",
@@ -967,7 +987,7 @@
       mods: ["ctrlKey"],
       does: "One newline in the box you last typed in, for a caret that a repaint took out of it",
       where: "the page, with the caret outside every box",
-      sources: ["public/app.js:6335"],
+      sources: ["public/app.js:6506"],
     },
     {
       group: "console",
@@ -976,7 +996,7 @@
       mods: [],
       does: "Walk back through the thread's previous prompts, shell style",
       where: "a reply box, caret at the start of a multi-line reply",
-      sources: ["public/app.js:6363"],
+      sources: ["public/app.js:6534"],
     },
     {
       group: "console",
@@ -985,7 +1005,7 @@
       mods: [],
       does: "Walk forward through them, back to the draft",
       where: "a reply box, caret at its end",
-      sources: ["public/app.js:6363"],
+      sources: ["public/app.js:6534"],
     },
     {
       group: "console",
@@ -994,7 +1014,7 @@
       mods: [],
       does: "Fold or unfold a reasoning row",
       where: "the reasoning inside a turn's console",
-      sources: ["public/app.js:3073"],
+      sources: ["public/app.js:3143"],
     },
     {
       group: "console",
@@ -1003,7 +1023,7 @@
       mods: [],
       does: "Open the tool-usage group, the subagent head, the batch key or a subagent's console row",
       where: "a turn's stream",
-      sources: ["public/app.js:6179"],
+      sources: ["public/app.js:6350"],
     },
     {
       group: "console",
@@ -1057,7 +1077,7 @@
   // the pin's reverse direction exact - every other key a handler tests must appear in the table.
   const TEST_ONLY_CHORDS = [
     {
-      source: "public/assistant.js:6123",
+      source: "public/assistant.js:6341",
       tokens: ["Tab", "Enter", "Space"],
       why: "the keyboard-modality probe: it records that the last press came from the keyboard so a repaint keeps the focus ring on the control the caret was in. It binds no chord of its own",
     },
@@ -1075,12 +1095,13 @@
   // Built with createElement rather than an HTML string: the rows carry the reader's own words (a key name, a
   // sentence) and a string splice is where a stray angle bracket becomes markup. `doc` is passed in so a node test
   // can hand over a stub and answer without a browser.
-  function renderSettingsKeys(host, doc = root.document) {
+  function renderSettingsKeys(host, doc = root.document, table = TABLE) {
     if (!host || !doc) return 0;
     while (host.firstChild) host.removeChild(host.firstChild);
     let drawn = 0;
+    let uncertified = 0;
     for (const group of GROUPS) {
-      const rows = rowsOf(group.key);
+      const rows = table.filter((row) => row.group === group.key);
       if (!rows.length) continue;
       const section = doc.createElement("section");
       section.className = "keys-group";
@@ -1129,14 +1150,34 @@
           mark.textContent = PENDING_NOTE;
           says.appendChild(mark);
         }
+        // The row that cannot certify says so HERE, on its own line: a reader who trusts one chord trusts it because
+        // this chip is absent, never because a heading promised the whole table was fine. It wears the sheet's one
+        // chip class for its shape (the tab's read-only sheet belongs to another row, and a mark a reader cannot see
+        // is the defect this chip replaces) and carries its own class for a reader or a test that looks for it.
+        if (row.uncertified) {
+          line.setAttribute("data-keys-uncertified", "1");
+          const mark = doc.createElement("span");
+          mark.className = "keys-pending keys-uncertified";
+          mark.textContent = String(row.uncertified || UNCERTIFIED_NOTE);
+          says.appendChild(mark);
+          uncertified += 1;
+        }
         section.appendChild(line);
         drawn += 1;
       }
       host.appendChild(section);
     }
     host.setAttribute("data-keys-rows", String(drawn));
+    // The tally a reader can check against the rows below it: how many lines this table draws, and how many of them
+    // could not be certified. It is read off the rows, not restated as a promise.
+    host.setAttribute("data-keys-uncertified", String(uncertified));
+    host.setAttribute("data-keys-certified", String(drawn - uncertified));
     const count = typeof doc.getElementById === "function" ? doc.getElementById("keys-count") : null;
-    if (count) count.textContent = `${TABLE.length} chords in ${GROUPS.length} areas`;
+    if (count) {
+      count.textContent =
+        `${drawn} chords in ${GROUPS.length} areas` +
+        (uncertified ? ` - ${uncertified} described, not certified` : " - every one read from its handler");
+    }
     return drawn;
   }
 
@@ -1195,6 +1236,7 @@
     GROUPS,
     TABLE,
     PENDING_NOTE,
+    UNCERTIFIED_NOTE,
     TEST_ONLY_CHORDS,
     rowsOf,
     chordCount,

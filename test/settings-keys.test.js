@@ -12,6 +12,21 @@
 //      handler in public/** tests must appear in some row, or the handler must be named in TEST_ONLY_CHORDS with the
 //      reason it binds no chord. A new chord in a new handler fails this file until the table carries it.
 //
+// THE COUNT IS THE GATE, NOT A SAMPLE (row 1797). This pin used to walk the rows and stop at the first failure, so a
+// table whose refs had rotted one by one read as "the pin is red on its first unresolvable row" and nobody knew how
+// much of it was left: 77 of 131 refs had stopped resolving before anyone counted them. The pin now records every
+// script file the table reads and how many refs it carries (REFS_BY_FILE), asserts the table's own row and ref totals
+// (ROWS and REFS), and reads EVERY ref before it answers - so a partial table cannot pass, and a table that lost a
+// file, gained a row, or dropped a ref is a red that says which number moved. Naming each path here is also what
+// makes `npm run test:changed` PICK this file: its text rule selects a test whose own text names a changed path, so a
+// landing that moves a handler in any of these files runs this pin rather than finding the rot 77 refs later.
+//
+// A ROW THAT CANNOT CERTIFY IS A MARK IN THE TABLE, NOT A SENTENCE IN A HEADING. The repair for a ref that stops
+// resolving is either a re-point or `uncertified: KEYS.UNCERTIFIED_NOTE` on the row, and the tab draws that mark on
+// the row itself (`data-keys-uncertified="1"` plus the chip). The shipped table has no such row - all 132 refs
+// resolve - so the mark's own proof is the broken ref below: one deliberately broken source makes this pin red, and
+// the same row drawn with the mark is read out of the rendered nodes.
+//
 // THE HANDLER SCAN. `public/**` holds about eighty keydown regions and no DOM is involved, so the scan is a source
 // read: each `addEventListener("keydown", ...)` call (a listener written as a bare function name is resolved to that
 // function's body, which is where its chords are), plus the pure key rules a handler delegates to
@@ -189,6 +204,82 @@ const HANDLERS = scanHandlers();
 const sourceOf = (ref) => ref.split(":")[0];
 const lineOf = (ref) => Number(ref.split(":").pop());
 
+// ---- the count, per script file --------------------------------------------------------------------------------
+// How many refs the table carries, file by file, measured against the tree this pin reads. The numbers are the gate:
+// a re-point that drops a row, a row that loses a source, or a file the table stops reading all move one of them, and
+// the failure names the file. A table whose refs have rotted is not "red on its first bad row" any more, it is a table
+// whose total stopped adding up.
+const REFS_BY_FILE = {
+  "public/app.js": 55,
+  "public/assistant.js": 17,
+  "public/assistant/task-pipeline-window.js": 2,
+  "public/board-scaffold.js": 2,
+  "public/board/banner.js": 1,
+  "public/board/bugs-page.js": 1,
+  "public/board/chip-paste.js": 5,
+  "public/board/deliver-rows.js": 3,
+  "public/board/project-order.js": 2,
+  "public/board/worktrees.js": 1,
+  "public/charts.js": 1,
+  "public/clarify-history.js": 5,
+  "public/collision-history.js": 6,
+  "public/core/deliver-scopes.js": 1,
+  "public/core/model-menu.js": 4,
+  "public/core/pipeline-mermaid.js": 1,
+  "public/core/search-popover.js": 7,
+  "public/core/waves-lane.js": 2,
+  "public/deliverables.js": 1,
+  "public/initiative-prompts.js": 1,
+  "public/permissions-history.js": 5,
+  "public/pipeline-map.js": 1,
+  "public/pipeline-modal.js": 2,
+  "public/settings-display.js": 1,
+  "public/settings-window.js": 5,
+};
+const ROWS = 106;
+const REFS = 132;
+
+/**
+ * Every way a table fails to certify, read from one pass over the WHOLE table: a row marked uncertified that still
+ * names a source, a source that is no region in public/**, a region that does not test one of the row's keys, and a
+ * region that does not test one of the row's modifiers. `checked` is how many refs were actually read, which is the
+ * half that makes a partial table visible - a table that lost a row is one whose `checked` is short.
+ */
+function certify(table, handlers) {
+  const failures = [];
+  let checked = 0;
+  for (const row of table) {
+    if (row.uncertified) {
+      if (row.sources.length) failures.push(`${row.chord}: marked uncertified and still names ${row.sources.join(", ")}`);
+      continue;
+    }
+    for (const ref of row.sources) {
+      checked += 1;
+      const region = handlers.get(ref);
+      if (!region) {
+        failures.push(`${row.chord}: ${ref} must be a keydown handler (or a pure key rule) in public/**`);
+        continue;
+      }
+      for (const key of row.keys) {
+        if (!region.tokens.includes(normKey(key))) failures.push(`${row.chord}: ${ref} tests "${key}"`);
+      }
+      for (const mod of row.mods) {
+        if (!region.mods.includes(mod)) failures.push(`${row.chord}: ${ref} tests ${mod}`);
+      }
+    }
+  }
+  return { failures, checked };
+}
+
+/** The refs a table carries, per script file, in a stable order. */
+function refsByFile(table) {
+  const counts = new Map();
+  for (const row of table) {
+    for (const ref of row.sources) counts.set(sourceOf(ref), (counts.get(sourceOf(ref)) || 0) + 1);
+  }
+  return Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b)));
+}
+
 // ---- the table, read as data -----------------------------------------------------------------------------------
 
 test("the table is data the tab can draw: a group, a chord, what it does, where, and a source", () => {
@@ -208,7 +299,7 @@ test("the table is data the tab can draw: a group, a chord, what it does, where,
     assert.ok(Array.isArray(row.keys) && row.keys.length, `${row.chord} names the key tokens its handler tests`);
     assert.ok(Array.isArray(row.mods), `${row.chord} names its modifiers as a list`);
     assert.ok(Array.isArray(row.sources), `${row.chord} names its sources as a list`);
-    if (!row.pending) assert.ok(row.sources.length > 0, `${row.chord} names the handler that accepts it`);
+    if (!row.pending && !row.uncertified) assert.ok(row.sources.length > 0, `${row.chord} names the handler that accepts it`);
   }
   for (const group of KEYS.GROUPS) {
     assert.ok(KEYS.rowsOf(group.key).length > 0, `the "${group.label}" group has rows`);
@@ -227,19 +318,78 @@ test("the table is data the tab can draw: a group, a chord, what it does, where,
   }
 });
 
-test("every row's source is a keydown handler that tests the row's keys and modifiers", () => {
-  for (const row of KEYS.TABLE) {
-    for (const ref of row.sources) {
-      const region = HANDLERS.get(ref);
-      assert.ok(region, `${row.chord}: ${ref} must be a keydown handler (or a pure key rule) in public/**`);
-      for (const key of row.keys) {
-        assert.ok(region.tokens.includes(normKey(key)), `${row.chord}: ${ref} tests "${key}"`);
-      }
-      for (const mod of row.mods) {
-        assert.ok(region.mods.includes(mod), `${row.chord}: ${ref} tests ${mod}`);
-      }
-    }
+test("every ref in the table resolves, and the count per script file is the gate", () => {
+  const { failures, checked } = certify(KEYS.TABLE, HANDLERS);
+  assert.deepEqual(failures, [], `every one of the table's refs certifies against this tree (${checked} refs read)`);
+  assert.equal(checked, REFS, `the pin read every ref the table names: ${checked} of ${REFS}`);
+  assert.equal(KEYS.TABLE.length, ROWS, `the table is ${KEYS.TABLE.length} rows: ${ROWS} after the re-point`);
+  assert.deepEqual(refsByFile(KEYS.TABLE), REFS_BY_FILE, "the refs per script file are the ones this pin records");
+  // A row without a handler is only allowed as a MARKED one, and the mark says why. None exists today: every ref the
+  // table names resolves, so the tab's table is certified as a whole rather than described.
+  const marked = KEYS.TABLE.filter((row) => row.uncertified).map((row) => `${row.chord} (${row.where})`);
+  assert.deepEqual(marked, [], `no row is described rather than certified (${marked.length} marked)`);
+  assert.equal(
+    KEYS.UNCERTIFIED_NOTE,
+    "handler not found - the behaviour is described, not certified",
+    "the mark a row would carry says what it means",
+  );
+});
+
+test("a landing that moves a handler this table reads selects this pin", () => {
+  // tools/test-select.mjs puts a test in the set when its own text names a changed path. This is that wiring, pinned:
+  // a file the table reads is a file whose name is written here, so `npm run test:changed` runs this pin on the
+  // landing that moves a handler in it - the defect row 1797 exists for, where the debt grew in landings that never
+  // selected a pin.
+  const own = readFileSync(new URL(import.meta.url), "utf8");
+  for (const file of Object.keys(REFS_BY_FILE)) {
+    assert.ok(own.includes(file), `${file} is named in this pin's own text, so a change to it selects this file`);
   }
+});
+
+test("one broken ref is a red that names the row, and a marked row draws its mark on the row", () => {
+  // A ref broken by a handler that moved: the pin must name the row and the ref, and must still read every other ref
+  // while it is at it, rather than stopping at the first failure the way the sampling pin did.
+  const lostRow = KEYS.TABLE[0];
+  const lostRef = `${sourceOf(lostRow.sources[0])}:1`;
+  const broken = KEYS.TABLE.map((row) => (row === lostRow ? { ...row, sources: [lostRef] } : row));
+  const red = certify(broken, HANDLERS);
+  assert.deepEqual(
+    red.failures,
+    [`${lostRow.chord}: ${lostRef} must be a keydown handler (or a pure key rule) in public/**`],
+    "one broken ref makes the pin red and names the row it belongs to",
+  );
+  assert.equal(red.checked, REFS, "and the pin still read every ref, so one bad source cannot hide the rest");
+
+  // The repair for that row is the mark instead of the source. Drawn, it is a chip ON THE ROW plus a tally on the
+  // host, both read here out of the rendered nodes - the mark never lives in a heading sentence.
+  const marked = KEYS.TABLE.map((row) =>
+    row === lostRow ? { ...lostRow, sources: [], uncertified: KEYS.UNCERTIFIED_NOTE } : row,
+  );
+  const doc = stubDocument();
+  const host = doc.createElement("div");
+  assert.equal(KEYS.renderSettingsKeys(host, doc, marked), KEYS.TABLE.length, "the marked table still draws every row");
+  const drawn = host.querySelectorAll(".keys-row").filter((line) => line.getAttribute("data-keys-uncertified") === "1");
+  assert.deepEqual(
+    drawn.map((line) => line.getAttribute("data-chord")),
+    [lostRow.chord],
+    "exactly the row that lost its handler carries the mark",
+  );
+  const chip = drawn[0].querySelectorAll(".keys-uncertified")[0];
+  assert.ok(chip, `${lostRow.chord}: the mark is drawn as its own chip on the row`);
+  assert.equal(chip.textContent, KEYS.UNCERTIFIED_NOTE, "and the chip says what it means");
+  assert.equal(host.getAttribute("data-keys-uncertified"), "1", "the host tallies the row it could not certify");
+  assert.equal(host.getAttribute("data-keys-certified"), String(KEYS.TABLE.length - 1), "and the rows it could");
+
+  // The shipped table, drawn the same way, carries no mark at all: its tally is zero and so is its chip count.
+  const shipped = doc.createElement("div");
+  KEYS.renderSettingsKeys(shipped, doc);
+  assert.deepEqual(
+    shipped.querySelectorAll(".keys-row").filter((line) => line.getAttribute("data-keys-uncertified")),
+    [],
+    "no row of the shipped table carries the uncertified mark",
+  );
+  assert.equal(shipped.getAttribute("data-keys-uncertified"), "0", "the shipped table describes no row rather than certifying it");
+  assert.equal(shipped.getAttribute("data-keys-certified"), String(ROWS), "and it certifies every row it draws");
 });
 
 test("every key a public/** keydown handler tests is in the table, or in the explicit allowlist", () => {
@@ -261,6 +411,20 @@ test("every key a public/** keydown handler tests is in the table, or in the exp
         (allowed ? ` (its allowlist entry covers ${JSON.stringify(allowed.tokens)})` : ""),
     );
     if (allowed) assert.match(allowed.why, /\S/, `${ref}: the allowlist entry says why it binds no chord`);
+  }
+});
+
+test("the allowlist's own source resolves, so a stale entry cannot go quiet", () => {
+  // The reverse direction reads TEST_ONLY_CHORDS as an exemption, and an exemption whose `file:line` no longer
+  // resolves exempts nothing while looking like it does: the handler it was written for can move and the entry stays
+  // silently dead. So the allowlist is held to the same rule as a row's source.
+  for (const entry of KEYS.TEST_ONLY_CHORDS) {
+    const region = HANDLERS.get(entry.source);
+    assert.ok(region, `${entry.source}: the allowlist names a handler in the tree`);
+    for (const token of entry.tokens) {
+      assert.ok(region.tokens.includes(normKey(token)), `${entry.source}: it tests ${token}`);
+    }
+    assert.match(entry.why, /\S/, `${entry.source}: the allowlist entry says why it binds no chord`);
   }
 });
 
@@ -337,6 +501,16 @@ test("the render draws one section per group and one line per row, with the mark
   const drawn = KEYS.renderSettingsKeys(host, doc);
   assert.equal(drawn, KEYS.TABLE.length, "one line per row of the table");
   assert.equal(host.getAttribute("data-keys-rows"), String(KEYS.TABLE.length), "the host records how many it drew");
+  assert.equal(
+    host.getAttribute("data-keys-uncertified"),
+    "0",
+    "the shipped table draws no row it cannot certify",
+  );
+  assert.equal(
+    host.getAttribute("data-keys-certified"),
+    String(KEYS.TABLE.length),
+    "and certifies every row it draws, which is the tally a reader reads against the rows below it",
+  );
   const sections = host.querySelectorAll(".keys-group");
   assert.equal(sections.length, KEYS.GROUPS.length, "one section per group, in the tab's order");
   assert.deepEqual(
