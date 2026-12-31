@@ -149,7 +149,7 @@ test("a named id opens that card, the empty id opens the tab unfiltered", () => 
 const tabCode = sliceBetween(assistant, "  function openInitiativesTab() {", "  function openInitiativeCard(id) {");
 
 test("the unfiltered press raises the float and selects the Initiatives pane, scrolling and flashing nothing", () => {
-  assert.match(tabCode, /if \(!state\.assistantOpen\) toggleAssistant\(true\);/);
+  assert.match(tabCode, /if \(!page\.assistantOpen\) toggleAssistant\(true\);/);
   assert.match(tabCode, /setView\(\{ assistant: "initiatives" \}\)/);
   assert.match(tabCode, /renderAssistantInitiatives\(true\)/);
   // No landing, no flash: there is no card the reader chose, and a flash would point at work he did not pick.
