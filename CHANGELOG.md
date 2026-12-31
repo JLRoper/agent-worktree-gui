@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1574 releases from v0.1.0 (2026-10-20) to v3.85.3 (2026-12-30), 4450 commits listed between the tags. The landing's own version bump
+1575 releases from v0.1.0 (2026-10-20) to v3.85.4 (2026-12-31), 4452 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.4 — 2026-12-31 · 2 commits
+
+[`a436fe4`](https://github.com/JLRoper/agent-worktree-gui/commit/a436fe4f0c0c96b10b35b06b68286a57fcecf876) · [compare v3.85.3...v3.85.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.3...v3.85.4)
+
+### Fixed
+
+- fix: the reaper, the cleanup sweep, the bug anchor and the branch-link verifier read a spawn failure as exit 1 (row 1734) ([`f184ff9`](https://github.com/JLRoper/agent-worktree-gui/commit/f184ff95c3998d6fa0fd46e3628970452e473e06))
+
+### Docs & tests
+
+- docs: render the changelog - 1574 releases ([`09c7e6e`](https://github.com/JLRoper/agent-worktree-gui/commit/09c7e6efe872e95a4cc9210db07f45448ed98fd3))
 
 ## v3.85.3 — 2026-12-30 · 2 commits
 
