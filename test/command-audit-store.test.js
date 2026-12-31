@@ -244,6 +244,61 @@ async function board(t, { spawner = null } = {}) {
   return { assistant, dir };
 }
 
+// THE JOB STORE'S OWN STATE REACHES A VERDICT (queue row 1803): an absence sentence has to say whether the store it
+// read was settled or still holding a write. The read bundle publishes that fact from the store itself
+// (`persistState()`, lib/jobs/persist.js), and a jobs object without it answers null rather than guessing.
+test("the job store's write state reaches the audit's read bundle", async (t) => {
+  const { assistant } = await board(t);
+  assert.equal(assistant.commandAuditReads().jobsState(), null, "a store that does not report its write state says so");
+
+  assistant.jobs.persistState = () => ({ armed: true, pending: null, inFlight: 0, lastWrite: null });
+  const armed = assistant.commandAuditReads().jobsState();
+  assert.equal(armed.settling, true, "an armed write is a store that is settling");
+  assert.match(String(armed.why), /a write is armed/, armed.why);
+
+  assistant.jobs.persistState = () => ({ armed: false, pending: null, inFlight: 2, lastWrite: { at: "2026-12-31T16:13:20.000Z" } });
+  const flying = assistant.commandAuditReads().jobsState();
+  assert.equal(flying.settling, true);
+  assert.match(String(flying.why), /a write is in flight \(2\)/, flying.why);
+  assert.equal(flying.lastWriteAt, "2026-12-31T16:13:20.000Z");
+
+  assistant.jobs.persistState = () => ({ armed: false, pending: null, inFlight: 0, lastWrite: null });
+  assert.equal(assistant.commandAuditReads().jobsState().settling, false, "and a quiet store is settled");
+});
+
+// THE READ A VERDICT WAS TAKEN AGAINST SURVIVES THE FILE (queue row 1803): a boot that reads the store again must not
+// lose the instant, the re-read, the store's word or which absence was claimed.
+test("an absence's read stamp and store state survive the store file", async (t) => {
+  const { assistant } = await board(t);
+  const written = assistant.commandAudit.journal({
+    id: "entry-absence-1",
+    assistantId: "assistant-1",
+    thread: ASSISTANT_THREAD,
+    turn: "turn-absence",
+    verb: "spawn",
+    raw: "SPAWN AS aPhrase KIND turnover demo | cut it",
+    parsed: { target: "demo", existing: false, phrase: "aPhrase", prompt: "cut it" },
+    at: "2026-12-31T16:13:10.101Z",
+    lineIndex: 0,
+    occurrence: 0,
+    baseline: { jobIds: [] },
+    state: "unresolved",
+    showed: "a cut for this tree is in flight and has not recorded its job yet",
+    readAt: "2026-12-31T16:13:26.083Z",
+    reReadAt: "2026-12-31T16:13:26.104Z",
+    reads: 2,
+    storeState: "settled",
+    absence: "unseen",
+  });
+  assert.ok(written, "the entry was journalled");
+  const back = readCommandAudit(assistant.commandAudit.file).find((e) => e.id === "entry-absence-1");
+  assert.equal(back.readAt, "2026-12-31T16:13:26.083Z");
+  assert.equal(back.reReadAt, "2026-12-31T16:13:26.104Z");
+  assert.equal(back.reads, 2);
+  assert.equal(back.storeState, "settled");
+  assert.equal(back.absence, "unseen");
+});
+
 const turn = (id, text, extra = {}) => ({
   id,
   thread: ASSISTANT_THREAD,
