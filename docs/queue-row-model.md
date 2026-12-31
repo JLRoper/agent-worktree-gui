@@ -172,6 +172,14 @@ the read-only helpers it already holds to a higher bar), so the steer and the wa
 is; the wake is still raised and keeps its wording. All three records are written by the panel only, read back
 through `pickTask`, and absent on every row the panel has not judged.
 
+THE MERGED PR IS ALSO THE PR THE DONE GATE READS, AND A PR THE ROW ONLY QUOTES IS NOT (queue row 1735). A row that
+records a landed pull request - `selfLanded.pr` above, a `reviewPr` watch, or a landing receipt stamped with the row's
+id (`verify:landing --row <id>`) - is refused a `done` until that PR has a GREEN post-merge receipt. A number in the
+row's reason, detail or title is read by nothing: a brief cites pull requests as evidence of a defect as often as it
+names its own landing, and row 1718's detail quotes PR #37 - an open run-branch PR - so the gate refused its done for a
+missing receipt for #37 while its own PR 86 was MERGED and green. The cost is deliberate: a row that claims a landing
+in prose alone closes unproved, and the field, not the sentence, is what a landing has to record.
+
 A LOOP IS JUDGED BY THE RUN'S TREE, NOT ONLY BY ITS CONSOLE (queue row 1184). A worker in the ordinary red-green
 rhythm runs its test, edits a file, and runs the test again; the console shows the same call twice and then a third
 time, while the tree is being written between the calls. The panel reads the newest file under a run's tree

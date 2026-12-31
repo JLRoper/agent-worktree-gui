@@ -109,9 +109,10 @@ test("today's proved receipts stay readable, and the url that proves them stops 
     assert.equal(other.ok, false, "ai-development-factory#79 reads its own red receipt, not ai-pipeline-gui's green");
     assert.equal(receiptRepoOf(other), "IA/ai-development-factory");
     // A row in ai-development-factory naming PR 79 is refused on that red; a row in ai-pipeline-gui closes on its green.
+    // The PR a row landed is RECORDED (selfLanded), never quoted in its prose (queue row 1735).
     const rows = readReceipts(dir);
-    assert.equal(doneReceiptRefusal({ row: { id: 3, detail: "PR #79 MERGED" }, by: "assistant-3", receipts: rows, repo: "IA/ai-pipeline-gui" }), null);
-    const refused = doneReceiptRefusal({ row: { id: 4, detail: "PR #79 MERGED" }, by: "assistant-3", receipts: rows, repo: "IA/ai-development-factory" });
+    assert.equal(doneReceiptRefusal({ row: { id: 3, selfLanded: { pr: 79 } }, by: "assistant-3", receipts: rows, repo: "IA/ai-pipeline-gui" }), null);
+    const refused = doneReceiptRefusal({ row: { id: 4, selfLanded: { pr: 79 } }, by: "assistant-3", receipts: rows, repo: "IA/ai-development-factory" });
     assert.equal(refused.ok, false);
     assert.match(refused.error, /landing receipt is RED/);
   } finally {
@@ -125,7 +126,7 @@ test("an unkeyed receipt is readable with no repository named and never evidence
     assert.equal(writeReceipt(dir, green({ url: null })).ok, true);
     assert.equal(readReceipt(dir, 79).ok, true, "no repository named: the one receipt answers");
     assert.equal(readReceipt(dir, 79, "IA/ai-pipeline-gui"), null, "a named repository is not answered by an unkeyed receipt");
-    const refused = doneReceiptRefusal({ row: { id: 5, detail: "PR #79 MERGED" }, by: "assistant-3", receipts: readReceipts(dir), repo: "IA/ai-pipeline-gui" });
+    const refused = doneReceiptRefusal({ row: { id: 5, selfLanded: { pr: 79 } }, by: "assistant-3", receipts: readReceipts(dir), repo: "IA/ai-pipeline-gui" });
     assert.equal(refused.ok, false);
     assert.match(refused.error, /no landing receipt for it in IA\/ai-pipeline-gui/);
   } finally {

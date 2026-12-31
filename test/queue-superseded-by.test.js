@@ -58,10 +58,15 @@ const REBASE_RED =
   "the branch does not rebase cleanly onto origin/main over docs/reports/landing-scratch-before-after-2026-12-31.html - rebase the branch and run this again";
 
 // The shape row 1698 carries: its prose names the CLOSED PR, and the PR that carried the work is the authored field.
+// AND A ROW'S OWN PR IS RECORDED, NOT QUOTED (queue row 1735): `selfLanded` is the panel's record that the row's PR was
+// read MERGED, and it is what the gate keys on; a number in the prose is read by nothing, because a brief quotes PRs
+// for every reason there is - row 1718's detail quoted #37 as the evidence of a defect and the gate refused its own
+// landed #86 for thirty days of closes.
 const wedgedRow = (extra = {}) => ({
   id: 1698,
   title: "the scratch sweep is proved on one kill and never run over the live pile",
   reason: "PR #1797 was rebuilt rather than re-aligned and the original was closed unmerged",
+  selfLanded: { pr: 1797, state: "MERGED" },
   supersededBy: 1804,
   ...extra,
 });
@@ -104,10 +109,10 @@ test("a supersededBy whose own receipt is RED is still refused, with that receip
   assert.match(absent.error, /npm run verify:landing -- 1804/, "the refusal hands back the command that settles it");
 });
 
-test("a row with no supersededBy behaves exactly as today", () => {
-  const row = { id: 1698, title: "the same row before the field existed", reason: "PR #1797 was closed unmerged" };
+test("a row with no supersededBy still needs its own RECORDED PR green, and a number in prose is not a claim", () => {
+  const row = { id: 1698, title: "the same row before the field existed", reason: "PR #1797 was closed unmerged", selfLanded: { pr: 1797, state: "MERGED" } };
   const red = doneReceiptRefusal({ row, by: "assistant-3", receipts: [closedRed(1797, REBASE_RED)] });
-  assert.equal(red.ok, false, "a closed PR with nothing else named is still refused");
+  assert.equal(red.ok, false, "a recorded PR whose receipt is red is still refused");
   assert.match(red.error, /its landing receipt is RED/);
   assert.doesNotMatch(red.error, /supersededBy/);
   assert.match(red.error, /npm run verify:landing -- 1797/);
@@ -115,6 +120,14 @@ test("a row with no supersededBy behaves exactly as today", () => {
     doneReceiptRefusal({ row, by: "assistant-3", receipts: [greenPost(1797)] }),
     null,
     "a green post-merge receipt on the row's own PR closes it, and writes no note",
+  );
+  // A NUMBER IN PROSE IS NOT A CLAIM (queue row 1735): the same row without the recorded PR closes untouched, even
+  // with a red receipt on the number its prose quotes. That is the trade the row-1735 fix makes, and it is why the
+  // field - not the sentence - is what a landing has to record.
+  assert.equal(
+    doneReceiptRefusal({ row: { id: 1698, reason: "PR #1797 was closed unmerged" }, by: "assistant-3", receipts: [closedRed(1797, REBASE_RED) ] }),
+    null,
+    "a PR quoted in the prose alone is not gated on",
   );
   assert.equal(
     doneReceiptRefusal({ row: { id: 9, title: "research: read the reaper", reason: "answered, nothing to land" }, by: "assistant-3", receipts: [] }),
@@ -198,8 +211,13 @@ test("the route closes a row through supersededBy, refuses a red one, and writes
   p.receipt(closedRed(1797, REBASE_RED));
   p.receipt(greenPost(1804, { url: "https://github.com/JLRoper/agent-worktree-gui/pull/1804" }));
 
-  // 1. THE WEDGE, AS IT READ BEFORE THE FIELD: the row names the closed PR and the done is refused on its receipt.
-  const id = await p.filed({ detail: "OWED by row 1643. PR #1797 was rebuilt rather than re-aligned and then closed unmerged." });
+  // 1. THE WEDGE, AS IT READ BEFORE THE FIELD: the row records its own PR (selfLanded) and the done is refused on its
+  // receipt. A row whose only mention of the PR is prose is not gated at all since queue row 1735, so the recorded
+  // field is what this step carries - that is the defect the field exists for.
+  const id = await p.filed({
+    detail: "OWED by row 1643. PR #1797 was rebuilt rather than re-aligned and then closed unmerged.",
+    selfLanded: { runId: "job-1", pr: 1797, state: "MERGED" },
+  });
   const before = await p.call({ assistantId: "assistant-1", action: "state", id, state: "done", by: "assistant-3" });
   assert.equal(before.status, 400);
   assert.match(String(before.payload.error), /names PR #1797/);
@@ -230,14 +248,18 @@ test("the route closes a row through supersededBy, refuses a red one, and writes
   assert.match(String(red.payload.error), /lib\/landing-receipt\.js is not on main/, "the superseded receipt's own reason");
   assert.equal(p.row(redId).state !== "done", true, "a refused done writes nothing");
 
-  // 5. NO SUPERSEDED BY: today's behaviour, unchanged - a red receipt refuses and a green one closes.
-  const plainId = await p.filed({ detail: "PR #1797 was closed unmerged and nothing else is named." });
+  // 5. NO SUPERSEDED BY: a row's own RECORDED PR is still judged - a red receipt refuses and a green one closes. A
+  // number in the prose alone is not a claim (queue row 1735).
+  const plainId = await p.filed({
+    detail: "PR #1797 was closed unmerged and nothing else is named.",
+    selfLanded: { runId: "job-1", pr: 1797, state: "MERGED" },
+  });
   const plain = await p.call({ assistantId: "assistant-1", action: "state", id: plainId, state: "done", by: "assistant-3" });
   assert.equal(plain.status, 400);
   assert.match(String(plain.payload.error), /its landing receipt is RED/);
   assert.doesNotMatch(String(plain.payload.error), /supersededBy/);
   p.receipt(greenPost(1798));
-  const greenId = await p.filed({ detail: "PR #1798 MERGED at 3.90.1" });
+  const greenId = await p.filed({ detail: "PR #1798 MERGED at 3.90.1", selfLanded: { runId: "job-1", pr: 1798, state: "MERGED" } });
   const green = await p.call({ assistantId: "assistant-1", action: "state", id: greenId, state: "done", by: "assistant-3" });
   assert.equal(green.status, 200);
   assert.equal(green.payload.task.state, "done");

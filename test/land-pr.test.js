@@ -283,7 +283,10 @@ test("GitHub's own mergeable answer decides the plan: MERGEABLE proceeds, CONFLI
   assert.match(unknown.why, /has not finished computing/);
   assert.match(unknown.why, /mergeable UNKNOWN, mergeStateStatus UNKNOWN/);
   assert.doesNotMatch(unknown.why, /would be merged/);
-  assert.doesNotMatch(unknown.why, /CONFLICTING|DIRTY/);
+  // THE CLAIM, NOT THE WORD (row 1737 broke this assertion by explaining itself). The refusal must not say THIS PR is
+  // CONFLICTING or DIRTY - and since 58dde2a3 it quotes "a CONFLICTING answer served before GitHub recomputed" as the
+  // answer it cannot tell from a real conflict, which is the opposite of a claim, so the word alone is not the test.
+  assert.doesNotMatch(unknown.why, /PR #7 is (?:CONFLICTING|DIRTY)/, "the UNKNOWN refusal does not call the branch conflicting");
 
   // A merged PR is exempt: GitHub stops computing it, so skip-merge must not be turned into an UNKNOWN refusal.
   const merged = landPrPlan({ ...ok, pr: { ...ok.pr, state: "MERGED", merged: true, mergeCommit: "abc1234def", mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" } });

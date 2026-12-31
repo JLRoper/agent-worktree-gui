@@ -4,18 +4,62 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.11 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.14 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1622 releases from v0.1.0 (2026-10-20) to v3.92.11 (2026-12-31), 4581 commits listed between the tags. The landing's own version bump
+1625 releases from v0.1.0 (2026-10-20) to v3.92.14 (2026-12-31), 4592 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.14 — 2026-12-31 · 4 commits
+
+[`fcc5c1b`](https://github.com/JLRoper/agent-worktree-gui/commit/fcc5c1b944122d5640f5925e9073920546820da6) · [compare v3.92.13...v3.92.14](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.13...v3.92.14)
+
+### Fixed
+
+- fix: the tier book is written through a temp file, so a reader never catches it half written (row 1773) ([`be178e4`](https://github.com/JLRoper/agent-worktree-gui/commit/be178e4583a06b9d1527575b1c4d29c6ae3be34c))
+
+### Docs & tests
+
+- docs: render the changelog - 1624 releases ([`d4a84a6`](https://github.com/JLRoper/agent-worktree-gui/commit/d4a84a61159404b9eda3fb1cb01ec5b65dc1bea9))
+- docs: none of row 1773's three writes is a hold, measured against 336 live holds (row 1773) ([`0f921da`](https://github.com/JLRoper/agent-worktree-gui/commit/0f921da58c53eb77653188f77ae6e7f52058037c))
+
+### Other
+
+- chore: 3.92.14 - the version this landing carries ([`342a077`](https://github.com/JLRoper/agent-worktree-gui/commit/342a077b7073afdd938abed0aa5d2396a91cc448))
+
+## v3.92.13 — 2026-12-31 · 2 commits
+
+[`0b88b8f`](https://github.com/JLRoper/agent-worktree-gui/commit/0b88b8f559e8175c0e407c43c0abdc7f9d7e166c) · [compare v3.92.12...v3.92.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.12...v3.92.13)
+
+### Fixed
+
+- fix: the unattributed red on main is two files, and each is mended where it broke (row 1730) ([`fb0c2a5`](https://github.com/JLRoper/agent-worktree-gui/commit/fb0c2a5e22aec8706ceeeff39158c114465d16e5))
+
+### Docs & tests
+
+- docs: render the changelog - 1623 releases ([`29c13c1`](https://github.com/JLRoper/agent-worktree-gui/commit/29c13c1a5565c70e7272abf88cecf232fdb69884))
+
+## v3.92.12 — 2026-12-31 · 5 commits
+
+[`a6b3cb3`](https://github.com/JLRoper/agent-worktree-gui/commit/a6b3cb348534bac734dd61b429332b85fff9f4d8) · [compare v3.92.11...v3.92.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.11...v3.92.12)
+
+### Fixed
+
+- fix: an apply acts only on a grant a reader made, and the sweep that ran without one is written down (row 1729) ([`3417aa8`](https://github.com/JLRoper/agent-worktree-gui/commit/3417aa80807526fbc76e1ada6585984572045eb9))
+- fix: the pre-flight knows its own scratch, and a refusal names the tree and the phase (row 1760) ([`a0b96f0`](https://github.com/JLRoper/agent-worktree-gui/commit/a0b96f059fe07e3cc01da2e2604373fd70cf1ca4))
+- fix: the new test names a repo the lander does not write, so the pre-flight is green in its own box (row 1760) ([`2f2980c`](https://github.com/JLRoper/agent-worktree-gui/commit/2f2980c653c551f9a2139fde4462f0a1afd3aa8d))
+
+### Docs & tests
+
+- docs: render the changelog - 1622 releases ([`cfb6d4c`](https://github.com/JLRoper/agent-worktree-gui/commit/cfb6d4c5a4d7ecf9d3ccce1f90c4f453925de9ed))
+- docs: the landing version the page now names (row 1760) ([`e9261ba`](https://github.com/JLRoper/agent-worktree-gui/commit/e9261baa8b9449e60c684ce76af56de3ec85dbaf))
 
 ## v3.92.11 — 2026-12-31 · 4 commits
 
