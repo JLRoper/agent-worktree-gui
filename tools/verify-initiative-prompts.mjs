@@ -15,7 +15,10 @@
 //      exactly one `[data-init-prompt]`, each inside `.init-head` to the right of the title and on the title's own
 //      line - and the fixture's empty initiative (`init_sweeper`, no worktrees, so no assistant rows at all) draws it
 //      while its Assistants fold holds nothing. That is the hole the per-row button had: the fold lists only
-//      assistants that have FILED a task, and it starts collapsed.
+//      assistants that have FILED a task, and it starts collapsed. SINCE ROW 1756 ITS FACE IS ONE MEMO EMOJI: the
+//      reader circled the word "prompts" standing in a row of four glyphs, so the face is the picture and the WORDS
+//      moved into the aria-label and title - this gate asserts the button is still NAMED ("pre-written prompts about
+//      ..."), and that its box is the pencil's and the carets' own 22px square, at the wide pane and again at 480px.
 //   2. ONE PRESS FROM THE HEAD OPENS THE SHEET, and the sheet is the SERVED FILE: seven entries whose ids and labels
 //      equal GET /api/initiative-prompts, grouped as the file declares them.
 //   3. THE TARGET IS CHOSEN AND SHOWN BEFORE ANY PRESS. The chips are every assistant the panel holds, the
@@ -339,11 +342,26 @@ try {
       }
       ok("the PAGE carries the panel's roster before any press (the chips are built from it)", pageIds.length >= 2, pageIds.join(", "));
       await openTab();
+      // THE BUTTON'S RULE IS INSTALLED AT LOAD, not on the first press (row 1756). ensureStyle used to run only when a
+      // sheet or a toast was drawn, so the card head wore the page's generic button rule until something was pressed -
+      // the wide, padded chip the reader circled. Read the head's stylesheet BEFORE any press: all three faces of the
+      // rule must be in it.
+      const styledAtLoad = await page.evaluate(() => {
+        const el = document.getElementById("wt-initiative-prompts-style");
+        const sel = el ? [...el.sheet.cssRules].map((r) => String(r.selectorText || "")).filter((s) => s.includes("init-prompt")) : [];
+        return { present: Boolean(el), faces: sel.length };
+      });
+      eq("the button's own rule is on the page BEFORE any press, with all three faces", styledAtLoad, { present: true, faces: 3 });
 
       // ============================================================================================================
       console.log("\n== 1. one prompts button per card, in the head, on a card with no assistants too");
       const folded = await page.evaluate(() => {
         const cards = [...document.querySelectorAll("#as-initiatives .init-card")];
+        const keys = ["data-init-prompt", "data-init-edit", "data-init-up", "data-init-down", "data-init-archive"];
+        const boxOf = (el) => {
+          const r = el.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height), cx: Math.round((r.left + r.right) / 2), cy: Math.round((r.top + r.bottom) / 2) };
+        };
         return cards.map((card) => {
           const id = card.getAttribute("data-init-card");
           const btn = card.querySelector("[data-init-prompt]");
@@ -354,13 +372,28 @@ try {
           const b = btn.getBoundingClientRect();
           const h = head.getBoundingClientRect();
           const t = title.getBoundingClientRect();
+          // THE WHOLE GROUP, control by control: what each face IS (the card's own emoji, or one of the lane's glyphs),
+          // the box it occupies and the name it carries. One reading answers the box question for all five at once.
+          const group = [...card.querySelectorAll(".init-acts > button")].map((el) => ({
+            key: (keys.find((k) => el.hasAttribute(k)) || "?").replace("data-init-", ""),
+            face: el.textContent.trim() || "glyph",
+            name: el.getAttribute("aria-label") || "",
+            ...boxOf(el),
+          }));
           return {
             id,
             missing: false,
             inHead: head.contains(btn),
             inActs: Boolean(btn.closest(".init-acts")),
             opensDialog: btn.getAttribute("aria-haspopup"),
-            label: btn.textContent.trim(),
+            face: btn.textContent.trim(),
+            name: btn.getAttribute("aria-label") || "",
+            tooltip: btn.getAttribute("title") || "",
+            box: boxOf(btn),
+            group,
+            // WHAT THE HEAD DRAWS AS TEXT: the title plus whatever word a control still shows. After row 1756 that is
+            // the title and the one emoji - no visible "prompts" anywhere in the head.
+            headText: (head.innerText || head.textContent || "").replace(/\s+/g, " ").trim(),
             assistantRows,
             open: card.querySelector("[data-init-card-toggle]")?.getAttribute("aria-expanded") === "true",
             // GEOMETRY: inside the head's box, right of the title, and on the title's own line.
@@ -388,10 +421,82 @@ try {
         folded.every((c) => (c.sameLine && c.rightOfTitle) || c.wrapped),
         folded.filter((c) => !((c.sameLine && c.rightOfTitle) || c.wrapped)).map((c) => `${c.id} ${JSON.stringify(c.rects)}`).join(" | "),
       );
-      ok("the button says it opens a dialog and reads `prompts`", folded.every((c) => c.opensDialog === "dialog" && c.label === "prompts"));
+      // THE FACE IS A PICTURE, AND THE CONTROL IS STILL NAMED (row 1756). The emoji replaced the FACE only: the
+      // aria-label is the button's accessible name - the string a screen reader announces - and the title is what a
+      // hover promises. Both still say prompts in words and still name the card the button belongs to.
+      eq("every card's prompts button shows ONE memo emoji and no word", [...new Set(folded.map((c) => c.face))], ["📝"]);
+      ok("every one is still NAMED: its aria-label says `pre-written prompts about <this card's title>`", folded.every((c) => /^pre-written prompts about \S/.test(c.name)), folded.map((c) => `${c.id}: ${c.name}`).join(" | "));
+      ok("and its tooltip still says what the press does", folded.every((c) => /^pre-written prompts about .* - one press fills the chosen assistant/.test(c.tooltip)), "");
+      eq("the button still says it opens a dialog", [...new Set(folded.map((c) => c.opensDialog))], ["dialog"]);
+      // ONE BOX FOR THE FIVE: the memo is the pencil's and the carets' own 22px square, so the group reads as one row
+      // of pictures rather than one wide word among four glyphs - the defect the reader circled.
+      const sizes = [...new Set(folded.flatMap((c) => (c.group || []).map((g) => `${g.w}x${g.h}`)))];
+      eq("the memo, the pencil, the two carets and the archive glyph share ONE width and ONE height", sizes.length, 1);
+      ok("and that width is the wave row's 22px control, not a word's", folded.every((c) => c.group.every((g) => g.w === 22)), sizes.join(", "));
+      ok("the group holds five controls on every card, prompts first", folded.every((c) => c.group.length === 5 && c.group[0].key === "prompt" && c.group[0].face === "📝"), JSON.stringify(folded.map((c) => c.group.map((g) => `${g.key}:${g.w}x${g.h}`))));
+      ok("all five share one line: the same vertical centre, so the memo is centred with the glyphs", folded.every((c) => c.group.every((g) => Math.abs(g.cy - c.box.cy) <= 1)), JSON.stringify(folded.map((c) => c.group.map((g) => g.cy))));
+      ok("the head draws no visible `prompts` text any more", folded.every((c) => !/\bprompts\b/i.test(c.headText)), folded.map((c) => `${c.id}: ${JSON.stringify(c.headText)}`).join(" | "));
       const sweeper = folded.find((c) => c.id === SWEEPER);
+      // THE HEAD, QUOTED: what each of the five controls looks like on the card with no assistants, printed so the
+      // reading is legible in the run's own log and not only in the JSON above.
+      if (sweeper && sweeper.group) {
+        console.log(`      ${SWEEPER} head text: ${JSON.stringify(sweeper.headText)}`);
+        console.log(`      ${SWEEPER} head controls:`);
+        for (const g of sweeper.group) console.log(`        ${g.key.padEnd(7)} ${String(g.w).padStart(2)}x${String(g.h).padStart(2)}  face=${g.face}  name=${JSON.stringify(g.name.slice(0, 72))}`);
+      }
       ok("the card with NO assistant rows draws the button (the hole the per-row button had)", Boolean(sweeper) && sweeper.missing === false && sweeper.assistantRows === 0, sweeper ? `${sweeper.assistantRows} assistant row(s) on ${SWEEPER}` : "no init_sweeper card");
       await page.locator(cardSel(SWEEPER)).screenshot({ path: shot("01-empty-card-head") });
+      await page.locator(`${cardSel(SWEEPER)} .init-head`).screenshot({ path: shot("01-empty-card-head-close") });
+
+      // THE SAME BOX AT TWO PANE WIDTHS (row 1756). The head WRAPS below 560px of pane (row 1138) and the pane's
+      // density moves the card's own tokens, so the group is measured in both layouts. Each reading sets the pane's
+      // width for the measurement and puts the previous inline style back from the same string, so nothing after this
+      // block sees a resized pane.
+      const readGroupAt = async (paneWidth, shotPath) => {
+        const before = await page.evaluate(() => document.getElementById("assistant")?.getAttribute("style") || "");
+        await page.evaluate((w) => { document.getElementById("assistant").style.width = `${w}px`; }, paneWidth);
+        const read = await page.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const card = document.querySelector("#as-initiatives .init-card");
+          const keys = ["data-init-prompt", "data-init-edit", "data-init-up", "data-init-down", "data-init-archive"];
+          const boxOf = (node) => {
+            const r = node.getBoundingClientRect();
+            return { w: Math.round(r.width), h: Math.round(r.height), cy: Math.round((r.top + r.bottom) / 2) };
+          };
+          const btn = card.querySelector("[data-init-prompt]");
+          const head = card.querySelector(".init-head");
+          const title = card.querySelector(".init-title");
+          const hb = head.getBoundingClientRect();
+          const tb = title.getBoundingClientRect();
+          const bb = btn.getBoundingClientRect();
+          return {
+            pane: Math.round(document.getElementById("assistant").getBoundingClientRect().width),
+            group: [...card.querySelectorAll(".init-acts > button")].map((b) => ({
+              key: (keys.find((k) => b.hasAttribute(k)) || "?").replace("data-init-", ""),
+              face: b.textContent.trim() || "glyph",
+              name: b.getAttribute("aria-label") || "",
+              ...boxOf(b),
+            })),
+            wrapped: bb.bottom <= tb.top + 1,
+            insideHead: bb.left >= hb.left - 1 && bb.right <= hb.right + 1 && bb.top >= hb.top - 1 && bb.bottom <= hb.bottom + 1,
+          };
+        });
+        if (shotPath) await page.locator(`${cardSel(SWEEPER)} .init-head`).screenshot({ path: shotPath });
+        await page.evaluate((s) => {
+          const el = document.getElementById("assistant");
+          if (s) el.setAttribute("style", s);
+          else el.removeAttribute("style");
+        }, before);
+        return read;
+      };
+      const narrowRead = await readGroupAt(480, shot("01b-card-head-480"));
+      const wideRead = await readGroupAt(760, shot("01c-card-head-760"));
+      for (const [label, read] of [["480px", narrowRead], ["760px", wideRead]]) {
+        eq(`at ${label} of pane the five controls still share one width and one height`, [...new Set(read.group.map((g) => `${g.w}x${g.h}`))].length, 1);
+        ok(`at ${label} the memo is still first, still the printed face and still named`, read.group[0]?.key === "prompt" && read.group[0]?.face === "📝" && /^pre-written prompts about \S/.test(read.group[0]?.name || ""), `pane ${read.pane}px, ${JSON.stringify(read.group.slice(0, 1))}`);
+        ok(`at ${label} the memo stays inside the head's box, on the group's line with the glyphs`, read.insideHead && read.group.length === 5 && read.group.every((g) => Math.abs(g.cy - (read.group[0]?.cy ?? 0)) <= 1), JSON.stringify(read.group));
+      }
+      ok("the two readings are two LAYOUTS: the head wraps at 480px and not at 760px", narrowRead.wrapped === true && wideRead.wrapped === false, JSON.stringify({ narrow: { pane: narrowRead.pane, wrapped: narrowRead.wrapped }, wide: { pane: wideRead.pane, wrapped: wideRead.wrapped } }));
 
       // ============================================================================================================
       console.log("\n== 2. one press from the head opens the sheet, and the sheet is the served file");
@@ -610,7 +715,7 @@ try {
       eq("no console errors beyond the runs this gate stubs", realErrors, []);
 
       summaries.push(
-        "one prompts button on every card head, including the card with no assistant rows",
+        "one memo-emoji prompts button on every card head - the four glyphs' own 22x22 box, still named `pre-written prompts about ...`, at 480px and 760px of pane, including the card with no assistant rows",
         "the sheet lists the served file's seven prompts and preselects each card's most-open assistant",
         "a busy thread queues the filled message and Undo removes that one row and its record",
         "another chip sends the same prompt to THAT assistant's own thread",
