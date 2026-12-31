@@ -4,18 +4,89 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.82.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.82.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1554 releases from v0.1.0 (2026-10-20) to v3.82.2 (2026-12-30), 4398 commits listed between the tags. The landing's own version bump
+1560 releases from v0.1.0 (2026-10-20) to v3.82.8 (2026-12-30), 4412 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.82.8 — 2026-12-30 · 2 commits
+
+[`9a6965e`](https://github.com/JLRoper/agent-worktree-gui/commit/9a6965e480d9abfce6d7bb144b536a32c7971e4d) · [compare v3.82.7...v3.82.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.7...v3.82.8)
+
+### Fixed
+
+- fix: a command gate runs its own argv, so W17's exit gate can close (row 1701) ([`7622595`](https://github.com/JLRoper/agent-worktree-gui/commit/762259582e777ace5e1ce0b69f885d27da95737a))
+
+### Docs & tests
+
+- docs: render the changelog - 1559 releases ([`68e2814`](https://github.com/JLRoper/agent-worktree-gui/commit/68e281443582e4440bc15ac3c9e8b7a9c49fdba5))
+
+## v3.82.7 — 2026-12-30 · 2 commits
+
+[`55f6344`](https://github.com/JLRoper/agent-worktree-gui/commit/55f634443cf94655211c3af3ab032df6a3802f47) · [compare v3.82.6...v3.82.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.6...v3.82.7)
+
+### Docs & tests
+
+- docs: render the changelog - 1558 releases ([`6243b9a`](https://github.com/JLRoper/agent-worktree-gui/commit/6243b9a96cf023b4d3ceb992877680d411970dd3))
+- docs(reports): the panes page names the release that first carried it, 3.82.4 (row 1692) ([`9cdcced`](https://github.com/JLRoper/agent-worktree-gui/commit/9cdccedb433d743119f3a7338b00b32fe6fa48fd))
+
+## v3.82.6 — 2026-12-30 · 2 commits
+
+[`b11be62`](https://github.com/JLRoper/agent-worktree-gui/commit/b11be62eff43fceff379f766bae0477843fedda3) · [compare v3.82.5...v3.82.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.5...v3.82.6)
+
+### Fixed
+
+- fix: a #id link that cannot land says which fact is missing (row 1700) ([`876f9ef`](https://github.com/JLRoper/agent-worktree-gui/commit/876f9efd00c1d9d64d9e0fd558fa183ef4fce6c1))
+
+### Docs & tests
+
+- docs: render the changelog - 1557 releases ([`67fa128`](https://github.com/JLRoper/agent-worktree-gui/commit/67fa12850a33db32476ff315e3334d3ca687d8cf))
+
+## v3.82.5 — 2026-12-30 · 2 commits
+
+[`c8e2aad`](https://github.com/JLRoper/agent-worktree-gui/commit/c8e2aad2f6ffb84366df0c28e89c9ccc55b7e2c6) · [compare v3.82.4...v3.82.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.4...v3.82.5)
+
+### Fixed
+
+- fix: a bounce's killed runs are settled at boot, on the gateway's own answer (row 1697) ([`5ad5bfd`](https://github.com/JLRoper/agent-worktree-gui/commit/5ad5bfdc487f5dd31736d250c25725d1673285cd))
+
+### Docs & tests
+
+- docs: v3.82.4 - the landing's changelog entry and the number its pages name ([`20117d6`](https://github.com/JLRoper/agent-worktree-gui/commit/20117d60fffd8d46a59a2472e313b95ba2f0b2e0))
+
+## v3.82.4 — 2026-12-30 · 3 commits
+
+[`2371db4`](https://github.com/JLRoper/agent-worktree-gui/commit/2371db4ae7ff988d6689c6245c6b0a74bd978d20) · [compare v3.82.3...v3.82.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.3...v3.82.4)
+
+### Fixed
+
+- fix: the snapshot's panes pass builds the run cards once, not five times (row 1692) ([`e7fa7f6`](https://github.com/JLRoper/agent-worktree-gui/commit/e7fa7f665cfa99125e465ec228f7e13dd3c774d3))
+
+### Docs & tests
+
+- docs: render the changelog - 1554 releases ([`eaad766`](https://github.com/JLRoper/agent-worktree-gui/commit/eaad766b80ce6bdbabdd6ced33509a62e81cd22b))
+- docs(reports): the panes pass, profiled item by item and cut to one list per pass (row 1692) ([`262a58e`](https://github.com/JLRoper/agent-worktree-gui/commit/262a58e9df18752752a53d96d32bc4f4e5fc2188))
+
+## v3.82.3 — 2026-12-30 · 3 commits
+
+[`d7bb28b`](https://github.com/JLRoper/agent-worktree-gui/commit/d7bb28b4143b21d6d356b41d51261374938bcb8d) · [compare v3.82.2...v3.82.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.82.2...v3.82.3)
+
+### Fixed
+
+- fix(tools): the landing gate set runs the shapes check, and fails only on a hit this change adds (row 1682) ([`76de8af`](https://github.com/JLRoper/agent-worktree-gui/commit/76de8af95aa11c222ec294c2daaae231c05c02c2))
+
+### Docs & tests
+
+- docs: render the changelog - 1554 releases ([`eaad766`](https://github.com/JLRoper/agent-worktree-gui/commit/eaad766b80ce6bdbabdd6ced33509a62e81cd22b))
+- docs: the landing version the page now names ([`5dcec6e`](https://github.com/JLRoper/agent-worktree-gui/commit/5dcec6ead84de43304338a8f71b3884c512c844a))
 
 ## v3.82.2 — 2026-12-30 · 2 commits
 

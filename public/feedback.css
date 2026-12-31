@@ -309,6 +309,122 @@
 .ch-pop .ch-tree { color: #7d8797; }
 .ch-pop .ch-assistant { color: var(--violet); }
 .ch-pop .ch-age { margin-left: auto; }
+/* ---- THE CARD THE READER CHOSE (row 1705) ------------------------------------------------------------------------
+   Design 1's body under design 2's header, measured in docs/reports/clarify-panel/index.html section 2b at 705ebb6f:
+   a state band and a heading on top, then the question (its file a chip), the choices as compact rows, and one line of
+   metadata. Everything here is ADDITIVE - no rule above is edited - because four other surfaces read the same row
+   classes (.ch-row, .ch-q, .ch-when, .ch-choice) and a card changes what it looks like, not what a row is. The new
+   pieces carry their own names: .ch-band, .ch-heading, .ch-chip, .ch-badge, .ch-opt, .ch-one-line, .ch-sep. */
+
+/* The card's own box: a touch more room at the top than the old row, because a band and a heading sit above the
+   question now. */
+.ch-pop .ch-row.ch-card { gap: 5px 0; padding: 9px 9px 8px; }
+
+/* THE BAND: the state as a WORD, the queue row, the age - one line, never wrapped. A reader scanning the list reads
+   this line first and it carries three short facts; the state is legible without knowing what the border colour
+   means, and the age is here rather than in the footer so it is not said twice. */
+.ch-pop .ch-band {
+  grid-column: 1 / -1;
+  display: flex; align-items: baseline; gap: 5px;
+  font: 9.5px/1.6 var(--mono);
+  color: var(--dimmer);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ch-pop .ch-sep { color: #55607a; }
+.ch-pop .ch-band .ch-rowno { color: #b9c2cf; }
+.ch-pop .ch-band .ch-age { margin-left: auto; color: #8a94a6; }
+/* The sheet's closed, late and replied faces dropped the uppercase the marks used to wear, because those marks were
+   sentences. In the band the state is one WORD, so all five read in the same case. */
+.ch-pop .ch-band .ch-mark { text-transform: uppercase; }
+
+/* THE HEADING: what is being asked, in the reader's words - the record's own agent string. Two lines at most (a
+   heading three lines tall is a paragraph); the full string stays in its tooltip. It is an h3, so it is this card's
+   heading for a screen reader and NOT a tab stop. */
+.ch-pop .ch-heading {
+  grid-column: 1 / -1;
+  margin: 1px 0 0;
+  font: 600 13px/1.4 var(--ui);
+  color: #e9e3f7;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+
+/* THE QUESTION, one step up from the row it used to be: at 12.5px on the card's own 528px measure the fixture's 202
+   characters (with its file a chip) take three lines, which is the line count the design measured. Only the size and
+   the leading move - the weight and the muted face of an answered question are the sheet's own. */
+.ch-pop .ch-row.ch-card .ch-q { font-size: 12.5px; line-height: 1.5; }
+
+/* THE PATH IS A CHIP, NEVER PROSE. The label the record's own `links[]` carries, one line, never broken mid-token:
+   the 146-character target lives in the tooltip and in the press, not in the sentence. */
+.ch-pop .ch-chip {
+  display: inline-block; max-width: 100%;
+  vertical-align: baseline;
+  font: 10.5px/1.5 var(--mono);
+  color: #cdb6ff;
+  background: #1c1730;
+  border: 1px solid #3b2f5c;
+  border-radius: 4px;
+  padding: 0 5px;
+  text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ch-pop a.ch-chip:hover { color: #e6dcff; border-color: #6f5bb0; text-decoration: underline dotted; text-underline-offset: 2px; }
+.ch-pop a.ch-chip:focus-visible { outline: 1px solid #a98bff; outline-offset: 1px; }
+/* The question's own link ink (`.ch-q a`, above) is an underline; the chip is a box and wears no underline until it
+   is hovered, so the two rules cannot both draw on the same anchor. */
+.ch-pop .ch-q a.ch-chip { text-decoration: none; }
+.ch-pop .ch-q a.ch-chip:hover { text-decoration: underline dotted; }
+.ch-pop span.ch-chip.is-relative { color: #9aa4b2; border-style: dashed; border-color: #2a3444; }
+
+/* THE CHOICES ARE ROWS. One column, every row the same width, so four directions read as a list to scan rather than
+   as four differently-sized chips. */
+.ch-pop .ch-choices.is-rows { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 3px; }
+.ch-pop button.ch-choice.ch-opt {
+  display: block; width: 100%;
+  font: 11px/1.5 var(--ui);
+  color: #cdb6ff;
+  background: #1c1730;
+  border: 1px solid #3b2f5c;
+  border-radius: 4px;
+  padding: 3px 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ch-pop button.ch-choice.ch-opt:hover:not(:disabled) { color: #e6dcff; border-color: #6f5bb0; background: #241d3d; }
+.ch-pop button.ch-choice.ch-opt:focus-visible { outline: 1px solid #a98bff; outline-offset: 1px; }
+.ch-pop button.ch-choice.ch-opt:disabled { opacity: .55; cursor: default; }
+/* THE RECOMMENDATION IS A BADGE, not a parenthetical inside the sentence. It leads the row, where it is part of the
+   label's first line and stays next to what it marks at any width - the turn's card draws the same chip. */
+.ch-pop .ch-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font: 600 9px/1.6 var(--mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #0f1219;
+  background: #a371f7;
+  vertical-align: 1px;
+}
+/* THE NO-PREFERENCE ANSWER SHARES THE ROW SHAPE: the same box in the same column, dashed and dimmer. It is a real
+   answer value, not a lesser control, so it is not drawn as a different widget. */
+.ch-pop button.ch-choice.ch-opt.is-any {
+  color: #cbbfe4;
+  background: #191527;
+  border-style: dashed;
+  border-color: #4a3f6b;
+}
+
+/* ONE LINE OF METADATA: the tree and the assistant, plus the project when it is not the tree's own name. The agent is
+   the heading and the age is in the band, so neither is repeated here; a long line is ellipsised rather than wrapped
+   onto a second row, which is the fault this line exists to stop. */
+.ch-pop .ch-meta.ch-one-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dimmer);
+}
 .ch-pop .ch-foot {
   flex: none;
   display: flex; align-items: center; gap: 8px;
