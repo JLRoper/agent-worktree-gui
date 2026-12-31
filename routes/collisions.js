@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { COLLISION_STATES, CollisionBook, stateOf, waitingOf } from "../lib/collisions.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
-import { probePairMerge } from "../lib/collision-merge.js";
+import { probePairMergeAsync } from "../lib/collision-merge-async.js";
 
 export const COLLISIONS_PATH = "/api/collisions";
 // The history the header's Collisions button reads: every record the book holds, waiting ones first, filtered by row,
@@ -127,7 +127,7 @@ export async function runCollisionCanary({ git = null, root = null, now = Date.p
         ownerOf: () => "assistant-canary",
         tasksFor: () => [],
         fileQueue: () => ({ taskId: 1 }),
-        probeMerge: (pair) => probePairMerge(pair),
+        probeMerge: (pair) => probePairMergeAsync(pair),
       });
     const first = await sweep(now);
     const second = await sweep(now + 4000);
