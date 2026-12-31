@@ -172,13 +172,26 @@ the read-only helpers it already holds to a higher bar), so the steer and the wa
 is; the wake is still raised and keeps its wording. All three records are written by the panel only, read back
 through `pickTask`, and absent on every row the panel has not judged.
 
-THE MERGED PR IS ALSO THE PR THE DONE GATE READS, AND A PR THE ROW ONLY QUOTES IS NOT (queue row 1735). A row that
-records a landed pull request - `selfLanded.pr` above, a `reviewPr` watch, or a landing receipt stamped with the row's
-id (`verify:landing --row <id>`) - is refused a `done` until that PR has a GREEN post-merge receipt. A number in the
-row's reason, detail or title is read by nothing: a brief cites pull requests as evidence of a defect as often as it
-names its own landing, and row 1718's detail quotes PR #37 - an open run-branch PR - so the gate refused its done for a
-missing receipt for #37 while its own PR 86 was MERGED and green. The cost is deliberate: a row that claims a landing
-in prose alone closes unproved, and the field, not the sentence, is what a landing has to record.
+THE MERGED PR IS ALSO THE PR THE DONE GATE READS, AND A PR THE ROW ONLY QUOTES IS NEVER JUDGED (queue rows 1735 and
+1749). A row that records a landed pull request - `selfLanded.pr` above, a `reviewPr` watch, or a landing receipt
+stamped with the row's id (`verify:landing --row <id>`) - is refused a `done` until that PR has a GREEN post-merge
+receipt. A number in the row's reason, detail or title is read by nothing the gate judges: a brief cites pull requests
+as evidence of a defect as often as it names its own landing, and row 1718's detail quotes PR #37 - an open run-branch
+PR - so the gate refused its done for a missing receipt for #37 while its own PR 86 was MERGED and green.
+
+THE PROSE IS THE LAST RESORT, and it only refuses (queue row 1749). It is read for a row that has no `reviewPr`, no
+`selfLanded.pr` and no receipt written for its id; such a row is refused for MISSING LANDING EVIDENCE, and the sentence
+names the three absent records instead of the quoted number, which no receipt is looked up for. Row 1735 measured the
+old sentence - its detail quotes PR 86 as the case it documents, and the refusal read "names PR #86, and its landing
+receipt is RED" because a same-numbered PR in the row's own repository had a red receipt on disk. The remedy is the
+field, and the edit door now takes it: `POST /api/assistant/queue {action:"edit", id, reviewPr}` accepts
+`<owner>/<repo>#<n>`, a bare number (read in the row's own repository) and the PR's URL, and reports the value it
+stored. A row that quotes no PR at all closes untouched, so a research row is unaffected.
+
+WHEN SEVERAL RECEIPTS NAME ONE ROW, ITS OWN GREEN ONE WINS (queue row 1749). A red receipt for a number that can never
+be green again - a merge whose files were later deleted - must not answer for a row whose own landing is proved: a
+green post-merge receipt stamped with the row's id is read first, and the red is read only when there is no green
+record at all.
 
 A LOOP IS JUDGED BY THE RUN'S TREE, NOT ONLY BY ITS CONSOLE (queue row 1184). A worker in the ordinary red-green
 rhythm runs its test, edits a file, and runs the test again; the console shows the same call twice and then a third

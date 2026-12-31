@@ -121,14 +121,14 @@ test("a row with no supersededBy still needs its own RECORDED PR green, and a nu
     null,
     "a green post-merge receipt on the row's own PR closes it, and writes no note",
   );
-  // A NUMBER IN PROSE IS NOT A CLAIM (queue row 1735): the same row without the recorded PR closes untouched, even
-  // with a red receipt on the number its prose quotes. That is the trade the row-1735 fix makes, and it is why the
-  // field - not the sentence - is what a landing has to record.
-  assert.equal(
-    doneReceiptRefusal({ row: { id: 1698, reason: "PR #1797 was closed unmerged" }, by: "assistant-3", receipts: [closedRed(1797, REBASE_RED) ] }),
-    null,
-    "a PR quoted in the prose alone is not gated on",
-  );
+  // A NUMBER IN PROSE IS NOT A CLAIM, AND IT IS NOT JUDGED EITHER (queue rows 1735 and 1749): the same row without the
+  // recorded PR is refused for the MISSING LANDING EVIDENCE - the field, not the sentence, is what a landing has to
+  // record - and the red receipt on the number its prose quotes is never read.
+  const prose = doneReceiptRefusal({ row: { id: 1698, reason: "PR #1797 was closed unmerged" }, by: "assistant-3", receipts: [closedRed(1797, REBASE_RED)] });
+  assert.equal(prose.ok, false, "a row that records no landing is refused, whatever its prose quotes");
+  assert.match(prose.error, /MISSING LANDING EVIDENCE/);
+  assert.match(prose.error, /no reviewPr/);
+  assert.doesNotMatch(prose.error, /its landing receipt is RED/, "the receipt for the quoted number is not consulted");
   assert.equal(
     doneReceiptRefusal({ row: { id: 9, title: "research: read the reaper", reason: "answered, nothing to land" }, by: "assistant-3", receipts: [] }),
     null,
