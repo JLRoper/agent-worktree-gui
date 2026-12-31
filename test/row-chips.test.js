@@ -613,11 +613,12 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   assert.match(gesture, /localStorage\.setItem\(APPROVALS_FOLDED_KEY, "0"\)/, "the dock unfolds exactly as [data-approval-jump] does");
   assert.match(gesture, /\.approval\[data-approval="\$\{CSS\.escape\(approval\)\}"\]/);
   assert.match(gesture, /scrollIntoView\(\{ block: "nearest", behavior: "smooth" \}\)/);
-  // The clarify landing puts the project in the popup's own search, so the press shows the rows the chip counted.
+  // The clarify landing puts the project in the popup's own SCOPE, so the press shows exactly the cards the chip
+  // counted (row 1741): the array itself, not a text search that merely matches some rows.
   const clarify = read("public/clarify-history.js");
   const landing = sliceBetween(clarify, "function clarifyHistoryOpenProject(project) {", "// ---- keyboard");
-  assert.match(landing, /clarifyHist\.search = name;/);
-  assert.match(landing, /\[data-ch-search\]/);
+  assert.match(landing, /clarifyHist\.scope = name;/);
+  assert.match(landing, /clarifyHist\.scopeRows = clarifyScopeRowsFor\(name\);/);
   assert.match(landing, /clarifyHistoryOpenSearch\(\)/);
   // A clarify count that moves repaints the headers on that read, not on the next board scan.
   assert.match(clarify, /if \(changed && typeof repaintProjectChips === "function"\) repaintProjectChips\(\);/);

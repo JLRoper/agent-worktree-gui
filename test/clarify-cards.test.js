@@ -135,7 +135,7 @@ test("the card lists split the store's open rows into answerable and unplaced, w
 
 test("an empty store answers an empty card list without walking the history", () => {
   const out = clarifyCards([], {});
-  assert.deepEqual(out, { open: [], unplaced: [], outstanding: 0 });
+  assert.deepEqual(out, { open: [], late: [], unplaced: [], outstanding: 0 });
 });
 
 test("the route's cards read and its popup read come from one derivation", async () => {

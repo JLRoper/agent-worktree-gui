@@ -48,9 +48,9 @@ const ASKED = "2026-12-14T20:34:58.122Z";
 // that say HOW an answer arrived (a reply turn, and which one); both are empty/null on an unanswered ask.
 const SINGLE_ENTRY_FIELDS = [
   "agent", "answer", "answeredAt", "answeredBy", "askedAt", "assistantId", "assistantName", "base", "choices",
-  "closedAt", "closedWhy", "context", "deadline", "jobId", "key", "links", "multiSelect", "ownerAsk", "question",
-  "reask", "reasks", "requestId", "seq", "shape", "status", "thread", "timeoutSeconds", "tree", "treePath", "project",
-  "reply", "via",
+  "closedAt", "closedWhy", "context", "deadline", "expiredAt", "expiresAt", "jobId", "key", "links", "multiSelect",
+  "ownerAsk", "question", "reask", "reasks", "requestId", "seq", "shape", "status", "thread", "timeoutSeconds", "tree",
+  "treePath", "project", "reply", "via",
 ];
 
 function tempStore(t) {
@@ -240,7 +240,11 @@ test("a question waiting behind the card reads open and pending, not as an answe
     questionsPending: [{ key: "clarify:t1:p2", requestId: "p2" }],
     questionDone: null,
   };
-  const items = clarifyItems(entries).map((it) => resolveCard(it, { jobOf: () => job, settled: () => false }));
+  const items = clarifyItems(entries).map((it) =>
+    // RESOLVED INSIDE THE CARD'S OWN WINDOW: the fixture's ask is a fixed instant months back, and a card past its cap
+    // is expired now (row 1741), so the moment is named rather than read off the wall clock.
+    resolveCard(it, { jobOf: () => job, settled: () => false, at: Date.parse(ASKED) + 60_000 }),
+  );
   assert.equal(items[0].state, "open", "it IS still waiting");
   assert.equal(items[0].pending, true, "but not on screen yet");
   assert.equal(items[0].answerable, false);
