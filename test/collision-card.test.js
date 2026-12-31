@@ -21,7 +21,7 @@ import test from "node:test";
 
 import { CollisionBook, resolveCounterpart, sideOf, stateOf, targetNamesLiveAgent, targetTaskId } from "../lib/collisions.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
-import { probeLanded, probeSharedFiles } from "../lib/collision-merge.js";
+import { probeLanded, probeSharedFiles, probeSharedFilesAsync } from "../lib/collision-merge.js";
 
 // THE COUNT'S OWN ARITHMETIC, imported the way the page loads it (public/index.html loads both as classic scripts and
 // a test reaches them through globalThis - the same contract test/review-lane.test.js uses). A verdict is only worth
@@ -377,7 +377,206 @@ test("probeSharedFiles measures the paths both branches changed against their me
   }
 });
 
-// ---- fix two, measured for real: a landing with a date ----------------------------------------------------------
+// ---- the async twin (queue row 1691): one answer, whichever thread model ran git -------------------------------
+// A REAL repository, built once for the cases below: two branches that share one path, and a third that shares
+// nothing. The fixture is the fact the answers are asserted against - a test that only checked "it finished" would
+// pass on a verdict that changed with the thread model, which is the bug this case exists to catch.
+function sharedFixture() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "collision-shared-async-"));
+  const repo = path.join(dir, "repo");
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const commit = (message) => git("-c", "user.name=t", "-c", `user.email=${EMAIL}`, "commit", "-m", message);
+  mkdirSync(repo);
+  git("init", "-q", "-b", "main");
+  writeFileSync(path.join(repo, "README.md"), "base\n");
+  git("add", ".");
+  commit("base");
+  const base = git("rev-parse", "HEAD").trim();
+  git("checkout", "-q", "-b", "wtgui/card-a");
+  mkdirSync(path.join(repo, "lib"));
+  writeFileSync(path.join(repo, "lib", "shared.js"), "a\n");
+  writeFileSync(path.join(repo, "lib", "only-a.js"), "a\n");
+  git("add", ".");
+  commit("a");
+  const tipA = git("rev-parse", "HEAD").trim();
+  git("checkout", "-q", "main");
+  git("checkout", "-q", "-b", "wtgui/card-b");
+  mkdirSync(path.join(repo, "lib"), { recursive: true });
+  writeFileSync(path.join(repo, "lib", "shared.js"), "b\n");
+  writeFileSync(path.join(repo, "lib", "only-b.js"), "b\n");
+  git("add", ".");
+  commit("b");
+  const tipB = git("rev-parse", "HEAD").trim();
+  git("checkout", "-q", "main");
+  git("checkout", "-q", "-b", "wtgui/card-c");
+  mkdirSync(path.join(repo, "lib"), { recursive: true });
+  writeFileSync(path.join(repo, "lib", "only-c.js"), "c\n");
+  git("add", ".");
+  commit("c");
+  const tipC = git("rev-parse", "HEAD").trim();
+  return { dir, repo, base, tipA, tipB, tipC };
+}
+
+test("probeSharedFilesAsync answers exactly what the synchronous probe answers, pair for pair", async () => {
+  const fx = sharedFixture();
+  const now = () => new Date("2026-05-05T05:05:05.000Z");
+  try {
+    // THE SAME COLLISION, both twins: the verdict, the base and both sides' change sets have to be equal.
+    const pair = { a: { path: fx.repo, head: fx.tipA }, b: { path: fx.repo, head: fx.tipB } };
+    const sync = probeSharedFiles(pair, { now });
+    const later = await probeSharedFilesAsync(pair, { now });
+    assert.deepEqual(later, sync, "the twins are one answer, not two");
+    assert.equal(later.ok, true);
+    assert.equal(later.base, fx.base, "the merge base is the commit both branches were cut from");
+    assert.deepEqual(later.files, ["lib/shared.js"], "only the path BOTH changed is shared");
+    assert.deepEqual(later.a, ["lib/only-a.js", "lib/shared.js"]);
+    assert.deepEqual(later.b, ["lib/only-b.js", "lib/shared.js"]);
+    // A branch that touches nothing the other one touches is a real, EMPTY answer - from either twin.
+    const emptyPair = { a: { path: fx.repo, head: fx.tipA }, b: { path: fx.repo, head: fx.tipC } };
+    const emptySync = probeSharedFiles(emptyPair, { now });
+    const emptyLater = await probeSharedFilesAsync(emptyPair, { now });
+    assert.equal(emptyLater.ok, true);
+    assert.deepEqual(emptyLater.files, []);
+    assert.deepEqual(emptyLater, emptySync);
+    // A tip the repository cannot resolve is a REFUSAL, and both twins refuse it in the same words.
+    const brokenPair = { a: { path: fx.repo, head: "d".repeat(40) }, b: { path: fx.repo, head: fx.tipB } };
+    const brokenSync = probeSharedFiles(brokenPair, { now });
+    const brokenLater = await probeSharedFilesAsync(brokenPair, { now });
+    assert.equal(brokenLater.ok, false);
+    assert.match(brokenLater.error, /does not resolve/);
+    assert.deepEqual(brokenLater, brokenSync);
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+// A RUNNER THAT WILL NOT RUN IS SAID OUT LOUD, NOT READ AS "NO SHARED FILE". The synchronous twin learns a refusal
+// from git's exit code; the async one learns it from a rejection, and a rejection turned into an empty overlap would
+// put a fact on the card that git never gave.
+test("an async probe the runner refuses answers a refusal, never an empty shared set", async () => {
+  const fx = sharedFixture();
+  try {
+    const pair = { a: { path: fx.repo, head: fx.tipA }, b: { path: fx.repo, head: fx.tipB } };
+    // A 1 ms budget is a refusal by construction: no git process starts and answers inside it.
+    const refused = await probeSharedFilesAsync(pair, { timeout: 1 });
+    assert.equal(refused.ok, false, "a killed runner is not an answer");
+    assert.deepEqual(refused.files, [], "and it must not name a shared file");
+    assert.match(String(refused.error), /does not resolve|could not/, "the refusal carries a sentence, not silence");
+    // A path that is not a repository is the other refusal, and it is the sentence the synchronous twin gives.
+    const notRepo = path.join(fx.dir, "not-a-repository");
+    mkdirSync(notRepo);
+    const nowhere = { a: { path: notRepo, head: fx.tipA }, b: { path: notRepo, head: fx.tipB } };
+    const at = () => new Date("2026-05-05T05:05:05.000Z");
+    const asyncNo = await probeSharedFilesAsync(nowhere, { now: at });
+    const syncNo = probeSharedFiles(nowhere, { now: at });
+    assert.equal(asyncNo.ok, false);
+    assert.deepEqual(asyncNo, syncNo);
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+// THE NOTE PATH, through a REAL pair: the sweep's evidence is the same fact whichever twin answered, the phase is
+// still named, and nothing asynchronous leaks into the book.
+test("a reported note's evidence is the same fact from either twin, and the phase stays named", async () => {
+  const fx = sharedFixture();
+  const slash = (p) => String(p).replace(/\\/g, "/");
+  const wtA = path.join(fx.dir, "tree-a");
+  const wtB = path.join(fx.dir, "tree-b");
+  const git = (...args) => execFileSync("git", args, { cwd: fx.repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    git("worktree", "add", "-q", wtA, "wtgui/card-a");
+    git("worktree", "add", "-q", wtB, "wtgui/card-b");
+    const rows = [
+      { ...TREE("card-a"), path: slash(wtA), head: fx.tipA, branch: "wtgui/card-a" },
+      { ...TREE("card-b"), path: slash(wtB), head: fx.tipB, branch: "wtgui/card-b" },
+    ];
+    const noted = () => {
+      const book = new CollisionBook({ file: path.join(CARDS_DIR, `book-twin-${(cardBooks += 1)}.json`) });
+      const out = book.recordNote({
+        project: PROJECT,
+        treePath: rows[0].path,
+        branch: rows[0].branch,
+        target: "card-b",
+        text: "we both change lib/shared.js",
+        rows,
+        queues: QUEUES([{ id: 12, title: "the b work", state: "doing", worktree: rows[1].path }]),
+        at: REPORT_AT,
+      });
+      return { book, record: out.record };
+    };
+    const deps = { rows, tasksFor: () => [], ownerOf: () => null, fileQueue: () => ({ taskId: 901 }) };
+    // The synchronous twin, exactly as the composition root wired it before this row.
+    const before = noted();
+    const sawSync = [];
+    const syncReport = await sweepCollisions({
+      ...deps,
+      book: before.book,
+      now: Date.parse(REPORT_AT) + 60_000,
+      probeShared: (pair) => probeSharedFiles(pair),
+      measure: (name, fn) => {
+        sawSync.push(name);
+        return fn();
+      },
+    });
+    // The async twin, through the same seam.
+    const after = noted();
+    const sawAsync = [];
+    const asyncReport = await sweepCollisions({
+      ...deps,
+      book: after.book,
+      now: Date.parse(REPORT_AT) + 60_000,
+      probeShared: (pair) => probeSharedFilesAsync(pair),
+      measure: (name, fn) => {
+        sawAsync.push(name);
+        return fn();
+      },
+    });
+    const askOf = (book, record) => {
+      const rec = book.get(record.key);
+      return { evidence: rec.evidence, files: rec.files };
+    };
+    const one = askOf(before.book, before.record);
+    const two = askOf(after.book, after.record);
+    // THE ANSWER, asserted: the same base, the same shared file, from both twins.
+    assert.equal(one.evidence.ok, true);
+    assert.equal(two.evidence.ok, true);
+    assert.equal(one.evidence.base, fx.base);
+    assert.equal(two.evidence.base, fx.base);
+    assert.deepEqual(one.files, ["lib/shared.js"]);
+    assert.deepEqual(two.files, ["lib/shared.js"]);
+    assert.deepEqual({ ok: two.evidence.ok, base: two.evidence.base, files: two.evidence.files, error: two.evidence.error }, { ok: one.evidence.ok, base: one.evidence.base, files: one.evidence.files, error: one.evidence.error });
+    // And the seam the sweep names is the same phase on both paths.
+    assert.ok(sawSync.includes("collision facts"));
+    assert.ok(sawAsync.includes("collision facts"));
+    assert.deepEqual(asyncReport.measured.map((m) => m.ok), [true]);
+    assert.deepEqual(syncReport.measured.map((m) => m.ok), [true]);
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+// A PROMISE THAT REJECTS IS A REFUSAL THE BOOK SAYS, not a record that quietly keeps no evidence (the honest fallback:
+// the sweep's own catch writes ok:false with the sentence, and the report names it).
+test("a probe whose promise rejects is recorded as a refusal, with the sentence that caused it", async () => {
+  const { book, rows, record } = notedBook();
+  const report = await sweepCollisions({
+    rows,
+    book,
+    now: Date.parse(REPORT_AT) + 60_000,
+    tasksFor: () => [],
+    ownerOf: () => null,
+    probeShared: async () => {
+      throw new Error("git could not be asked for the pair");
+    },
+  });
+  const rec = book.get(record.key);
+  assert.equal(rec.evidence.ok, false);
+  assert.match(String(rec.evidence.error), /git could not be asked for the pair/);
+  assert.deepEqual(rec.evidence.files, []);
+  assert.deepEqual(report.measured, [{ pairKey: record.key, ok: false, files: 0, error: "git could not be asked for the pair" }]);
+});
+
 test("probeLanded names the commit that landed a tip, and says when it landed", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "collision-landed-"));
   const repo = path.join(dir, "repo");
