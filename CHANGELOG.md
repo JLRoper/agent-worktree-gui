@@ -4,18 +4,55 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.89.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.89.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1592 releases from v0.1.0 (2026-10-20) to v3.89.2 (2026-12-31), 4504 commits listed between the tags. The landing's own version bump
+1595 releases from v0.1.0 (2026-10-20) to v3.89.5 (2026-12-31), 4511 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.89.5 — 2026-12-31 · 2 commits
+
+[`dc264d3`](https://github.com/JLRoper/agent-worktree-gui/commit/dc264d32041712daebe43a37bb2ba89115d5e3b2) · [compare v3.89.4...v3.89.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.89.4...v3.89.5)
+
+### Docs & tests
+
+- docs: render the changelog - 1594 releases ([`c402b36`](https://github.com/JLRoper/agent-worktree-gui/commit/c402b367f1a94ecaac951ce0eaa2bcc02e5bd285))
+
+### Other
+
+- measure: click-to-paint on the Initiatives tab, and W17's exit gate reads it (row 1723) ([`d64046b`](https://github.com/JLRoper/agent-worktree-gui/commit/d64046bffe3c3f416c57a0c4a872a4c5b67a7972))
+
+## v3.89.4 — 2026-12-31 · 3 commits
+
+[`8df610b`](https://github.com/JLRoper/agent-worktree-gui/commit/8df610b1856f19207b89d5b18baca8e6e3c64d14) · [compare v3.89.3...v3.89.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.89.3...v3.89.4)
+
+### Fixed
+
+- fix: the two idle holders yield - one spawn per turn, no sync walk in detect, a bounded registration probe (row 1767) ([`b6b3292`](https://github.com/JLRoper/agent-worktree-gui/commit/b6b3292a154da781c925693529da4a07979c6d68))
+
+### Docs & tests
+
+- docs: render the changelog - 1593 releases ([`8f4d842`](https://github.com/JLRoper/agent-worktree-gui/commit/8f4d8429dbadcf0b3778c1f8d756993077288303))
+- docs: the landing version the page now names ([`dd0c612`](https://github.com/JLRoper/agent-worktree-gui/commit/dd0c612fd0c094d1fa0f2b02aaea9e570b1ca8bc))
+
+## v3.89.3 — 2026-12-31 · 2 commits
+
+[`2ecf688`](https://github.com/JLRoper/agent-worktree-gui/commit/2ecf688720615af8e1a394d5ad700f44f4851681) · [compare v3.89.2...v3.89.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.89.2...v3.89.3)
+
+### Fixed
+
+- fix(queue): an add that carries a wave is filed attached, or it is not filed (row 1766) ([`f1e1748`](https://github.com/JLRoper/agent-worktree-gui/commit/f1e17483701e9099b46cdd15f080de18b0485b6b))
+
+### Docs & tests
+
+- docs: render the changelog - 1592 releases ([`f6e5c3b`](https://github.com/JLRoper/agent-worktree-gui/commit/f6e5c3bd4c37259b07acbfb1c0ec81d3b1024aeb))
 
 ## v3.89.2 — 2026-12-31 · 4 commits
 

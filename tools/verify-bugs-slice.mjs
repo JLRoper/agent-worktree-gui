@@ -18,9 +18,17 @@
 //      route test proves in test/bugs-route.test.js.
 //   5. TWO PLACES. The project's header carries its open count, and the global page lists every project's entries and is
 //      filtered by project, by severity and by status - each filter pressed and read back as rows. The count rides the
-//      FOLD header, so a COLLAPSED project still says how many open bugs it holds (queue row 1285): measured folded at
-//      1440 and at 390, focused and opened with the keyboard, because a chip a reader cannot see or reach is the defect
-//      this check exists for.
+//      OPEN card's own header (queue row 1309: a folded card draws no chip at all, and that absence is asserted first),
+//      and it is a button with a box in the tab order, opened with the keyboard because a count a reader cannot reach is
+//      the defect this check exists for.
+//
+// WHAT THIS PROVES ABOUT THE GROUPS (queue row 1771). The tracker opens COLD with one head per project and ZERO drawn
+// entries; a press on a head (the whole line, a real button) opens that group's rows and a second press folds it, with
+// aria-expanded quoted both ways; the keyboard reaches a head with Tab and opens and closes it with Enter and Space; a
+// filter that matches only inside a folded group leaves it folded and says so in the head; the page's own read repaints
+// the list and the fold survives; the head of a project with three different statuses names every count and draws the
+// repo card's ratio bar with its segments' widths and its text alternative; and a press at 390 keeps the pressed head
+// where it was on screen. The rows the rest of this harness counts are the ones those groups draw: it opens them first.
 //
 // WHAT IT DOES NOT DO: press Promote to a row (that path lands a row only when the reader files the queue's form, and
 // pressing it here would file work nobody asked for), or launch a browser window for the reader.
@@ -137,64 +145,60 @@ try {
     // ---- STEP 1: the board's own count, and the bar under it -------------------------------------------------
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".project[data-project='alpha-repo']", { timeout: 30_000 });
+    // ROW 1309: THE CHIP RIDES THE OPEN CARD, AND A FOLDED CARD DRAWS NO CHIP AT ALL. The absence is asserted first,
+    // because a chip left standing on a folded card is the defect that row exists for; the count is then read on the
+    // unfolded card, which is where the chip lives now.
+    const foldedChip = await page.evaluate(() => {
+      const sec = document.querySelector("section.project[data-project='alpha-repo']");
+      return {
+        collapsed: Boolean(sec && sec.classList.contains("collapsed")),
+        chip: Boolean(sec && sec.querySelector(".btn-bugs[data-bugs-project='alpha-repo']")),
+      };
+    });
+    check(foldedChip.collapsed, "the board still opens with alpha-repo folded", JSON.stringify(foldedChip));
+    check(foldedChip.chip === false, "a FOLDED project draws no bugs chip at all", JSON.stringify(foldedChip));
+    await page.click("section.project[data-project='alpha-repo'] > .project-head[data-toggle-project]");
     await page.waitForFunction(() => {
       const chip = document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']");
       return chip && !/bugs: \?/.test(chip.textContent || "");
     }, { timeout: 30_000 });
     const chip = await page.evaluate(() => {
       const node = document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']");
-      return { text: node.textContent.trim(), title: node.title };
+      const head = node.closest(".project-head");
+      return {
+        text: node.textContent.trim(),
+        title: node.title,
+        tag: node.tagName,
+        tabIndex: node.tabIndex,
+        w: Math.round(node.getBoundingClientRect().width),
+        inSlot: Boolean(node.closest("[data-bugs-slot]")),
+        inHead: Boolean(head),
+      };
     });
-    check(chip.text === "bugs: 3", "the project's header carries its open count", chip.text);
+    check(chip.text === "bugs: 3", "the open project's header carries its open count", chip.text);
+    check(chip.tag === "BUTTON" && chip.tabIndex >= 0 && chip.w > 0, "the chip is a button with a real box, in the tab order", `${chip.tag} ${chip.w}px tabIndex ${chip.tabIndex}`);
+    check(chip.inSlot, "and it is drawn into the card's own chip slot, so its place on the line is one fact");
     const headerBadge = await page.evaluate(() => {
       const badge = document.getElementById("bugs-badge");
       return { hidden: badge.hidden, text: badge.textContent };
     });
     check(headerBadge.hidden === false && headerBadge.text === "5", "the header's Bugs button counts every project's open entries", JSON.stringify(headerBadge));
 
-    // ROW 1285: THE FOLDED PROJECT STILL SAYS ITS COUNT. The chip rides the fold header now, so it has a box, a name and
-    // a place in the tab order while the section is collapsed - the three things the meta-line version lost.
-    const folded = await page.evaluate(() => {
-      const sec = document.querySelector("section.project[data-project='alpha-repo']");
-      const chip = sec ? sec.querySelector(".btn-bugs[data-bugs-project='alpha-repo']") : null;
-      const head = chip ? chip.closest(".project-head") : null;
-      const box = chip ? chip.getBoundingClientRect() : { width: 0, height: 0 };
-      return {
-        collapsed: Boolean(sec && sec.classList.contains("collapsed")),
-        inFoldHead: Boolean(head && head.hasAttribute("data-toggle-project")),
-        w: Math.round(box.width),
-        h: Math.round(box.height),
-        text: chip ? chip.textContent.trim() : "",
-        tabIndex: chip ? chip.tabIndex : -1,
-        role: chip ? chip.tagName : "",
-      };
-    });
-    check(folded.collapsed, "the board still opens with alpha-repo folded", JSON.stringify(folded));
-    check(folded.inFoldHead && folded.w > 0 && folded.h > 0, "a FOLDED project draws its bug count on the fold header, with a real box", `${folded.w}x${folded.h}`);
-    check(folded.text === "bugs: 3", "and the folded count is the open count", folded.text);
-    check(folded.role === "BUTTON" && folded.tabIndex >= 0, "the chip is a button in the tab order", `${folded.role} tabIndex ${folded.tabIndex}`);
     // Keyboard, not a synthetic click: focus the chip, press Enter, and the bar is what the press produced.
     await page.focus(".btn-bugs[data-bugs-project='alpha-repo']");
     const focused = await page.evaluate(() => document.activeElement === document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']"));
-    check(focused, "the folded header's count can take focus");
+    check(focused, "the header's count can take focus");
     await page.keyboard.press("Enter");
     await page.waitForSelector("[data-bugs-bar='alpha-repo'] [data-bug-id]", { timeout: 20_000 });
-    check(true, "and Enter on it opens the project's bar, with the project still folded");
+    check(true, "and Enter on it opens the project's bar");
     await page.click("[data-bugs-close='alpha-repo']");
     await page.waitForFunction(() => !document.querySelector("[data-bugs-bar='alpha-repo']"), { timeout: 10_000 });
     mkdirSync(SHOTS, { recursive: true });
     await page.evaluate(() => document.querySelector("section.project[data-project='alpha-repo']")?.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(250);
-    await page.screenshot({ path: path.join(SHOTS, "bar-1440-folded.png") });
+    await page.screenshot({ path: path.join(SHOTS, "bar-1440-open.png") });
 
-    // The board opens with its projects folded; unfold before pressing the chip in the mouse path below.
-    await page.evaluate(() => {
-      for (const head of document.querySelectorAll("section.project.collapsed > .project-head[data-toggle-project]")) head.click();
-    });
-    await page.waitForFunction(() => {
-      const chip = document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']");
-      return chip && chip.getBoundingClientRect().width > 0;
-    }, { timeout: 10_000 });
+    // The card is open already; the mouse path presses the same chip.
     await page.click(".btn-bugs[data-bugs-project='alpha-repo']");
     await page.waitForSelector("[data-bugs-bar='alpha-repo'] [data-bug-id]", { timeout: 20_000 });
     const bar = await page.evaluate(() => {
@@ -223,6 +227,116 @@ try {
       const line = document.querySelector("[data-bugs-page-line]")?.textContent || "";
       return !/reading every project/.test(line);
     }, { timeout: 20_000 });
+
+    // ---- STEP 2A (ROW 1771): THE TRACKER OPENS ON NOTHING, AND A PRESS IS THE WHOLE HEAD ----------------------
+    // The reader's ask: each project's group expands or minimises, DEFAULTS TO MINIMISED, the whole head is the press
+    // target, aria-expanded and the caret tell the truth, a filter that matches inside a folded group says so rather
+    // than opening it, a read that repaints the list keeps the folds, and the keyboard walks the head.
+    const headInfo = (project) =>
+      page.evaluate((p) => {
+        const h = document.querySelector(`[data-bugs-page-head='${p}']`);
+        if (!h) return null;
+        const body = document.querySelector(`[data-bugs-page-group-body='${p}']`);
+        const rect = h.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          tag: h.tagName,
+          expanded: h.getAttribute("aria-expanded"),
+          chev: (h.querySelector(".chev")?.textContent || "").trim(),
+          controls: h.getAttribute("aria-controls") || "",
+          label: h.getAttribute("aria-label") || "",
+          body: Boolean(body),
+          bodyRows: body ? body.querySelectorAll("[data-bugs-page-row]").length : 0,
+          w: Math.round(rect.width),
+          hh: Math.round(rect.height),
+          hitIsHead: Boolean(hit && hit.closest("[data-bugs-page-head]") === h),
+          tabIndex: h.tabIndex,
+        };
+      }, project);
+    const drawnRows = () => page.evaluate(() => document.querySelectorAll("[data-bugs-page-row]").length);
+    const headsNow = () => page.evaluate(() => [...document.querySelectorAll("[data-bugs-page-head]")].map((n) => n.getAttribute("data-bugs-page-head")));
+
+    const coldAlpha = await headInfo("alpha-repo");
+    const coldBeta = await headInfo("beta-repo");
+    const coldHeads = await headsNow();
+    const coldRows = await drawnRows();
+    check(coldRows === 0, "the tracker opens COLD with ZERO entries drawn: every group starts folded", `${coldRows} rows`);
+    check(coldHeads.join(",") === "alpha-repo,beta-repo", "and one head per project, in the store's order", coldHeads.join(","));
+    check(coldAlpha?.expanded === "false" && coldBeta?.expanded === "false", "both heads say aria-expanded=false", `${coldAlpha?.expanded}/${coldBeta?.expanded}`);
+    check(coldAlpha?.chev === "\u25b8" && coldBeta?.chev === "\u25b8", "and both carets point right", `[${coldAlpha?.chev}][${coldBeta?.chev}]`);
+    check(coldAlpha?.body === false && coldAlpha?.bodyRows === 0, "a folded group has NO body in the DOM: its entries are not drawn, not merely hidden");
+    check(coldAlpha?.tag === "BUTTON" && coldAlpha?.tabIndex === 0, "a head is a real button in the tab order", `${coldAlpha?.tag} tabIndex ${coldAlpha?.tabIndex}`);
+    check(coldAlpha?.hitIsHead && coldAlpha.w > 80, "the WHOLE head is the press target: a point at its centre is the head, not a chevron", `${coldAlpha?.w}x${coldAlpha?.hh}, hit ${coldAlpha?.hitIsHead}`);
+    check(says(coldAlpha?.label, "alpha-repo: 3 entries") && says(coldAlpha?.label, "Press to open its entries"), "the head's accessible name says what it holds and what a press does", brief(coldAlpha?.label, 90));
+
+    // THE KEYBOARD WALK, from the caret the page opens on: Tab to the head, Enter to open, Space to close.
+    let tabs = 0;
+    let onBeta = false;
+    for (; tabs < 10 && !onBeta; tabs += 1) {
+      await page.keyboard.press("Tab");
+      onBeta = await page.evaluate(() => document.activeElement?.getAttribute?.("data-bugs-page-head") === "beta-repo");
+    }
+    check(onBeta, "Tab reaches a group head from the page's own opening caret", `${tabs} tab(s)`);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 2, { timeout: 5_000 });
+    const keyOpen = await headInfo("beta-repo");
+    check(keyOpen.expanded === "true" && keyOpen.chev === "\u25be" && keyOpen.bodyRows === 2, "Enter on the focused head opens that group: aria-expanded true, the caret turned, two rows", `${keyOpen.expanded} ${keyOpen.chev} ${keyOpen.bodyRows} rows`);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 0, { timeout: 5_000 });
+    const keyShut = await headInfo("beta-repo");
+    check(keyShut.expanded === "false" && keyShut.chev === "\u25b8" && keyShut.bodyRows === 0, "Space folds it again: aria-expanded false, the caret back to the right", `${keyShut.expanded} ${keyShut.chev}`);
+    check(await page.evaluate(() => document.activeElement?.getAttribute?.("data-bugs-page-head") === "beta-repo"), "and the caret stayed on the head both times");
+
+    // A PRESS WITH THE MOUSE, on the same whole line.
+    await page.click("[data-bugs-page-head='alpha-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 3, { timeout: 5_000 });
+    const mouseOpen = await headInfo("alpha-repo");
+    const otherFolded = await headInfo("beta-repo");
+    check(mouseOpen.expanded === "true" && mouseOpen.bodyRows === 3 && mouseOpen.controls === "bugs-page-group-alpha-repo", "a press opens THAT group: aria-expanded true, its body under the id its head controls", `${mouseOpen.expanded}, ${mouseOpen.bodyRows} rows, ${mouseOpen.controls}`);
+    check((await drawnRows()) === 3, "the drawn row count is that group's three entries and no other project's", String(await drawnRows()));
+    check(otherFolded.expanded === "false" && otherFolded.bodyRows === 0, "every other group stays folded");
+    check(await page.evaluate(() => document.activeElement?.getAttribute?.("data-bugs-page-head") === "alpha-repo"), "the press leaves the caret on the head it pressed");
+    await page.click("[data-bugs-page-head='alpha-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 0, { timeout: 5_000 });
+    const mouseShut = await headInfo("alpha-repo");
+    check(mouseShut.expanded === "false" && mouseShut.chev === "\u25b8", "a SECOND press folds it: aria-expanded false, the caret back to the right", `${mouseShut.expanded} ${mouseShut.chev}`);
+
+    // A FILTER THAT MATCHES INSIDE A FOLDED GROUP: the head says so, and the group stays as the reader left it.
+    await page.fill("[data-bugs-page-filter='q']", "moved");
+    await page.waitForFunction(() => /match, folded/.test(document.querySelector("[data-bugs-page-head='alpha-repo']")?.textContent || ""), { timeout: 5_000 });
+    const filteredInFold = await page.evaluate(() => ({
+      heads: [...document.querySelectorAll("[data-bugs-page-head]")].map((n) => n.getAttribute("data-bugs-page-head")),
+      rows: document.querySelectorAll("[data-bugs-page-row]").length,
+      head: (document.querySelector("[data-bugs-page-head='alpha-repo']")?.textContent || "").replace(/\s+/g, " ").trim(),
+      match: document.querySelector("[data-bugs-page-head='alpha-repo']")?.getAttribute("data-bugs-page-match") || "",
+      line: document.querySelector("[data-bugs-page-line]")?.textContent.trim() || "",
+    }));
+    check(filteredInFold.heads.join(",") === "alpha-repo" && filteredInFold.rows === 0, "a filter matching only inside a folded group draws the head and NO row", `${filteredInFold.heads.join(",")} / ${filteredInFold.rows} rows`);
+    check(says(filteredInFold.head, "alpha-repo - 1 of 3 entries match, folded"), "and the head SAYS the match is inside it, without opening it", brief(filteredInFold.head, 80));
+    check(filteredInFold.match === "1" && says(filteredInFold.line, "1 of 5 entries shown"), "the head is marked narrowed and the line counts the matching ENTRIES", `${filteredInFold.match} / ${filteredInFold.line}`);
+    await page.fill("[data-bugs-page-filter='q']", "");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-head]").length === 2, { timeout: 5_000 });
+
+    // A READ THAT REPAINTS THE LIST, the way the page's own read does after a write and on `wag:bugs-changed`: the fold
+    // is the PAGE's state, so the new markup is drawn with the group still open.
+    await page.click("[data-bugs-page-head='alpha-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 3, { timeout: 5_000 });
+    await page.evaluate(() => {
+      document.querySelector("[data-bugs-page-head='alpha-repo']").dataset.beforeRead = "1";
+      window.refreshBugsPage();
+    });
+    await page.waitForFunction(() => {
+      const head = document.querySelector("[data-bugs-page-head='alpha-repo']");
+      return head && head.dataset.beforeRead !== "1";
+    }, { timeout: 20_000 });
+    const afterRead = await headInfo("alpha-repo");
+    check(afterRead.expanded === "true" && afterRead.bodyRows === 3 && (await drawnRows()) === 3, "after the page's own read repaints every head, the open group is STILL open", `${afterRead.expanded}, ${afterRead.bodyRows} rows`);
+
+    // Both groups open, so the rest of this harness reads rows the way it always has.
+    await page.click("[data-bugs-page-head='beta-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 5, { timeout: 5_000 });
+    check(true, "both groups opened: five entries on the page for the filter and re-check steps below");
+
     const allRows = () => page.evaluate(() => [...document.querySelectorAll("[data-bugs-page-row]")].map((n) => n.dataset.bugsPageRow));
     const total = await page.evaluate(() => document.querySelectorAll("[data-bugs-page-row]").length);
     check(total === 5, "the page lists every project's entries", String(total));
@@ -325,6 +439,50 @@ try {
     }));
     check(ages.nodes === 0 && ages.text === false, "no age badge anywhere on the page");
 
+    // ---- STEP 6A (ROW 1771): THE HEAD'S COUNTS BY STATUS AND THE RATIO BAR, ON A MIXED PROJECT -----------------
+    // alpha-repo now holds a gone entry, an open one, and a third this gate sets to fixed with the entry's own status
+    // control: three different statuses, so the head cannot be reading an assumed pair.
+    await page.selectOption("[data-bugs-page-filter='status']", "");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 5, { timeout: 10_000 });
+    const fixedSel = `[data-bugs-page-row='alpha-repo'] details.bug-entry[data-bug-id='${M}']`;
+    await page.evaluate((s) => {
+      const node = document.querySelector(s);
+      if (node && !node.open) node.open = true;
+    }, fixedSel);
+    await page.selectOption(`${fixedSel} [data-bug-status='alpha-repo']`, "fixed");
+    await page.waitForFunction((s) => String(document.querySelector(s)?.className || "").includes("status-fixed"), fixedSel, { timeout: 20_000 });
+    const mixed = await page.evaluate(() => {
+      const head = document.querySelector("[data-bugs-page-head='alpha-repo']");
+      const bar = head.querySelector("[data-bugs-page-bar]");
+      const track = bar.querySelector(".tally-track");
+      return {
+        head: (head.textContent || "").replace(/\s+/g, " ").trim(),
+        statuses: head.querySelector("[data-bugs-page-statuses]")?.textContent.trim() || "",
+        label: head.getAttribute("aria-label") || "",
+        expanded: head.getAttribute("aria-expanded"),
+        barLabel: bar.getAttribute("aria-label") || "",
+        barTitle: bar.getAttribute("title") || "",
+        track: Math.round(track.getBoundingClientRect().width * 10) / 10,
+        segs: [...bar.querySelectorAll(".tally-seg")].map((n) => ({
+          cls: String(n.className).replace("tally-seg ", ""),
+          grow: n.style.flexGrow,
+          w: Math.round(n.getBoundingClientRect().width * 10) / 10,
+        })),
+      };
+    });
+    check(says(mixed.statuses, "1 open") && says(mixed.statuses, "1 fixed") && says(mixed.statuses, "1 gone"), "the folded head names the count in EVERY status the store carries for this project", mixed.statuses);
+    check(says(mixed.head, "alpha-repo - 3 entries"), "and keeps the project's total", brief(mixed.head, 80));
+    check(says(mixed.label, "1 open") && says(mixed.label, "1 fixed") && says(mixed.label, "1 gone"), "the head's accessible name carries the same counts", brief(mixed.label, 110));
+    check(
+      mixed.segs.map((s) => s.cls).join(",") === "tal-merged,tal-unmerged,tal-dirty",
+      "the bar draws one segment per non-zero status, in the repo card's slot order (settled, outstanding, attention)",
+      mixed.segs.map((s) => `${s.cls}@${s.w}px`).join(" "),
+    );
+    check(mixed.segs.every((s) => s.grow === "1") && mixed.track > 50, "equal counts get equal widths in the repo card's 64px track", `track ${mixed.track}px, segments ${mixed.segs.map((s) => s.w).join("/")}px`);
+    check(says(mixed.barLabel, "the status split of alpha-repo's 3 entries, left to right: 1 fixed, 1 open, 1 gone"), "the bar's TEXT ALTERNATIVE names every count, in the order it draws them", mixed.barLabel);
+    check(mixed.barTitle === mixed.barLabel, "and the same words ride its title, so a hover and a screen reader agree");
+    await page.screenshot({ path: path.join(SHOTS, "page-heads-1771.png") });
+
     // ---- STEP 7: 390, and the bar at 390 -------------------------------------------------------------------
     await page.selectOption("[data-bugs-page-filter='status']", "");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -335,6 +493,43 @@ try {
       return { page: node.scrollWidth - node.clientWidth, doc: doc.scrollWidth - doc.clientWidth, filters: [...document.querySelectorAll("[data-bugs-page-filter]")].map((n) => Math.round(n.getBoundingClientRect().width)) };
     });
     check(overflow.page <= 1 && overflow.doc <= 1, "the global page fits 390 with no horizontal scroll", JSON.stringify(overflow));
+
+    // ROW 1771 AT 390: A PRESS DOES NOT LOSE THE READER'S PLACE. The list scrolls at this width, so a head is pressed
+    // from the bottom of it. Nothing above a pressed head is redrawn, so the head's offset IN THE LIST must not move; the
+    // scroller keeps the reader's scroll and gives back only the room its own shorter content no longer has; and the head
+    // stays on screen with the caret on it.
+    const place = await page.evaluate(() => {
+      const list = document.querySelector("[data-bugs-page-list]");
+      list.scrollTop = list.scrollHeight;
+      const head = document.querySelector("[data-bugs-page-head='beta-repo']");
+      const listBox = list.getBoundingClientRect();
+      const box = head.getBoundingClientRect();
+      return { offset: box.top - listBox.top + list.scrollTop, scroll: list.scrollTop, room: list.scrollHeight - list.clientHeight };
+    });
+    await page.click("[data-bugs-page-head='beta-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 3, { timeout: 5_000 });
+    const kept = await page.evaluate(() => {
+      const list = document.querySelector("[data-bugs-page-list]");
+      const head = document.querySelector("[data-bugs-page-head='beta-repo']");
+      const listBox = list.getBoundingClientRect();
+      const box = head.getBoundingClientRect();
+      return {
+        offset: box.top - listBox.top + list.scrollTop,
+        scroll: list.scrollTop,
+        max: list.scrollHeight - list.clientHeight,
+        visible: box.top >= listBox.top - 1 && box.bottom <= listBox.bottom + 1,
+        focused: document.activeElement === head,
+        expanded: head.getAttribute("aria-expanded"),
+      };
+    });
+    check(place.room > 0, "the list really scrolls at 390, so the place below is a real test", `scrollable by ${Math.round(place.room)}px`);
+    check(Math.abs(kept.offset - place.offset) <= 1, "a press at 390 moves NOTHING above the head: the reader's place in the list is kept", `head at ${Math.round(place.offset)}px in the list -> ${Math.round(kept.offset)}px`);
+    check(kept.scroll === Math.min(place.scroll, kept.max), "the scroller keeps the reader's scroll, giving back only the room its shorter content no longer has", `scroll ${Math.round(place.scroll)} -> ${Math.round(kept.scroll)} of ${Math.round(kept.max)}`);
+    check(kept.visible && kept.focused, "the pressed head is still on screen, with the caret on it", `visible ${kept.visible}, focused ${kept.focused}`);
+    check(kept.expanded === "false" && (await drawnRows()) === 3, "the group folded, and only its own rows left the page", `${kept.expanded} / ${await drawnRows()} rows`);
+    await page.click("[data-bugs-page-head='beta-repo']");
+    await page.waitForFunction(() => document.querySelectorAll("[data-bugs-page-row]").length === 5, { timeout: 5_000 });
+
     await page.screenshot({ path: path.join(SHOTS, "page-390.png") });
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.getElementById("bugs-page")?.hidden === true, { timeout: 5_000 });
@@ -388,7 +583,7 @@ try {
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SHOTS, "bar-390.png") });
 
-    // ---- ROW 1285 AT 390: the same three facts at the narrow width, with the project folded ----------------------
+    // ---- ROW 1309 AT 390: a folded project draws no chip, and the open card's chip draws the count it holds ---------
     await page.click("[data-bugs-close='alpha-repo']");
     await page.waitForFunction(() => !document.querySelector("[data-bugs-bar='alpha-repo']"), { timeout: 10_000 });
     await page.evaluate(() => {
@@ -396,17 +591,24 @@ try {
       if (sec && !sec.classList.contains("collapsed")) sec.querySelector(".project-head[data-toggle-project]")?.click();
     });
     await page.waitForFunction(() => document.querySelector("section.project[data-project='alpha-repo']")?.classList.contains("collapsed"), { timeout: 10_000 });
-    const folded390 = await page.evaluate(() => {
-      const sec = document.querySelector("section.project[data-project='alpha-repo']");
-      const chip = sec ? sec.querySelector(".btn-bugs[data-bugs-project='alpha-repo']") : null;
-      const box = chip ? chip.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
-      const doc = document.documentElement;
-      return { w: Math.round(box.width), h: Math.round(box.height), right: Math.round(box.right), text: chip ? chip.textContent.trim() : "", docOverflow: doc.scrollWidth - doc.clientWidth };
-    });
-    // The count it must draw is the store's own open count AT THIS MOMENT: one entry was rechecked to `gone` above.
+    const foldedNoChip = await page.evaluate(() => Boolean(document.querySelector("section.project[data-project='alpha-repo'] .btn-bugs[data-bugs-project='alpha-repo']")));
+    check(foldedNoChip === false, "at 390 a folded project draws no bug chip at all", String(foldedNoChip));
+    await page.click("section.project[data-project='alpha-repo'] > .project-head[data-toggle-project]");
+    await page.waitForFunction(() => {
+      const chip = document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']");
+      return chip && !/bugs: \?/.test(chip.textContent || "");
+    }, { timeout: 20_000 });
+    // The count it must draw is the store's own open count AT THIS MOMENT: one entry was rechecked to `gone` and another
+    // set to `fixed` above, so the chip's number is read from the store rather than assumed.
     const openNow = (await get("/api/bugs?project=alpha-repo")).json.counts?.open;
-    check(folded390.w > 0 && folded390.h > 0 && folded390.text === `bugs: ${openNow}`, "at 390 a folded project still draws its open count", `${JSON.stringify(folded390)} vs open ${openNow}`);
-    check(folded390.docOverflow <= 1 && folded390.right <= 391, "and the folded count fits the 390 width with no horizontal scroll", JSON.stringify(folded390));
+    const chip390 = await page.evaluate(() => {
+      const chip = document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']");
+      const box = chip.getBoundingClientRect();
+      const doc = document.documentElement;
+      return { w: Math.round(box.width), h: Math.round(box.height), right: Math.round(box.right), text: chip.textContent.trim(), slot: Boolean(chip.closest("[data-bugs-slot]")), docOverflow: doc.scrollWidth - doc.clientWidth };
+    });
+    check(chip390.w > 0 && chip390.h > 0 && chip390.text === `bugs: ${openNow}`, "at 390 the open card draws its open count in the chip slot", `${JSON.stringify(chip390)} vs open ${openNow}`);
+    check(chip390.docOverflow <= 1 && chip390.right <= 391, "and the chip fits the 390 width with no horizontal scroll", JSON.stringify(chip390));
     // 390's chrome is tall and the head is sticky, so `scrollIntoView` can park it under the bar: scroll by arithmetic
     // and leave most of the window below the head.
     await page.evaluate(() => {
@@ -416,7 +618,7 @@ try {
       window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.5));
     });
     await page.waitForTimeout(250);
-    await page.screenshot({ path: path.join(SHOTS, "bar-390-folded.png") });
+    await page.screenshot({ path: path.join(SHOTS, "bar-390-open.png") });
 
     return { pageErrors, consoleErrors };
   }, { viewport: { width: 1440, height: 900 } });
