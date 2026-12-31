@@ -191,7 +191,7 @@ loop hold 3270ms at 2026-12-31T02:19:41.781Z: phase collision merge probe (100% 
 <table>
   <thead><tr><th>file</th><th>change</th></tr></thead>
   <tbody>
-    <tr><td>a second module for the twin, deleted in 3.85.8</td><td>new here: the async twin, <code>probePairMergeAsync</code>, same answer shape, conflict paths parsed by the same <code>mergeConflictPaths</code> imported from the synchronous module. It was a file of its own only because <code>lib/collision-merge.js</code> was outside this row's lane; row 1731 folded it back and removed the module - see the note below.</td></tr>
+    <tr><td>a second module for the twin, deleted when the fold landed (row 1731, PR #1784)</td><td>new here: the async twin, <code>probePairMergeAsync</code>, same answer shape, conflict paths parsed by the same <code>mergeConflictPaths</code> imported from the synchronous module. It was a file of its own only because <code>lib/collision-merge.js</code> was outside this row's lane; row 1731 folded it back and removed the module - see the note below.</td></tr>
     <tr><td><code>lib/collision-flow.js</code></td><td>the merge loop awaits its probe (value or promise), wraps each probe in the <code>collision merge probe</code> phase, and gives the loop back between pairs</td></tr>
     <tr><td><code>server.js</code></td><td>the panel's tick wires the async twin</td></tr>
     <tr><td><code>routes/collisions.js</code></td><td>the collision canary wires the same twin, so the two doors give one answer</td></tr>
@@ -200,7 +200,7 @@ loop hold 3270ms at 2026-12-31T02:19:41.781Z: phase collision merge probe (100% 
   </tbody>
 </table>
 <div class="note okbox">
-  <b>The fold-back this page promised is DONE</b> (queue row 1731, 3.85.8). <code>lib/collision-merge.js</code> was out
+  <b>The fold-back this page promised is DONE</b> (queue row 1731, PR #1784). <code>lib/collision-merge.js</code> was out
   of row 1715's lane, which was the only reason the twin became a module of its own. Row 1731 moved
   <code>probePairMergeAsync</code> in beside <code>probePairMerge</code>, deleted the second module, and repointed every
   import (<code>server.js</code>, <code>routes/collisions.js</code>, <code>test/collision-pair-probe.test.js</code>) at the
