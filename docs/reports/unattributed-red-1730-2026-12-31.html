@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="landing-version" content="3.92.13">
+<title>The unattributed red on main: two failing files, a stale harness and a starved check (row 1730)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1120px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; background:var(--bg); }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.mono { font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+td.num { text-align:right; white-space:nowrap; }
+td.why { color:#c9d4de; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+a { color:var(--acc); }
+ul.tight li { margin:3px 0; }
+</style></head>
+<body><main>
+
+<h1>The unattributed red on main: two failing files, a stale harness and a starved check</h1>
+<div class="stamp">Queue row 1730, project agent-worktree-gui. Frozen at <code>origin/main 3417aa80</code> (package.json 3.92.11), read 2026-12-31.
+A later main is a new page, never an edit to this one. Paths are written relative to the project root, and every number below is
+quoted from a record named beside it. Test names are quoted with a plain hyphen where the file itself uses a dash.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> Row 1729's landing ran <code>test:changed</code> over 114 files, saw one failed run in 469 seconds,
+and its output did not say which file. Reproduced on a clean tree at <code>origin/main 3417aa80</code> with
+<code>npm run test:changed -- --base HEAD~1</code> - the base named so the selector sees row 1729's own diff, because a clean tree has
+no diff and <code>test:changed</code> then runs nothing: <b>114 files, 1 batch, 1 failed, 845.7 s, exit 1</b>. That one failed batch holds
+<b>two</b> failing files, and both are real. <b>test/assistant-pad-and-watches.test.js</b> fails four tests with
+<code>ReferenceError: assistantStateHome is not defined</code> inside the region it evals out of the page, deterministic in about one
+millisecond: the page started handing the watchlist pane the page's state accessor (bug #23) and the test's harness went on handing
+it the eight helpers it had before that. <b>test/turnover-no-tree-server.test.js</b> fails one test after a 120 second wait: a
+container whose worktree was removed stays <code>live</code>, because the pass that would notice is skipped as "nothing has written to
+it" (row 1713) and the turnover check rides inside that pass, while its own ref read is cached for 30 seconds. Neither failure belongs
+to row 1729's change; both were already on main. Both are fixed here: the harness now hands the pane the accessor the page hands it,
+with a guard that reads the page's own hand-off call, and a skipped pass still runs the due turnover check on its own clock.</p>
+</div>
+
+<div class="kpi">
+<div><b>114</b><span>files in the reproduced set, the same set row 1729 ran</span></div>
+<div><b>2</b><span>failing files in that one failed batch</span></div>
+<div><b>5</b><span>failing tests: four in the harness, one in the no-tree wait</span></div>
+<div><b>845.7 s</b><span>the reproduction's own summary line, exit 1</span></div>
+<div><b>0</b><span>assertions weakened to make either file green</span></div>
+</div>
+
+<h2>1. The reproduction, and why the base had to be named</h2>
+
+<p>Row 1730 asked for a reproduction on current <code>origin/main</code> with no edits. The tree was clean and its HEAD <b>was</b>
+<code>origin/main 3417aa80</code> (<code>git rev-list --left-right --count origin/main...HEAD</code> answered <code>0 0</code>). The first attempt
+raised a fact worth stating: on a tree with no diff, <code>test:changed</code> is not a narrower run, it is <b>no run</b> - it printed
+<code>no diff against origin/main; nothing to run.</code> and exited 0 (tools/test-changed.mjs:377-380). So the diff was named instead of
+edited: <code>--base HEAD~1</code> is row 1729's own commit (lib/prune-allow.js, lib/worktree-prune.js, routes/prune-allow.js, server.js,
+two tests, tools/worktree-prune.mjs, one report), and <code>--list</code> confirmed the set it selects is the set the row quotes.</p>
+
+<pre>test:changed - 8 changed files against HEAD~1:
+test:changed - 114 test files selected (2 is the diff's own tests, 106 by name, 6 by import):
+test:changed - the set is 114 files: 114 packed into 1 run (14754 argv chars within 30000)</pre>
+
+<p>The run, started 21:21 UTC on the clean tree and captured to one file (117,885 bytes of spec reporter output):</p>
+
+<pre>test:changed - 114 file(s), 1 batch, 1 failed, 845.7s, exit 1
+test:changed - 4 file(s) at a time on 16 core(s), this host's landing cap 4 (one lane per 4 cores); --test-force-exit on every file that can take it</pre>
+
+<p>The capture is not committed: it is a scratch artifact of the run and the panel removes that folder when the run settles. The
+failing tests it names are quoted below, and the command above regenerates it in full.</p>
+
+<h3>What the one failed run was made of</h3>
+
+<table>
+<tr><th>file</th><th class="num">tests failed</th><th class="num">time</th><th>the assertion</th></tr>
+<tr><td class="path">test/assistant-pad-and-watches.test.js</td><td class="num">4 of 16</td><td class="num">2.43, 0.84, 0.87, 0.28 ms</td><td class="why"><code>ReferenceError: assistantStateHome is not defined</code> inside the eval'd region</td></tr>
+<tr><td class="path">test/turnover-no-tree-server.test.js</td><td class="num">1 of 1</td><td class="num">148.3 s</td><td class="why">a 120 s wait that never sees the container read <code>no-tree</code> with its release written</td></tr>
+</table>
+
+<p>Quoted from the capture, in the order it printed them:</p>
+
+<pre>test at test\assistant-pad-and-watches.test.js:352:1
+✖ the Watches tab is filtered to the selected assistant (2.4312ms)
+  ReferenceError: assistantStateHome is not defined
+      at Object.renderAssistantWatches (eval at watchesPane (...test\assistant-pad-and-watches.test.js:327:15), &lt;anonymous&gt;:32:18)
+
+test at test\turnover-no-tree-server.test.js:58:1
+✖ a container whose tree was released reads no-tree, is written down, counted, and deleted only when proved spent (148274.1813ms)
+  Error: timed out waiting for the container reported as no-tree with its release written; projects: oauth2-multi (1 rows)
+    waited 120.1s over 732 read(s) (every 150ms), 2 distinct answer(s), the last one standing 107.2s
+    never saw: the container reported as no-tree with its release written</pre>
+
+<p><b>One failed run, two files.</b> <code>test:changed</code> counts RUNS, not files and not tests (tools/test-changed.mjs:636-645), so the
+row's "1 failed" was always the whole batch's red and could never have named either file. That is the attribution gap this row
+closes, and it is worth saying plainly: the row's summary line was not wrong, it was under-powered.</p>
+
+<h2>2. Defect A: the harness never got the accessor the page hands the pane</h2>
+
+<h3>What the page does</h3>
+<p>The watchlist pane was cut out of public/assistant.js into public/assistant/watches.js, and the two files meet at one call.
+public/assistant.js:3414 hands the factory nine helpers, and the last of them is the page's state accessor:</p>
+<pre>const { renderAssistantWatches, paintWatchClocks } = window.WMApp.assistantWatches({
+  selectedSessionId, hostFor, paneIdFor, typingInside, sessionById, isAssistant,
+  assistantThreadName, FIRST_ASSISTANT,
+  assistantStateHome,          // public/assistant.js:3425
+});</pre>
+<p>public/assistant/watches.js:43 destructures that name, and its own header states the rule the move was made under: the pane reads
+the page's state <b>through the accessor, never bare</b> (bug #23), because the pane arms a one-second clock at load and a page whose
+app.js did not run would otherwise throw <code>state is not defined</code> once a second, out of a clock the float had just started.
+The accessor itself returns the page's state when there is one (public/assistant.js:360-361).</p>
+
+<h3>What the test did</h3>
+<p>The four failing tests drive those renderers out of the page's source with <code>sliceRegion</code> plus <code>new Function</code>, so every
+name the region reads from the page's own scope has to arrive as a parameter. The parameter list stopped at the eight helpers the page
+handed the pane <b>before</b> the accessor arrived, and the watchlist half of the harness never got the ninth. The region therefore
+threw on its first call into it - <code>&lt;anonymous&gt;:32:18</code> in the stack above is inside the eval, not in the file - and the pad
+half did the same at <code>&lt;anonymous&gt;:65:5</code>. Nothing about the page was wrong: the same region, given the accessor, renders the
+HTML the tests assert.</p>
+
+<h3>The fix, and the guard that keeps it fixed</h3>
+<p>Three pieces, all inside the failing area (the file's two harnesses):</p>
+<ul class="tight">
+<li><b>One list per pane.</b> <code>WATCHES_HARNESS</code> (test/assistant-pad-and-watches.test.js:328) and <code>PAD_HARNESS</code> (:416) are the
+parameter lists, and they now carry <code>assistantStateHome</code> last, where the page carries it.</li>
+<li><b>One table per pane.</b> <code>watchesValues</code> (:346) and <code>padValues</code> (:431) build the values by name, the harness asserts
+its table's keys are exactly its list, and the eval'd body is compiled from the list and called from the table - so a name added to
+one side and not the other is a named failure, not a <code>ReferenceError</code> from inside an anonymous frame. The accessor handed in is
+<code>() =&gt; state</code>, the same shape as public/assistant.js:360-361.</li>
+<li><b>A guard read against the page.</b> The new case at :525 reads the page's own hand-off call
+(<code>window.WMApp.assistantWatches({...})</code>), asserts the nine names it carries, and requires each of them to be in
+<code>WATCHES_HARNESS</code>; for the pad, which is the page's own region and has no hand-off call, it asserts the region reads the state
+through <code>assistantStateHome()</code> and that the pad harness carries that name. The page is the source of truth, not a second copy
+of the list kept in the test.</li>
+</ul>
+<p><b>No assertion in the file was changed.</b> The four failing cases assert exactly what they asserted on main; what changed is what
+the harness hands the pane.</p>
+
+<div class="box bad"><b>Before.</b> <code>node --test test/assistant-pad-and-watches.test.js</code>:
+4 of 16 failing, about one millisecond each, the same four names the capture holds. Failing alone as well as inside the batch, so this
+is not load.</div>
+<div class="box good"><b>After.</b> <code>node --test test/assistant-pad-and-watches.test.js</code>: <b>tests 16, pass 16, fail 0</b>, 850 ms,
+including the new guard.</div>
+<div class="box warn"><b>The guard was proved to bite.</b> With <code>assistantStateHome</code> taken back out of <code>WATCHES_HARNESS</code>, the
+same file answers <b>tests 16, pass 13, fail 3</b> - the two watchlist cases and the guard itself - and the file was restored from a
+copy taken before that injection.</div>
+
+<h2>3. Defect B: a skipped pass starves the turnover check</h2>
+
+<h3>The chain, in four links</h3>
+<ol class="tight">
+<li><b>The skip.</b> A background project pass over a project nothing has written to since the last one returns early
+(lib/scheduler-passes.js:344-346, row 1713). The turnover check is started later in the same pass (lib/scheduler-passes.js:499), so on a
+skipped project it never runs at all.</li>
+<li><b>The cached read.</b> The tree list - which is the fact that separates a branch from a container - is read inside
+<code>turnoverRefsFor</code> (server.js:3940-3943) and cached with the refs for <code>TURNOVER_REF_CACHE_MS</code>, which is 30 seconds
+(server.js:3924).</li>
+<li><b>The write that announces nothing.</b> <code>git worktree remove</code> is not a write to the panel's store, and the pass signal is a
+store-and-checkout pair: the one pass the removal does wake reads the tree list out of the cache and answers <code>live</code>.</li>
+<li><b>The consequence.</b> <code>lib/turnover-ref.js:196</code> never yields <code>no-tree</code>, the transition that writes
+<code>treeReleasedAt</code> (server.js:4154-4162, and its own test at :4159) never fires, and the row that the release exists to un-blue
+reads <code>live</code> for as long as the board is quiet. test/turnover-no-tree-server.test.js:115 waits 120 seconds for exactly that
+transition and times out at 138.9 seconds alone, 148.3 inside the batch.</li>
+</ol>
+
+<h3>The measurement, before and after the fix</h3>
+<p>A scratch probe booted the panel over the test's own fixture (a repository, one container with two commits of its own in a worktree,
+one branch with no tree), removed the worktree at +8 s, and read the board's own answer every 5 seconds. The columns are the offered
+entry's state and whether it carries a release record, and the stamp behind it:</p>
+
+<table>
+<tr><th class="num">after the removal</th><th>before the fix</th><th>after the fix</th></tr>
+<tr><td class="num">+10 s</td><td class="why"><code>live</code>, no record</td><td class="why"><code>live</code>, no record (the cached tree list)</td></tr>
+<tr><td class="num">+25 s</td><td class="why"><code>live</code>, no record</td><td class="why"><code>live</code>, no record</td></tr>
+<tr><td class="num">+30 s</td><td class="why"><code>live</code>, no record</td><td class="why"><code>live</code>, no record</td></tr>
+<tr><td class="num">+35 s</td><td class="why"><code>live</code>; the wait expires at 120 s</td><td class="why"><b><code>no-tree</code>, released at 2026-12-31T21:44:08.568Z</b>, and the stamp carries it</td></tr>
+<tr><td class="num">+40 s to +65 s</td><td class="why"><code>live</code></td><td class="why"><code>no-tree</code> with the same instant, standing</td></tr>
+</table>
+
+<p>The panel's own log at the flipping pass names the fact and the reason it is offered, which is the sentence row 1478 was written
+for:</p>
+<pre>pass skipped: oauth2-multi - nothing has written to it since the pass read it 24s ago
+turnover ref: oauth2-multi: 20261222_2348_ASSISTANT-2_oauth2BranchTriage is a container with no worktree - its tree was released
+  at 2026-12-31T21:44:08.568Z at a2c448f965b9, and the branch still resolves; a cut from it is legal, and its row offers a fresh tree
+  or a delete once the branch is proved spent</pre>
+
+<h3>The fix</h3>
+<p>A skipped pass is not permission to stop looking: it now runs the due turnover check and then returns to skipping the rest
+(lib/scheduler-passes.js:347-353). The check keeps the clock it always had (<code>turnoverCheckSeconds</code>, 5 s in the test's config,
+30 s by default), so a quiet project pays at most one ref read per turnover clock and nothing else. The skip's own doc list
+(lib/scheduler-passes.js:251) names the exception, so the next reader does not have to rediscover it.</p>
+<p><b>Why not the other fix.</b> Refusing the skip while the check is due would re-run the whole pass for it - the meta walk, the remote
+answers, the row reads - to answer a question that costs one ref read. Row 1713 measured that pass; the check was never its subject.</p>
+
+<div class="box bad"><b>Before.</b> test/turnover-no-tree-server.test.js alone: <b>tests 1, pass 0, fail 1</b>, 138.9 s. Inside the 114-file
+batch: the same failure at 148.3 s.</div>
+<div class="box good"><b>After.</b> the same file alone: <b>tests 1, pass 1, fail 0</b>, 63.6 s - inside the 120 s wait it declares.</div>
+<div class="box good"><b>The skip's own contract still holds.</b> test/pass-unchanged-skip.test.js and test/scan-phase-ledger.test.js:
+<b>12 tests, 12 pass, 0 fail</b>, including "a pass over a project nothing wrote to is served from the last pass, and reads nothing at
+all" - that case builds a scheduler with no turnover hook at all, so the exception costs the skip nothing it was written to save.</div>
+
+<h2>4. What this row did not change, and why</h2>
+<ul class="tight">
+<li><b>No assertion was loosened.</b> Neither file's claims were edited down to what passes; the two changes are a harness that supplies
+a dependency the page supplies, and a skipped pass that no longer drops a check with its own clock.</li>
+<li><b>No version bump on the branch.</b> This repository's pre-push hook gates the BASE push, not a work branch (.githooks/pre-push),
+and the number is decided at the landing by tools/land-pr.mjs's <code>landingBump</code>. The page's <code>landing-version</code> field is the
+prediction that the landing rewrites.</li>
+<li><b>The full suite was not run.</b> Row 1730 is not this tree's turnover landing; the gate is <code>test:changed</code> over this diff
+plus the project's recorded <code>verify:row-chips</code>.</li>
+<li><b>Row 1729's change is untouched.</b> Nothing it added is edited by this page's fix; both failures are in files its diff merely
+selected.</li>
+</ul>
+
+<h2>5. Re-run it</h2>
+<pre>npm run test:changed -- --base HEAD~1        # the reproduction: 8 changed files, 114 tests, one batch
+node --test test/assistant-pad-and-watches.test.js     # 16 tests, the harness and its guard
+node --test test/turnover-no-tree-server.test.js       # 1 test, about 64 s alone
+node tools/report-landing-version.mjs                  # this page's claim against the release that carries it</pre>
+
+<h2>6. The boundaries of this page</h2>
+<ul class="tight">
+<li><b>The 469 s the row quotes and this page's 845.7 s are not the same measurement.</b> Row 1729's landing ran the set under its own
+load; this run shared the host with the panel and with this session. The selected set is identical, which is what makes the failure the
+same failure.</li>
+<li><b>Which of the two files row 1729's landing actually hit cannot be answered</b>, and this page does not pretend to: its output named
+neither. What can be said is that both were in its selected set, and that both were red on main before this page's change.</li>
+<li><b>The harness failure was always deterministic</b> - it reproduces alone, in about a millisecond, on the pre-fix tree - so it was
+never load. The turnover failure was load-independent too: alone, it failed with the same 120 s wait at 138.9 s.</li>
+<li><b>One more reading was inherited, not this change's:</b> the landing gate's own line names two version-tag findings the base already
+carries (v3.79.4 untagged, v3.68.1 off main). They are named there and refused nothing here.</li>
+</ul>
+
+</main></body></html>
