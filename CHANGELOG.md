@@ -4,18 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.86.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1583 releases from v0.1.0 (2026-10-20) to v3.85.12 (2026-12-31), 4478 commits listed between the tags. The landing's own version bump
+1585 releases from v0.1.0 (2026-10-20) to v3.86.1 (2026-12-31), 4484 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.86.1 — 2026-12-31 · 2 commits
+
+[`3931ab2`](https://github.com/JLRoper/agent-worktree-gui/commit/3931ab2d45144e5e97b9a790e189680af15eeef5) · [compare v3.86.0...v3.86.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.86.0...v3.86.1)
+
+### Fixed
+
+- fix: the initiative card's prompts control is a memo emoji on the glyphs' own box ([`3982542`](https://github.com/JLRoper/agent-worktree-gui/commit/39825421ee4fd905ba34a86fb3af5b9fc287065d))
+
+### Docs & tests
+
+- docs: render the changelog - 1584 releases ([`6aad6a3`](https://github.com/JLRoper/agent-worktree-gui/commit/6aad6a31bd1555a385360f7cb3662f451e74cc0b))
+
+## v3.86.0 — 2026-12-31 · 4 commits
+
+[`c598126`](https://github.com/JLRoper/agent-worktree-gui/commit/c598126b7e18d3789024416c3a334a04918b4bf2) · [compare v3.85.12...v3.86.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.12...v3.86.0)
+
+### Added
+
+- feat: one JSON line per metric per landing, and a reader that says which landing carried it (row 1690) ([`31878f0`](https://github.com/JLRoper/agent-worktree-gui/commit/31878f00af5fa39ff06bf3511cbf5ff33353ef9c))
+
+### Docs & tests
+
+- docs: render the changelog - 1583 releases ([`2f7ce3a`](https://github.com/JLRoper/agent-worktree-gui/commit/2f7ce3a37c9a3dd1c8ca163795e9f6ac44bf42c4))
+- docs: the series page - the format, the four proofs, and the fourteen backfilled lines (row 1690) ([`0db84a2`](https://github.com/JLRoper/agent-worktree-gui/commit/0db84a24a6d5a0107c4f03c29e5f9f8cf7855cd7))
+- docs: the series page names the release the landing writes, 3.86.0 (row 1690) ([`c498f90`](https://github.com/JLRoper/agent-worktree-gui/commit/c498f90f9f451c941f8bc2cc8623ff76597c92d3))
 
 ## v3.85.12 — 2026-12-31 · 6 commits
 
