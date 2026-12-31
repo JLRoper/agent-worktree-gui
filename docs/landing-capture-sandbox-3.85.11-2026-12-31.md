@@ -34,7 +34,7 @@ they were, nothing untracked, nothing deleted, and `--shot` writes where each to
 ## Proof 1: a full gate run in a tree where that image is tracked leaves `git status --short` EMPTY
 
     $ node tools/verify-clarify-reask.mjs
-          capture: C:\...\.worktrees\20261231_0123_ASSISTANT-3_captureSandbox\.captures\clarify-reask\popup-with-reask.png
+          capture: <tree>/.captures/clarify-reask/popup-with-reask.png
           captures: .captures/clarify-reask  (sandbox - pass --shot to publish into docs/reports/assets/clarify-reask)
     56/56 checks passed
     EXIT=0
@@ -43,13 +43,16 @@ they were, nothing untracked, nothing deleted, and `--shot` writes where each to
     $ ls -l .captures/clarify-reask/popup-with-reask.png
     -rw-r--r-- 1 Roper 1074247 189079 Dec 31 01:41 popup-with-reask.png
 
+The tool prints its capture as an absolute path; the tree prefix is shown as `<tree>` here so the line reads on any
+machine, and the sandbox line under it is the tool's own repo-relative rendering.
+
 That empty status is the exact thing an ignore rule cannot do: `docs/reports/assets/clarify-reask/popup-with-reask.png`
 is tracked in this tree, so before this change the same run modified it and git named it.
 
 ## Proof 2: `--shot` still publishes into `docs/reports/assets`, and says the diff is a decision
 
     $ node tools/verify-clarify-reask.mjs --shot
-          capture: C:\...\docs\reports\assets\clarify-reask\popup-with-reask.png
+          capture: <tree>/docs/reports/assets/clarify-reask/popup-with-reask.png
           captures: docs/reports/assets/clarify-reask  (published into the tracked tree - this diff is a decision, commit it or discard it)
     56/56 checks passed
     EXIT=0
