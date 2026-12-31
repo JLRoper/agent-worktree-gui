@@ -102,7 +102,9 @@ test("the rule leaves out every row that is not a worktree, and names what it le
   const read = readWorktreeRows(rows);
   assert.deepEqual([read.worktrees, read.containers, read.stale], [2, 1, 1]);
   assert.equal(read.label, "2 worktrees");
-  assert.equal(read.containerLabel, "1 turnover branch with no tree");
+  // THE NARROW CHIP'S WORDS LIVE IN THE ONE FUNCTION THAT COUNTS BRANCHES (queue row 1783): this file answers the
+  // `containers` NUMBER (the turnover names drawn as container rows) and never spells its label a second time.
+  assert.equal(read.containerLabel, undefined);
   assert.match(read.say, /^2 worktrees git worktree list reports for this project, its own checkout included/);
   assert.match(read.say, /1 turnover branch with no worktree is drawn as a container row and is not counted here/);
   assert.match(read.say, /the number is the rows themselves/);

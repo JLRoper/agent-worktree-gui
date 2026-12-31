@@ -2145,6 +2145,13 @@
        lib/worktree-count.js imports this same file), so the capsule, the API and a sweep cannot spell the number three
        ways. Loaded before board-scaffold.js, which draws with it; test/row-chips.test.js pins the order. -->
   <script src="/core/worktree-count.js"></script>
+  <!-- HOW MANY BRANCHES HAVE NO WORKTREE, ONE COUNT FOR THE CARD AND FOR THE SWEEP (queue row 1783). The card's chip
+       read "41 turnover branches with no tree" while `npm run sweep:branches` printed "treeless 63", because each
+       counted its own set - the chip the turnover names the chart draws, the sweep every local head with no worktree.
+       This is the one counting rule now: lib/turnover-prune.js `sweepCounts` is this file's `counts` over the fleet
+       read, and that module's `noTreeSplit` (`splitOf`) is what the panel stamps on a project for the card's chip, so the
+       pane and the plan cannot print two numbers for one question. Loaded before board-scaffold.js, which draws with it. -->
+  <script src="/core/no-tree-count.js"></script>
   <!-- The board's shared scaffolding, cut out of app.js (item 2 of "The remaining lane" in
        docs/reports/module-map-2026-11-08.html): the panel map and the liveness reads, the row's chip strip and its
        badge with the painters that keep them current, the project header's counts and its host strip, the row's

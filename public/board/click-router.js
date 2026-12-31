@@ -528,7 +528,7 @@ async function onBoardClick(e) {
     void toggleTurnoverBar(rturnover.dataset.turnoverProject);
     return;
   }
-  // THE SWEEP'S PRESS (queue row 1719), on the chip strip beside "N turnover branches with no tree". The first press
+  // THE SWEEP'S PRESS (queue row 1719), on the chip strip beside "N branches with no worktree". The first press
   // opens the bar and nothing else: the dry run it draws is a READ of the checkout. The bar's own two controls are
   // answered here - the second press, which posts the plan the dry run named, and close, which touches nothing.
   //

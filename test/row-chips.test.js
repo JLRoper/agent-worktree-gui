@@ -52,6 +52,10 @@ const tallyBook = globalThis.wtProjectTally;
 // The worktree count's one rule (queue row 1457): the same file the page loads and the server imports.
 await import("../public/core/worktree-count.js");
 const treesBook = globalThis.wtWorktreeCount;
+// The branches-with-no-worktree count's one rule (queue row 1783): the function the sweep's COUNTS block prints from and
+// the card's chip is fed by, so the strip is driven here with the code the page actually runs.
+await import("../public/core/no-tree-count.js");
+const noTreeBook = globalThis.wtNoTreeCount;
 
 const result = (over = {}) => ({ summary: "Both cards became chips; the suite is green.", at: "2026-11-20T10:00:00.000Z", report: null, next: [], reviewedAt: null, ...over });
 const pair = (over = {}) => ({ key: "k", project: "proj", state: "assistants", ruling: null, stoodDown: [], stoodByTask: [], ...over });
@@ -553,7 +557,14 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // itself is gone.
   assert.ok(!/\$\{held\}[^`]*more hidden/.test(chips), "no capsule's body is a held count any more");
   assert.ok(!/\$\{rows\.length\} worktrees/.test(chips), "the row count is not the tree count any more");
-  assert.match(chips, /if \(trees\.containers\) out\.push\(/, "a container row is its own named capsule, never added to the number");
+  // THE BRANCHES WITH NO WORKTREE ARE A NAMED CAPSULE, WITH ITS OWN LABEL (queue row 1783): the number is the one
+  // counting rule the sweep's COUNTS block prints (public/core/no-tree-count.js), never `trees.containers` - that is the
+  // NARROW turnover-only count, handed in as a clause of this chip's sentence instead of being drawn as its number.
+  assert.match(chips, /const noTree = wtNoTreeCount\.read\(\{/, "the chip is the one counting function's reading");
+  assert.match(chips, /split: state\.projects\.get\(name\)\?\.turnoverRef\?\.split \|\| null/, "fed from the split the panel stamps on the project");
+  assert.match(chips, /const sweepBar = sweepBarOf\(name\);/, "the open dry run is read once, by its own accessor");
+  assert.match(chips, /sweep: sweepBar\?\.counts \? \{ \.\.\.sweepBar\.counts, at: sweepBar\.at \|\| "" \} : null/, "and, once a dry run answered in this pane, from that plan's own counts");
+  assert.match(chips, /if \(noTree\.count\) out\.push\(/, "the chip is drawn from that reading, never added to the tree number");
   assert.match(chips, /if \(trees\.stale\) out\.push\(/, "and so is a row kept for an agent after git stopped listing its tree");
   assert.match(chips, /data-jump-panel=/, "the violet panels chip is untouched");
   assert.match(chips, /const attention = wtProjectTally\.attention\(\{/);
@@ -681,6 +692,7 @@ test("the chart's fold rides the tree capsule's sentence, and no capsule reports
     "esc",
     "wtWorktreeCount",
     "wtProjectTally",
+    "wtNoTreeCount",
     "chartTopLimit",
     "chartHeldChipCount",
     "agentsFor",
@@ -691,12 +703,15 @@ test("the chart's fold rides the tree capsule's sentence, and no capsule reports
     "attentionChipHtml",
     "tallyChipHtml",
     "hermesTitle",
+    "sweepBarOf",
+    "sweepPressHtml",
     `${source}\nreturn chipsHtml;`,
   )(
     page,
     escHtml,
     treesBook,
     tallyBook,
+    noTreeBook,
     chartTopLimit,
     chartHeldChipCount,
     () => [],
@@ -707,6 +722,8 @@ test("the chart's fold rides the tree capsule's sentence, and no capsule reports
     () => "",
     () => '<span class="chip tally" role="img"></span>',
     (head) => head,
+    () => null,
+    () => '<button class="btn-sweep"></button>',
   );
 
   const folded = chipsHtml("proj");

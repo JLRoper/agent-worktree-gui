@@ -542,7 +542,7 @@ re-measuring every one first and refusing by name a branch whose tip moved since
 only when the press also names `--include cleanup`). It refuses a branch a worktree stands on, one a live run holds, or
 one whose tree has uncommitted changes, whatever any pile says; it never touches `salvage/`, `keep/` or `backup/`; and it
 never pushes, never deletes a remote ref, never touches the registry and never removes a worktree. The same plan is one
-press away on the board: the `sweep...` control beside a project header's "N turnover branches with no tree" chip opens
+press away on the board: the `sweep...` control beside a project header's "N branches with no worktree" chip opens
 the dry run's own lines - `planLines` from `lib/sweep-landed-branches.js`, the same producer the command prints from -
 and the bar's SECOND press posts that plan back through the same apply loop, re-measured, so the panel and the terminal
 cannot disagree about a branch.
