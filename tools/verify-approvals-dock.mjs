@@ -57,11 +57,23 @@
 // The browser half needs a Playwright install. Point the script at one with PANEL_PLAYWRIGHT_ROOT (a directory
 // holding node_modules/playwright, or the package itself); without one it says BROWSER-HALF-NOT-RUN and exits 2
 // rather than passing on a half that never ran. The reader's live panel is never touched.
+//
+// THE TWO CHECKS THAT WERE RED ON THE BASE (queue row 1704). "Keep dismisses the review" timed out at 6 s, and "the
+// message review is on the dock" then saw two cards. Nothing about the review card was racy: the fixture pushed a
+// `remote-write-review` frame carrying an id NO PANEL HAD MINTED, so the page drew a card for a record that did not
+// exist, Keep removed it optimistically and posted /api/remote-write/review, the panel answered 404 "unknown review"
+// (lib/remote-writes.js keepReview), and public/board/approvals.js keepReview - correctly - put the card back and
+// said why. The wait was red on every host, on the base and on every branch, because the state it waited for was
+// never going to arrive. The two sections now REPORT the write the way lib/push-guard.js reports one it already
+// allowed (/api/remote-write/report, against a fixture repo whose origin really carries the branch), so the panel
+// mints the review and a keep is a record it can and does drop; and both checks wait on that fact in all three
+// places it lives - the panel's own record, the page's dock record, and the drawn card count - instead of on a
+// clock. A wait that never arrives now prints all three readings plus the milliseconds it waited.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
-import { git, startPanel, waitFor, waitForRow } from "./panel-testkit.mjs";
+import { git, startPanel, waitFor } from "./panel-testkit.mjs";
 
 const VIEWPORT = { width: 1440, height: 1000 };
 const BRANCH = "wtgui/probe-27-dock";
@@ -138,6 +150,10 @@ const read = (page) =>
         detail: text(r.querySelector(".rw-review-body")),
         note: text(r.querySelector("[data-rw-note]")),
       })),
+      // The PAGE'S OWN RECORD of each card, apart from the drawn card: a review is drawn from `state.rwReviews`, so
+      // "the card is gone" and "the record is gone" are two different facts and a wait should read both (row 1704).
+      reviewIds: state.rwReviews ? [...state.rwReviews.keys()] : [],
+      reviewKept: state.rwReviews ? [...state.rwReviews.values()].filter((r) => r.kept).map((r) => r.id) : [],
     };
   });
 
@@ -160,6 +176,56 @@ const answerWrite = async (base, id, choice = "deny") => {
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 
+// THE PANEL'S OWN RECORD of the reviews it holds - the copy a keep has to be recorded in. `state()` leaves out a
+// record still being confirmed against the remote, so an id that is here is one the panel has already SEEN land
+// (lib/remote-writes.js review/settle) and can therefore keep.
+const reviewRecords = async (base) => {
+  const r = await fetch(`${base}/api/remote-write/state`);
+  const body = await r.json().catch(() => ({}));
+  return { status: r.status, ids: (body.reviews || []).map((x) => x.id), reviews: body.reviews || [] };
+};
+
+// THE GUARD'S OWN REPORT of a write it allowed without asking: the route lib/push-guard.js posts when its policy file
+// says `allow` (server.js `/api/remote-write/report`). The panel mints the review itself, so this is the only way a
+// fixture can hold a card that Keep can actually record. Nothing is drawn until the panel's own `git ls-remote` finds
+// the branch on the remote, which is why the fixture repo needs a real origin.
+const reportWrite = async (base, worktree, branch, why) => {
+  const r = await fetch(`${base}/api/remote-write/report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ worktree, branch, remote: "origin", refs: `refs/heads/${branch}`, why }),
+  });
+  const body = await r.json().catch(() => ({}));
+  return { status: r.status, body, id: body.id || null };
+};
+
+// A WAIT THAT SAYS WHAT IT SAW (queue row 1704). The check this replaces waited a fixed 6 s for the card to vanish and
+// then printed the card - which said nothing about WHICH copy still held it, and could not pass at all when the record
+// it waited on was never there. This polls the three places the fact lives and reports every one of them:
+//   * the PANEL's record (/api/remote-write/state), which is what a keep deletes server-side;
+//   * the PAGE's dock record (state.rwReviews), which the `remote-write-review` and `-done` frames maintain;
+//   * the drawn cards (#approval-list [data-rw-review]), which is only what the reader sees.
+// `present: true` waits for all three to HOLD the id; `present: false` waits for all three to be rid of it and for no
+// review card to be drawn. Either way the answer carries the last reading and the milliseconds it took, so a red says
+// what stood in the way instead of "timed out".
+async function waitForReview(base, page, id, { present = true, timeoutMs = 15_000, stepMs = 100 } = {}) {
+  const started = Date.now();
+  let seen = { record: [], dock: [], cards: 0, kept: [] };
+  for (;;) {
+    const rec = await reviewRecords(base);
+    const dom = await read(page);
+    seen = { record: rec.ids, dock: dom.reviewIds, cards: dom.reviews.length, kept: dom.reviewKept };
+    const holds = seen.record.includes(id) && seen.dock.includes(id) && seen.cards > 0;
+    const gone = !seen.record.includes(id) && !seen.dock.includes(id) && seen.cards === 0;
+    if (present ? holds : gone) return { ok: true, seen, ms: Date.now() - started };
+    if (Date.now() - started >= timeoutMs) return { ok: false, seen, ms: Date.now() - started };
+    await sleep(stepMs);
+  }
+}
+const reviewDetail = (w, outcome) =>
+  `${outcome} after ${w.ms}ms · panel record ${JSON.stringify(w.seen.record)} · dock record ${JSON.stringify(w.seen.dock)} · cards ${w.seen.cards}` +
+  (w.seen.kept.length ? ` · kept but still recorded ${JSON.stringify(w.seen.kept)}` : "");
+
 async function main() {
   const playwright = loadPlaywright();
   if (!playwright) {
@@ -178,6 +244,16 @@ async function main() {
   git(agentRepo, "init", "-q", "-b", "main");
   git(agentRepo, "add", "-A");
   git(agentRepo, "commit", "-qm", "fixture");
+  // A REAL ORIGIN for the fixture's repos (queue row 1704). A review is only minted for a write the panel's own
+  // `git ls-remote` can see on the remote, so the reviews below are reported against branches that are really there:
+  // `main` (a PROTECTED ref, so the panel's unwindFor names a drafted message for it) and the probe branch (which has
+  // a safe inverse, a remote branch delete). One bare repo serves both, so the fixture pays for one `git init --bare`
+  // and the two pushes instead of a second repo per review.
+  const probeOrigin = path.join(dir, "origins", "probe.git");
+  mkdirSync(path.dirname(probeOrigin), { recursive: true });
+  git(dir, "init", "-q", "--bare", probeOrigin);
+  git(agentRepo, "remote", "add", "origin", probeOrigin);
+  git(agentRepo, "push", "-q", "origin", "main");
   const panel = await startPanel({ dir, config: { assistant: { enabled: false }, fetchSeconds: -1 } });
   // A tree the panel has never scanned: the write asks about a path, not about a row, and no agent owns it.
   const tree = path.join(dir, "repos", "probe-tree").replace(/\\/g, "/");
@@ -250,9 +326,11 @@ async function main() {
         // ---- 4. the ✕ dismisses it and the dock hides ---------------------------------------------------------
         section("dismissing");
         await page.click("[data-rw-dismiss]");
-        await sleep(250);
+        // A COUNT, not a clock: the ✕ repaints the dock synchronously, so this returns at once and a card that refused
+        // to go is what the check reports, instead of a 250 ms guess at how long a repaint takes (row 1704).
+        const dismissedGone = await waitFor(async () => (await read(page)).records.length === 0, { what: "the ✕ to empty the decided group", timeoutMs: 5_000 });
         const dismissed = await read(page);
-        check(dismissed.records.length === 0, "the ✕ removes the record", JSON.stringify(dismissed.records));
+        check(dismissedGone && dismissed.records.length === 0, "the ✕ removes the record", JSON.stringify(dismissed.records));
         check(dismissed.shown === false && dismissed.hidden === true, "and the dock hides when nothing is left", `shown ${dismissed.shown} hidden ${dismissed.hidden}`);
 
         // ---- 5. clear the group, and the trim -----------------------------------------------------------------
@@ -268,9 +346,9 @@ async function main() {
         const four = await read(page);
         check(four.records.length === 3, "four decisions show the last three records", `records ${four.records.length}`);
         await page.click("[data-rw-clear]");
-        await sleep(250);
+        const clearedGone = await waitFor(async () => (await read(page)).records.length === 0, { what: "clear to empty the decided group", timeoutMs: 5_000 });
         const cleared = await read(page);
-        check(cleared.records.length === 0, "clear empties the group", JSON.stringify(cleared.records));
+        check(clearedGone && cleared.records.length === 0, "clear empties the group", JSON.stringify(cleared.records));
         check(cleared.shown === false, "and the dock hides again", `shown ${cleared.shown}`);
 
         // ---- 6. a record ages out on its own ------------------------------------------------------------------
@@ -369,23 +447,30 @@ async function main() {
         await answerWrite(panel.base, strayReq.id, "deny");
         await waitFor(async () => (await read(page)).records.length === 1, { what: "the stray record", timeoutMs: 10_000 });
         await page.click("[data-rw-dismiss]");
-        await sleep(200);
+        await waitFor(async () => (await read(page)).records.length === 0, { what: "the stray record to be dismissed", timeoutMs: 5_000 });
 
         // ---- 7b. the jump: an ATTACHED agent's card on its row, and the decision goes back to it --------------
         section("clicking through to the attached agent");
         const thread = "probe-dock-thread";
-        await waitForRow(panel.base, null, agentRepo, { what: "the probe-agent row", timeoutMs: 60_000 });
         const agentPath = agentRepo.replace(/\\/g, "/");
+        // THE PAGE'S OWN ROW, waited for (queue row 1704). `waitForRow` reads the server's state and this then read
+        // `state.rows` ONCE: two different copies of the same fact, so the check could sample the board before the row
+        // frame had reached it - a race the fixture's old fixed sleeps hid. The board is what the check names, so the
+        // board is what it waits on.
         // Its row is opened the way a reader opens one, and the job frame then draws a card ON that row: a card lives
         // in the DOM only while its row is open, which is the state jumpToAgent lands in.
-        const rowOpened = await page.evaluate((want) => {
-          const hit = [...state.rows.entries()].find(([, r]) => String(r.path || "").replace(/\\/g, "/").toLowerCase() === want);
-          if (!hit) return false;
-          state.expandedProjects.add(hit[1].project);
-          state.expanded.add(hit[0]);
-          renderAll();
-          return true;
-        }, agentPath.toLowerCase());
+        const rowOpened = await waitFor(
+          async () =>
+            page.evaluate((want) => {
+              const hit = [...state.rows.entries()].find(([, r]) => String(r.path || "").replace(/\\/g, "/").toLowerCase() === want);
+              if (!hit) return false;
+              state.expandedProjects.add(hit[1].project);
+              state.expanded.add(hit[0]);
+              renderAll();
+              return true;
+            }, agentPath.toLowerCase()),
+          { what: `the board to hold a row for ${agentPath}`, timeoutMs: 60_000 },
+        );
         check(rowOpened, "the board holds a worktree row for the agent's own tree", agentPath);
         await page.evaluate(
           ({ thread: t, tree: w }) => {
@@ -456,7 +541,9 @@ async function main() {
         await answerWrite(panel.base, jumpReq.id, "deny");
         await waitFor(async () => (await read(page)).records.length === 1, { what: "the record to jump from", timeoutMs: 10_000 });
         await page.evaluate(() => window.scrollTo(0, 0));
-        await sleep(150);
+        // The window's own scroll position, not a 150 ms guess that the browser has applied it: the check after this
+        // says the card is back IN VIEW, which means nothing unless the page started at the top.
+        await waitFor(async () => page.evaluate(() => window.scrollY === 0), { what: "the page to be scrolled back to the top", timeoutMs: 5_000 });
         await page.click("[data-rw-record]");
         const backAt = await waitFor(
           async () =>
@@ -471,41 +558,31 @@ async function main() {
         const recordNote = await page.evaluate(() => (document.querySelector("[data-rw-record] [data-rw-note]") || {}).textContent || "");
         check(backAt, "a decided record jumps back to the agent it was about", recordNote ? `note ${JSON.stringify(recordNote)}` : "");
         await page.click("[data-rw-dismiss]");
-        await sleep(200);
+        await waitFor(async () => (await read(page)).records.length === 0, { what: "the record to be dismissed", timeoutMs: 5_000 });
 
         // ---- 9. an auto-allowed write comes back as a review card --------------------------------------------
         section("the auto-allowed review");
-        const reviewId = "rwv_probe_1";
-        await page.evaluate(
-          ({ id, w }) => {
-            window.__emit("remote-write-review", {
-              review: {
-                id,
-                kind: "push",
-                state: "ran",
-                confirmed: true,
-                worktree: w,
-                project: "",
-                branch: "wtgui/probe-27-dock",
-                remote: "origin",
-                refs: "refs/heads/wtgui/probe-27-dock",
-                sha: "0123456789abcdef",
-                command: "git push origin wtgui/probe-27-dock",
-                why: "the setting allows remote writes",
-                at: Date.now(),
-                unwind: {
-                  type: "delete-branch",
-                  label: "delete remote branch origin/wtgui/probe-27-dock",
-                  command: "git push origin --delete wtgui/probe-27-dock",
-                },
-              },
-            });
-          },
-          { id: reviewId, w: tree },
-        );
-        const reviewUp = await waitFor(async () => (await read(page)).reviews.length === 1, { what: "the review card", timeoutMs: 8_000 });
+        // THE CARD IS THE PANEL'S, NOT THE PAGE'S (queue row 1704). This section used to push a `remote-write-review`
+        // frame carrying an id no panel had minted and then press Keep: the page drew the card for that record, Keep
+        // took it off optimistically, POSTed /api/remote-write/review, and the panel answered 404 "unknown review"
+        // (lib/remote-writes.js keepReview) because it held no such record - so public/board/approvals.js keepReview
+        // put the card back and said why. The wait for zero reviews could never see a state that was never coming, on
+        // the base and on every branch, and the NEXT review check then counted two cards.
+        // The write is now reported the way lib/push-guard.js reports one it already allowed, against a branch that is
+        // really on the fixture's origin: the panel mints the review itself, so the keep is a record it can drop and
+        // this check waits on the dock's RECORD (panel + page + drawn card) instead of on a clock.
+        git(agentRepo, "push", "-q", "origin", `HEAD:refs/heads/${BRANCH}`);
+        const onOrigin = git(agentRepo, "ls-remote", "--heads", "origin", `refs/heads/${BRANCH}`);
+        if (!onOrigin) throw new Error(`the fixture's origin does not carry ${BRANCH}, so the panel would never confirm the write`);
+        const reported = await reportWrite(panel.base, agentPath, BRANCH, "the setting allows remote writes");
+        const reviewId = reported.id;
+        const reviewUp = await waitForReview(panel.base, page, reviewId, { present: true, timeoutMs: 15_000 });
         const review = (await read(page)).reviews[0] || {};
-        check(reviewUp, "an auto-allowed write is surfaced as a review card", JSON.stringify(review));
+        check(
+          reviewUp.ok,
+          "an auto-allowed write is surfaced as a review card",
+          `${reviewDetail(reviewUp, "held by all three")} · report ${reported.status} ${JSON.stringify(reported.body)}`,
+        );
         check(Boolean(review.keep), "with Keep", `text ${JSON.stringify(review.text)}`);
         check(review.unwind === "Unwind", "and Unwind, whose label no longer repeats the branch", `unwind ${JSON.stringify(review.unwind)}`);
         check(review.open === false, "the full record sits behind a closed Details line", `open ${review.open} summary ${JSON.stringify(review.summary)}`);
@@ -514,53 +591,44 @@ async function main() {
         check((review.head.match(/wtgui\/probe-27-dock/g) || []).length === 1, "and the visible card repeats it nowhere else", `head ${JSON.stringify(review.head)}`);
         check(/nothing pending/i.test((await read(page)).head), "the review sits under a head that is not claiming a wait", `head ${JSON.stringify((await read(page)).head)}`);
         await page.click("[data-rw-review-keep]");
-        const kept = await waitFor(async () => (await read(page)).reviews.length === 0, { what: "Keep to dismiss the review", timeoutMs: 6_000 });
-        check(kept, "Keep dismisses the review", JSON.stringify((await read(page)).reviews));
+        // Keep's own record: the panel deletes it, the `remote-write-review-done` frame takes it out of the page's dock,
+        // and the card goes. All three, or the check says which one still held it.
+        const kept = await waitForReview(panel.base, page, reviewId, { present: false, timeoutMs: 15_000 });
+        check(kept.ok, "Keep dismisses the review", reviewDetail(kept, "gone from the panel, the dock and the drawn list"));
 
         // ---- 10. no safe inverse: a drafted message, never a command the panel runs --------------------------
         section("no safe inverse");
-        await page.evaluate(
-          ({ w, t }) => {
-            window.__emit("remote-write-review", {
-              review: {
-                id: "rwv_probe_2",
-                kind: "push",
-                state: "ran",
-                confirmed: true,
-                worktree: w,
-                project: "",
-                branch: "main",
-                remote: "origin",
-                refs: "refs/heads/main",
-                sha: "fedcba9876543210",
-                command: "git push origin main",
-                why: "this tree was started to land",
-                at: Date.now(),
-                agentThread: t,
-                unwind: {
-                  type: "message",
-                  label: `message ${t}`,
-                  text: "You were allowed to push main without being asked. Please check whether that push was intended and tell me what it carried.",
-                },
-              },
-            });
-          },
-          // The attached agent's tree, so revealAgentHome finds its row and the reply box is really on screen: a
-          // draft written into a folded click-only card cannot take the caret, which is what this check used to measure.
-          { w: agentPath, t: thread },
+        // The same rule as section 9: a review the panel minted, so Unwind acts on a record it holds. `main` is a
+        // PROTECTED ref (lib/remote-writes.js PROTECTED_BRANCHES), so the panel's own unwindFor names a DRAFTED
+        // MESSAGE for it - the behaviour under test, not a fixture's opinion of it - and the record carries no
+        // agentThread, so the page has to find the agent from the tree the write was about.
+        const messageReport = await reportWrite(panel.base, agentPath, "main", "this tree was started to land");
+        const messageId = messageReport.id;
+        const messageUp = await waitForReview(panel.base, page, messageId, { present: true, timeoutMs: 15_000 });
+        check(
+          messageUp.ok,
+          "the message review is on the dock",
+          `${reviewDetail(messageUp, "held by all three")} · report ${messageReport.status} ${JSON.stringify(messageReport.body)}`,
         );
-        const messageUp = await waitFor(async () => (await read(page)).reviews.length === 1, { what: "the message review", timeoutMs: 8_000 });
-        check(messageUp, "the message review is on the dock", JSON.stringify((await read(page)).reviews));
         const msgReview = (await read(page)).reviews[0] || {};
         check(msgReview.unwind === "Unwind", "a write with no safe inverse still offers Unwind, with no branch in its label", `unwind ${JSON.stringify(msgReview.unwind)}`);
         check(/no safe inverse/i.test(msgReview.detail || "") && /drafts a message/i.test(msgReview.detail || ""), "and its Details says a message is drafted, not a command", `detail ${JSON.stringify(msgReview.detail)}`);
         await page.click("[data-rw-review-unwind]");
-        await sleep(300);
+        // The reply box's own text, not a 300 ms guess: draft, focus and caret are one synchronous gesture, so the wait
+        // returns on the first read that has the words in it.
+        const draftedIn = await waitFor(
+          async () =>
+            page.evaluate((t) => {
+              const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(t)}"]`);
+              return Boolean(box) && /allowed to push main/.test(box.textContent || "");
+            }, thread),
+          { what: `the reply box of ${thread} to carry the drafted message`, timeoutMs: 10_000 },
+        );
         const drafted = await page.evaluate((t) => {
           const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(t)}"]`);
           return { text: box ? box.textContent.trim() : null, focused: Boolean(box) && document.activeElement === box };
         }, thread);
-        check(/allowed to push main/.test(drafted.text || ""), "Unwind drafts that message in the agent's reply box", JSON.stringify(drafted));
+        check(draftedIn && /allowed to push main/.test(drafted.text || ""), "Unwind drafts that message in the agent's reply box", JSON.stringify(drafted));
         check(drafted.focused === true, "and leaves the caret in it, unsent", `focused ${drafted.focused}`);
         check(posted.length === 0, "no unwind POST was made — the panel ran nothing", JSON.stringify(posted));
 
