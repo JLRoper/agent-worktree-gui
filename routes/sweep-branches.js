@@ -1,11 +1,24 @@
 // The sweep's one route: the dry run the board's press draws, and the second press that removes what it named.
 //
 //   GET  /api/sweep/branches?project=<name>   the plan, with every branch's proof and the lines the CLI prints
+//   GET  /api/sweep/branches?project=<name>&stage=heads
+//                                             THE CHEAP FIRST ANSWER: how many local heads, worktrees and treeless
+//                                             branches the checkout has, in three git reads, before the expensive half
 //   POST /api/sweep/branches { project, plan } the press: re-measures every row of that plan and removes pile 1
 //
 // WHY A ROUTE AND NOT A FIELD ON THE SNAPSHOT. A dry run is a read of every local head of one checkout (two to four
 // `git` reads per treeless branch), and a press is a WRITE that removes refs. Neither belongs on the board's polling
 // path: the header's press asks for one project, once, and the bar draws the answer.
+//
+// THE READ ANSWERS TWICE (queue row 1742). On a 120-branch checkout the full plan costs 27 to 50 seconds - measured on
+// this project's own checkout - and a reader who pressed the chip had nothing to look at for that whole time: the only
+// feedback was a line inside a bar below the strip, so the press read as a dead button. `stage=heads` is the honest
+// first half: `rev-parse` the base, one `for-each-ref refs/heads`, one `worktree list --porcelain`, and the counts the
+// full read will end on. It decides nothing - no branch is named, no verdict is drawn, and it cannot be pressed - so it
+// is not a second opinion about what is deletable, only an answer to "how much is there to measure" inside a second.
+// THE ONE PRODUCER IS UNCHANGED: the plan, the counts and the lines are still `readSweepPlan` and `planLines` from
+// lib/sweep-landed-branches.js, the same functions `npm run sweep:branches` calls, and a branch the command keeps is
+// still one this route cannot remove.
 //
 // THE TWO DOORS ARE ONE RULE (queue row 1719). This route does not decide which branch is deletable and does not build
 // a plan of its own: `readSweepPlan` and `applySweepPlan` are lib/sweep-landed-branches.js, the same functions
@@ -19,20 +32,56 @@
 // reader was shown.
 import { applySweepPlan, readSweepPlan, sweepNorm, sweepPressPlan } from "../lib/sweep-landed-branches.js";
 import { gitIn } from "../lib/scan.js";
+import { worktreeBranches } from "../lib/turnover-prune.js";
 
 /** The one path this module answers, and the row the mount table in server.js matches on. */
 export const SWEEP_PATH = "/api/sweep/branches";
 
 /** The base a project's sweep measures "landed" against: its own main on the remote when that ref is here, else the
  *  local one, else origin/main - the command's own default, so a board press and a terminal run on the same checkout
- *  compare against the same line whenever the project names its main. */
-async function baseFor(project, git, timeout = 15000) {
+ *  compare against the same line whenever the project names its main. The SHA comes back with it: the probe that
+ *  resolves the candidate already answered the tip, and the cheap stage must not spend a fourth read on it. */
+async function baseRead(project, git, timeout = 15000) {
   const main = String(project?.mainBranch || "main").trim() || "main";
   for (const candidate of [`origin/${main}`, main, "origin/main"]) {
     const seen = await git(String(project?.path || ""), ["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`], timeout);
-    if (seen && seen.ok === true && String(seen.out || "").trim()) return candidate;
+    const sha = seen && seen.ok === true ? String(seen.out || "").trim() : "";
+    if (sha) return { base: candidate, sha };
   }
-  return "origin/main";
+  return { base: "origin/main", sha: "" };
+}
+
+async function baseFor(project, git, timeout = 15000) {
+  return (await baseRead(project, git, timeout)).base;
+}
+
+/**
+ * THE CHEAP FIRST ANSWER (queue row 1742). Three git reads and no content comparison: the base's tip, every local head,
+ * and the worktree list - the same three facts the full read opens with, so the numbers agree with what the plan will
+ * end on instead of estimating. `treeless` is a COUNT of heads no worktree stands on (`worktreeBranches`, the parser
+ * the fleet read uses), not a verdict about any of them: nothing here decides that a branch is deletable, and no
+ * branch is named. The two list reads are issued TOGETHER (the route fires the base probe beside them): they do not
+ * depend on each other, and on this host a sequential pair of them is 300 to 900 ms of nothing.
+ * Answers `{ ok, heads, trees, treeless, ms }`; a read that refused says why and the client simply goes on to the full
+ * answer.
+ */
+async function readSweepHeads({ project, git, timeout = 20000 } = {}) {
+  const dir = String(project?.path || "").trim();
+  const started = Date.now();
+  const [heads, listed] = await Promise.all([
+    git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], timeout),
+    git(dir, ["worktree", "list", "--porcelain"], timeout),
+  ]);
+  if (!heads || heads.ok !== true) return { ok: false, why: "git could not list the local heads", ms: Date.now() - started };
+  if (!listed || listed.ok !== true) return { ok: false, why: "git could not list the worktrees", ms: Date.now() - started };
+  const names = String(heads.out || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const trees = worktreeBranches(String(listed.out || ""));
+  const standing = new Set(trees.map((tree) => String(tree.branch || "").trim().toLowerCase()).filter(Boolean));
+  const treeless = names.filter((name) => !standing.has(name.toLowerCase())).length;
+  return { ok: true, why: "", heads: names.length, trees: trees.length, treeless, ms: Date.now() - started };
 }
 
 export function createSweepBranchRoutes({ registry, sendJson, readBody, authorised, getConfig, log = () => {}, liveTrees = null, git = null } = {}) {
@@ -61,6 +110,31 @@ export function createSweepBranchRoutes({ registry, sendJson, readBody, authoris
       }
       if (!String(project.path || "").trim()) {
         sendJson(res, 409, { ok: false, project: name, error: `${name} has no path on this machine, so there is no checkout to sweep` });
+        return true;
+      }
+      // THE CHEAP FIRST ANSWER: three reads, no content comparison, no verdict. Anything else in `stage` (or none at
+      // all) is the full dry run below, so an old client and a new one ask the same route.
+      if (String(params.get("stage") || "").trim().toLowerCase() === "heads") {
+        // THREE READS, ALL OUT AT ONCE: the base probe and the two lists do not depend on each other.
+        const [at, heads] = await Promise.all([baseRead(project, readGit), readSweepHeads({ project, git: readGit })]);
+        if (!heads.ok) {
+          log(`sweep: ${project.name} heads stage refused: ${heads.why}`);
+          sendJson(res, 502, { ok: false, stage: "heads", project: project.name, repo: project.path, base: at.base, error: heads.why });
+          return true;
+        }
+        log(`sweep: ${project.name} heads stage in ${heads.ms} ms - ${heads.heads} heads, ${heads.trees} worktrees, ${heads.treeless} treeless`);
+        sendJson(res, 200, {
+          ok: true,
+          stage: "heads",
+          project: project.name,
+          repo: project.path,
+          base: at.base,
+          baseSha: at.sha,
+          heads: heads.heads,
+          trees: heads.trees,
+          treeless: heads.treeless,
+          ms: heads.ms,
+        });
         return true;
       }
       const base = await baseFor(project, readGit);

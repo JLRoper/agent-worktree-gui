@@ -202,6 +202,53 @@ button {
 }
 button:hover { background: #232936; }
 button:disabled { opacity: .5; cursor: default; }
+/* THE SWEEP'S CHIP ANSWERS ITS OWN PRESS (queue row 1742). A dry run of a 120-branch checkout is a 27 to 50 second read,
+   and the reader who pressed this control saw nothing move for it: the bar's line opens BELOW the strip he was looking
+   at. So while the read is in flight the chip itself is the busy state - a turning ring, a ticking clock and no second
+   press - and it is painted AMBER rather than dimmed: `button:disabled`'s .5 opacity is right for a control that will
+   not act, wrong for one that is working. `cursor: progress` says the press was taken. The ring is one border with one
+   side transparent, turning on its own axis; it is the cheapest spinner there is and needs no extra node. */
+.btn-sweep.is-busy,
+.btn-sweep.is-busy:disabled {
+  opacity: 1;
+  cursor: progress;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: #6b4d16;
+  background: var(--amber-bg);
+  color: #ffd479;
+}
+.btn-sweep .sweep-spin {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: sweep-spin .8s linear infinite;
+}
+@keyframes sweep-spin { to { transform: rotate(360deg); } }
+/* The clock is tabular so the chip does not twitch as the seconds change, and it is the same number in both places: the
+   chip's copy is what a reader watching the header sees, the bar's copy is the one under the answer. */
+.sweep-clock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .3px;
+  color: #ffd479;
+}
+.sweep-form .sweep-clock { margin-left: 6px; color: #ffd479; }
+/* A press that arrives while the read is in flight is refused, and the refusal is visible: a short nudge rather than a
+   second state, because nothing about the control has changed - it is still working on the press before this one. */
+.btn-sweep.is-refused:not(.is-busy) { animation: sweep-refuse .5s ease-out; }
+@keyframes sweep-refuse {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-2px); }
+  60% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-sweep .sweep-spin { animation: none; }
+  .btn-sweep.is-refused:not(.is-busy) { animation: none; }
+}
 /* A steer press greys the box for the round trip: the box is contenteditable, where `disabled` is not a property
    that paints anything, so this class is what button:disabled does for the button beside it. */
 .reply-box.steer-pending { opacity: .5; cursor: default; }
