@@ -1,17 +1,25 @@
 // The clarify popup's CARD, proved in a real page: the one the reader chose (queue row 1705).
-// HARNESS: MEASUREMENT (not a gate - it has no `verify:*` script, and the wiring is owed: queue row 1714).
+// HARNESS: MEASUREMENT (not a gate - it is RED on this base; see "WHY THERE IS A SCRIPT AND STILL NO GATE" below).
 //
-//   node tools/verify-clarify-card-look.mjs              # this checkout, screenshots into .captures/ (ignored)
+//   npm run verify:clarify-card-look                     # this checkout, screenshots into .captures/ (ignored)
+//   node tools/verify-clarify-card-look.mjs              # the same run, by file
 //   node tools/verify-clarify-card-look.mjs --keep       # leave the sandbox on disk
 //   node tools/verify-clarify-card-look.mjs --shot       # publish into docs/reports/assets/clarify-card-built-2026-12-30
 //   node tools/verify-clarify-card-look.mjs --out <dir>  # where the screenshots go
 //
-// WHY THIS IS NOT DECLARED A LIVE GATE. It arrived with the clarify card (row 1705) carrying a `HARNESS: LIVE GATE`
-// line and no npm script to run it, so test/harness.test.js refused it - correctly: a gate nothing runs is a
-// rumour, and the landing gate set is what a landing actually reads. Its honest end state is a `verify:clarify-card-look`
-// entry in package.json (the sibling `verify-clarify-card-links`, `-base` and `-caret` gates are wired that way, and
-// verify-command-card-look proves the same kind of look from the same testkit); that entry is owed because the root
-// manifest was held by a live run when this was fixed. When the script lands, restore the LIVE GATE declaration here.
+// WHY THERE IS A SCRIPT AND STILL NO GATE. Row 1739 wired the `verify:clarify-card-look` entry this header used to
+// say was owed, so the command above resolves and the declaration no longer points at nothing. It does not PASS,
+// though, and a LIVE GATE over a red run is the rumour this header exists to prevent. Measured on main at a17a1f3:
+//
+//   FAIL  and resolves it ANSWERABLE (late), with its four offered choices - got ["closed",false,4] want ["open",true,4]
+//   page.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')
+//
+// The seeded store row IS "open" when the sandbox is written, and the panel's boot closes it before the popup reads
+// it (closedWhy "the turn ended", lib/clarify-history.js's open-card resolution, which rows 1741 and 1752 moved), so
+// the LATE card this gate was built around cannot exist in a sandbox any more and the card the run then looked for
+// was never drawn. Bringing it back green is a fixture and claim change against that resolution, owed by whoever owns
+// it, not a header edit. When that run is green, `// HARNESS: LIVE GATE` goes back on this line and this file joins
+// the by-name list in test/harness.test.js.
 //
 // WHAT THIS IS. Row 1699's card came back answered "Design1 but with the title/header from design 2", and
 // docs/reports/clarify-panel/index.html section 2b at 705ebb6f is that spec: a state band and a heading on top, then

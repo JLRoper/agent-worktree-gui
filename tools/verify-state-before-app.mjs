@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // THE READERS THE SHELL LOADS AROUND public/app.js: A REAL PANEL, A REAL BROWSER, ONE REAL RESTART.
 //
-//   node tools/verify-state-before-app.mjs
+//   npm run verify:state-before-app          the same run as `node tools/verify-state-before-app.mjs`
 //
-// HARNESS: MEASUREMENT (not a gate - it has no `verify:*` script, and the wiring is owed: queue row 1714).
+// HARNESS: LIVE GATE - it tracks main, and `npm run verify:state-before-app` is how the repo runs it by name, from an
+// entry beside the other page gates in package.json. test/harness.test.js names this file, so a dropped script or a
+// dropped header fails that suite instead of leaving a gate nobody runs.
 //
-// WHY IT IS NOT DECLARED A LIVE GATE YET. It landed (row 1718) carrying `HARNESS: LIVE GATE` and no npm script, and
-// test/harness.test.js refuses that - a gate the landing set cannot run is a rumour. It is owed a
-// `verify:state-before-app` entry in package.json (the root manifest was held by a live run when this was fixed);
-// when that script lands, restore the LIVE GATE declaration here.
+// IT WAS A MEASUREMENT FOR A DAY. It landed (row 1718) declaring LIVE GATE with no npm script, and the contract test
+// refused that - correctly: a gate the landing set cannot run is a rumour. Row 1739 wired the entry and took the
+// reading this header reports: 19 checks, exit 0, on the tree it landed from.
 //
 // WHAT IT PROVES. public/index.html loads public/board/bugs.js (line 1644) and public/turns.js (line 2071) BEFORE
 // public/app.js (line 2409), which is the file that declares the page's shared `state`, and public/assistant.js (line
