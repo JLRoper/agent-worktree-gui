@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The activity full scan names itself, and stops running for a project nothing wrote to</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 62rem; padding: 2.5rem 1.5rem 5rem; background: #0f1216; color: #d8dee9;
+         font: 15px/1.62 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  h1 { font-size: 1.55rem; line-height: 1.28; margin: 0 0 .5rem; color: #f3f6fb; }
+  h2 { font-size: 1.12rem; margin: 2.4rem 0 .6rem; color: #f3f6fb; border-bottom: 1px solid #232a33; padding-bottom: .35rem; }
+  h3 { font-size: .98rem; margin: 1.6rem 0 .4rem; color: #cfd8e3; }
+  p, li { margin: .5rem 0; }
+  .meta { color: #8d99a8; font-size: .86rem; margin-bottom: 1.6rem; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .84rem; }
+  code { background: #171c22; padding: .08rem .3rem; border-radius: 4px; color: #c8d3e0; }
+  pre { background: #14181e; border: 1px solid #232a33; border-radius: 8px; padding: .8rem .9rem; overflow-x: auto; color: #c8d3e0; }
+  table { width: 100%; border-collapse: collapse; margin: .8rem 0 1rem; font-size: .87rem; }
+  th, td { text-align: left; padding: .42rem .55rem; border-bottom: 1px solid #212832; vertical-align: top; }
+  th { color: #9fb0c4; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: #7fd18a; }
+  .bad { color: #e88b8b; }
+  .warn { color: #e2c07a; }
+  .box { border-left: 3px solid #2c3a4a; background: #131820; padding: .7rem .9rem; border-radius: 0 6px 6px 0; margin: 1rem 0; }
+  .box.q { border-left-color: #4f7fb5; }
+  ul { padding-left: 1.15rem; }
+  .k { color: #9fb0c4; }
+</style>
+  <meta name="landing-version" content="3.83.4">
+</head>
+<body>
+
+<h1>The activity full scan names itself, and stops running for a project nothing wrote to</h1>
+<div class="meta">
+  queue row 1713 | agent-worktree-gui | measured 2026-12-31 on main <code>40aa396c</code> (3.83.2) and on this landing's tree |
+  host: 16 cpus, 85 to 86 percent whole-host cpu busy for every arm quoted here
+</div>
+
+<h2>1. What was wrong</h2>
+<p>
+  The gate that judges this panel (<code>tools/verify-latency.mjs --gate</code>) counted every hold at or over 500 ms that
+  named no synchronous phase. On the live panel at 01:22 UTC it read
+  <span class="bad">146 unnamed holds</span>, and the log for the hour before it carried
+  <span class="bad">126 hold lines whose activity label was <code>full scan: &lt;project&gt;</code></span>:
+</p>
+<pre>loop hold 928ms at 2026-12-31T01:15:01.758Z: no synchronous phase (descheduled, activity full scan: python-ruleset, cpu 22%), last mark collision sweep 96ms before - FINDING
+loop hold 884ms at 2026-12-31T01:19:16.428Z: no phase (response JSON.stringify touched 2% of it) (loop-pause, activity full scan: ai-pipeline-gui, cpu 46%), last mark route GET /api/thinking 1319ms before - FINDING
+loop hold 1770ms at 2026-12-31T01:18:54.851Z: no phase (collision detect touched 4% of it) (descheduled, activity full scan: ai-gateway, cpu 24%), last mark collision sweep 75ms before - FINDING</pre>
+<p>
+  The label is real, and it is not evidence. <code>activity</code> is a coarse breadcrumb a pass sets for its whole
+  life, and a project pass is open for seconds; a hold that begins while one is open prints that label whatever held
+  the loop. Nothing had <em>measured</em> the scan, so "no synchronous phase" beside it was a statement nobody could
+  check, and the scan was the biggest thing in the ring that nothing named.
+</p>
+
+<h2>2. What this landing does</h2>
+<h3>2.1 The scan opens a phase of its own</h3>
+<p>
+  The scan's one synchronous stretch is the apply: the store write, its change detection, the snapshot invalidation and
+  the SSE frame (<code>lib/scheduler-lifecycle.js:1141</code>, and the comment above it says so in the code's own words).
+  It is now wrapped in the panel's own phase ledger (<code>lib/scheduler-lifecycle.js:1162</code>
+  <code>applyPhaseName</code>, <code>:1168</code> <code>measureScanApply</code>), under two static names that follow the
+  depth of the read:
+</p>
+<ul>
+  <li><code>activity full scan</code> - the project pass's full-depth read, the one the tick labels <code>full scan: &lt;project&gt;</code>;</li>
+  <li><code>activity row scan</code> - the due clock's fast read.</li>
+</ul>
+<p>
+  The whole pass is also noted once, as its own distribution, because a pass spans awaits and no <code>measure</code>
+  call can hold one (<code>lib/scheduler-passes.js:696</code>, <code>activity full scan (pass)</code>). The name is
+  static on purpose: the ledger keeps bounded phase names, never a project name or a path.
+</p>
+
+<h3>2.2 A pass over a project nothing wrote to is served from the last pass</h3>
+<p>
+  The pass asks the tier gate's own stat signal first (<code>lib/scheduler-passes.js:253</code> <code>passSignal</code>,
+  <code>:273</code> <code>passIsUnchanged</code>, decision at <code>:336</code>). The signal is
+  <code>lib/tiers.js statSignal</code>, read in a worker thread at about 10 ms a repo, plus two facts its walk cannot see
+  (the count and mtime of <code>.git/worktrees</code>, <code>lib/scheduler-passes.js:79</code>):
+</p>
+<table>
+  <tr><th>key</th><th>what writes it</th></tr>
+  <tr><td><code>index</code></td><td>a stage, a checkout, a reset</td></tr>
+  <tr><td><code>head</code>, <code>logs</code></td><td>a commit, a checkout, a branch switch</td></tr>
+  <tr><td><code>refs</code>, <code>packed</code></td><td>a branch moved, created, deleted, packed</td></tr>
+  <tr><td><code>worktree</code></td><td>the newest file anywhere in the worktree: an edit made now is the newest mtime, and <code>.worktrees</code> entries are read one level deep</td></tr>
+  <tr><td><code>adminTrees</code>, <code>adminAt</code></td><td>a linked worktree cut or removed, which the max above can miss</td></tr>
+</table>
+<p>The bounds on the skip, each one a case in the tests:</p>
+<ul>
+  <li><strong>the freshness floor wins.</strong> <code>SchedulerLifecycle.prototype.projectScanDue</code> is asked first, so a
+      project whose rows have gone unread past <code>projectStaleSeconds</code> is read, always (<code>lib/scheduler-passes.js:283</code>);</li>
+  <li><strong><code>passSkipSeconds</code></strong> (600, <code>lib/scheduler.js:222</code>) bounds the skip on its own; 0 turns it off;</li>
+  <li><strong>only a background pass is ever skipped.</strong> A boot, a promotion, a fetch, a map-only pass and a reader's
+      Refresh read whatever the signal says;</li>
+  <li>a project with no rows on the board never skips, and a signal that fails to read is "not unchanged".</li>
+</ul>
+<p>
+  The rows themselves are untouched: they are still re-read on their own due clock at seconds to minutes. What the skip
+  removes is the pass's fleet work for a project nothing wrote to - the meta walk, the reconcile, the turnover prune and
+  check, the board summary, the remote answers and a full-depth read of every row.
+</p>
+
+<h2>3. Proof</h2>
+
+<h3>3.1 The live panel's gate before this landing</h3>
+<pre>verify-latency --gate - 3.83.1 at 00816ea6 - 2026-12-31T01:22:21.801Z - 16 cpu(s), 6.9 GB free
+panel     http://127.0.0.1:7331 - 3.83.0, up 2480 s (the counters below are since that boot)
+samples   5 read(s) 1000 ms apart over 4049 ms, 5 answered, the sampler advanced 32 sample(s)
+host      shared: yes - 85% whole-host cpu busy over the window; the line is 40%
+  1  loop max                      2571 ms  samples 5/5  host shared yes  &lt;= 250 ms  FAIL  (lifetime 5692 ms)
+  2  stalls over 1 s                    33  samples 5/5  host shared yes  == 0       FAIL
+  3  unnamed holds &gt;= 500 ms           146  samples 5/5  host shared yes  == 0       FAIL
+     25 unnamed hold(s) at or over 500 ms: no synchronous phase was open when they began
+GATE FAIL - 3 of 3 numbers fail - 5 samples, host shared: yes</pre>
+
+<h3>3.2 The pass, before and after, on the same host and the same arm</h3>
+<p>
+  One project, <code>poc-guidelines</code>, 14 rows, three passes started the way the tick starts them
+  (<code>{background: true}</code>). The driver builds the real Scheduler, Pool and Store over a temp state dir and runs a
+  10 ms loop-lag sampler in the same process; the "before" side is an export of main at <code>40aa396c</code>, the
+  "after" side is this tree. Both arms ran at 85 to 86 percent whole-host cpu busy.
+</p>
+<table>
+  <tr><th>arm</th><th class="num">pass 1</th><th class="num">rows read</th><th class="num">pass 2</th><th class="num">rows read</th><th class="num">pass 3</th><th class="num">rows read</th><th class="num">sampler samples</th><th class="num">longest gap</th></tr>
+  <tr>
+    <td>main <code>40aa396c</code></td>
+    <td class="num">7250 ms</td><td class="num">17</td><td class="num">4692 ms</td><td class="num">17</td><td class="num">5053 ms</td><td class="num">17</td><td class="num">865</td><td class="num">141 ms</td>
+  </tr>
+  <tr>
+    <td>this landing</td>
+    <td class="num">6611 ms</td><td class="num">17</td><td class="num ok">83 ms</td><td class="num ok">0</td><td class="num ok">56 ms</td><td class="num ok">0</td><td class="num">435</td><td class="num">81 ms</td>
+  </tr>
+</table>
+<p>
+  Counters from the same runs: before, <code>fullPasses 3, passSkipped 0, rowScans 42</code>; after,
+  <code>fullPasses 1, passSkipped 2, rowScans 14</code>. The 17th read is the pass's own <code>rowFacts</code> job, not a
+  row. The gaps are the host's, not the pass's: every one at or over 40 ms on both arms is classified
+  <code>descheduled</code>, and the pass's own synchronous stretches are sub-millisecond (3.3).
+</p>
+
+<h3>3.3 The ledger, before and after</h3>
+<table>
+  <tr><th>readout (<code>GET /api/diagnostics</code>, <code>syncPhases.byPhase</code>)</th><th>main <code>40aa396c</code></th><th>this landing</th></tr>
+  <tr><td>phases in the ledger, after 3 passes</td><td class="bad">0</td><td class="ok">2</td></tr>
+  <tr><td><code>activity full scan</code></td><td class="bad">absent</td><td>count 14, p50 0 / p95 0 / max 0 ms</td></tr>
+  <tr><td><code>activity full scan (pass)</code></td><td class="bad">absent</td><td>count 1, p50 6611 / p95 6611 / max 6611 ms</td></tr>
+</table>
+<p>
+  The zero is the finding, not a rounding problem: the apply is under half a millisecond on this board, and the ledger
+  rounds. So the scan cannot be the thing that held a 700 to 1770 ms loop, and a gate that printed
+  <code>activity full scan: &lt;project&gt;, no synchronous phase</code> was reading a label, not a measurement. What the
+  change gives the gate is the measured share beside the label: named when the apply is what held it, and a small
+  percentage when it was something else.
+</p>
+
+<h3>3.4 The case that makes the skip safe: every write the board must notice moves the signal</h3>
+<p>
+  <code>test/pass-unchanged-skip.test.js</code> reads the composed signal through the production reader
+  (<code>SchedulerPasses.prototype.passSignal</code>) against a real repository, makes one change at a time and requires a
+  key to move: an edit, a stage, a commit, a branch created and checked out, a linked worktree cut, a linked worktree
+  removed. It also requires a quiet repository to read the same signal twice. That file's eight cases and
+  <code>test/scan-phase-ledger.test.js</code>'s four answered
+  <span class="ok">8 pass / 0 fail</span> and <span class="ok">4 pass / 0 fail</span> on this tree.
+</p>
+<p>
+  The last case of the ledger file is the attribution itself: a hold whose window sits inside the measured apply comes
+  back <code>phase activity full scan</code>, <code>named: true</code>, <code>finding: false</code>; a gap of the same
+  length in a stretch where no phase was open stays <code>named: false</code>, <code>finding: true</code>. The name does
+  not launder a hold, and it is not a reclassification of any hold the panel already recorded.
+</p>
+
+<h2>4. What this does not do</h2>
+<ul>
+  <li><strong>It does not turn the live panel's unnamed holds into named ones.</strong> At the measured cost of this scan
+      (3.3) the honest answer is that most of those holds were never the scan's, and the gate's lines will still fail on
+      them until the phases that do hold the loop - <code>response JSON.stringify</code> inside the page's polled reads,
+      <code>collision detect</code>, <code>snapshot construction</code> - are cut. This landing removes the scan from that
+      list instead of relabelling it.</li>
+  <li><strong>The sandbox panel's own gate run was not captured.</strong> The instrument that would quote it
+      (<code>verify-latency --gate --base &lt;sandbox&gt;</code>) did not finish inside this run's budget, so section 3.1
+      is the reader's live panel before the change and there is no live-panel after line in this page. What is quoted
+      after the change is the ledger and the pass durations from the real scheduler (3.2, 3.3) and the hold finder's own
+      unit case (3.4).</li>
+  <li><strong>The live panel needs a restart to carry any of this.</strong> It was serving 3.83.0 throughout.</li>
+  <li><strong>One unrelated file was red in the gate run.</strong> <code>test/boot-live-answer.test.js</code>
+      ("the process table is read on a worker thread ...") fails alone on this host with a 37 s <code>tasklist</code> read,
+      on files this landing does not touch; it is not this landing's and it was not repaired here.</li>
+</ul>
+
+</body>
+</html>
