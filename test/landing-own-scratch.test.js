@@ -113,7 +113,12 @@ test("the boxes are cut in a short fixed-shape root, and the sweep looks in both
   assert.equal(path.dirname(made.box).toLowerCase(), shortRoot().toLowerCase(), `the box lives in ${shortRoot()}`);
   assert.equal(path.basename(made.box).startsWith(VERIFY_BOX_FAMILY), true, "the leaf keeps the family token the sweep reads");
   assert.equal(isOwnScratch(made.dir), true, "the box the pre-flight cut is own scratch by construction");
-  assert.equal(isOwnScratch(path.join(HERE, "server.js")), false, "the repo it checks is not");
+  // THE REPO, NOT THE TREE THIS TEST IS RUNNING IN. This file is itself run inside a pre-flight box whenever the lander
+  // proves a landing, and there the box's own content IS the lander's scratch: `HERE` would be the instrument, and this
+  // assertion would be red for the instrument rather than for the work - which is exactly how the first landing of this
+  // change was refused (`the repo it checks is not / true !== false`, receipt pr-1830). The fixture repo is a repo the
+  // lander checks and never writes, so it is the honest subject for the negative half.
+  assert.equal(isOwnScratch(path.join(repo, "server.js")), false, "the repo it checks is not own scratch");
   dropWorktree(repo, made);
 });
 
