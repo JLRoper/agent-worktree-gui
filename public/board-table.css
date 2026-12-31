@@ -1873,6 +1873,31 @@ button.btn-cleanup:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1
 .cleanup-form .cleanup-actions { display: flex; gap: 6px; }
 .cleanup-form .cleanup-actions > button { align-self: flex-start; }
 
+/* ---- the sweep's bar: the dry run's own lines, one press away from the count it cleans up (queue row 1719) --------- */
+/* The press under "N turnover branches with no tree" opens this bar, and the bar's first answer is the plan as
+   `npm run sweep:branches` prints it - so the proof beside a branch on the board is the proof beside it in a terminal.
+   The block is ONE <pre> so its textContent is the command's output, one line per branch, and it scrolls rather than
+   growing the header without limit. Nothing here removes anything: the press below the block is the only control that
+   acts, and it is the bar's SECOND press. */
+.sweep-form { flex-direction: column; align-items: stretch; gap: 6px; }
+.sweep-form .host-line { max-width: none; min-width: 0; }
+.sweep-form .sweep-plan {
+  margin: 0;
+  padding: 6px 8px;
+  background: #0c0f14;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 11px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 460px;
+  overflow: auto;
+}
+.sweep-form .sweep-actions { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
+.sweep-form .sweep-remove { color: #f28b82; border-color: #5a2a26; background: #2a1817; }
+.sweep-form .sweep-remove:disabled { color: var(--dimmer); border-color: var(--line); background: #20242c; }
+.sweep-form .sweep-hint { flex: 1 1 320px; min-width: 0; font: 10.5px/1.5 var(--mono); }
+
 /* ---- the cleanup chip's drop-all button, its confirm and the list of what it refused --------------------------- */
 /* The SAME pill again, one control to the LEFT of the cleanup chip in the head line and the first button of the
    bar's action row (one renderer draws both). Red-inked while it has rows to drop, because it removes things; muted

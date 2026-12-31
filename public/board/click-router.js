@@ -528,6 +528,30 @@ async function onBoardClick(e) {
     void toggleTurnoverBar(rturnover.dataset.turnoverProject);
     return;
   }
+  // THE SWEEP'S PRESS (queue row 1719), on the chip strip beside "N turnover branches with no tree". The first press
+  // opens the bar and nothing else: the dry run it draws is a READ of the checkout. The bar's own two controls are
+  // answered here - the second press, which posts the plan the dry run named, and close, which touches nothing.
+  const rsweep = e.target.closest("[data-sweep-project]");
+  if (rsweep) {
+    e.stopPropagation();
+    e.preventDefault();
+    void toggleSweepBar(rsweep.dataset.sweepProject);
+    return;
+  }
+  const rsweepGo = e.target.closest("[data-sweep-apply]");
+  if (rsweepGo) {
+    e.stopPropagation();
+    e.preventDefault();
+    void pressSweepBranches(rsweepGo.dataset.sweepApply);
+    return;
+  }
+  const rsweepShut = e.target.closest("[data-sweep-close]");
+  if (rsweepShut) {
+    e.stopPropagation();
+    e.preventDefault();
+    closeSweepBar(rsweepShut.dataset.sweepClose);
+    return;
+  }
   const rtSave = e.target.closest("[data-turnover-save]");
   if (rtSave) {
     e.stopPropagation();

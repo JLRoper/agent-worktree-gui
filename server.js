@@ -93,7 +93,10 @@ import { ReviewInbox } from "./lib/review-inbox.js";
 // the three conditions; routes/collisions.js is the read, the ask and the ruling.
 import { CollisionBook, filingKey, owningTaskFor, taskOpen } from "./lib/collisions.js";
 import { filingKeyFor, rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
-import { probeLanded, probePairMerge, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
+import { probeLanded, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
+// THE MERGE QUESTION'S ASYNC TWIN (queue row 1715): a merge-tree pair per candidate is up to nine git processes, and
+// six of them on the sweep's tick used to run synchronously inside a hold that opened no phase.
+import { probePairMergeAsync } from "./lib/collision-merge-async.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
 // What each TREE is waiting on: the reviewer's re-check or the stage's own run, in the durable wait book. A pipeline
@@ -227,6 +230,11 @@ import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/tu
 import { FRESH_BASE_CHOICES, FRESH_BASE_LABELS, applyFreshBaseChoice } from "./lib/fresh-base.js";
 import { BASE_REF_KIND_LABELS, LOCAL_TURNOVER_KIND } from "./lib/base-ref-kind.js";
 import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-turnover.js";
+// The sweep's two doors as one route (routes/sweep-branches.js, queue row 1719): the dry run the project header's press
+// draws - every treeless branch with the proof beside it, in the CLI's own lines - and the second press that removes
+// pile 1 after re-measuring it. The rule and the apply loop are lib/sweep-landed-branches.js, shared with
+// tools/sweep-landed-branches.mjs, so the board and the command cannot disagree about a branch.
+import { SWEEP_PATH, createSweepBranchRoutes } from "./routes/sweep-branches.js";
 // The cleanup chip's one route (routes/project-cleanup.js): POST /api/projects/:id/cleanup, a dry run that returns
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
@@ -5090,6 +5098,26 @@ const PREFIX_MOUNTS = [
   // The turnover prefix (routes/project-turnover.js): the branch a project's work rolls up into, drawn in the project
   // settings and read by every cut. Same writer, same transport, its own path.
   { prefix: TURNOVER_PATH, handles: createProjectTurnoverRoutes({ getConfig: () => config, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites, deleteBranch: deleteTurnoverBranchFor, log }) },
+  // The sweep prefix (routes/sweep-branches.js): GET is the dry run the project header's press draws, POST is that
+  // plan's press. The live-run evidence is this panel's own run cards - the same read the container facts use - so a
+  // branch a live run holds is kept here exactly as it is kept when the tool is pointed at the panel's /api/jobs.
+  {
+    prefix: SWEEP_PATH,
+    handles: createSweepBranchRoutes({
+      getConfig: () => config,
+      registry,
+      sendJson,
+      readBody,
+      authorised,
+      log,
+      git: gitIn,
+      liveTrees: () =>
+        (jobs.list() || [])
+          .filter((j) => j && isLiveJobStatus(j.status))
+          .map((j) => jobTreePath(j))
+          .filter(Boolean),
+    }),
+  },
   // The collision prefix (routes/collisions.js): every pair the panel knows about with its evidence, the reader's
   // "bring this to me", and the ruling that both assistants are told about. The book, the sweep and the queue write
   // are this file's, so the handler is resolved per request (see `collisionsHandle` above).
@@ -6641,8 +6669,9 @@ async function sweepCollisionsNow() {
       // phase` with only a bare mark before it. These wrap the units, so the hold finder can name what held the loop.
       measure: (name, fn) => syncTiming.measure(name, fn),
       // THE MERGE QUESTION, on the panel's own tick: merge-tree in both directions against the pair's two tips, in the
-      // object database. No checkout, no model, no worker turn.
-      probeMerge: (pair) => probePairMerge(pair),
+      // object database. No checkout, no model, no worker turn. The ASYNC twin (queue row 1715): the sweep awaits it,
+      // so git runs off the panel's thread and the phase it is wrapped in (`collision merge probe`) has a name.
+      probeMerge: (pair) => probePairMergeAsync(pair),
       // THE TWO FACTS A REPORT OWES ITS READER, measured here because only the panel can ask git: the files both
       // branches changed against their merge base, and whether a side's tip has already been carried into main by a
       // landing LATER than the report. Neither is a claim the worker makes; both are git's answer, stamped with the

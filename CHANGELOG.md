@@ -4,18 +4,48 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.83.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.84.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1565 releases from v0.1.0 (2026-10-20) to v3.83.4 (2026-12-30), 4426 commits listed between the tags. The landing's own version bump
+1567 releases from v0.1.0 (2026-10-20) to v3.84.1 (2026-12-30), 4433 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.84.1 — 2026-12-30 · 4 commits
+
+[`4ec9d5b`](https://github.com/JLRoper/agent-worktree-gui/commit/4ec9d5ba09e4fb13b423f87b43dfb4590afbec6b) · [compare v3.84.0...v3.84.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.0...v3.84.1)
+
+### Fixed
+
+- fix: the merge probe's merge-tree pair runs off the loop, and the phase it holds is named (row 1715) ([`6d1b368`](https://github.com/JLRoper/agent-worktree-gui/commit/6d1b3687ed2e9ac7caef91ca20c724ab736cdfc2))
+
+### Docs & tests
+
+- docs: render the changelog - 1566 releases ([`4361425`](https://github.com/JLRoper/agent-worktree-gui/commit/4361425e97b7aa6cac68f9c27ef7ce817457170f))
+- docs: the landing version the page now names ([`67c51ed`](https://github.com/JLRoper/agent-worktree-gui/commit/67c51ed9ba28af831563f61804291c5493e3defa))
+
+### Other
+
+- chore: 3.83.5 - the version this landing carries ([`e72fad2`](https://github.com/JLRoper/agent-worktree-gui/commit/e72fad2af84f5178273ff27c8f1327a0690c8773))
+
+## v3.84.0 — 2026-12-30 · 3 commits
+
+[`f601386`](https://github.com/JLRoper/agent-worktree-gui/commit/f60138673f69cbbdf1d1301f13c2bca447463a72) · [compare v3.83.4...v3.84.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.83.4...v3.84.0)
+
+### Added
+
+- feat: the branch sweep gets a press on the project header, and a README line (row 1719) ([`9a72ad2`](https://github.com/JLRoper/agent-worktree-gui/commit/9a72ad2e821d4c8ca8278df61fbc388f520ebdae))
+
+### Docs & tests
+
+- docs: v3.83.4 - the landing's changelog entry and the number its pages name ([`b33b2e0`](https://github.com/JLRoper/agent-worktree-gui/commit/b33b2e059dd38a17979763c96071cb57b8f691ca))
+- docs: render the changelog - 1565 releases ([`42aa244`](https://github.com/JLRoper/agent-worktree-gui/commit/42aa24487e3724cb145596c2a070f3771da32e89))
 
 ## v3.83.4 — 2026-12-30 · 2 commits
 
