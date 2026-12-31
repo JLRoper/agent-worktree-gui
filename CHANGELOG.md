@@ -4,18 +4,54 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.91.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1609 releases from v0.1.0 (2026-10-20) to v3.91.2 (2026-12-31), 4546 commits listed between the tags. The landing's own version bump
+1612 releases from v0.1.0 (2026-10-20) to v3.92.1 (2026-12-31), 4552 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.1 — 2026-12-31 · 2 commits
+
+[`c721fb9`](https://github.com/JLRoper/agent-worktree-gui/commit/c721fb92407d77dc4fe2fa617e885e08d4ae302f) · [compare v3.92.0...v3.92.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.0...v3.92.1)
+
+### Fixed
+
+- fix: an idle nudge escalates on a ladder, and a HELD FOR row silences its set (row 1792) ([`4865f83`](https://github.com/JLRoper/agent-worktree-gui/commit/4865f83c98ae2fe139fa0371858d31c084ecb3dd))
+
+### Docs & tests
+
+- docs: render the changelog - 1611 releases ([`bbcd409`](https://github.com/JLRoper/agent-worktree-gui/commit/bbcd4090b18fdb00f2ae827d1e67de1aa6174b78))
+
+## v3.92.0 — 2026-12-31 · 2 commits
+
+[`ef6daed`](https://github.com/JLRoper/agent-worktree-gui/commit/ef6daedb13e74b9f1cf9dbcec825184b6c8719b0) · [compare v3.91.3...v3.92.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.91.3...v3.92.0)
+
+### Added
+
+- feat: the parked card's three actions are drawn where it is read, and each press posts the queue write it names (row 1791) ([`40e2ac2`](https://github.com/JLRoper/agent-worktree-gui/commit/40e2ac262a3fc312b72dbbae2e5f5221320bf1c6))
+
+### Docs & tests
+
+- docs: render the changelog - 1610 releases ([`c61d3c7`](https://github.com/JLRoper/agent-worktree-gui/commit/c61d3c7b1d653526bdc2992442cbf6fa6f97903e))
+
+## v3.91.3 — 2026-12-31 · 2 commits
+
+[`314be82`](https://github.com/JLRoper/agent-worktree-gui/commit/314be8279d0c0a08cedde1f421a0521a887a5b39) · [compare v3.91.2...v3.91.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.91.2...v3.91.3)
+
+### Fixed
+
+- fix: the Initiatives search moves to Ctrl+U and answers from every single-line host (row 1743) ([`8d5ffae`](https://github.com/JLRoper/agent-worktree-gui/commit/8d5ffaea823150916d738279b9dfebe910f72e10))
+
+### Docs & tests
+
+- docs: render the changelog - 1609 releases ([`a8b1e8b`](https://github.com/JLRoper/agent-worktree-gui/commit/a8b1e8b7e59ae258949005e5ec7d7991b91c01af))
 
 ## v3.91.2 — 2026-12-31 · 2 commits
 

@@ -20,7 +20,7 @@ import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { conflictedPaths, primaryCheckout, rederivedAlignNeed } from "../tools/land-pr.mjs";
+import { conflictedPaths, mergeAnswerFinal, primaryCheckout, rederivedAlignNeed, settleLine, settleMergeRead, settleSentence } from "../tools/land-pr.mjs";
 import { inheritedLanding } from "../tools/verify-version-tags.mjs";
 import { readTakeover } from "../tools/land-version.mjs";
 import { openProvingBox, retireProvingBox } from "../tools/landing-scratch-owner.mjs";
@@ -267,6 +267,26 @@ if (argv[0] === "pr" && argv[1] === "view") {
         writeFileSync(path.join(state.merge.dir, "aligned-base.txt"), sibling + "\\n", "utf8");
       }
       view = { ...view, headRefOid: head };
+    }
+  }
+  // GITHUB RECOMPUTES MERGEABILITY ASYNCHRONOUSLY (queue row 1737), and until it does it serves the answer it had for
+  // the head BEFORE the push. The measured window on PR #1817 was 1.2 s: a head force-pushed from a conflicting commit
+  // onto a clean one answered "mergeable CONFLICTING, mergeStateStatus DIRTY, headRefOid <the pre-push head>" 276 ms and
+  // 672 ms after the push, and MERGEABLE for the pushed head at 2711 ms. So the stand-in keeps serving the PRE-PUSH
+  // view - field AND head sha - for its first "staleOnPush.reads" reads after a head write, and only then answers
+  // "staleOnPush.then" for the head on origin. A lander that reads once and refuses therefore fails against a branch
+  // that is clean, which is the defect; one that waits out the window lands.
+  if (state.staleOnPush) {
+    const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
+    if (head !== view.headRefOid) {
+      const marker = path.join(state.merge.dir, "stale-on-push.json");
+      const seen = existsSync(marker) ? JSON.parse(readFileSync(marker, "utf8")) : { head: null, reads: 0 };
+      const counted = seen.head === head ? seen : { head, reads: 0 };
+      counted.reads += 1;
+      writeFileSync(marker, JSON.stringify(counted), "utf8");
+      if (counted.reads > (state.staleOnPush.reads || 0)) {
+        view = { ...view, ...(state.staleOnPush.then || { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" }), headRefOid: head };
+      }
     }
   }
   // GITHUB RECOMPUTES MERGEABILITY AFTER A PUSH (queue row 1596, bug #10): a branch the lander aligned no longer
@@ -1160,10 +1180,16 @@ test("a number that names another branch's already-merged pull request is refuse
 });
 
 test("--check refuses a CONFLICTING PR by the field it read, before any merge is attempted", { timeout: TEST_TIMEOUT_MS }, async () => {
-  for (const [mergeable, mergeStateStatus, want] of [
+  for (const [mergeable, mergeStateStatus, want, also] of [
     ["CONFLICTING", "DIRTY", /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/],
     ["MERGEABLE", "DIRTY", /refused - PR #7 is DIRTY against main \(mergeStateStatus DIRTY\)/],
     ["UNKNOWN", "UNKNOWN", /refused - GitHub has not finished computing/],
+    // THE ROW-1737 TRUTH TABLE ROW: a CONFLICTING answer read by a run that pushed nothing. `--check` makes no head
+    // write and this run has none to compare the answer against, so it cannot tell a stale CONFLICTING from a real one,
+    // and it makes exactly ONE read - the sentence has to say so, or the refusal reads as a conflict the field settled
+    // on. A read that had polled here would be waiting on nothing (see settleMergeRead's no-head-write case), and the
+    // case that must poll - the same answer just after this run's own push - is the fixture beside this table.
+    ["CONFLICTING", "DIRTY", /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/, /that answer was read once, with no waiting: this run pushed no head/],
   ]) {
     const box = await sandbox({ state: "OPEN", mergeCommit: null, mergeable, mergeStateStatus });
     try {
@@ -1172,7 +1198,8 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
       assert.equal(r.status, 1, text);
       assert.match(text, new RegExp(`PR #7 reads OPEN, mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}`));
       assert.match(text, want);
-      assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a refusal sends no merge");
+      if (also) assert.match(text, also, text);
+      assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a refusal sends no merge, and a run that pushed nothing does not wait");
     } finally {
       box.done();
     }
@@ -2015,6 +2042,115 @@ test("a PR conflicting only over the files the lander rewrites is aligned first 
   }
 });
 
+// QUEUE ROW 1737: THE RE-ALIGN PATH REFUSED ON A CONFLICTING FIELD READ SECONDS AFTER ITS OWN FORCE-PUSH. GitHub
+// recomputes mergeability asynchronously and serves the pre-push answer until it does (measured on PR #1817: CONFLICTING
+// for the replaced head at 276 ms and 672 ms, MERGEABLE for the pushed head at 2711 ms). The stand-in host here does
+// exactly that - it keeps answering the PRE-PUSH view, field and head sha, for its first reads after a head write - so
+// this case is the row's own reproduction in a repository: the branch is clean, the field says CONFLICTING for the head
+// the alignment replaced, and the landing must wait the answer out and merge. A read that does not poll refuses here,
+// which is what makes this case fail on the old code.
+test("a CONFLICTING answer that names the head this run's own push replaced is waited out, not refused (row 1737)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", staleOnPush: { reads: 2, then: { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" } } },
+  );
+  try {
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    // NO REFUSAL ABOUT A CONFLICT, and one merge on the base.
+    assert.doesNotMatch(text, /refused - PR #7 is CONFLICTING/, text);
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), ["pr merge 7 --rebase --admin"]);
+
+    // WHAT IT WAITED, QUOTED: the polls, their answers, the head each answer described, and the elapsed time.
+    const settled = text.match(
+      /land-pr: GitHub's mergeable settled to MERGEABLE for head ([0-9a-f]{7}) on re-read (\d+) of (\d+) after (\d+\.\d)s: (.+)$/m,
+    );
+    assert.ok(settled, `the landing must say what it waited:\n${text}`);
+    const [, head, polls, pollsTotal, elapsed, trail] = settled;
+    assert.equal(polls, "3", `three reads: two stale, one about the pushed head:\n${text}`);
+    assert.equal(pollsTotal, "3");
+    assert.ok(Number(elapsed) >= 6, `the two stale answers were waited out on the 2 s and 4 s backoff, not re-read at once: ${elapsed}s`);
+
+    // THE STALE ONES NAME ANOTHER COMMIT: the pre-push head, still answered CONFLICTING/DIRTY. The last names the head
+    // the landing pushed and the answer it settled on. A read that took the first answer would have refused on poll 1.
+    const parts = trail.split(", ");
+    assert.equal(parts.length, 3, trail);
+    assert.match(parts[0], /^\d+\.\ds CONFLICTING \(mergeStateStatus DIRTY\) for head [0-9a-f]{7}$/, trail);
+    assert.match(parts[1], /^\d+\.\ds CONFLICTING \(mergeStateStatus DIRTY\) for head [0-9a-f]{7}$/, trail);
+    assert.match(parts[2], /^\d+\.\ds MERGEABLE( \(mergeStateStatus [A-Z]+\))? for head [0-9a-f]{7}$/, trail);
+    const when = parts.map((p) => Number(p.split("s ")[0]));
+    assert.ok(when[0] < when[1] && when[1] < when[2], `the reads are separated by the backoff, not taken at once: ${trail}`);
+    const staleHead = parts[0].slice(-7);
+    assert.notEqual(staleHead, head, "the stale answers must describe a head other than the one the landing pushed");
+    assert.ok(parts[2].endsWith(head), trail);
+    assert.equal(parts[1].slice(-7), staleHead, "both stale answers describe the same pre-push head");
+
+    // AND IT REALLY LANDED: the branch's own file and the target's number are on main together.
+    assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+  } finally {
+    box.done();
+  }
+});
+
+// THE ALLOWANCE MUST NOT SWALLOW A REAL CONFLICT (queue row 1737): the same shape, but the field settles on CONFLICTING
+// for the head the landing itself pushed. The refusal must come only after the whole named backoff, must quote BOTH
+// fields for that head, and must say how long it waited - a real conflict is still a refusal, and it is the right one.
+test("a head write that really is conflicting is refused only after the settled read, quoting both fields and the wait (row 1737)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", staleOnPush: { reads: 1, then: { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } } },
+  );
+  try {
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    // THE FIELDS, QUOTED, FOR THE SETTLED READ.
+    assert.match(text, /the branch was aligned and pushed, but the landing stopped - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/, text);
+    assert.match(text, /it re-read GitHub's mergeable field 4 times over \d+\.\ds \(backoff 2s, 4s, 8s\)/, text);
+    // Every read named the head this run pushed, so the last answer is the field's verdict on that commit, not a stale
+    // one: the trail's tail is CONFLICTING (mergeStateStatus DIRTY) for it.
+    const trail = text.match(/it re-read GitHub's mergeable field 4 times over \d+\.\ds \(backoff 2s, 4s, 8s\): (.+)$/m)[1];
+    const parts = trail.split(", ");
+    assert.equal(parts.length, 4, trail);
+    assert.match(parts[3], /^\d+\.\ds CONFLICTING \(mergeStateStatus DIRTY\) for head [0-9a-f]{7}$/, trail);
+    assert.equal(parts[3].slice(-7), parts[2].slice(-7), "the last two answers describe the same head, and it is the pushed one");
+    assert.ok(Number(text.match(/over (\d+\.\d)s/)[1]) >= 14, `the whole 2 s, 4 s, 8 s backoff must be waited: ${text.match(/over (\d+\.\d)s/)[1]}s`);
+    // NOTHING WAS MERGED, and the tip the run pushed is still what origin carries.
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), [], "a settled conflict sends no merge");
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.0.1");
+  } finally {
+    box.done();
+  }
+});
+
+// A HEAD WRITE THAT NEVER SETTLES IS A BOUNDED REFUSAL, NOT A HANG (queue row 1737): the field answers UNKNOWN for the
+// head the landing pushed, for ever. The read must stop at its own ceiling and refuse as UNKNOWN, quoting the polls and
+// the elapsed time - never a guess, and never an unbounded wait.
+test("a head write whose field never settles is refused inside the ceiling, and the refusal says how long it waited (row 1737)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", staleOnPush: { reads: 1, then: { mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" } } },
+  );
+  try {
+    const started = Date.now();
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    assert.match(text, /the branch was aligned and pushed, but the landing stopped - GitHub has not finished computing whether PR #7 can merge \(mergeable UNKNOWN, mergeStateStatus UNKNOWN\)/, text);
+    const waited = text.match(/it re-read GitHub's mergeable field (\d+) times over (\d+\.\d)s \(backoff 2s, 4s, 8s\): (.+)$/m);
+    assert.ok(waited, text);
+    assert.equal(waited[1], "4", "one read plus the three named waits, and then the ceiling");
+    assert.ok(Number(waited[2]) >= 14, `the ceiling is the whole 2 s, 4 s, 8 s backoff: ${waited[2]}s`);
+    assert.match(waited[3], /UNKNOWN( \(mergeStateStatus UNKNOWN\))? for head [0-9a-f]{7}$/, waited[3]);
+    assert.ok(Date.now() - started < 120_000, "a settle that never settles must still be bounded");
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), []);
+  } finally {
+    box.done();
+  }
+});
+
 // BUG #13 (queue row 1598): THE LANDER RE-READS THE BASE BETWEEN ITS RECEIPT PRE-FLIGHT AND THE MERGE. Measured on PR
 // #1678 attempt 1: the alignment and the receipt pre-flight were green, and the merge then answered "Pull Request has
 // merge conflicts" because main moved during the ~13 min window; attempt 2 landed only because main stayed quiet.
@@ -2612,4 +2748,121 @@ test("inheritedLanding reads the post-base range and nothing wider", () => {
   assert.equal(inheritedLanding({ version: "1.0.0", tagCommit: branch }, ctx), null, "a number this ref carries is strict");
   assert.equal(inheritedLanding({ version: "1.2.0", tagCommit: branch }, ctx), null, "a number main never gained is strict");
   assert.equal(inheritedLanding({ version: "1.1.0", tagCommit: branch }, { ...ctx, mergeBase: null }), null, "no base, nothing inherited");
+});
+
+// ---------- the mergeable read and its retry (queue row 1737), with no repository at all ----------
+//
+// The truth table for "may the landing act on this answer". The row that matters is CONFLICTING just after this run's
+// own push: it is not a verdict, because GitHub serves the pre-push answer until it recomputes, and a read that treats
+// it as a verdict refuses a branch that is clean. `headSha` is the commit this run pushed - null when it pushed none.
+test("mergeAnswerFinal: only an answer that names the head this run pushed, and is a verdict, ends the wait (row 1737)", () => {
+  const ours = "a".repeat(40);
+  const theirs = "b".repeat(40);
+  const at = (mergeable, mergeStateStatus, head = ours) => ({ headCommit: head, mergeable, mergeStateStatus });
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "CLEAN"), ours), true);
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "BLOCKED"), ours), true, "branch protection is what the merge's --admin takes");
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "BEHIND"), ours), true, "a base that moved is the merge's own business");
+  assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), ours), false, "a conflict inside the window after our own write is UNKNOWN, not a no");
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "DIRTY"), ours), false, "DIRTY is the same field's conflict word");
+  assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), theirs), false, "an answer naming another commit is the state before the push");
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "CLEAN"), theirs), false, "even a good answer about the wrong commit is not about our push");
+  assert.equal(mergeAnswerFinal(at("UNKNOWN", "UNKNOWN"), ours), false, "GitHub has not computed it yet");
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "UNKNOWN"), ours), false);
+  assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), null), true, "no head write this run: the read is what it is, and it never waits");
+});
+
+test("settleMergeRead re-reads on the named 2 s, 4 s, 8 s backoff, records every answer and its head, and settles", () => {
+  const ours = "a".repeat(40);
+  const theirs = "b".repeat(40);
+  const run = (answers, headSha = ours) => {
+    let clock = 0;
+    const sleeps = [];
+    let reads = 0;
+    const gh = () => {
+      const [mergeable, mergeStateStatus, head] = answers[Math.min(reads, answers.length - 1)];
+      reads += 1;
+      return JSON.stringify({
+        number: 7,
+        state: "OPEN",
+        mergeable,
+        mergeStateStatus,
+        headRefOid: head,
+        headRefName: "feature",
+        baseRefName: "main",
+        mergeCommit: null,
+        title: "t",
+      });
+    };
+    const settle = settleMergeRead({
+      gh,
+      pr: { number: 7 },
+      headSha,
+      sleep: (ms) => {
+        sleeps.push(ms);
+        clock += ms;
+      },
+      now: () => clock,
+    });
+    return { settle, sleeps, reads };
+  };
+
+  // 1. THE ROW'S OWN CASE: two answers for the head the push replaced, then the verdict for the pushed one.
+  const stale = run([
+    ["CONFLICTING", "DIRTY", theirs],
+    ["CONFLICTING", "DIRTY", theirs],
+    ["MERGEABLE", "CLEAN", ours],
+  ]);
+  assert.equal(stale.reads, 3);
+  assert.deepEqual(stale.sleeps, [2000, 4000], "the waits are the named backoff, in order");
+  assert.equal(stale.settle.final, true);
+  assert.equal(stale.settle.waited, true);
+  assert.equal(stale.settle.waitedMs, 6000);
+  assert.deepEqual(
+    stale.settle.polls.map((p) => [p.at, p.mergeable, p.sha]),
+    [
+      [0, "CONFLICTING", theirs],
+      [2000, "CONFLICTING", theirs],
+      [6000, "MERGEABLE", ours],
+    ],
+    "every poll keeps the answer AND the head it described",
+  );
+
+  // 2. A CONFLICTING ANSWER FOR OUR OWN HEAD IS STILL NOT A VERDICT INSIDE THE WINDOW: the whole budget is spent, then
+  //    what is still there is the settled answer - which is what a refusal is allowed to be built on.
+  const real = run([["CONFLICTING", "DIRTY", ours]]);
+  assert.deepEqual(real.sleeps, [2000, 4000, 8000], "the ceiling is the whole named backoff");
+  assert.equal(real.reads, 4, "one read plus one per wait");
+  assert.equal(real.settle.settled, true, "the wait is over because the named budget was spent");
+  assert.equal(real.settle.final, false, "and the answer it ended on may NOT be acted on: it is a conflict, and the plan refuses it");
+  assert.equal(real.settle.waitedMs, 14_000);
+  assert.match(settleSentence(real.settle), /^after this run pushed aaaaaaa it re-read GitHub's mergeable field 4 times over 14\.0s \(backoff 2s, 4s, 8s\): 0\.0s CONFLICTING \(mergeStateStatus DIRTY\) for head aaaaaaa, 2\.0s .* 14\.0s CONFLICTING \(mergeStateStatus DIRTY\) for head aaaaaaa$/);
+  assert.equal(settleLine(real.settle), null, "a refusal is not a success line");
+
+  // 3. THE SUCCESS LINE SAYS WHAT IT WAITED, with the count, the answer, the head and the elapsed time.
+  const line = settleLine(stale.settle);
+  assert.match(line, /^land-pr: GitHub's mergeable settled to MERGEABLE for head aaaaaaa on re-read 3 of 3 after 6\.0s: /);
+  assert.match(line, /0\.0s CONFLICTING \(mergeStateStatus DIRTY\) for head bbbbbbb, 2\.0s CONFLICTING \(mergeStateStatus DIRTY\) for head bbbbbbb, 6\.0s MERGEABLE( \(mergeStateStatus [A-Z]+\))? for head aaaaaaa$/);
+
+  // 4. A WAIT THAT NEVER SETTLES IS BOUNDED: UNKNOWN for ever still ends on the ceiling, and the sentence says so.
+  const never = run([["UNKNOWN", "UNKNOWN", ours]]);
+  assert.equal(never.reads, 4);
+  assert.equal(never.settle.waitedMs, 14_000);
+  assert.match(settleSentence(never.settle), /4 times over 14\.0s \(backoff 2s, 4s, 8s\): .*UNKNOWN( \(mergeStateStatus UNKNOWN\))? for head aaaaaaa$/);
+
+  // 5. NO HEAD WRITE THIS RUN: one read, no sleep, and the refusal says by name that it did not wait.
+  const unwritten = run([["CONFLICTING", "DIRTY", theirs]], null);
+  assert.equal(unwritten.reads, 1);
+  assert.deepEqual(unwritten.sleeps, []);
+  assert.equal(unwritten.settle.wroteHead, false);
+  assert.equal(unwritten.settle.final, true);
+  assert.equal(
+    settleSentence(unwritten.settle),
+    "that answer was read once, with no waiting: this run pushed no head, so a CONFLICTING answer served before GitHub recomputed cannot be told from a real conflict",
+  );
+
+  // 6. A FIRST READ THAT ALREADY AGREES POLLS NOTHING AND PRINTS NO LINE.
+  const atOnce = run([["MERGEABLE", "CLEAN", ours]]);
+  assert.equal(atOnce.reads, 1);
+  assert.deepEqual(atOnce.sleeps, []);
+  assert.equal(settleLine(atOnce.settle), null);
 });
