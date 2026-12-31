@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1613 releases from v0.1.0 (2026-10-20) to v3.92.2 (2026-12-31), 4555 commits listed between the tags. The landing's own version bump
+1614 releases from v0.1.0 (2026-10-20) to v3.92.3 (2026-12-31), 4560 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.3 — 2026-12-31 · 5 commits
+
+[`7fe1509`](https://github.com/JLRoper/agent-worktree-gui/commit/7fe1509faf9aa1910cacc4bcecf95b2eb0dc09e7) · [compare v3.92.2...v3.92.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.2...v3.92.3)
+
+### Fixed
+
+- fix: two harness lines stop naming scripts that were not there (row 1739) ([`1b3d683`](https://github.com/JLRoper/agent-worktree-gui/commit/1b3d683460b73a9829eacd7228d72567204a8ee2))
+- fix: the Keys table's 132 refs all resolve, and its pin counts them per script file (row 1797) ([`64742bf`](https://github.com/JLRoper/agent-worktree-gui/commit/64742bfdf981b9e6c3650fd9169a0ea2b6c94e3c))
+- fix: the Keys refs re-resolved on the merged tree, where the float's handlers moved (row 1797) ([`71bdc91`](https://github.com/JLRoper/agent-worktree-gui/commit/71bdc91a1c214ffceb80db067289a073745db792))
+
+### Docs & tests
+
+- docs: render the changelog - 1613 releases ([`47fd05c`](https://github.com/JLRoper/agent-worktree-gui/commit/47fd05c2f2fa83467825377a81cb20b2754ea6e9))
+- docs: render the changelog - 1613 releases ([`563f50e`](https://github.com/JLRoper/agent-worktree-gui/commit/563f50e0e72138f4ef3fbd3f620d54b42b084525))
 
 ## v3.92.2 — 2026-12-31 · 3 commits
 
