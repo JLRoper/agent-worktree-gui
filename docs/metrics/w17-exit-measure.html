@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W17's exit measure - the Initiatives tab's presses, and row 1758's after-count</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 32px 60px; background: #14161a; color: #d9dde3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .2px; }
+  h2 { font-size: 16px; margin: 30px 0 8px; color: #f0c674; border-bottom: 1px solid #2a2f37; padding-bottom: 5px; }
+  .sub { color: #93a1b0; font-size: 13px; margin-bottom: 18px; }
+  table { border-collapse: collapse; margin: 10px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 12px 4px 0; text-align: left; border-bottom: 1px solid #232830; font-size: 13.5px; }
+  th { color: #93a1b0; font-weight: 600; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; color: #9fd2ff; }
+  .series { font-family: Consolas, monospace; font-size: 12.5px; color: #b7c6d6; background: #191d23; border-left: 3px solid #2f6f9f; padding: 7px 10px; margin: 6px 0 14px; white-space: pre-wrap; }
+  .ok { color: #79c879; } .bad { color: #ff7b72; } .warn { color: #f0c674; }
+  .box { background: #191d23; border: 1px solid #262c35; border-left: 3px solid #f0c674; padding: 10px 14px; margin: 12px 0; }
+  ul { margin: 6px 0 12px 22px; padding: 0; } li { margin: 3px 0; }
+  .small { font-size: 12.5px; color: #93a1b0; }
+</style>
+</head>
+<body>
+<h1>W17's exit measure: the Initiatives tab's own presses, and the bundle scan's after-count</h1>
+<div class="sub">
+  Frozen at the panel that was measured: <span class="mono">3.88.0</span>, pid 40940, booted <span class="mono">2026-12-31T09:03:43Z</span>,
+  with the tool from source tree <span class="mono">3.89.2</span> (branch <span class="mono">20261231_0436_ASSISTANT-3_clickPaint</span>).
+  This page reports one run of <span class="mono">tools/measure-click-paint.mjs</span>. A later main is a new page, not an edit to this one.
+</div>
+
+<h2>1. Click-to-paint on the Initiatives tab</h2>
+<p>
+  The instrument presses the page's real input path (<span class="mono">page.mouse.click</span>, never <span class="mono">element.click()</span>),
+  stamps a start from a capture-phase <span class="mono">pointerdown</span> listener, watches for the change on every animation frame,
+  and closes the sample on the <em>next</em> frame boundary after the frame that first read the change. The browser paints at the end of a
+  frame, so that boundary is at or after the paint: the number is an upper bound carrying at most one frame (16.7 ms here) of padding.
+  <span class="mono">changeMs</span> is kept beside it in the JSON.
+</p>
+<table>
+  <tr><th>press</th><th>what the change is</th><th>why it is the reader's number</th></tr>
+  <tr><td><span class="mono">tab-in</span></td><td>Assistant #1 → Initiatives: the tab reads <span class="mono">is-on</span>, the pane is out of <span class="mono">hidden</span> and at least one <span class="mono">.init-card</span> is drawn</td><td>the press that enters the tab (<span class="mono">public/assistant.js:10583</span>)</td></tr>
+  <tr><td><span class="mono">tab-out</span></td><td>Initiatives → Assistant #1: that pane visible and its tab on</td><td>the press that leaves it</td></tr>
+  <tr><td><span class="mono">task</span></td><td>a task card in an open initiative fold (<span class="mono">[data-init-task-card]</span>) jumps to its row in the real queue; the change is that row drawn with the pane's own <span class="mono">flash</span> class</td><td>the row task the tab exists for (<span class="mono">public/assistant.js:7898</span>)</td></tr>
+</table>
+
+<h3>The recorded run: BUSY HOST (the caveat, not the verdict)</h3>
+<p class="small">
+  Run at 10:14Z. Host 16 cpus, <strong>85 percent busy</strong> over the tool's own 1200 ms window, <strong>1.0 GB free</strong> of 33.8 GB,
+  panel <span class="mono">124</span> run cards with <span class="mono">8</span> live, loop max 1m <span class="mono">2656</span> ms and 10m
+  <span class="mono">9195</span> ms, 1401 holds of which 1367 unnamed. Ten presses per kind after one cold press per kind.
+</p>
+<table>
+  <tr><th>series</th><th>n</th><th>p50</th><th>p95</th><th>min</th><th>max</th></tr>
+  <tr><td>tab-in (warm)</td><td>10</td><td>23.1</td><td>32.9</td><td>18.1</td><td>32.9</td></tr>
+  <tr><td>tab-out (warm)</td><td>10</td><td>24.9</td><td>31.4</td><td>18.0</td><td>31.4</td></tr>
+  <tr><td>task (warm)</td><td class="bad">0</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+  <tr><td>all warm</td><td>20</td><td>24.9</td><td><strong>31.4</strong></td><td>18.0</td><td>32.9</td></tr>
+</table>
+<div class="series">tab-in  20.6, 18.6, 23.1, 28.7, 18.1, 30.7, 22.8, 26.5, 32.9, 24.9
+tab-out 30.4, 22.6, 28.0, 19.2, 20.8, 24.9, 29.6, 31.4, 18.0, 28.9</div>
+<p>
+  The floor: 40 animation frames with nothing happening on the same page, in the same run - <strong>p50 16.7 ms, p95 16.8 ms</strong>.
+  A frame on this host is not slow; the press is one frame of padding plus about 7 ms of work.
+</p>
+<p>
+  The cold press, excluded from the warm series and reported on its own: <span class="mono">tab-in 34693.1 ms</span>.
+  That is the tab's first entry on a fresh page: a 1.37 MB <span class="mono">/api/initiatives</span> read, its parse and the first draw of
+  ten cards, with the host at 85 percent. It is the number a reader sees the first time they open the tab tonight, and it is two orders
+  of magnitude above the warm press.
+</p>
+
+<div class="box">
+  <strong>THE QUIET RUN IS NOT IN THIS PAGE, AND THE VERDICT IS OWED.</strong> The row's reading is a quiet-host p95 against a 100 ms budget.
+  This host never went quiet inside the run: nine agent runs were live from 09:22 to 10:20, the CPU stayed at 84 to 87 percent, free memory
+  fell to 0.7 to 5 GB, and one earlier attempt to load the page at all timed out after 180 s. The busy numbers above are printed because the
+  tool records them honestly; they are not the verdict the row asks for, and this page does not claim them as one.
+</div>
+
+<h2>2. Row 1758's after-count: the bundle scan's deadline</h2>
+<p>
+  The line is <span class="mono">the static bundle scan did not answer within 1200 ms - serving the last good bundle</span>
+  (<span class="mono">lib/build-version.js:350</span>). The before figures were 39 in the 07:00Z hour and 6 in the first 42 minutes of 08:00Z.
+  The panel has served <span class="mono">3.88.0</span>, the build that carries the deadline fix, since 09:03:43Z.
+  <strong>3.88.0 also added a second line at the same deadline</strong> (<span class="mono">lib/build-version.js:344</span>):
+  <span class="mono">the static bundle scan was due at 1200 ms while the panel's loop was held N ms - waiting X ms more for it</span>.
+  That is the same hold seen by the fixed code, so both are counted. Counting only the old line would read as a clean zero on a panel that was
+  still being held; counting only the new one would hide the case where the extension expired too.
+</p>
+<table>
+  <tr><th>window</th><th>"did not answer"</th><th>3.88.0 "was due ... waiting"</th><th>minutes</th></tr>
+  <tr><td>the 07:00Z hour, before the fix (recount with this tool)</td><td>38</td><td>0</td><td>60</td></tr>
+  <tr><td>the first 42 minutes of 08:00Z, before the fix</td><td>4</td><td>0</td><td>42</td></tr>
+  <tr><td>the whole 08:00Z hour, before the fix</td><td>11</td><td>0</td><td>60</td></tr>
+  <tr><td>the first 42 minutes of this process's life (09:03:43 to 09:45:43)</td><td><strong>1</strong></td><td>5</td><td>42</td></tr>
+  <tr><td>this process's whole life (09:03:43 to 10:16:09)</td><td>61</td><td>67</td><td>72.4</td></tr>
+</table>
+<p class="small">
+  The row's own before figures are 39 and 6; the same window recounted from the same rotated logs by this tool gives 38 and 4. The difference
+  is one line in the hour and two in the 42 minutes, and the row does not record its window edges, so neither figure is called wrong here:
+  both are quoted. The 07:00 and 08:00 hours are in <span class="mono">server.out.log.20261231T080000986Z-f4058cd4</span> and
+  <span class="mono">server.out.log.20261231T090000461Z-f3474806</span>.
+</p>
+<div class="box">
+  <strong>THE COUNT IS NOT ZERO, AND WHERE IT BECAME NON-ZERO IS THE FINDING.</strong>
+  From the process's boot at 09:03:43 to 09:42:55 - 39 minutes - the old line appears <strong>zero</strong> times and the wait line once
+  (09:22:05, a hold large enough to trigger the extension). Every other line lands after 09:44:18, which is inside this measurement's own browser
+  page loads, with the host at 85 percent and eight or nine runs live. The first 42 minutes therefore carry 1 and 5; the life of the process
+  carries 61 and 67, and the 10:00Z hour alone carries 41 and 41 in 16 minutes. The fix changed what the deadline does - it now waits once and
+  names the hold - but it did not remove the holds, and under this load the line the row asked to stop is back at a higher rate than the 07:00 hour
+  that was filed.
+</div>
+
+<h2>3. The gate: before and after</h2>
+<table>
+  <tr><th></th><th>command</th><th>what it reads</th><th>exit</th></tr>
+  <tr><td>before</td><td class="mono">node tools/verify-latency.mjs --gate</td><td>loop max against 250 ms, zero stalls over 1 s, every hold over 500 ms named</td><td>0 met, 1 not met, 2 refused</td></tr>
+  <tr><td>after</td><td class="mono">node tools/measure-click-paint.mjs --gate</td><td>warm click-to-paint p95 on the Initiatives tab against 100 ms, at least 20 warm presses, no more than a fifth of presses landing nothing</td><td>0 met, 1 not met, 2 refused</td></tr>
+</table>
+<p>
+  The loop numbers stay on the record as a diagnostic column beside the verdict (<span class="mono">lib/waves.js:1145</span> is the exit-code
+  contract the gate keeps: 0 met, 1 a failing measurement, anything else cannot tell). The re-point is written to the live wave store, not to a
+  file in this repo, and it is made after this tool is on main because the wave's runner executes the command in the project root.
+</p>
+
+<h2>4. What this page does not prove</h2>
+<ul>
+  <li><strong>A quiet-host p95.</strong> Not taken: the host never went quiet. The verdict the row asks for is owed, and the busy reading above is not a substitute.</li>
+  <li><strong>The task-press series.</strong> The recorded run drew no task card: the fold walk needed three presses (card, then the assistant block on it, then the task list) and the run only made two. The tool was corrected after the run; the corrected walk is not yet measured, so no task number is published.</li>
+  <li><strong>The gate exiting 0 and exiting non-zero on a seeded slow answer.</strong> <span class="mono">--seed-slow 400</span> blocks the page's own thread inside the press so the gate must read not met; that run was not taken before this page was written. A gate that cannot be seen to fail is not yet a gate.</li>
+  <li><strong>The wave's exit being judgeable.</strong> With a shared host and one cold press at 34.7 s, the only defensible sentence is that the warm press is 25 ms and the entry is not; the row's exit asks for one number, and this page does not have it under conditions the row accepts.</li>
+</ul>
+<p class="small">
+  Every number above came from one invocation: <span class="mono">node tools/measure-click-paint.mjs --presses 10 --label shared --json arm-busy.json</span>,
+  whose JSON keeps the per-press series, the change times, the frame counts, the host samples and the counted log stamps.
+</p>
+</body>
+</html>
