@@ -14,6 +14,7 @@
 // The link is an `<a href>` on purpose: that is what puts it in the tab order and makes a screen reader announce it
 // as a link. Nothing here adds a role, a tabindex or a click handler.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -153,4 +154,29 @@ test("the page loads it before either caller, which is what makes the global exi
   assert.ok(at('src="/core/branch-link.js"') > 0, "the shell loads the module");
   assert.ok(at('src="/app.js"') > at('src="/core/branch-link.js"'), "loaded before app.js");
   assert.ok(at('src="/assistant.js"') > at('src="/core/branch-link.js"'), "loaded before assistant.js");
+});
+
+// ---- the push ladder's three ends, proved by the verifier's own self-test (queue row 1734) -------------------------
+//
+// tools/verify-branch-links-local-only.mjs pushes out of two scratch trees and reads the result as a verdict: "the
+// local-only guard refused this push" and "the chained gate refused it". Both results used to write `code: e.code ||
+// 1`, so a push that NEVER STARTED - git missing, a spawn refused - answered 1 and satisfied both verdicts: the
+// verifier would report the local-only default as HOLDS on the strength of a git that was never run. The file drives
+// a whole panel and cannot be imported by a test, so its four readings are its own self-test mode, run here as a real
+// child process: a missing binary, a real exit 3, a real exit 128, and a passing fixture that must be byte-identical.
+test("the verifier's push ladder claims no exit code for a push that never started", () => {
+  const tool = new URL("../tools/verify-branch-links-local-only.mjs", import.meta.url).pathname;
+  const out = execFileSync(process.execPath, [tool.replace(/^\/([A-Za-z]:)/, "$1"), "--selftest-three-ends"], {
+    encoding: "utf8",
+    timeout: 180_000,
+    windowsHide: true,
+  });
+  assert.match(out, /a missing binary is could-not-run: "could-not-run"/);
+  assert.match(out, /COULD NOT RUN \(spawn ENOENT\)/);
+  assert.doesNotMatch(out.split("\n").find((l) => l.includes("COULD NOT RUN")) || "", /RAN AND FAILED/, "a command that never ran is not a failed one");
+  assert.match(out, /RAN AND FAILED \(exit 3\)/);
+  assert.match(out, /RAN AND FAILED \(exit 128\)/, "a real tool error keeps its real code");
+  assert.match(out, /a real push is passed/);
+  assert.match(out, /the fixture is byte-identical after it/);
+  assert.match(out, /RESULT: ALL PASS/);
 });

@@ -21,9 +21,14 @@
 // read rather than driven is the URL policy table (phase 2) — that is a pure function over the four URL forms a
 // real remote uses, and it is called directly rather than observed through the panel.
 import { loadPlaywright } from "./browser.mjs";
+// The three ends a command can have, and the line that says which, are lib/worktree-prune.js's (queue row 1706).
+// Imported rather than restated (queue row 1734): two `git push` results in this file used to claim exit 1 for a push
+// that never started, which read as the guard refusing it.
+import { RUN_STATE, runLine } from "../lib/worktree-prune.js";
 import { createServer } from "node:http";
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +69,106 @@ const gitSync = (cwd, args) => {
     return "";
   }
 };
+
+/**
+ * One `git push`'s end, in the three states of queue row 1706 and 1734: `passed` (the push went through), `failed`
+ * (a process exited, and `code` is THAT number) and `could-not-run` (a spawn error, or a child killed by a signal, and
+ * NO exit code is claimed). Both `git push` results below used to write `code: e.code || 1`, so a push that never
+ * started - git missing, or a spawn refused - read as "the guard refused this push" / "the chained gate refused it",
+ * which is the opposite conclusion from a verifier that answers "the local-only guard holds". A code appears only
+ * where a process exited, exactly as RUN_STATE and runLine (lib/worktree-prune.js) define it.
+ */
+export function pushEnd(error, result = null) {
+  const exited = error ? (typeof error.code === "number" ? error.code : null) : 0;
+  const state = !error ? RUN_STATE.PASSED : exited === null ? RUN_STATE.COULD_NOT_RUN : RUN_STATE.FAILED;
+  const out = error ? error.stdout : result && result.stdout;
+  const err = error ? error.stderr || error.message : result && result.stderr;
+  return {
+    state,
+    code: exited,
+    out: String(out || ""),
+    err: String(err || ""),
+    spawnError: state === RUN_STATE.COULD_NOT_RUN && typeof error.code === "string" ? error.code : null,
+    signal: error && typeof error.signal === "string" ? error.signal : null,
+    label: "git push",
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the self-test: FOUR READINGS OF THE PUSH LADDER, with no panel, no remote service and no browser
+//
+// `node tools/verify-branch-links-local-only.mjs --selftest-three-ends`
+//
+// WHY IT IS A MODE OF THIS FILE. The two `git push` results in phase C and phase B used to write `code: e.code || 1`,
+// so a push that NEVER STARTED (a git that is not on PATH, a spawn refused) was reported as a push that ran and was
+// refused by the local-only guard - the verifier's own verdict, "the guard holds", produced from nothing (queue row
+// 1734). The rest of this file needs a panel, a bare remote and a couple of minutes to run; this half is the part that
+// proves the reading itself, in about a second, and it prints the same PASS/FAIL lines every other phase prints.
+// ---------------------------------------------------------------------------------------------------------------
+function hashTree(dir) {
+  const lines = [];
+  const walk = (at) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      if (entry.name === ".git") continue;
+      const full = path.join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else lines.push(`${path.relative(dir, full).replace(/\\/g, "/")}:${createHash("sha256").update(readFileSync(full)).digest("hex")}`);
+    }
+  };
+  walk(dir);
+  return lines.sort().join("\n");
+}
+
+async function selftestThreeEnds() {
+  console.log("== the push ladder's three ends (queue row 1734) ==");
+
+  const missing = pushEnd(Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT", errno: -4058 }));
+  check("a missing binary is could-not-run", missing.state, RUN_STATE.COULD_NOT_RUN);
+  check("and it claims no exit code", missing.code, null);
+  check("and it carries the spawn error by name", missing.spawnError, "ENOENT");
+  const missingLine = runLine(missing, { label: "git push github" });
+  ok("its line says COULD NOT RUN", /COULD NOT RUN/.test(missingLine), missingLine);
+  ok("and may not claim an exit code", !/exit \d/.test(missingLine), missingLine);
+  ok("the old fabrication - a spawn failure read as exit 1 - is gone", !/RAN AND FAILED/.test(missingLine), missingLine);
+
+  for (const code of [3, 128]) {
+    const broke = pushEnd(Object.assign(new Error(`git said no (${code})`), { code, stderr: `fatal: the tool's own words (${code})` }));
+    check(`a real exit ${code} is failed`, broke.state, RUN_STATE.FAILED);
+    check(`and keeps its own code ${code}`, broke.code, code);
+    ok(`its line says RAN AND FAILED (exit ${code})`, new RegExp(`RAN AND FAILED \\(exit ${code}\\)`).test(runLine(broke)), runLine(broke));
+  }
+
+  // The passing fixture: a real repository and a real bare remote, a real push, and the tree byte-identical after it.
+  const root = mkdtempSync(path.join(tmpdir(), "wtgui-branchlinks-selftest-"));
+  try {
+    const remote = `${root.replace(/\\/g, "/")}/remote.git`;
+    const repo = path.join(root, "repo");
+    await git(root, ["init", "-q", "--bare", remote]);
+    await git(root, ["init", "-q", "-b", "main", repo]);
+    writeFileSync(path.join(repo, "note.txt"), "the fixture's one file\n", "utf8");
+    await git(repo, ["add", "."]);
+    await git(repo, ["-c", "user.email=proof@localhost", "-c", "user.name=proof", "commit", "-q", "-m", "the fixture"]);
+    await git(repo, ["remote", "add", "origin", remote]);
+    const before = hashTree(repo);
+    const pushed = await pexec("git", ["-C", repo, "push", "origin", "main"], { timeout: 60000, windowsHide: true, env: GIT_ENV }).then(
+      (r) => pushEnd(null, r),
+      (e) => pushEnd(e),
+    );
+    check("a real push is passed", pushed.state, RUN_STATE.PASSED);
+    check("with its own exit 0", pushed.code, 0);
+    check("and the fixture is byte-identical after it", hashTree(repo), before);
+    ok("the remote really has the branch", (await git(root, ["--git-dir", remote, "rev-parse", "--verify", "refs/heads/main"])).out.length > 0, remote);
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  }
+}
+
+if (process.argv.includes("--selftest-three-ends")) {
+  await selftestThreeEnds();
+  console.log(`\n${checks} checks, ${failures} failed`);
+  console.log(failures ? "RESULT: FAILED" : "RESULT: ALL PASS");
+  process.exit(failures ? 1 : 0);
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the scratch world: a bare "remote" whose path SHAPES like a github repo, a project with two worktrees, and a
@@ -455,8 +560,8 @@ async function pushParked(tree, branch, config = {}) {
     windowsHide: true,
     env: { ...GIT_ENV, ...(config.env || {}) },
   }).then(
-    (r) => ({ code: 0, out: String(r.stdout || ""), err: String(r.stderr || "") }),
-    (e) => ({ code: e.code || 1, out: String(e.stdout || ""), err: String(e.stderr || e.message || "") }),
+    (r) => pushEnd(null, r),
+    (e) => pushEnd(e),
   );
   let request = null;
   const deadline = Date.now() + (config.parkMs || 30000);
@@ -484,9 +589,12 @@ async function phase5Box(tree, branch) {
   check("Deny is accepted", denied.status, 200);
   check("and recorded as a denial", denied.body.choice, "deny");
   const deniedPush = await first.push;
-  ok("the push FAILED", deniedPush.code !== 0, deniedPush.code);
+  // A push the guard refused RAN and exited non-zero. A push that never started is a different fact, and it must fail
+  // this verification rather than satisfy it (queue row 1734: `e.code || 1` used to make the two identical).
+  ok("the push FAILED", deniedPush.state === RUN_STATE.FAILED, runLine(deniedPush, { label: "git push github (denied)" }));
   const headsAfterDeny = await git(PROJECT, ["ls-remote", "--heads", "github", branch]);
   check("the remote is untouched — no branch", headsAfterDeny.out, "");
+  say(runLine(deniedPush, { label: "git push github (denied)" }));
   say("the exact text a blocked push produces:");
   for (const line of deniedPush.err.split("\n").filter(Boolean)) say(`  | ${line}`);
   const status = await api(`/api/remote-write/status?id=${encodeURIComponent(first.request.id)}`);
@@ -500,7 +608,7 @@ async function phase5Box(tree, branch) {
   const allowed = await post("/api/remote-write/answer", { id: second.request.id, choice: "once" });
   check("Allow once is accepted", allowed.body.choice, "once");
   const allowedPush = await second.push;
-  check("and the SAME attempt now goes through", allowedPush.code, 0);
+  check("and the SAME attempt now goes through", allowedPush.state, RUN_STATE.PASSED);
   const headsAfterAllow = await git(PROJECT, ["ls-remote", "--heads", "github", branch]);
   ok("the remote has the branch", new RegExp(`refs/heads/${branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m").test(headsAfterAllow.out), headsAfterAllow.out.split("\n")[0]);
   say(`remote now: ${headsAfterAllow.out.replace(/\t/g, " ")}`);
@@ -538,11 +646,14 @@ async function phase7WillLand() {
 
   const pushOnce = () =>
     pexec("git", ["-C", tree, "push", "github", branch], { timeout: 60000, windowsHide: true, env: GIT_ENV }).then(
-      (r) => ({ code: 0, err: String(r.stderr || "") }),
-      (e) => ({ code: e.code || 1, err: String(e.stderr || e.message || "") }),
+      (r) => pushEnd(null, r),
+      (e) => pushEnd(e),
     );
   const push = await pushOnce();
-  check("the push goes through with no box at all", push.code, 0);
+  // The push must have RUN and passed. A could-not-run is not a pass: it is a git that was never started, and this
+  // verifier would otherwise report the local-only default as holding on the strength of nothing (queue row 1734).
+  check("the push goes through with no box at all", push.state, RUN_STATE.PASSED);
+  say(runLine(push, { label: "git push github (the will-land tree)" }));
   // …and it went through the worktree's OWN pre-push on the way (the guard chains it rather than shadowing it).
   ok("the tree's own pre-push ran on the allowed path", push.err.includes("GATE: pre-push ran"), push.err.split("\n").filter(Boolean)[0]);
   const heads = await git(PROJECT, ["ls-remote", "--heads", "github", branch]);
@@ -556,11 +667,11 @@ async function phase7WillLand() {
   writeFileSync(gate, "#!/bin/sh\necho 'GATE: pre-push REFUSED this branch' >&2\nexit 1\n", "utf8");
   await git(tree, ["-c", "user.email=proof@localhost", "-c", "user.name=proof", "commit", "-q", "--allow-empty", "-m", "a commit the chained gate will refuse to carry"]);
   const refused = await pushOnce();
-  ok("a refusing chained gate still refuses the push", refused.code !== 0, refused.code);
+  ok("a refusing chained gate still refuses the push", refused.state === RUN_STATE.FAILED, runLine(refused, { label: "git push github (the chained gate refuses)" }));
   ok("and the refusal is attributed to the gate, not to the guard", refused.err.includes("the pre-push hook this worktree already had refused this push"), refused.err.split("\n").filter(Boolean)[0]);
   writeFileSync(gate, original, "utf8");
   const again = await pushOnce();
-  check("with the gate restored, the same push goes through", again.code, 0);
+  check("with the gate restored, the same push goes through", again.state, RUN_STATE.PASSED);
 }
 
 async function phase8MergeAsksFirst() {

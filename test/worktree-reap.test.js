@@ -9,17 +9,20 @@
 //
 // Throwaway repositories under the OS temp dir; nothing here touches this checkout, the panel or its state.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import { configureRepo, git, GIT_TEST_ENV, ROOT } from "../tools/panel-testkit.mjs";
+import { runLine, RUN_STATE } from "../lib/worktree-prune.js";
 import {
   collectHusks,
   countsOf,
   exportDirFor,
+  exportTree,
   formatRow,
   githubCoordsFromRemote,
   grepState,
@@ -32,6 +35,7 @@ import {
   parseArgs,
   parseWorktreeList,
   reap,
+  removeTree,
   selectHusks,
   sweepHusks,
   verdictFor,
@@ -467,6 +471,103 @@ test("an export that fails keeps its tree and is reported by name", async () => 
   assert.ok(git(repo, ["rev-parse", "--verify", "--quiet", "refs/heads/wtgui/old-one"]));
 });
 
+// ---- a command that could not run is not a command that failed (queue row 1734) -------------------------------------
+//
+// The defect this section pins, in this tool: `makeRunner` resolved `code: 1` for any error that was not a number, so
+// a spawn failure's STRING code (`ENOENT`, `EACCES`) - a git that never started - was recorded as a FAILED command
+// with a fabricated exit status, and the export printed "git diff origin/main failed in the tree" for a repository
+// that had not been asked anything. The reader could not tell a real git refusal (a locked worktree, a bad ref) from a
+// broken tool, and the tree was kept for a reason nobody could act on. Three states now: RAN AND PASSED (exit 0),
+// RAN AND FAILED (exit N), COULD NOT RUN (spawn <code>) with no code claimed. `RUN_STATE` and `runLine` are
+// lib/worktree-prune.js's (row 1706), imported here rather than restated.
+
+/** A runner whose git answers everything except one subcommand, which either never starts (a missing binary) or runs
+ *  and exits `code` in a real process. Everything else is the real git, so the fixture reaches the leg under test. */
+function plantedRunner({ subcommand, code = null }) {
+  const planted = (command, args, options, cb) => {
+    if (args.includes(subcommand)) {
+      if (code === null) {
+        // execFile's own shape for a binary that is not on PATH: a STRING code and no exit code at all.
+        cb(Object.assign(new Error(`spawn ${command} ENOENT`), { code: "ENOENT", errno: -4058 }), "", "");
+        return;
+      }
+      execFile(process.execPath, ["-e", `process.exit(${code})`], options, cb);
+      return;
+    }
+    execFile(command, args, options, cb);
+  };
+  return makeRunner({ spawn: planted });
+}
+
+/** Every file under a directory, by relative name and sha256: the "byte-identical before and after" reading. */
+function treeHashes(dir) {
+  const lines = [];
+  const walk = (at) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      if (entry.name === ".git") continue;
+      const full = path.join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else lines.push(`${slash(path.relative(dir, full))}:${createHash("sha256").update(readFileSync(full)).digest("hex")}`);
+    }
+  };
+  walk(dir);
+  return lines.sort().join("\n");
+}
+
+function exportFixture(prefix) {
+  const repo = initRepo(prefix);
+  const tree = addTree(repo, "old-one", "wtgui/old-one", OLD);
+  const record = { path: tree, branch: "wtgui/old-one", sha: headOf(tree), date: "2026-11-28T14:00:00.000Z" };
+  return { repo, tree, record, exportRoot: path.join(scratch(`${prefix}-x`), "exports") };
+}
+
+test("a git that never started is COULD NOT RUN with no exit code claimed, and a git that exits 3 is RAN AND FAILED", async () => {
+  const f = exportFixture("spawn-code-ends");
+  const never = await exportTree({ tree: f.record, exportRoot: f.exportRoot, mainRef: "main", run: plantedRunner({ subcommand: "diff" }) });
+  assert.equal(never.ok, false);
+  assert.match(never.error, /COULD NOT RUN/, never.error);
+  assert.match(never.error, /spawn ENOENT/);
+  assert.doesNotMatch(never.error, /exit \d/, "a command that never started may not claim an exit code");
+  assert.doesNotMatch(never.error, /failed in the tree/, "the old sentence called a command that never started a failed one");
+
+  const three = await exportTree({ tree: f.record, exportRoot: f.exportRoot, mainRef: "main", run: plantedRunner({ subcommand: "diff", code: 3 }) });
+  assert.equal(three.ok, false);
+  assert.match(three.error, /RAN AND FAILED \(exit 3\)/, three.error);
+
+  // The record itself, at the runner: the same three ends row 1706 gave the prune runner.
+  const cwd = scratch("spawn-code-cwd");
+  const pass = await makeRunner()(cwd, ["--version"]);
+  assert.equal(pass.state, RUN_STATE.PASSED);
+  assert.equal(pass.code, 0);
+  assert.match(runLine(pass), /RAN AND PASSED \(exit 0\)/);
+});
+
+test("a real tool error keeps its real code, and the tree it could not remove is still standing", async () => {
+  const f = exportFixture("spawn-code-remove");
+  const removal = await removeTree({ repo: f.repo, tree: { path: f.tree, branch: "wtgui/old-one" }, run: plantedRunner({ subcommand: "remove", code: 128 }), delays: [0] });
+  assert.equal(removal.ok, false);
+  assert.equal(removal.stage, "worktree");
+  assert.match(removal.error, /RAN AND FAILED \(exit 128\)/, removal.error);
+  assert.equal(existsSync(f.tree), true, "a removal that failed leaves the tree standing");
+
+  // And a spawn failure on that same leg claims no code at all: it used to read as exit 1 and print "failed".
+  const gone = await removeTree({ repo: f.repo, tree: { path: f.tree, branch: "wtgui/old-one" }, run: plantedRunner({ subcommand: "remove" }), delays: [0] });
+  assert.equal(gone.ok, false);
+  assert.match(gone.error, /COULD NOT RUN/, gone.error);
+  assert.doesNotMatch(gone.error, /exit \d/);
+  assert.equal(existsSync(f.tree), true);
+});
+
+test("a passing fixture is byte-identical before and after: the export is the only thing a green run writes", async () => {
+  const f = exportFixture("spawn-code-pass");
+  const before = treeHashes(f.tree);
+  const exported = await exportTree({ tree: f.record, exportRoot: f.exportRoot, mainRef: "main", run: makeRunner() });
+  assert.equal(exported.ok, true, exported.error);
+  assert.deepEqual(exported.files.sort(), ["README.md", "diff.patch", "untracked.tar"]);
+  assert.equal(treeHashes(f.tree), before, "the tree is byte-identical: a passing export writes nothing into it");
+  assert.match(readFileSync(path.join(exported.dir, "diff.patch"), "utf8"), /old-one\.txt/, "the patch carries the tree's own work");
+});
+
 // ---- the husk class: an EMPTY directory under .worktrees that git does not know -----------------------------------
 //
 // Four proofs, one rule. The pure selection proves the rule tells a husk from somebody's work; the fixture proves it on
@@ -616,9 +717,17 @@ test("the husk sweep refuses everything it cannot prove: no registered list, and
   mkdirSync(planted);
   const old = new Date("2026-12-20T10:00:00.000Z");
   utimesSync(planted, old, old);
-  const blind = await sweepHusks({ repo, worktreesDir: worktrees, apply: true, run: async () => ({ ok: false, err: "boom", out: "", raw: "" }) });
+  // A read that RAN and exited 128: the refusal quotes that real code. A read that never started is the separate
+  // case below (queue row 1734), where no code may be claimed at all.
+  const blind = await sweepHusks({
+    repo,
+    worktreesDir: worktrees,
+    apply: true,
+    run: async () => ({ ok: false, code: 128, state: "failed", err: "boom", out: "", raw: "" }),
+  });
   assert.equal(blind.ok, false);
-  assert.match(blind.error, /git worktree list failed \(boom\)/);
+  assert.match(blind.error, /RAN AND FAILED \(exit 128\)/);
+  assert.match(blind.error, /boom/);
   assert.equal(existsSync(planted), true, "nothing is removed without the registered list");
   const outside = await sweepHusks({ repo, worktreesDir: path.dirname(repo), apply: true, run: makeRunner() });
   assert.equal(outside.ok, false);
