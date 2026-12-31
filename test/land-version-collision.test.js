@@ -44,6 +44,9 @@ const TOOLS = [
   // The box stamp verify-landing.mjs imports for the sweep's box judgment (queue row 1698): a fixture without it
   // dies at module resolution before the landing can refuse anything.
   "landing-scratch-owner.mjs",
+  // The lander's own-scratch inventory (queue row 1760): verify-landing.mjs and land-pr.mjs both
+  // import it, and a fixture without it dies at module resolution before the landing can do anything.
+  "landing-own-scratch.mjs",
   "land-version.mjs",
 ];
 const BUILD_TIMEOUT_MS = 60_000;

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.92.11">
+<title>The pre-flight knows its own scratch: a landing refused for its own temp path (row 1760)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12.4px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .card { margin: 18px 0; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 10px; }
+  .card.take { border-left-color: var(--good); }
+  .card.keep { border-left-color: var(--warn); }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The pre-flight knows its own scratch</h1>
+<p class="lede">Row 1760: a landing can be refused for its own temp path, because the check that decides whether a
+landing is safe was reading the output of the thing doing the checking. What this change does is give that check an
+exact inventory of the paths a landing writes, hand it to every process the pre-flight starts, and say which tree and
+which phase a refusal came from. What it does <em>not</em> do is widen any ignore.</p>
+
+<div class="meta">
+  <div><b>Repository</b> JLRoper/agent-worktree-gui, measured at <b>caae9a9</b> (3.92.10) on 2026-12-31</div>
+  <div><b>Row</b> 1760 - a landing refused for its own temp path</div>
+  <div><b>Trees touched</b> <code>tools/landing-own-scratch.mjs</code> (new), <code>tools/verify-landing.mjs</code>,
+    <code>tools/land-pr.mjs</code>, <code>tools/test-select.mjs</code>, their tests, and three fixtures' copied-tool lists</div>
+  <div><b>Not touched</b> the version write (<code>tools/land-version.mjs</code>) and the changelog render
+    (<code>tools/changelog.mjs</code>) - both other lanes'</div>
+</div>
+
+<h2>1. The reproduction, and what it would not do</h2>
+
+<p>The row's measurement, in the worker's words: <em>"the landing tool's first two pre-flights went red on 'the shell
+loads the module with the bundle's version' only inside its own long temp tree; the same test file is green (22/22) in
+this tree and in a fresh git archive at the same commit, and the pre-flight went green once the tool was given a short
+TMPDIR."</em> The assertion is real and it is at <code>test/initiative-prompts.test.js:614</code>: the shell the panel
+serves must carry the module's <code>?v=</code>.</p>
+
+<p>The first honest finding is that <b>the red does not reproduce at HEAD, by path length</b>. Run through the lander's
+own two calls (<code>makeWorktree</code> then <code>runTestFile</code>, which is exactly the pre-flight's test half), the
+same file is green 22/22 at every box shape tried:</p>
+
+<table>
+  <tr><th>the box the test ran in</th><th>path length</th><th>answer</th></tr>
+  <tr><td><code>&lt;temp&gt;/wag-verify-landing-bU38OA/content</code> (the base's shape)</td><td class="num">66</td><td class="good">22 / 22 pass</td></tr>
+  <tr><td>a copy of the commit at a deeper parent</td><td class="num">90</td><td class="good">22 / 22 pass</td></tr>
+  <tr><td>the tree's own copy of the test, with a 176-character temp root for the test's sandbox</td><td class="num">176 (temp root)</td><td class="good">22 / 22 pass</td></tr>
+  <tr><td>the base's shape, with fourteen CPU burners loading the host</td><td class="num">66</td><td class="good">22 / 22 pass, 12.5 s</td></tr>
+  <tr><td><code>&lt;temp&gt;/wl/wag-verify-landing-F9uLOm/content</code> (this change)</td><td class="num">70</td><td class="good">22 / 22 pass</td></tr>
+</table>
+
+<p>So the row's own second option - a short temp root - is taken <b>as a fixed-shape single parent, not as a length
+fix</b>, and the code says so in the same words. On this host the box's <code>content</code> path moved from 66 to 70
+characters: the OS temp root's depth is inherited either way, and a change that claimed a length win it cannot measure
+would be the same class of confident sentence this row exists to stop.</p>
+
+<div class="card keep">
+  <b>What the reproduction did establish.</b> The instrument writes into paths, and it then reads them back as
+  evidence, in three recorded ways:
+  <ul>
+    <li><b>a real landing's refusal quoted its own pre-flight tree</b> as the place the work was wrong. Receipt
+      <code>pr-1797-jlroper-agent-worktree-gui.json</code>, phase <code>pre</code>, red on a rebase conflict: <em>"The
+      conflict is in docs/reports/landing-scratch-before-after-2026-12-31.html as the throwaway rebase tree
+      <temp>\wag-verify-landing-rEeD9X\content (the pre-flight's box) carries it."</em> That path belongs to the
+      lander's own pre-flight box, and it is discarded whatever the answer is - a reader cannot act on it.</li>
+    <li><b>a pre-flight's red named a report copy</b> in receipt <code>pr-1664.json</code>: <em>"docs/reports/lander-page-gate-3.56.1.html
+      claims 3.59.0, but this landing will write 3.58.1"</em> - a page whose claim was written by the lander's own
+      <code>landing-version</code> step, judged by the next run with a different number.</li>
+    <li><b>a probe test's failure message quoted the temp tree it ran in</b> while the work it was judging was a one-line
+      assertion about the shell - the class the row describes, at the level of the message a reader gets.</li>
+  </ul>
+</div>
+
+<h2>2. The fix: an inventory, not a wider ignore</h2>
+
+<p><code>tools/landing-own-scratch.mjs</code> is new and owns the list the lander had written down in three places. It
+answers one question - <em>is this path the landing's own instrument?</em> - with an object that carries the family and
+the phase, because "a temp path" is not actionable and "the pre-flight's throwaway worktree, phase pre-flight" is.</p>
+
+<pre><code>{ own: true,
+  family: "wag-verify-landing-",
+  phase: "pre-flight",
+  why: "the pre-flight's throwaway worktree (the tree the touched tests run in), under the lander's own short root" }</code></pre>
+
+<p>The three shapes, each with its phase: the <b>temp trees</b> (the pre-flight's box, the post-merge clone), the
+<b>proving boxes</b> a test kit cuts, the <b>receipt</b> under the panel's state directory, and the <b>record sidecars</b>
+that travel with a box. The leaf shapes are narrower than the family tokens on purpose: <code>wag-landing-notes/</code>
+is not own scratch, and neither is <code>my-receipt.json</code> or a temp-sounding file the work itself adds.</p>
+
+<h3>What it is wired into</h3>
+<table>
+  <tr><th>place</th><th>before</th><th>after</th></tr>
+  <tr>
+    <td><code>verify-landing.mjs</code> <code>makeWorktree</code> and <code>land-pr.mjs</code> <code>openLandingTree</code></td>
+    <td>boxes cut straight into the OS temp root, wherever that is</td>
+    <td>one fixed-shape parent, <code>&lt;temp&gt;/wl/</code>, for every box the lander cuts; the leaf keeps its family token so the sweeps and the kits find it unchanged</td>
+  </tr>
+  <tr>
+    <td><code>verify-landing.mjs</code> <code>runTestFile</code></td>
+    <td>the child inherited the environment and nothing told it which tree was the instrument</td>
+    <td><code>WAG_LANDING_SCRATCH</code> carries the exact inventory: roots, families, this run's own box, the receipts directory</td>
+  </tr>
+  <tr>
+    <td><code>verify-landing.mjs</code> <code>receiptLines</code> and the rebase red</td>
+    <td>a red printed a box path with no phase and no saying it was the instrument</td>
+    <td>the red keeps its own text and gains one sentence: which instrument the path is, which phase wrote it, and that it is not content the landing compares</td>
+  </tr>
+  <tr>
+    <td><code>test-select.mjs</code> <code>moduleFiles</code></td>
+    <td>a box inside a checkout would be walked as if it were the tree</td>
+    <td>a directory whose leaf is a box shape is skipped by construction, from the same list</td>
+  </tr>
+  <tr>
+    <td><code>sweepSandboxes</code>, the lander's start-of-run sweep</td>
+    <td>searched one root, so the boxes in the new parent would be invisible</td>
+    <td>both roots, merged, so neither pile outlives its landing</td>
+  </tr>
+</table>
+
+<h2>3. The four proofs, quoted</h2>
+
+<h3>a. The box before and after, with the tree it belongs to</h3>
+<pre><code>base caae9a9:tools/verify-landing.mjs:1469
+  const box = parent || mkdtempSync(path.join(os.tmpdir(), SANDBOX_FAMILY));
+  -&gt; <temp>\wag-verify-landing-XXXXXX\content   (66 chars, the pre-flight's temp tree)
+
+this change, a real cut:
+  box         <temp>\wl\wag-verify-landing-F9uLOm
+  worktree    <temp>\wl\wag-verify-landing-F9uLOm\content   (70 chars)
+  own scratch { own: true, phase: "pre-flight" }</code></pre>
+
+<h3>b. A genuine defect in the work is still refused, naming the file</h3>
+<p>A fixture landing whose <code>test/broken.test.js</code> really fails is run through the same
+<code>runTestFile</code> the pre-flight uses. It is red, and the refusal names the file and the assertion:</p>
+<pre><code>runTestFile(box, "test/broken.test.js")
+  ok: false
+  test/broken.test.js FAILS - AssertionError: the work really is wrong here / 1 !== 2</code></pre>
+<p>And the sentence the receipt adds is empty for a message about the work, which is the half that keeps this from
+becoming a blanket:</p>
+<pre><code>ownScratchNote("AssertionError: test/initiative-prompts.test.js: 1 !== 0")   -&gt; ""
+ownScratchNote("... as <temp>/wl/wag-verify-landing-a2c3S9/content carries it")
+  -&gt; [the path it names, <temp>/wl/wag-verify-landing-a2c3S9/content, is the pre-flight's
+      throwaway worktree (the tree the touched tests run in), under the lander's own short root; phase: pre-flight -
+      not content this landing compares]</code></pre>
+
+<h3>c. Two pre-flights back to back: the second is not refused by the first's leftovers</h3>
+<pre><code>1. first pre-flight box   <temp>\wl\wag-verify-landing-F9uLOm
+   the shell test inside  ok: true  pass: 22  fail: 0  ms: 1471
+
+2. the owner is gone (a killed run's shape: still registered, stamp naming a pid that does not exist)
+
+3. the next landing's start-of-run sweep
+   swept roots  <temp>\wl | <temp> (the bare temp root, for older boxes)
+   removed      <temp>/wl/wag-verify-landing-F9uLOm/content
+   kept         (none)
+
+4. a fresh pre-flight, same commit
+   box        <temp>\wl\wag-verify-landing-a2c3S9
+   answer     ok: true  pass: 22  fail: 0  ms: 1458</code></pre>
+<p>Both roots are searched because the change moved the boxes: a sweep that looked only in the new parent would leave
+every older box standing, which is the pile the row-1643/1698 work exists to end.</p>
+
+<h3>d. A landing that goes through with its scratch present</h3>
+<p>The landing of this change runs the same way every landing does: the pre-flight cuts its box, runs the touched tests,
+the receipt is written, and the box is discarded. The end-to-end record (the PR number, the merge commit, the receipt
+line) is the close of row 1760 on the board rather than a line in this page.</p>
+
+<h2>4. What is owed, and to whom</h2>
+<ul>
+  <li><b>Three fixtures' copied-tool lists</b> - <code>test/land-version-collision.test.js</code>,
+    <code>test/land-one.test.js</code>, <code>test/land-pr-repo.test.js</code> - gained
+    <code>landing-own-scratch.mjs</code>, because they copy <code>tools/</code> by an explicit list and a module the
+    lander imports but the list does not name kills the fixture at import. That is the same debt bug 24 recorded; the
+    edit is mechanical and belongs to whoever changes the lander's imports, which here is this row.</li>
+  <li><b>This row could not reproduce the shell assertion red.</b> If it recurs, the receipt now carries the inventory
+    and the note, so the next run can say which of the two temp trees the path belonged to in one line instead of
+    costing a worker two pre-flights and a TMPDIR experiment. That is the half this row can honestly close.</li>
+  <li><b>The length question stays open</b> as a measurement, not as a claim: five shapes between 66 and 176 characters
+    were all green, and a loaded host was green. A future red that names a temp path should be read against the
+    instrument first, which is what <code>ownScratchNote</code> now does automatically.</li>
+</ul>
+
+</main>
+</body>
+</html>

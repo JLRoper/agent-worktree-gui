@@ -163,7 +163,7 @@
 // CONFLICTING can never be read as a real one. This is the defect row 1720 named in its own close and did not fix.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -179,6 +179,7 @@ import {
   sweepLandingScratch,
   writeLandingRecord,
 } from "./verify-landing.mjs";
+import { boxRoots, shortRoot } from "./landing-own-scratch.mjs";
 import {
   alignBranch,
   branchCommits as commitsInRange,
@@ -2005,7 +2006,11 @@ export function openLandingTree({ primary = null, remote = "origin", base = "mai
   if (!primary) return fail("no primary checkout was named, so there is no repository to cut a landing tree from");
   let dir = null;
   try {
-    dir = mkdtempSync(path.join(os.tmpdir(), `${LANDING_TREE_PREFIX}pr${pr == null ? "" : String(pr)}-`));
+    // ONE PARENT FOR THE POST-MERGE HALF (queue row 1760), the same one the pre-flight's box is cut in: the leaf keeps
+    // the family token so the sweep and `tools/landing-own-scratch.mjs` find it, and every box the lander writes is in a
+    // single fixed-shape directory under the temp root rather than scattered in it.
+    mkdirSync(shortRoot(), { recursive: true });
+    dir = mkdtempSync(path.join(shortRoot(), `${LANDING_TREE_PREFIX}pr${pr == null ? "" : String(pr)}-`));
   } catch (e) {
     return fail(`the landing tree's directory could not be made - ${oneLine(e)}`);
   }
@@ -2451,13 +2456,27 @@ function main(argv) {
   // a reason to refuse a landing.
   if (opt.sweep && !opt.check) {
     try {
-      const swept = sweepLandingScratch({ apply: true, commandLine: false });
-      if (swept.taken.length) {
-        for (const hit of swept.taken) console.log(`land-pr: reaped a killed landing's leftover ${hit.kind} at ${hit.path} - ${hit.why}`);
+      // BOTH ROOTS (queue row 1760): the landing's own clone is cut in `<tmp>/wl/` now, and the clones an earlier run
+      // cut sit directly in the temp root. One sweep per root, merged, so neither pile is left behind.
+      const taken = [];
+      let scanned = 0;
+      let kept = 0;
+      let bytes = 0;
+      let ms = 0;
+      for (const rootPath of boxRoots()) {
+        const swept = sweepLandingScratch({ apply: true, commandLine: false, root: rootPath });
+        taken.push(...swept.taken);
+        scanned += swept.scanned;
+        kept += swept.kept.length;
+        bytes += swept.bytesTaken;
+        ms += swept.ms;
+      }
+      if (taken.length) {
+        for (const hit of taken) console.log(`land-pr: reaped a killed landing's leftover ${hit.kind} at ${hit.path} - ${hit.why}`);
         console.log(
-          `land-pr: reaped ${swept.taken.length} scratch ${swept.taken.length === 1 ? "tree" : "trees"} left by finished or killed landings ` +
-            `(${(swept.bytesTaken / 1e6).toFixed(1)} MB) after reading ${swept.scanned} temp entries in ${swept.ms} ms; ` +
-            `${swept.kept.length} kept, which are attributed to a live process or carry no record at all`,
+          `land-pr: reaped ${taken.length} scratch ${taken.length === 1 ? "tree" : "trees"} left by finished or killed landings ` +
+            `(${(bytes / 1e6).toFixed(1)} MB) after reading ${scanned} temp entries in ${ms} ms; ` +
+            `${kept} kept, which are attributed to a live process or carry no record at all`,
         );
       }
     } catch (e) {

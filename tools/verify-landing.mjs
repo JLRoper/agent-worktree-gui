@@ -125,6 +125,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANDING_OWNED_PATHS, RECEIPT_SCHEMA, landingOwnedWhy, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
 import { BOX_RECORD_KIND, boxOwnerStatus } from "./landing-scratch-owner.mjs";
+import { VERIFY_BOX_FAMILY, boxRoots, ownScratch, scratchInventory, shortRoot } from "./landing-own-scratch.mjs";
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
 
 const SHORT = (sha) => String(sha || "").slice(0, 7);
@@ -1342,7 +1343,7 @@ export function mergeCommitBySubject(root, { baseRef = null, number = null, proj
 //      could not: a registered `wag-verify-landing-*` box is removed when its owner stamp says its process is dead,
 //      or when the directory is gone, or when the box carries no stamp AND is older than the threshold. A box whose
 //      owner is ALIVE is never touched, which is the "never a registered live one" rule.
-export const SANDBOX_FAMILY = "wag-verify-landing-";
+export const SANDBOX_FAMILY = VERIFY_BOX_FAMILY;
 const LIVE_SANDBOXES = new Set();
 let cleanupArmed = false;
 
@@ -1466,7 +1467,22 @@ export function unlinkDependencies(dir) {
  * it: see the three layers above.
  */
 export function makeWorktree(repo, ref, { parent = null } = {}) {
-  const box = parent || mkdtempSync(path.join(os.tmpdir(), SANDBOX_FAMILY));
+  // A SINGLE, FIXED-SHAPE PARENT (queue row 1760). Every box the pre-flight cuts now lives directly in `<tmp>/wl/`, on
+  // every host, whatever depth the OS temp root happens to have - one parent a sweep and a predicate can look in, and
+  // one place `tools/landing-own-scratch.mjs` can name. The leaf still starts with the family token, so the sweep's name
+  // rule, the record beside the box and every existing kit find it unchanged.
+  //
+  // WHAT THIS DOES NOT CLAIM: it is not a length win. Measured on this host, the box's `content` path moved from 66 to
+  // 70 characters (the temp root's depth is inherited either way), and the row's own red could not be reproduced by
+  // length at all: the same test file is green 22/22 in a box at 90, 176 and 70 characters. The fix this row needs is
+  // in the second half - the pre-flight naming its own scratch to every child it starts - not in this line.
+  let box;
+  try {
+    mkdirSync(shortRoot(), { recursive: true });
+    box = parent || mkdtempSync(path.join(shortRoot(), SANDBOX_FAMILY));
+  } catch (e) {
+    return { ok: false, dir: null, box: null, error: `the pre-flight's box could not be cut under ${shortRoot()} - ${(e && e.message) || e}` };
+  }
   const dir = path.join(box, "content");
   writeFileSync(path.join(box, "owner.json"), `${JSON.stringify({ pid: process.pid, at: new Date().toISOString(), repo: path.resolve(repo) }, null, 2)}` + String.fromCharCode(10), "utf8");
   const made = spawnSync("git", ["-C", repo, "worktree", "add", "--detach", dir, ref], {
@@ -1547,21 +1563,31 @@ function ownerAlive(box) {
  * when their owner stamp's process is dead, when the directory is gone, or when they carry no stamp and are older
  * than `olderMs`. A box whose owner is alive is never touched. Returns what it removed, so a run can print it.
  */
-export function sweepSandboxes(repo, { root = os.tmpdir(), olderMs = 30 * 60 * 1000, now = Date.now() } = {}) {
-  const out = { removed: [], pruned: [], kept: [], error: null };
+export function sweepSandboxes(repo, { root = null, roots = null, olderMs = 30 * 60 * 1000, now = Date.now() } = {}) {
+  const out = { removed: [], pruned: [], kept: [], roots: [], error: null };
   const listed = git(repo, ["worktree", "list", "--porcelain"]);
   if (listed == null) {
     out.error = "git worktree list could not be read";
     return out;
   }
-  const rootPath = path.resolve(root);
+  // BOTH ROOTS, because the lander moved (queue row 1760): the boxes cut now live in `<tmp>/wl/`, and the ones an
+  // earlier run cut sit directly in the temp root. A sweep that searched only the new one would leave every older box
+  // standing, which is the pile this row exists to end.
+  const searched =
+    roots && roots.length
+      ? roots.map((r) => path.resolve(r))
+      : root
+        ? [path.resolve(root)]
+        : boxRoots().map((r) => path.resolve(r));
+  out.roots = searched;
   for (const blockText of listed.split(String.fromCharCode(10) + String.fromCharCode(10))) {
     const line = /^worktree (.+)$/m.exec(blockText);
     if (!line) continue;
     const at = line[1].trim();
     const box = path.dirname(at);
     if (!path.basename(box).startsWith(SANDBOX_FAMILY)) continue;
-    if (!path.resolve(at).startsWith(rootPath)) continue;
+    const rootPath = searched.find((r) => path.resolve(at).startsWith(r));
+    if (!rootPath) continue;
     const present = existsSync(at);
     const stamped = existsSync(path.join(box, "owner.json"));
     let why = null;
@@ -1580,28 +1606,30 @@ export function sweepSandboxes(repo, { root = os.tmpdir(), olderMs = 30 * 60 * 1
   // It is only ever an EMPTY box (the stamp and nothing else) whose owner is dead or absent, never a live one, and a
   // box with no stamp at all must be a minute old before it is touched - the microsecond between mkdtemp and the
   // stamp must not read as a dead run.
-  try {
-    for (const name of readdirSync(rootPath)) {
-      if (!name.startsWith(SANDBOX_FAMILY)) continue;
-      const box = path.join(rootPath, name);
-      if (out.kept.some((at) => path.dirname(at) === box)) continue;
-      const entries = readdirSync(box);
-      const stamped = entries.includes("owner.json");
-      const rest = entries.filter((e) => e !== "owner.json");
-      if (rest.length) continue; // anything but a stamp is a tree, and a tree is not this sweep's to delete
-      if (stamped && ownerAlive(box)) {
-        out.kept.push(box);
-        continue;
+  for (const rootPath of searched) {
+    try {
+      for (const name of readdirSync(rootPath)) {
+        if (!name.startsWith(SANDBOX_FAMILY)) continue;
+        const box = path.join(rootPath, name);
+        if (out.kept.some((at) => path.dirname(at) === box)) continue;
+        const entries = readdirSync(box);
+        const stamped = entries.includes("owner.json");
+        const rest = entries.filter((e) => e !== "owner.json");
+        if (rest.length) continue; // anything but a stamp is a tree, and a tree is not this sweep's to delete
+        if (stamped && ownerAlive(box)) {
+          out.kept.push(box);
+          continue;
+        }
+        if (!stamped && now - statSync(box).mtimeMs < 60000) {
+          out.kept.push(box);
+          continue;
+        }
+        rmSync(box, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        out.removed.push(box);
       }
-      if (!stamped && now - statSync(box).mtimeMs < 60000) {
-        out.kept.push(box);
-        continue;
-      }
-      rmSync(box, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      out.removed.push(box);
+    } catch {
+      /* a temp directory this process cannot read is not a stale box it can prove */
     }
-  } catch {
-    /* a temp directory this process cannot read is not a stale box it can prove */
   }
   return out;
 }
@@ -2272,6 +2300,13 @@ export function runTestFile(worktree, rel, { timeoutS = TEST_BOUND_S, plan = nul
   // and the rest of the environment are the run's own.
   const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
   for (const key of Object.keys(env)) if (/^NODE_TEST/i.test(key)) delete env[key];
+  // THE INSTRUMENT IS NAMED TO THE CHILD (queue row 1760). A touched test that walks a tree - or a tool it calls - must
+  // be able to tell the pre-flight's own box, the landing's clone and the receipts directory from the work it is
+  // judging, and guessing from a name is the accident this row is about. The inventory is exact: the roots, the
+  // families, and this run's own box, handed over in the environment so no walker has to re-derive them.
+  env.WAG_LANDING_SCRATCH = JSON.stringify(
+    scratchInventory({ boxes: [worktree], stateDir: resolveStateDir() }),
+  );
   const args = [...(chosen.args || [])];
   // node's own per-test clock is a flag of the runner node and tsx both forward; vitest, jest and mocha have their own
   // clocks and reject it, so it is given only to a node-flavoured runner.
@@ -2633,9 +2668,18 @@ export function verifyLanding({
           // d166017 ... feat: the capability..." is a stop a person cannot act on without opening the tree; the
           // unmerged paths from the stopped rebase and the tree they are in are the part that makes it actionable.
           const over = Array.isArray(rebased.paths) ? rebased.paths : [];
+          // WHICH TREE, WHICH PHASE (queue row 1760). The path a conflict is found in is the pre-flight's own
+          // throwaway worktree, and a reader who is handed it without that name goes looking for a checkout that does
+          // not exist. The sentence now says which instrument it is and that it is collected, so the file and the phase
+          // are the actionable half.
+          const ownBox = ownScratch(rebased.dir);
           redsEarly.push(
             `the branch does not rebase cleanly onto ${remote}/${base}${over.length ? ` over ${over.join(", ")}` : ""} - ${rebased.error}. ` +
-              (over.length ? `The conflict is in ${over.length === 1 ? over[0] : "those files"} as the throwaway rebase tree ${rebased.dir} carries it. ` : "") +
+              (over.length
+                ? `The conflict is in ${over.length === 1 ? over[0] : "those files"} as the throwaway rebase tree ${rebased.dir} carries it` +
+                  (ownBox.own ? ` (${ownBox.why}; phase: ${ownBox.phase}, and the box is discarded whatever this answer is)` : "") +
+                  ". "
+                : "") +
               `That content is what main would contain, so it cannot be proved, and land:pr's rebase merge would refuse it too - rebase the branch and run this again`,
           );
         } else {
@@ -2932,6 +2976,23 @@ export function verifyLanding({
 
 // ---------- the table ----------
 
+/**
+ * THE SECOND SENTENCE A RED OWES WHEN IT NAMES THE INSTRUMENT (queue row 1760). A failing test's message can quote an
+ * absolute path - the temp tree it ran in, the box a fixture cut, a receipt it read back - and a reader who takes that
+ * path for the work goes looking for a defect that is not there. The red keeps its own text (a red is never softened);
+ * this appends which instrument the path belongs to and which phase wrote it, or nothing at all when the message names
+ * no path of this landing's own making.
+ */
+export function ownScratchNote(message, opts = null) {
+  const text = String(message || "");
+  const found = text.match(/(?:[A-Za-z]:[\\/]|\/)[^\s"',;)]+/g) || [];
+  for (const candidate of found) {
+    const got = ownScratch(candidate, opts || {});
+    if (got.own) return ` [the path it names, ${candidate.replace(/\\/g, "/")}, is ${got.why}; phase: ${got.phase || "unknown"} - not content this landing compares]`;
+  }
+  return "";
+}
+
 /** The short table a landing prints: one line per file or test that was judged, then the verdict and the receipt. */
 export function receiptLines(result, { max = 12 } = {}) {
   const r = result && result.receipt;
@@ -3026,7 +3087,7 @@ export function receiptLines(result, { max = 12 } = {}) {
       `landing-receipt: RUNNER MISMATCH - ${mismatched.length} test file${mismatched.length === 1 ? "" : "s"} could not be loaded by this tool's fallback runner, which is not the same thing as a failing test: ${mismatched.slice(0, 3).map((t) => t.path).join(", ")}${mismatched.length > 3 ? ` and ${mismatched.length - 3} more` : ""}; the landing is still RED, and the file is unproved, not broken`,
     );
   }
-  for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}`);
+  for (const red of r.reds) lines.push(`landing-receipt: RED - ${red.message}${ownScratchNote(red.message)}`);
   const pageWord =
     r.reports && r.reports.judged
       ? r.reports.mode === "release"

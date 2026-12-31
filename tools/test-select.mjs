@@ -59,10 +59,17 @@
 // request (lib/jobs.js's TESTING paragraph says so to every worker), and this module's job is to make the set a
 // worker runs while it works small enough to be run again and again.
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { isOwnScratchName } from "./landing-own-scratch.mjs";
 import path from "node:path";
 
 // Directories that hold no source this repo imports: the panel's own data, its logs, dependencies and worktrees.
 const SKIP_DIRS = new Set(["node_modules", ".git", ".worktrees", "data", "logs", "coverage", "tmp"]);
+// THE LANDER'S OWN SCRATCH IS NEVER A MODULE OF THIS TREE (queue row 1760). A pre-flight box or a landing clone can sit
+// inside a checkout - `makeWorktree(repo, ref, {parent})` puts one wherever a caller names, and the temp root itself is
+// configurable - and a walk that read one would select its scratch copies as changed files: the check answering about
+// its own instrument. The shapes come from tools/landing-own-scratch.mjs, not a fourth copy of the strings, and a name
+// that merely mentions a family (`wag-landing-notes`) is not one of them.
+const OWN_SCRATCH_DIR = (name) => isOwnScratchName(name);
 const MODULE_FILE = /\.(?:js|mjs|cjs)$/i;
 const TEST_FILE = /^test\/(?:.+\.)?test\.js$/;
 // An import statement's specifier: `from "..."`, `require("...")`, `import("...")`. Only RELATIVE specifiers are
@@ -104,7 +111,7 @@ export function moduleFiles(root) {
     }
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(path.join(dir, entry.name));
+        if (!SKIP_DIRS.has(entry.name) && !OWN_SCRATCH_DIR(entry.name)) walk(path.join(dir, entry.name));
       } else if (entry.isFile() && MODULE_FILE.test(entry.name)) {
         found.push(posix(path.relative(root, path.join(dir, entry.name))));
       }

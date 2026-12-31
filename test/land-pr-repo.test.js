@@ -190,6 +190,9 @@ function copyTools(dest) {
     "report-landing-version.mjs",
     "verify-landing.mjs",
     "landing-scratch-owner.mjs",
+    // The lander's own-scratch inventory (queue row 1760): verify-landing.mjs and land-pr.mjs both
+    // import it, and a fixture without it dies at module resolution before the landing can do anything.
+    "landing-own-scratch.mjs",
     "land-version.mjs",
     "version.mjs",
   ];
