@@ -18,6 +18,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { moduleCommand, moduleSet } from "../tools/test-module.mjs";
+import { hostCores, testPoolCap } from "../tools/test-concurrency.mjs";
 import { ARGV_LIMIT } from "../tools/test-runs.mjs";
 
 const HERE = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
@@ -144,6 +145,39 @@ test("against this repo it answers for a real module", (t) => {
   const count = Number((r.stdout.match(/test:module - lib\/jobs\.js: (\d+) test files?/) || [])[1]);
   assert.ok(count > 20, `lib/jobs.js is a hub, so its set is large (measured ${count}):\n${r.stdout.slice(0, 600)}`);
   assert.match(r.stdout, /test\/brief-follows-the-policy\.test\.js {2}\(names lib\/jobs\.js\)/, "the brief tests read jobs.js");
+});
+
+// THE LANES ARE THE LANDING'S CAP, AND THE CLI SAYS SO (row 1702). This command used to start `node --test` at the
+// per-run rule with no cap and no ears: a worker running it beside a landing put the host back where row 1647 found
+// it. Three things are asserted here on real output, against this host's own cap: the pool line is printed with the
+// cap and the core count, an explicit `--lanes 1` is honoured and printed, and a wider request is clamped with both
+// numbers in the sentence. The numbers are read from the module, never written into the test.
+test("the pool line carries the cap, an explicit --lanes 1 is honoured, and a wider request is clamped", (t) => {
+  const dir = makeTree();
+  t.after(() => sweep(dir));
+  const cap = testPoolCap();
+  const cores = hostCores();
+
+  const one = run(["lib/alpha.js", "--root", dir, "--lanes", "1"]);
+  assert.equal(one.status, 0, `a narrower request still runs the set:\n${one.stdout}\n${one.stderr}`);
+  const head = `test:module - the landing's pool: 2 file(s) selected, cap ${cap} lane(s) on ${cores} core(s)`;
+  assert.ok(one.stdout.includes(`${head}, 1 at a time,`), `the run line does not carry the cap and the one lane it used:\n${one.stdout}`);
+  assert.ok(one.stdout.includes("exit 0"), "the run line carries its exit");
+  assert.doesNotMatch(one.stdout, /CLAMPED/, "one lane is under the cap and is not a clamp");
+
+  const wide = run(["lib/alpha.js", "--root", dir, "--lanes", String(cap + 4)]);
+  assert.equal(wide.status, 0, `a clamped request still runs the set:\n${wide.stdout}\n${wide.stderr}`);
+  assert.ok(
+    wide.stdout.includes(`the request for ${cap + 4} lane(s) is above the landing cap on ${cores} core(s), ${cap}; CLAMPED to ${cap}`),
+    `a wider request is not said out loud:\n${wide.stdout}`,
+  );
+  assert.ok(wide.stdout.includes(`(asked ${cap + 4}, clamped to ${cap}), ${cap} at a time`), "the run line keeps the ask and the cap");
+
+  // The default is the cap, not the per-run rule: no flag, no wider number.
+  assert.ok(
+    moduleCommand(["test/alpha.test.js"], { root: dir }).runs[0].args.includes(`--test-concurrency=${cap}`),
+    "moduleCommand's own default is not the landing's cap",
+  );
 });
 
 // THE ARGV HALF. The batches lost this ceiling first (row 1199): a file argument built with path.join(root, file)
