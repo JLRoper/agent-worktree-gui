@@ -64,8 +64,12 @@
 //           worse)
 //
 // `--seed-slow <ms>` blocks the page's own main thread inside the press, BEFORE the app's handler runs, so the gate can be
-// proven to fail on demand: `--gate --seed-slow 400` reads a p95 near 400 and exits 1. It is the one mode that puts work
-// into the page on purpose, and it is named `seed` in every sentence it writes.
+// proven to fail on demand. MEASURED 2026-12-31 on the 3.89.4 panel: `--gate --presses 10 --seed-slow 150` reads p95
+// 235.8 ms over 30 warm presses and exits 1. `--seed-slow 400` reads p95 416.2 ms on the 21 presses that still landed and
+// exits 2, because the 400 ms block also costs the task press its row's flash and 9 of 30 presses then produced no change
+// at all - the gate refusing a series it cannot measure, which is not a pass and not the failure proof either. Choose a
+// seed the task press survives when the proof wanted is exit 1, and quote the exit you actually saw. It is the one mode
+// that puts work into the page on purpose, and it is named `seed` in every sentence it writes.
 //
 //   node tools/measure-click-paint.mjs                        # the busy-or-quiet reading, printed, exit 0
 //   node tools/measure-click-paint.mjs --presses 20 --json out.json

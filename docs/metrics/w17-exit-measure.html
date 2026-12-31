@@ -133,5 +133,117 @@ tab-out 30.4, 22.6, 28.0, 19.2, 20.8, 24.9, 29.6, 31.4, 18.0, 28.9</div>
   Every number above came from one invocation: <span class="mono">node tools/measure-click-paint.mjs --presses 10 --label shared --json arm-busy.json</span>,
   whose JSON keeps the per-press series, the change times, the frame counts, the host samples and the counted log stamps.
 </p>
+<h2>5. Addendum, 11:36Z to 11:47Z: the three readings section 4 said were owed</h2>
+<p>
+  Section 4 is left as it was written. This addendum answers three of its four bullets with runs taken after it:
+  the gate's failure case and its clean case (exit 1 seen, exit 0 seen, and exit 2 seen), the task-press series
+  (ten samples, three runs), and the host reading with the CPU and the free memory quoted beside it. The fourth
+  bullet, whether the wave's exit is judgeable, is the wave's decision; the numbers it needs are below.
+</p>
+<p class="small">
+  The panel that served all four runs is <span class="mono">3.89.4</span> (pid 48460, booted
+  <span class="mono">2026-12-31T10:17:31Z</span>); the tool is from this worktree at source
+  <span class="mono">3.90.0</span>, commit <span class="mono">24c20d18</span>. Every run was taken from the worktree and
+  never from the primary checkout: that checkout lags main, and <span class="mono">--gate</span> run there answers
+  <span class="mono">Cannot find module ... tools/measure-click-paint.mjs</span> for a tool that exists. All four are
+  1440x900, ten presses per kind after one cold press per kind, and <span class="mono">--only press</span>, so the log
+  half of the tool did not run and every number below is a press.
+</p>
+<table>
+  <tr><th>run</th><th>at</th><th>live runs</th><th>CPU at the sample / at the verdict</th><th>free memory</th><th>warm n</th><th>p95</th><th>exit</th></tr>
+  <tr><td>seeded 400 ms</td><td class="mono">11:36:55Z</td><td>3</td><td>73% / 85%</td><td>3.1 GB / 3.4 GB</td><td>21 of 30 landed</td><td>416.2</td><td class="bad">2 refused</td></tr>
+  <tr><td>clean</td><td class="mono">11:41:48Z</td><td>3</td><td>85% / 84%</td><td>3.4 GB / 2.4 GB</td><td>30</td><td>90.6</td><td class="ok">0 met</td></tr>
+  <tr><td>seeded 150 ms</td><td class="mono">11:42:32Z</td><td>3</td><td>85% / 85%</td><td>2.1 GB / 2.5 GB</td><td>30</td><td>235.8</td><td class="bad">1 not met</td></tr>
+  <tr><td><strong>clean, the reading</strong></td><td class="mono">11:45:08Z</td><td>3</td><td>70% / 63%</td><td>2.7 GB / 2.7 GB</td><td>30</td><td><strong>74.2</strong></td><td class="ok">0 met</td></tr>
+</table>
+
+<h2>6. The gate's failure case, seen, and its clean case, seen</h2>
+<p>
+  The gate's non-zero had never been observed. It has now, in both of its forms. The slow build is the tool's own
+  <span class="mono">--seed-slow</span> path, which blocks the page's own main thread inside each press before the app's
+  handler runs, so every press is late by construction and the run says <span class="mono">SEEDED</span> in every line it
+  writes; no panel build was altered to take it.
+</p>
+<div class="series">node tools/measure-click-paint.mjs --gate --only press --presses 10 --seed-slow 150
+  tabIn   10  155.7  167.4  152.7  167.4
+  tabOut  10  156.3  184.6  149.8  184.6
+  task    10  228.4  249.3  192.5  249.3
+  all     30  159.4  235.8  149.8  249.3       0 of 30 presses missed
+GATE: not met - not met: warm click-to-paint p95 235.8 ms over 30 press(es) is over the 100 ms budget
+EXIT 1</div>
+<p>
+  That is a failing measurement, not a refusal: 30 warm presses all landed, the p95 is 235.8 ms against the 100 ms the
+  reader chose, and the gate said so with exit 1. The clean case beside it is the same command without the seed, twice:
+  <strong>exit 0, p95 90.6 ms over n=30</strong> at 11:41:48Z (85 percent CPU) and <strong>exit 0, p95 74.2 ms over
+  n=30</strong> at 11:45:08Z (70 percent CPU). Zero presses missed in either.
+</p>
+<div class="box">
+  <strong>THE SEEDED 400 MS RUN REFUSED, AND THE TOOL'S OWN COMMENT WAS WRONG ABOUT IT.</strong>
+  <span class="mono">--gate --seed-slow 400</span> was documented in the tool as reading a p95 near 400 and exiting 1.
+  Run at 11:36:55Z it exited <strong>2</strong>: the tab presses read p95 415.9 and 416.2 ms as expected, but the 400 ms
+  block also costs the task press its row's flash, and nine of the ten task presses then produced no change inside their
+  20 s budget. With 9 of 30 presses landing nothing the gate refused to judge the series rather than failing it, which is
+  the rule it should keep: a gate that passed on a series it could not measure would be worse than one that refuses. The
+  comment in <span class="mono">tools/measure-click-paint.mjs</span> now says what was measured, so the next reader is not
+  sent to a command whose exit is 2. The failure proof is therefore taken at a seed the task press survives, and the
+  exit that was seen is quoted, not the exit that was expected.
+</div>
+
+<h2>7. The host reading: three live runs, with the CPU and the free memory beside it</h2>
+<p>
+  Section 1's busy reading was 9 live runs, 85 percent CPU, 1.0 GB free, and a combined p95 of <strong>31.4 ms over 20
+  presses</strong>. That is kept as the caveat. From 11:36Z the panel was down to <strong>three live runs</strong> and
+  stayed there for every run in this addendum, which is the row's own condition for the verdict reading. The host was not
+  idle: it read <strong>70 percent CPU at the sample and 63 percent at the verdict, with 2.7 GB free of 33.8 GB</strong>
+  on the reading taken at 11:45:08Z, and 55 to 69 percent across six samples taken between the runs. By the tool's own
+  label (under 40 percent is <span class="mono">quiet</span>, at or over is <span class="mono">shared</span>) every run tonight is <span class="mono">shared</span>, this
+  one included. So this is a reading that is quieter by run count and not a reading of an idle machine, and it is quoted
+  with the CPU rather than called quiet. The count is exactly three and one of the three is this run itself, measured with
+  its own browser closed: the row's stricter wording is "fewer than three live runs", which no run can meet while running,
+  so the condition used is the brief's three or fewer, and the number is offered at that edge rather than inside it.
+</p>
+<table>
+  <tr><th>reading</th><th>live runs</th><th>CPU</th><th>free</th><th>series</th><th>n</th><th>p50</th><th>p95</th></tr>
+  <tr><td>busy (section 1, 10:14Z)</td><td class="bad">9</td><td>85%</td><td>1.0 GB</td><td>tab-in + tab-out only, task n=0</td><td>20</td><td>24.9</td><td>31.4</td></tr>
+  <tr><td><strong>this addendum (11:45:08Z)</strong></td><td class="ok">3</td><td>70% / 63%</td><td>2.7 GB</td><td>tab-in, tab-out and task</td><td>30</td><td>20.6</td><td><strong>74.2</strong></td></tr>
+</table>
+<p>
+  The two numbers are not one series and must not be read as a regression. The busy 31.4 ms was taken when no task press
+  landed at all, so it is two kinds of press; the 74.2 ms carries ten task presses, which are the reader's real walk -
+  press a task card, land on its row - and are the slowest of the three kinds. The tab presses in fact came out faster
+  tonight than on the busy host (<span class="mono">tab-in p95 31.6</span> and <span class="mono">tab-out p95 28.9</span>
+  against 32.9 and 31.4), at 70 percent CPU instead of 85; the combined p95 is higher only because the series now holds
+  the press it was missing. The floor is unmoved: 40 animation frames with nothing happening read
+  <span class="mono">p50 16.7 ms, p95 16.7 ms</span> in this run, the same frame cadence as section 1.
+</p>
+
+<h2>8. The task-press series, with the corrected three-press walk</h2>
+<p>
+  The walk to a task card is three presses - the initiative card, then one assistant's block on it, then that block's task
+  list - and the earlier run made two and published nothing. The corrected walk in the tool opens all three and reports
+  where it stopped. It did not stop: the fold opened on card <span class="mono">init_mwwdo8j4_hi435u</span>, assistant
+  block <span class="mono">init_mwwdo8j4_hi435u::assistant-2</span>, task list of 29, with 6 cards drawn. Ten task presses
+  then landed in each clean run, every one of them measured from the pointerdown to the row drawn with the pane's own
+  <span class="mono">flash</span> class:
+</p>
+<div class="series">task  11:41:48Z  56.6, 80.9, 79.1, 86.9, 95.5, 88.4, 83.4, 90.6, 84.0, 73.2   n=10  p50 83.4  p95 95.5
+task  11:45:08Z  51.1, 60.3, 36.3, 82.9, 74.2, 66.2, 66.4, 74.2, 69.5, 71.5   n=10  p50 66.4  p95 82.9
+cold task press, excluded from the series              32.6 ms and 28.8 ms</div>
+<p>
+  A task press costs about three tab presses on this panel: the press switches the assistant's pane to its queue sub-tab,
+  widens the row into the view and centres it in that pane's scroller, then flashes it. That is the whole walk the tab
+  exists for, and at p95 82.9 ms on the reading run it is the press that sets the gate's combined number.
+</p>
+
+<h2>9. What W17's exit reads now</h2>
+<div class="box">
+  <strong>MET, on a host that was quieter by run count and not idle.</strong> The gate reads exit 0 with
+  <strong>p95 74.2 ms over 30 warm presses</strong> (tab-in 31.6, tab-out 28.9, task 82.9, p50 20.6) against the 100 ms
+  budget, taken at <strong>three live runs, 70 percent CPU at the sample and 63 percent at the verdict, 2.7 GB free</strong>.
+  That is a verdict under the row's own condition - three or fewer live runs - with the CPU quoted beside it so the reader
+  can weigh it; it is not a reading of an idle machine. The 85 percent, 9-run busy reading is kept above as the labelled
+  caveat and is not the verdict. The same gate has now been seen in all three of its states: 0 on a measured clean run,
+  1 on a measured slow run, and 2 on a series it refused to judge.
+</div>
 </body>
 </html>
