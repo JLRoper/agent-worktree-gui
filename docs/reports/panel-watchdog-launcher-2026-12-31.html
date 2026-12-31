@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.92.3">
+<title>The panel watchdog on its own launcher (2026-12-31)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; --bad:#e08a7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  .bad { border-left-color: var(--bad); }
+  ul { margin: 6px 0; padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The panel watchdog was failing on its own launcher, and saying it was the panel</h1>
+  <p class="sub">Frozen at the state this run measured and changed, 2026-12-31 17:56 UTC. Queue row 1801, turnover tree
+  <code>20261231_1223_ASSISTANT-3_watchdogLauncher</code>, base <code>4acf9688</code>, version 3.92.3. A later state is a
+  new report, never an edit to this one.</p>
+
+  <h2>What the record said</h2>
+  <p>Passes of the scheduled task <code>AgentWorktreeGui_PanelWatchdog</code>, read out of
+  <code>%USERPROFILE%\.wag\logs\panel-watchdog.log</code>. Ten of them never reached the panel at all:</p>
+  <pre>10:48:24 FAIL launcher: pwsh did not finish in 240 s and was killed
+10:54:04 FAIL launcher: pwsh did not finish in 240 s and was killed
+11:09:17 FAIL launcher: pwsh did not finish in 240 s and was killed
+11:16:41 FAIL TIMEOUT after 12918ms - The request was canceled due to the configured HttpClient.Timeout of 3 seconds elapsing.
+11:23:26 FAIL launcher: pwsh did not finish in 240 s and was killed
+11:35:02 FAIL TIMEOUT after 8842ms - The request was canceled due to the configured HttpClient.Timeout of 3 seconds elapsing.</pre>
+  <p>Every pass that DID run measured a healthy loop: <code>delta=92</code> at 10:29 (<code>readMs=84</code>),
+  <code>87</code> at 10:34 (<code>32</code>), <code>91</code> at 10:39 (<code>401</code>), <code>92</code> at 10:59
+  (<code>27</code>), against an expected ~100 for <code>sampleMs=100</code>. The panel was ticking normally every time the
+  probe got to ask.</p>
+  <p>What a reader saw was different: the task recorded <strong>Last Result 1</strong> for a killed pass, which is the code
+  a frozen panel records, and the alert for a 1 listed four panel faults
+  (<code>lib/watchdog-result.js:104</code> before this change). A pass that asked nothing arrived as an alarm about the
+  board.</p>
+
+  <div class="callout bad">
+    <strong>Three defects, not one.</strong> (1) The read had a 3 s <code>HttpClient.Timeout</code> and no connect bound,
+    and it observed 12.9 s: a setting is not a bound. (2) The launcher killed a hung pwsh and returned 1, the panel-fault
+    code, so "the check did not run" was indistinguishable from "the panel did not answer". (3) The launcher ceiling was
+    240 s against a five-minute cadence, so one hang ate most of a cycle.
+  </div>
+
+  <h2>What changed</h2>
+
+  <h3>A real connect bound, set on the object that owns it</h3>
+  <p>The check no longer uses <code>Invoke-WebRequest -TimeoutSec</code>. It builds a
+  <code>System.Net.Http.SocketsHttpHandler</code>, sets the connect on the handler
+  (<code>tools/panel-watchdog.ps1:210</code>) and the request on the client
+  (<code>tools/panel-watchdog.ps1:214</code>), then waits on its own task with a hard deadline of
+  <code>max(bound) + 250 ms</code> (<code>tools/panel-watchdog.ps1:329</code>), so a pass returns at about its bound
+  whatever the runtime does with its own timers. New parameter <code>-ConnectionTimeoutSeconds</code>, default 3
+  (<code>tools/panel-watchdog.ps1:89</code>). Every failure line prints the elapsed time BESIDE the bounds
+  (<code>tools/panel-watchdog.ps1:315</code>).</p>
+
+  <h3>"The check did not run" is its own code, sentence and card</h3>
+  <p>The launcher owns exit code <strong>3</strong> (<code>tools/panel-watchdog-launch.py:99</code>) for a killed pwsh, a
+  pwsh that could not be started, and a missing script; 0 is a pass, 1 a check that ran and failed, 2 a usage or shell
+  refusal. The check never returns 3 (pinned by a test, and enforced by the deploy tool), and a check that did is reported
+  as 1 so 3 keeps one meaning (<code>tools/panel-watchdog-launch.py:281</code>). The board reads 3 as its own kind,
+  <code>didNotRun</code>, with a fixed shape (<code>lib/watchdog-result.js:123</code>,
+  <code>lib/watchdog-result.js:126</code>, <code>lib/watchdog-result.js:344</code>) and its own title and detail
+  (<code>lib/watchdog-result.js:375</code>): "the panel watchdog did not run - Last Result 3 (0x3)", which says the pass
+  is not evidence about the panel. A log line starting <code>FAIL launcher:</code> now has the shape
+  <code>didnotrun</code> instead of <code>refused</code> (<code>lib/watchdog-result.js:312</code>), so a 1 and a 3 cannot
+  fold into one card.</p>
+
+  <h3>A ceiling a healthy pass cannot approach, the startup cost logged, the reap bounded</h3>
+  <p>The ceiling is 60 s (<code>tools/panel-watchdog-launch.py:89</code>): a fifth of the cadence, about twice the check's
+  worst honest pass (a window, a re-baseline window, four 3 s reads). The launcher records its own spawn instant, passes it
+  in <code>PANEL_WATCHDOG_LAUNCH_MS</code>, and the check prints one machine-readable line at its first GET
+  (<code>tools/panel-watchdog.ps1:338</code>), which the launcher parses
+  (<code>tools/panel-watchdog-launch.py:96</code>) to say which of the two hangs it was. The same number rides every
+  verdict line as <code>startupMs=</code>, and a startup over 8 s is logged as a WARN even on a pass that finishes
+  (<code>tools/panel-watchdog-launch.py:93</code>). The wait for a killed pwsh to release its output is bounded too
+  (<code>REAP_SECONDS = 5</code>): the first deployed version showed why, logging its line 10 s after the kill.</p>
+
+  <h3>The deploy refuses a split pair</h3>
+  <p><code>tools/sync-panel-watchdog.mjs:99</code> verifies, after writing, that the deployed check prints the marker the
+  deployed launcher parses, that the launcher's did-not-run code is 3, and that the check never returns 3. An old check
+  with a new launcher would have made every kill read as a startup hang - a wrong sentence instead of a missing one.</p>
+
+  <h2>The proofs, as measured</h2>
+  <table>
+    <tr><th>Claim</th><th>What was run</th><th>What came back</th></tr>
+    <tr>
+      <td>The connect is bounded, and the bound is spent rather than exceeded</td>
+      <td><code>pwsh -File tools/panel-watchdog.ps1 -BaseUri http://10.255.255.1:7331 -ConnectionTimeoutSeconds 2 -RequestTimeoutSeconds 2</code></td>
+      <td><code>FAIL TIMEOUT after 2026ms (bound 2000ms, connect 2000ms)</code>, exit 1, 3.4 s wall including pwsh's own startup. Four times the bound was the defect; 1.01x is the bound. Pinned by <code>test/panel-watchdog.test.js</code>.</td>
+    </tr>
+    <tr>
+      <td>A hung launcher is the did-not-run outcome, never the panel fault</td>
+      <td><code>python tools/panel-watchdog-launch.py --script &lt;a 30 s sleep&gt; --ceiling 2</code>, and a fixture that prints the marker first</td>
+      <td>exit <strong>3</strong>, with <code>... and was killed after 2,078 ms; it never reached its first GET, so the hang was in pwsh's own startup; the check did not run, so this is not evidence about the panel</code>; the marker fixture says <code>it reached its first GET 580 ms after it was started and then a request did not return</code>. Pinned by <code>test/panel-watchdog-deploy.test.js</code>.</td>
+    </tr>
+    <tr>
+      <td>The task's Last Result for a hung pass reads the new code</td>
+      <td>a throwaway task, same action shape, 60 s fixture, <code>--ceiling 2</code>, run once at 12:53:39 and deleted</td>
+      <td><code>lastResult=3</code>, and <code>FAIL launcher: pwsh did not finish in 2 s and was killed after 2,044 ms; it never reached its first GET ...</code>. <code>schtasks /Query</code> then lists no other <code>AgentWorktreeGui*</code> task.</td>
+    </tr>
+    <tr>
+      <td>A healthy pass still prints its delta and exits 0, under the task's own action</td>
+      <td><code>schtasks /Run /TN AgentWorktreeGui_PanelWatchdog</code> at 12:54:05, then <code>schtasks /Query /V /FO CSV /NH</code></td>
+      <td><code>lastResult=0</code>, and <code>12:54:12 PASS pid=31436 version=3.92.3 samples 15805 -&gt; 15900 delta=95 min=2 window=10s timeout=3s connect=3s sampleMs=100 readMs=22 startupMs=822</code></td>
+    </tr>
+    <tr>
+      <td>The board says which of the two happened</td>
+      <td>the rule's own test, a read with code 3 and the launcher's line</td>
+      <td>title <code>the panel watchdog did not run - Last Result 3 (0x3)</code>, detail says the pass is "not evidence that the board is frozen", and the four-fault list is asserted ABSENT (<code>test/watchdog-result-wake.test.js</code>, PROOF 4).</td>
+    </tr>
+  </table>
+
+  <h2>What the host did while this ran, which is the best evidence of all</h2>
+  <p>Four real passes through the task, after the deploy, in seven minutes. They are four different facts and the log now
+  says four different things:</p>
+  <table>
+    <tr><th>Pass</th><th>Last Result</th><th>The check's own words</th></tr>
+    <tr><td>12:45:56</td><td class="n">3</td><td><code>FAIL launcher: pwsh did not finish in 60 s and was killed after 70,021 ms; it never reached its first GET, so the hang was in pwsh's own startup</code></td></tr>
+    <tr><td>12:50:25</td><td class="n">3</td><td><code>... killed after 70,661 ms; it reached its first GET 62,025 ms after it was started and then a request did not return, so the hang was in the request</code></td></tr>
+    <tr><td>12:51:56</td><td class="n">1</td><td><code>FAIL TIMEOUT after 5381ms (bound 3000ms, connect 3000ms) - the request had not settled 3250 ms after it was made, past its own 3000 ms bound ... startupMs=18959</code>, and the launcher's own <code>WARN ... pwsh's startup to its first GET took 18,959 ms, over the 8,000 ms threshold</code></td></tr>
+    <tr><td>12:54:12</td><td class="n">0</td><td><code>PASS ... delta=95 ... connect=3s ... readMs=22 startupMs=822</code></td></tr>
+  </table>
+  <p>Before this change those four passes would have read 1, 1, 1 and 0, and the first two would have taken 240 s each. The
+  board could not have told the launcher's two hangs, the panel's timeout and the healthy pass apart.</p>
+  <div class="callout">
+    <strong>The 70,661 ms and the 5,381 ms are the two numbers the first deployed version got wrong, and both are fixed in
+    the version that is deployed now.</strong> The 70 s is a 60 s ceiling plus an unbounded wait for the killed pwsh's
+    output, now <code>REAP_SECONDS = 5</code> and named in the line when it runs over. The 5,381 ms was measured AFTER the
+    deadline had been reached, because the check cancelled the pending request before throwing and that cancellation costs
+    about 2 s on this host; the cancel is gone (<code>tools/panel-watchdog.ps1:218</code>) and the client's disposal in the
+    function's <code>finally</code> does the cancelling, after the elapsed time has been read.
+  </div>
+
+  <h2>What was changed on the host, and what an uninstall looks like</h2>
+  <ul>
+    <li><code>npm run watchdog:sync</code> deployed both files to <code>%USERPROFILE%\.wag</code> and read each back:
+      <code>panel-watchdog-launch.py</code> sha256 <code>d8a65344</code>, 15,220 bytes, and <code>panel-watchdog.ps1</code>
+      sha256 <code>19611786</code>, 21,191 bytes. <code>npm run watchdog:check</code> reads both as <code>current</code> and
+      the pair as one protocol.</li>
+    <li>The task's ACTION is unchanged (it runs the launcher by path), so <strong>no re-install was needed</strong> and none
+      was done. <code>schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO CSV /NH</code> still shows the same
+      action, and its last run is the healthy pass above.</li>
+    <li>One throwaway task, <code>AgentWorktreeGui_PanelWatchdogProof</code>, was created for the hung-pass proof and
+      deleted in the same run; its fixture and log under <code>%USERPROFILE%\.wag</code> were removed.</li>
+    <li>Uninstall: <code>schtasks /Delete /TN AgentWorktreeGui_PanelWatchdog /F</code>, then delete
+      <code>%USERPROFILE%\.wag\panel-watchdog-launch.py</code>, <code>panel-watchdog.ps1</code> and
+      <code>logs\panel-watchdog.log</code>. Nothing else on the host belongs to this check, and nothing else reads those
+      paths. To revert only the windowless launcher, point the task at pwsh directly:
+      <code>schtasks /Change /TN AgentWorktreeGui_PanelWatchdog /TR "&lt;pwsh 7&gt; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File %USERPROFILE%\.wag\panel-watchdog.ps1"</code>.</li>
+  </ul>
+
+  <h2>What this does not fix, named so nobody assumes it</h2>
+  <ul>
+    <li><strong>This host's pwsh startup is intermittently pathological, and that is the real reason the watchdog keeps
+      being killed.</strong> Measured startup costs across one afternoon: 822 ms, 1,820 ms, 1,858 ms, 2,380 ms, 18,959 ms,
+      62,025 ms, and one pass that never reached its first GET inside 60 s. The launcher can now say which of those
+      happened and costs at most a minute instead of four; it does not make pwsh start faster. A follow-up that
+      investigates the host's process-creation cost is a different row, and this report does not claim it.</li>
+    <li><strong>A frozen panel still cannot raise its own card.</strong> The rule that reads Last Result lives inside the
+      panel it reports on (<code>lib/watchdog-result.js</code>, header). Nothing here restarts the panel or the task; that
+      decision stays the reader's.</li>
+    <li><strong>A refused loopback connect costs about 2 s on this host.</strong> Measured three times from a .NET client
+      (2077, 2011, 2054 ms) while node saw <code>ECONNREFUSED</code> in 3 ms from the same address. It sits inside the 3 s
+      bound so it fails nothing, but a read that fails costs more than it looks. Not changed here.</li>
+  </ul>
+</main>
+</body>
+</html>

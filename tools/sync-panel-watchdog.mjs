@@ -17,13 +17,22 @@
 // It is not a second copy: the repo files are the source, %USERPROFILE%\.wag is the installed
 // location, and there is no other place either file lives.
 //
-//   node tools/sync-panel-watchdog.mjs                 deploy both files and verify the hashes
+// THE PAIR SPEAKS ONE PROTOCOL (row 1801). The launcher reads the check's PANEL-WATCHDOG-FIRST-GET
+// marker to say whether a killed pass hung in pwsh's startup or in a request, and reads its own
+// exit code 3 as "the check did not run". A deployed pair split across versions would answer the
+// wrong question - an old check prints no marker, so every kill would read as a startup hang - so
+// this tool verifies the pair AFTER writing it, not only the two files one at a time. The check is
+// also required never to exit 3 itself: 3 means the check did not run, and a check that returned it
+// would be answering for a launcher.
+//
+//   node tools/sync-panel-watchdog.mjs                 deploy both files and verify the hashes and the pair
 //   node tools/sync-panel-watchdog.mjs --check         say whether the deployed pair is current (exit 1 if not)
 //   node tools/sync-panel-watchdog.mjs --dry-run       say what a deploy would do, write nothing
 //   node tools/sync-panel-watchdog.mjs --dest <dir>    deploy to another folder (the deploy test)
 //
-// Exit: 0 the deployed pair matches the repo (or was made to), 1 a file is stale, missing, or did
-// not read back as the bytes that were written, 2 a usage error.
+// Exit: 0 the deployed pair matches the repo (or was made to) and speaks one protocol, 1 a file is
+// stale, missing, or did not read back as the bytes that were written, or the pair disagrees, 2 a
+// usage error.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -77,6 +86,32 @@ export function judge(source, deployed) {
   if (deployed === null) return { state: "missing" };
   if (deployed.equals(source)) return { state: "current" };
   return { state: "stale" };
+}
+
+// THE PROTOCOL THE TWO DEPLOYED FILES HAVE TO AGREE ON (row 1801). Three facts, read out of the
+// bytes the task will actually run:
+//   · the check prints the first-GET marker the launcher parses (no marker: every kill reads as a
+//     startup hang, which is a wrong sentence rather than a missing one);
+//   · the launcher's did-not-run code is 3 (the number lib/watchdog-result.js reads as its own
+//     outcome, and the number the alert quotes);
+//   · the check never returns 3 itself (3 means the check did not run, so it cannot be the check's).
+// Answers null when the pair agrees, else the sentence naming what does not.
+export function protocolProblem(files) {
+  const launcher = String(files?.["panel-watchdog-launch.py"] || "");
+  const check = String(files?.["panel-watchdog.ps1"] || "");
+  if (!launcher.includes("PANEL-WATCHDOG-FIRST-GET")) {
+    return "the deployed launcher does not parse the PANEL-WATCHDOG-FIRST-GET marker";
+  }
+  if (!check.includes("PANEL-WATCHDOG-FIRST-GET at=")) {
+    return "the deployed check does not print the PANEL-WATCHDOG-FIRST-GET marker the launcher reads";
+  }
+  if (!/^DID_NOT_RUN = 3$/m.test(launcher)) {
+    return "the deployed launcher does not use 3 as its did-not-run code";
+  }
+  if (/\bexit\s+3\b/i.test(check)) {
+    return "the deployed check exits 3, which is the launcher's did-not-run code and not the check's to return";
+  }
+  return null;
 }
 
 function readOrNull(file) {
@@ -153,6 +188,25 @@ export function run(argv) {
       continue;
     }
     process.stdout.write(`written  ${head}  ${targetPath}  read back, hash matches\n`);
+  }
+
+  // THE PAIR, AFTER THE FILES (row 1801): see protocolProblem above. Read from what is deployed, and
+  // only when both files are there, so a dry run against an empty folder says nothing it cannot know.
+  const installed = {};
+  for (const name of DEPLOYED) {
+    const targetPath = path.join(options.dest, name);
+    if (existsSync(targetPath)) installed[name] = readFileSync(targetPath, "utf8");
+  }
+  if (DEPLOYED.every((name) => typeof installed[name] === "string") && !options.dryRun) {
+    const problem = protocolProblem(installed);
+    if (problem) {
+      process.stdout.write(`FAIL     the deployed pair disagrees: ${problem}; deploy both files from one commit\n`);
+      failures += 1;
+    } else {
+      process.stdout.write(
+        "pair     one protocol: the check prints the first-GET marker, the launcher parses it, and 3 is the launcher's did-not-run code\n",
+      );
+    }
   }
 
   if (failures > 0) {
