@@ -33,6 +33,7 @@ import { BRANCH_NAME_GATE_PATTERN, branchNamePassesGate, branchesInPushRefs, per
 import { RemoteWrites } from "../lib/remote-writes.js";
 import { commonDirOf, guardPaths, guardState, installGuard } from "../lib/push-guard.js";
 import { boot, configureRepo, git as runGit, gitSh, post, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
+import { RUN_STATE } from "../lib/worktree-prune.js";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -41,6 +42,22 @@ const src = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const slash = (p) => String(p || "").replace(/\\/g, "/");
 const ZERO = "0000000000000000000000000000000000000000";
+
+/**
+ * The pre-push hook's end from execFileSync's throw (queue row 1744). A hook that RAN carries `status`, a number:
+ * 0 passed, 1 the gate parked or the existing control refused. A shell or hook that never STARTED carries a STRING
+ * code (`ENOENT`) and no status at all - `e.status ?? 1` read that as "the guard refused", which is git's own answer
+ * and was not this process's.
+ */
+function hookEnd(error, out) {
+  const status = typeof error?.status === "number" ? error.status : null;
+  return {
+    code: status,
+    state: status === null ? RUN_STATE.COULD_NOT_RUN : status === 0 ? RUN_STATE.PASSED : RUN_STATE.FAILED,
+    spawnError: status === null && typeof error?.code === "string" ? error.code : null,
+    out,
+  };
+}
 
 // ---- 1–5: the resolver, with no panel and no page ---------------------------------------------------------------
 test("the four values are a closed vocabulary, and an unreadable value asks", () => {
@@ -287,7 +304,7 @@ test("the name gate is one rule, and the generated hook greps the same pattern t
     assert.equal(out.ok, true, out.error);
     const paths = guardPaths(await commonDirOf(repo));
     assert.equal(readFileSync(paths.namegate, "utf8").trim(), BRANCH_NAME_GATE_PATTERN, "the hook's gate file is the resolver's constant");
-    const run = (branch, remoteSha) => {
+    const run = (branch, remoteSha, command = gitSh()) => {
       const line = `refs/heads/${branch} HEAD refs/heads/${branch} ${remoteSha}\n`;
       try {
         // cwd is the fixture repo, as git runs a hook: the hook reads `git rev-parse --show-toplevel` for its
@@ -295,13 +312,16 @@ test("the name gate is one rule, and the generated hook greps the same pattern t
         // The hook path goes to sh with forward slashes: a Windows backslash path makes dirname see no slash at all and
         // the hook then reads its panel/policy/gate files from the wrong dir (the real git hands the hook a POSIX path).
         // The shell is Git's own (gitSh, from the testkit): Git runs hooks with it, and a suite launched from
-        // PowerShell has no `sh` on PATH — that ENOENT is the empty "exit 1" this test used to report.
-        return { code: 0, out: execFileSync(gitSh(), [path.join(paths.dir, "pre-push").replace(/\\/g, "/")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }) };
+        // PowerShell has no `sh` on PATH — that ENOENT is the empty "exit 1" this test used to report. It is a
+        // could-not-run now, and `command` lets one case prove the reading.
+        const out = execFileSync(command, [path.join(paths.dir, "pre-push").replace(/\\/g, "/")], { cwd: repo, input: line, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+        return { code: 0, state: RUN_STATE.PASSED, spawnError: null, out };
       } catch (e) {
-        return { code: e.status ?? 1, out: `${e.stdout || ""}${e.stderr || ""}` };
+        return hookEnd(e, `${e.stdout || ""}${e.stderr || ""}`);
       }
     };
     const passing = run("20261102_1431_ABC-1234_fix_login", ZERO);
+    assert.equal(passing.state, RUN_STATE.PASSED, "the hook ran and let the branch through");
     assert.equal(
       passing.code,
       0,
@@ -310,12 +330,22 @@ test("the name gate is one rule, and the generated hook greps the same pattern t
 ${passing.out}`,
     );
     const failing = run("wtgui/some-work", ZERO);
+    assert.equal(failing.state, RUN_STATE.FAILED, "the hook RAN and refused; a shell that never started is not this");
     assert.equal(failing.code, 1, "a new branch that fails the gate parks on the panel");
     assert.match(failing.out, /permission box|did not answer/, "…and it asked, it did not refuse outright");
     assert.doesNotMatch(failing.out, /is never/);
     const existing = run("main", "1111111111111111111111111111111111111111");
+    assert.equal(existing.state, RUN_STATE.FAILED, "the hook RAN and met a real control");
     assert.equal(existing.code, 1, "an existing branch meets the existing control, which is never");
     assert.match(existing.out, /never/, "the refusal names the control that refused it");
+
+    // THE WRAPPER'S OWN READING: a shell that never started is could-not-run, not the guard refusing. This is the
+    // ENOENT the `?? 1` used to turn into a green "it refused" before the hook had run at all.
+    const neverStarted = run("main", ZERO, "wtgui-no-such-shell-1744");
+    assert.equal(neverStarted.state, RUN_STATE.COULD_NOT_RUN);
+    assert.equal(neverStarted.code, null, "a hook that never started has no exit code");
+    assert.equal(neverStarted.spawnError, "ENOENT");
+    assert.equal(neverStarted.out, "", "no refusal text may be manufactured from a spawn failure");
     const state = await guardState({ projectPath: repo, worktree: repo });
     assert.equal(state.newBranches, "allow-name-gate");
     assert.equal(state.existingBranches, "never");

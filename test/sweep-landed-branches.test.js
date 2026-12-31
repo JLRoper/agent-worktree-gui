@@ -39,20 +39,52 @@ import {
   sweepNamespace,
 } from "../lib/turnover-prune.js";
 import { GIT_TEST_ENV, ROOT, configureRepo, git, ran } from "../tools/panel-testkit.mjs";
+import { RUN_STATE } from "../lib/worktree-prune.js";
 import { makeTempDir, removeTempDir } from "./helpers/temp-dir.mjs";
 
 const TOOL = path.join(ROOT, "tools", "sweep-landed-branches.mjs");
 const fixture = (facts) => ({ branch: "x", base: "origin/main", ...facts });
 
-/** Run the real tool as a child process. Answers `{ code, out }`; a non-zero exit is the caller's assertion, not a throw. */
-function sweep(args, env = GIT_TEST_ENV) {
+/**
+ * The tool's end from execFileSync's throw (queue row 1744). A tool that RAN carries `status`, a number: 0 passed,
+ * 1 the press refused. A tool that never STARTED carries a STRING code (`ENOENT`) and no status at all, and
+ * `Number(err?.status ?? 1)` read that as the press's own exit 1 - a refusal nobody made.
+ */
+function toolEnd(error, out) {
+  const status = typeof error?.status === "number" ? error.status : null;
+  return {
+    code: status,
+    state: status === null ? RUN_STATE.COULD_NOT_RUN : status === 0 ? RUN_STATE.PASSED : RUN_STATE.FAILED,
+    spawnError: status === null && typeof error?.code === "string" ? error.code : null,
+    out,
+  };
+}
+
+/** Run the real tool as a child process. Answers `{ state, code, spawnError, out }`; a non-zero exit is the caller's
+ *  assertion, not a throw. `command` exists so one case can prove a spawn failure reads could-not-run. */
+function sweep(args, env = GIT_TEST_ENV, command = process.execPath) {
   try {
-    const out = execFileSync(process.execPath, [TOOL, ...args], { encoding: "utf8", env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-    return { code: 0, out: String(out || "") };
+    const out = execFileSync(command, [TOOL, ...args], { encoding: "utf8", env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    return { code: 0, state: RUN_STATE.PASSED, spawnError: null, out: String(out || "") };
   } catch (err) {
-    return { code: Number(err?.status ?? 1), out: `${String(err?.stdout || "")}${String(err?.stderr || "")}` };
+    return toolEnd(err, `${String(err?.stdout || "")}${String(err?.stderr || "")}`);
   }
 }
+
+/** The exit a case measured, with the state that says the tool RAN: a broken spawn can never satisfy one of these. */
+function exited(r, code, message = "") {
+  assert.notEqual(r.state, RUN_STATE.COULD_NOT_RUN, `the tool's own process never started (${r.spawnError || "spawn error"})`);
+  assert.equal(r.state, code === 0 ? RUN_STATE.PASSED : RUN_STATE.FAILED, `the state for exit ${code}`);
+  assert.equal(r.code, code, message);
+}
+
+test("a tool that never started is could-not-run, not the press's own exit 1", () => {
+  const gone = sweep([], GIT_TEST_ENV, "wtgui-no-such-tool-1744");
+  assert.equal(gone.state, RUN_STATE.COULD_NOT_RUN);
+  assert.equal(gone.code, null, "a tool that never started has no exit code");
+  assert.equal(gone.spawnError, "ENOENT");
+  assert.equal(gone.out, "");
+});
 
 // ---- the rule, without a repository ------------------------------------------------------------------------------
 
@@ -272,7 +304,7 @@ test("a real clone: pile 1 lands, the keeps stay byte-identical, and the dirty t
 
   const planPath = path.join(dir, "plan.json");
   const dry = sweep(["--repo", work, "--base", "origin/main", "--json", planPath, "--live", liveTree]);
-  assert.equal(dry.code, 0, dry.out);
+  exited(dry, 0, dry.out);
   assert.match(dry.out, /nothing was removed/);
   const plan = JSON.parse(readFileSync(planPath, "utf8"));
   const row = (name) => plan.rows.find((r) => r.branch === name) || null;
@@ -318,7 +350,7 @@ test("a real clone: pile 1 lands, the keeps stay byte-identical, and the dirty t
   const dirtyBytes = readFileSync(path.join(dirtyTree, "a.txt"), "utf8");
 
   const pressed = sweep(["--repo", work, "--apply", "--plan", planPath, "--base", "origin/main"]);
-  assert.equal(pressed.code, 0, pressed.out);
+  exited(pressed, 0, pressed.out);
   assert.match(pressed.out, /removed 2, refused 0/);
 
   // 6. THE PILE-1 ROWS ARE GONE...
@@ -355,7 +387,7 @@ test("the press re-measures: a branch whose tip moved after the dry run is refus
 
   const planPath = path.join(dir, "plan.json");
   const dry = sweep(["--repo", work, "--base", "origin/main", "--json", planPath]);
-  assert.equal(dry.code, 0, dry.out);
+  exited(dry, 0, dry.out);
   const plan = JSON.parse(readFileSync(planPath, "utf8"));
   assert.equal(plan.rows.find((r) => r.branch === BRANCHES.squash).pile, SWEEP_PILE_1);
 
@@ -367,7 +399,7 @@ test("the press re-measures: a branch whose tip moved after the dry run is refus
   git(work, ["checkout", "-q", "main"]);
 
   const pressed = sweep(["--repo", work, "--apply", "--plan", planPath, "--base", "origin/main"]);
-  assert.equal(pressed.code, 1, pressed.out);
+  exited(pressed, 1, pressed.out);
   assert.match(pressed.out, /moved since the dry run/);
   assert.match(pressed.out, /removed 0, refused 1/);
   assert.equal(ran(work, ["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCHES.squash}`]), true, "the moved branch is still there");
