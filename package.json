@@ -101,6 +101,7 @@
     "verify:chart-guides": "node tools/verify-chart-guides.mjs",
     "verify:composer-undo": "node tools/verify-composer-undo.mjs",
     "verify:composer-history": "node tools/verify-composer-history.mjs",
+    "verify:composer-page-scroll": "node tools/verify-composer-page-scroll.mjs",
     "verify:reply-draft": "node tools/verify-reply-draft-send.mjs",
     "version:tag": "node tools/version.mjs tag",
     "version:backfill": "node tools/version.mjs backfill",
