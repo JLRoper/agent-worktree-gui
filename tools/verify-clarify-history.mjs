@@ -57,6 +57,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, freePort, startPanel, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const argOf = (name, fallback = null) => {

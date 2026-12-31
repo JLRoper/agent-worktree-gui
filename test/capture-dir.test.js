@@ -91,14 +91,15 @@ const CONVERTED = [
   "verify-assistant-search-order", "verify-assistant-search-scroll", "verify-block-layer", "verify-board-table-sheet",
   "verify-bugs-page-promote", "verify-bugs-slice", "verify-chart-turnover-cut", "verify-clarify-card-base",
   "verify-clarify-card-caret", "verify-clarify-card-link", "verify-clarify-card-links", "verify-clarify-card-look",
-  "verify-clarify-cards", "verify-clarify-expired-card", "verify-clarify-hotkey", "verify-clarify-links",
-  "verify-clarify-reask", "verify-clarify-reask-line", "verify-clarify-shape", "verify-collision-card-fixes",
-  "verify-command-audit", "verify-console-turn-sheet", "verify-copy-full-name", "verify-deliver-clarify-marker",
-  "verify-dock-corner", "verify-empty-band", "verify-focus-walk", "verify-hot-agent-header", "verify-hot-agent-search",
-  "verify-initiative-links", "verify-initiative-note-card", "verify-initiative-notes", "verify-initiatives-search",
-  "verify-initiative-tags", "verify-legend", "verify-links-sort", "verify-permissions-history", "verify-prompt-tab",
-  "verify-round-tree-layout", "verify-round-tree-names", "verify-search-popover", "verify-skills-search-chord",
-  "verify-turnover-branches", "verify-turnover-chart", "verify-two-thread-row", "verify-wave-lane-counts",
+  "verify-clarify-cards", "verify-clarify-expired-card", "verify-clarify-history", "verify-clarify-hotkey",
+  "verify-clarify-late-answer", "verify-clarify-links", "verify-clarify-reask", "verify-clarify-reask-line",
+  "verify-clarify-shape", "verify-collision-card-fixes", "verify-command-audit", "verify-console-turn-sheet",
+  "verify-copy-full-name", "verify-deliver-clarify-marker", "verify-dock-corner", "verify-empty-band",
+  "verify-focus-walk", "verify-hot-agent-header", "verify-hot-agent-search", "verify-initiative-links",
+  "verify-initiative-note-card", "verify-initiative-notes", "verify-initiatives-search", "verify-initiative-tags",
+  "verify-legend", "verify-links-sort", "verify-permissions-history", "verify-prompt-tab", "verify-round-tree-layout",
+  "verify-round-tree-names", "verify-search-popover", "verify-skills-search-chord", "verify-turnover-branches",
+  "verify-turnover-chart", "verify-two-thread-row", "verify-wave-lane-counts",
 ];
 
 // THE EXCEPTIONS, and why each one has to keep writing where it writes. An entry is the shape a tool takes when its
@@ -117,7 +118,22 @@ test("the converted tools are real, and every one of them imports the one author
     assert.match(src, /from "\.\/capture-dir\.mjs"/, `tools/${name}.mjs must import capture-dir.mjs, not build its own path`);
     assert.match(src, /captureDir\(/, `tools/${name}.mjs must resolve its capture directory through captureDir()`);
   }
-  assert.equal(CONVERTED.length, 61, "the converted set is the measured 61: raise this with the tool you converted");
+  assert.equal(CONVERTED.length, 63, "the converted set is the measured 63: raise this with the tool you converted");
+});
+
+// A CALL WITHOUT THE IMPORT IS A REFERENCE ERROR AT THE FIRST CAPTURE, and a tool that is not in the list above would
+// not be caught by it: two of this change's own tools called captureDir() from a file that never imported it, which
+// node --check cannot see. This is the cheap half that does.
+test("every tool that calls captureDir imports it", () => {
+  const dir = path.join(TREE, "tools");
+  const missing = [];
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".mjs") && n !== "capture-dir.mjs")) {
+    const src = readFileSync(path.join(dir, name), "utf8");
+    if (!src.includes("captureDir(")) continue;
+    if (src.includes('from "./capture-dir.mjs"')) continue;
+    missing.push(`tools/${name}`);
+  }
+  assert.deepEqual(missing, [], `captureDir() is called without importing tools/capture-dir.mjs: ${missing.join(", ")}`);
 });
 
 // THE ROT GATE. A capture tool's destination is whatever line builds it - OUT, OUTDIR, SHOT, SHOTS, SHOT_DIR,
