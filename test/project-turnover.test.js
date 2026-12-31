@@ -34,6 +34,7 @@ import {
   turnoverBranchesOf,
   turnoverKeyOwner,
   turnoverLookup,
+  turnoverMemoStats,
   turnoverNameFor,
   turnoverPolicyFrom,
   turnoverPolicyOf,
@@ -41,6 +42,7 @@ import {
   turnoverRowKeyParts,
   turnoverSlugFrom,
   turnoverTicketFrom,
+  releasedAtFrom,
   validateTurnoverBranch,
   validateTurnoverBranches,
 } from "../lib/project-turnover.js";
@@ -799,4 +801,80 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
   } finally {
     await panel.stop();
   }
+});
+
+// ---- THE TWO MEMOISED READS (queue row 1820) -----------------------------------------------------------------
+//
+// A project's list of turnover entries and the parse of one release stamp are what a snapshot build paid for on every
+// project on every build. Both are memoised now, and what a memo must never do is change an answer - so each assertion
+// below compares the memoised answer with a read that could not have been memoised (a record under a name the cache has
+// never seen), and the counters are read as DELTAS because the cache lives for the whole test process.
+
+const STAMPED = {
+  name: "memo-alpha",
+  turnoverBranches: [
+    { branch: "feature/one", key: "task 12", releasedAt: "2026-12-20T10:00:00.000Z", releasedPr: 41 },
+    { branch: "feature/two", treeReleasedAt: "2026-12-21T09:30:00.000Z", treeReleasedSha: "abcdef1" },
+    "feature/three",
+  ],
+  turnoverBranch: "feature/four",
+};
+
+test("a turnover list answers the same entries however many times it is asked, and a replaced list is re-read", () => {
+  const before = turnoverMemoStats().lists.builds;
+  const first = turnoverBranchesOf(STAMPED);
+  const again = turnoverBranchesOf(STAMPED);
+  assert.deepEqual(again, first, "the second ask is the first ask's answer");
+  assert.equal(turnoverMemoStats().lists.builds - before, 1, "and it was not parsed a second time to say so");
+  // THE UNMEMOISED REFERENCE: the same record under a name the cache has never seen is a cache miss, so its answer is
+  // what a parse produces.
+  const fresh = turnoverBranchesOf({ ...STAMPED, name: "memo-alpha-unseen" });
+  assert.equal(turnoverMemoStats().lists.builds - before, 2, "the unseen name really did parse");
+  assert.deepEqual(first, fresh, "the memoised answer IS the parse");
+  // A REPLACED LIST IS A NEW IDENTITY: a save that adds an entry must be read, not remembered. (The old single key is
+  // appended after the list, which is why `feature/four` stays last.)
+  const moved = { ...STAMPED, turnoverBranches: [...STAMPED.turnoverBranches, "feature/five"] };
+  assert.deepEqual(
+    turnoverBranchesOf(moved).map((entry) => entry.branch),
+    ["feature/one", "feature/two", "feature/three", "feature/five", "feature/four"],
+    "the added entry is in the answer",
+  );
+  // The old single key is read as one entry, and only when the list does not already carry that name.
+  const twice = { name: "memo-beta", turnoverBranches: ["feature/one"], turnoverBranch: "feature/one" };
+  assert.deepEqual(turnoverBranchesOf(twice).map((entry) => entry.branch), ["feature/one"]);
+});
+
+test("the list handed out is the caller's own: sorting one does not reorder what the next reader sees", () => {
+  const record = { name: "memo-order", turnoverBranches: ["b/one", "b/two", "b/three"] };
+  const mine = turnoverBranchesOf(record);
+  mine.sort((a, b) => b.branch.localeCompare(a.branch));
+  assert.deepEqual(turnoverBranchesOf(record).map((entry) => entry.branch), ["b/one", "b/two", "b/three"]);
+});
+
+test("a release stamp parses the same from the memo as from a cold parse", () => {
+  const before = turnoverMemoStats().stamps;
+  // A stamp no earlier test in this file has handed the parser, so the first read here is a cold one.
+  const iso = "2027-03-04T05:06:07.000Z";
+  assert.equal(releasedAtFrom(iso), iso);
+  assert.equal(releasedAtFrom(iso), iso, "the second read is the memo");
+  const after = turnoverMemoStats().stamps;
+  assert.equal(after.parses - before.parses, 1, "one parse for two reads");
+  assert.equal(after.hits - before.hits, 1, "and the second read was counted as a hit");
+  // WHAT IT MUST STILL REFUSE, memo or no memo: a value that is not a date answers "", and an object is not cached off a
+  // key built from its stringification.
+  for (const junk of [null, undefined, "", "   ", "not a date", {}, [], Number.NaN]) {
+    assert.equal(releasedAtFrom(junk), "", `${JSON.stringify(junk)} is not a date`);
+  }
+  assert.equal(releasedAtFrom("2026-12-21T09:30:00Z"), "2026-12-21T09:30:00.000Z", "an ISO instant reads as ISO");
+  assert.equal(releasedAtFrom(1798000000000), "", "a number is not a stamp the panel writes, and reads as no date");
+});
+
+test("the stamp memo is bounded, so a long run cannot grow it without limit", () => {
+  const cap = turnoverMemoStats().cap.stamps;
+  for (let i = 0; i < cap + 32; i += 1) releasedAtFrom(`2026-01-01T00:00:${String(i % 60).padStart(2, "0")}.${String(i).padStart(3, "0")}Z`);
+  assert.ok(turnoverMemoStats().stamps.held <= cap, `held ${turnoverMemoStats().stamps.held} <= cap ${cap}`);
+  // A value longer than a stamp is not a stamp: it is answered without taking a slot.
+  const before = turnoverMemoStats().stamps.held;
+  releasedAtFrom(`2026-12-21T09:30:00.000Z${"x".repeat(200)}`);
+  assert.equal(turnoverMemoStats().stamps.held, before, "a 230-character value took no slot");
 });

@@ -70,3 +70,82 @@ test("the project summary counts every removable row, not just the merged ones",
   assert.equal(s.summaryFor(PROJECT).removable, 2);
   assert.equal(s.summaryFor(PROJECT).total, 4);
 });
+
+// ---- THE PER-PROJECT ROW INDEX (queue row 1820) ---------------------------------------------------------------
+//
+// `rowsFor` used to filter the whole rows Map on every call. It now answers from an index kept per project, and these
+// tests pin the only thing that matters about that: it answers EXACTLY what the full scan answered, in the same order,
+// through every write the store has - a put, a put of a key it already holds, a liveness touch, a redecorate, a drop,
+// and a project's own removal.
+
+// The reference: what rowsFor answered before the index existed, run against the store's own Map.
+function scanFor(store, projectName) {
+  const out = [];
+  for (const [key, row] of store.rows) if (key.startsWith(`${projectName}::`)) out.push(row);
+  return out;
+}
+
+function seeded() {
+  const s = new Store();
+  s.ensureProject({ name: "alpha", mainBranch: MAIN });
+  s.ensureProject({ name: "beta", mainBranch: MAIN });
+  return s;
+}
+
+test("rowsFor answers what the full scan answers, and only that project's rows", () => {
+  const s = seeded();
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("beta", { path: "C:/t/b1", branch: "b1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("alpha", { path: "C:/t/a2", branch: "a2", verdict: "UNMERGED (2 commits)" }, "full");
+  s.putRow("beta", { path: "C:/t/b2", branch: "b2", verdict: "UNMERGED (3 commits)" }, "full");
+  assert.deepEqual(s.rowsFor("alpha").map((r) => r.path), ["C:/t/a1", "C:/t/a2"]);
+  assert.deepEqual(s.rowsFor("alpha").map((r) => r.path), scanFor(s, "alpha").map((r) => r.path));
+  assert.deepEqual(s.rowsFor("beta").map((r) => r.path), scanFor(s, "beta").map((r) => r.path));
+  assert.equal(s.rowsFor("gamma").length, 0, "a project with no rows answers none, not everybody's");
+});
+
+test("a put over a key the store holds replaces the row in place and never duplicates it", () => {
+  const s = seeded();
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("alpha", { path: "C:/t/a2", branch: "a2", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1", verdict: "MERGED (1 commit)", ahead: 0 }, "full");
+  const rows = s.rowsFor("alpha");
+  assert.deepEqual(rows.map((r) => r.path), ["C:/t/a1", "C:/t/a2"], "the replaced key keeps its place");
+  assert.equal(rows[0].verdict, "MERGED (1 commit)", "and the answer is the new row, not the old one");
+  assert.deepEqual(rows.map((r) => r.path), scanFor(s, "alpha").map((r) => r.path));
+});
+
+test("the index follows a liveness touch and a redecorate, and both still mirror the full scan", () => {
+  const s = seeded();
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("alpha", { path: "C:/t/a2", branch: "a2", verdict: "UNMERGED (1 commit)" }, "full");
+  s.touch("alpha", "C:/t/a1", { live: true });
+  s.redecorate("alpha", { path: "C:/t/a2", pr: { number: 7, state: "OPEN" } });
+  const rows = s.rowsFor("alpha");
+  assert.equal(rows[0].live, true, "a touch is visible through the index");
+  assert.equal(rows[1].pr.number, 7, "so is a decoration");
+  assert.deepEqual(rows.map((r) => r.path), scanFor(s, "alpha").map((r) => r.path));
+});
+
+test("a dropped row leaves the index, and a dropped project leaves no rows behind", () => {
+  const s = seeded();
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("alpha", { path: "C:/t/a2", branch: "a2", verdict: "UNMERGED (1 commit)" }, "full");
+  s.putRow("beta", { path: "C:/t/b1", branch: "b1", verdict: "UNMERGED (1 commit)" }, "full");
+  s.dropRow("alpha", "C:/t/a1");
+  assert.deepEqual(s.rowsFor("alpha").map((r) => r.path), ["C:/t/a2"]);
+  assert.deepEqual(s.rowsFor("alpha").map((r) => r.path), scanFor(s, "alpha").map((r) => r.path));
+  assert.equal(s.dropProject("alpha"), true);
+  assert.equal(s.rowsFor("alpha").length, 0, "the project's rows go with it");
+  assert.equal(s.rowIndex.has("alpha"), false, "and the index keeps no empty slice for it");
+  assert.deepEqual(s.rowsFor("beta").map((r) => r.path), ["C:/t/b1"], "another project's rows are untouched");
+});
+
+test("rowsFor hands back a fresh array: sorting one does not reorder the index", () => {
+  const s = seeded();
+  s.putRow("alpha", { path: "C:/t/a1", branch: "a1" }, "full");
+  s.putRow("alpha", { path: "C:/t/a2", branch: "a2" }, "full");
+  const first = s.rowsFor("alpha");
+  first.sort((a, b) => String(b.path).localeCompare(String(a.path)));
+  assert.deepEqual(s.rowsFor("alpha").map((r) => r.path), ["C:/t/a1", "C:/t/a2"], "the store's order is its own");
+});
