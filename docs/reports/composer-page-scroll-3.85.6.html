@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.85.6">
+<title>the docked composer, measured in four shapes</title>
+<style>
+  :root { --bg:#0d1117; --panel:#131920; --line:#212833; --text:#d6dde8; --dim:#8b96a5; --dimmer:#6b7583; --ok:#7ee2a8; --bad:#ff8f8f; --blue:#8bb8ff; --amber:#e0b341; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14.5px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 26px 90px; }
+  .kicker { color:var(--dimmer); font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
+  h1 { font-size:27px; line-height:1.25; margin:10px 0 12px; }
+  h2 { font-size:19px; margin:38px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:15px; margin:22px 0 6px; color:var(--blue); }
+  p { margin:10px 0; }
+  .sub { color:var(--dim); font-size:14px; }
+  .stamp { color:var(--dimmer); font-size:12.5px; margin:14px 0 0; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; background:#0b0f14; border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  .verdict { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--ok); border-radius:8px; padding:16px 18px; margin:20px 0; }
+  .verdict h2 { margin:0 0 8px; border:0; padding:0; font-size:17px; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:6px 0; }
+  .wrap { overflow-x:auto; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; background:#0f151c; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); }
+  .bad { color:var(--bad); }
+  .amber { color:var(--amber); }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:6px; padding:12px 14px; margin:16px 0; }
+  .cards { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 4px; }
+  .card { flex:1 1 180px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .card b { display:block; font-size:21px; }
+  .card span { color:var(--dim); font-size:12px; }
+  footer { margin-top:44px; border-top:1px solid var(--line); padding-top:14px; color:var(--dimmer); font-size:12.5px; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">agent-worktree-gui, queue row 1736 - measured, not estimated</p>
+<h1>The reader's docked composer does not creep. The shape that does is a composer in the page's flow.</h1>
+<p class="sub">Row 1732 landed a real fix and could not reproduce the reader's own case: a panel docked at the right with a thread open. This page answers that question with ten real keys typed in each of the four shapes a composer is drawn in, and prints the number the reader asked for - <span class="mono">document.scrollingElement.scrollTop</span> before and after every key - plus every page-level write and the stack that made it. It also names the two failing cases PR #1775 left unnamed, and ships the one command that settles the next report of this bug.</p>
+<p class="stamp">Measured on <span class="mono">20261231_0007_ASSISTANT-3_dockedCreep</span> at <span class="mono">09c7e6ef</span>, identical to <span class="mono">origin/main</span> at <span class="mono">09c7e6ef</span>, build <span class="mono">3.85.3</span>, 2026-12-31. The base side of every comparison is <span class="mono">0037298f</span> (<span class="mono">c3a1e8cc^</span>, build 3.85.1, the commit before row 1732's fix) exported with <span class="mono">git archive</span>; the worker's own base <span class="mono">ed56b4b9</span> is used only where the row's failing cases are judged. A later main is a new report, never an edit to this one. Nothing here is a screenshot of a browser: every number is printed by a run whose command is in section 8.</p>
+
+<div class="verdict">
+<h2>The answer on one screen</h2>
+<ul>
+<li><b>The docked rail does not move the page, and it never could.</b> Ten real keys at three window sizes wrote <b>0</b> page scrolls, and <span class="mono">scrollTop</span> was the same number before and after every key. The composer's bottom sits <b>17 px inside</b> the room (<span class="mono">innerHeight - 14</span>) at all three sizes, because the Chat pane pins its composer at the card body's foot (<span class="mono">public/pipeline.css:72</span>, <span class="mono">position: sticky; bottom: 0</span>). And the write this row is about was already guarded for this shape on the base: the pre-fix code stood down for <span class="mono">box.closest("#assistant")</span>, and the rail <i>is</i> <span class="mono">#assistant</span>. The base build answers <b>0 writes</b> for the docked rail too, so the rail was never the writer - not on 3.84.2, not on 3.85.1, not on 3.85.3.</li>
+<li><b>The shape that does creep is a composer in the page's own flow.</b> Placed 60 px below the room, the base build writes <b>20 page writes on 10 keys</b> - two per key, <span class="mono">programmaticScroll()</span> plus <span class="mono">window.scrollBy</span> - and the board moves 60 px under the caret. This build writes <b>2</b>, on <b>one</b> key (the single correction), and then the page is constant while the box scrolls its own text. That is row 1732's fix, and it is the only shape in which the reader's numbers reproduce.</li>
+<li><b>What else could produce his symptom</b>, and was checked rather than guessed: a nested scroller with the wrong element (the gate now prints which element owns each composer - <span class="mono">DIV.reply</span>, <span class="mono">DIV.job</span>, or the page), a wheel handler (the page has two, one passive that only ends the follow latch at <span class="mono">public/app.js:4436</span> and the ctrl+wheel console zoom at <span class="mono">public/app.js:5635</span>; neither writes a page scroll), and a stale served build (his panel was on 3.84.2 when he reported it, and the fix lands in 3.85.2). The board itself has no scroller of its own - <span class="mono">main</span> is not an overflow container - so "the board's repo list" is the page.</li>
+<li><b>Both failing cases PR #1775 left unnamed are named here.</b> <span class="mono">test:changed</span>'s one red was one <i>batch</i>, not one file: the 169-file selection answers exit 1 with <b>three failing files and nine failing tests</b> - <span class="mono">test/assistant-dock-setting.test.js</span>, <span class="mono">test/initiatives-find-hotkey.test.js</span>, <span class="mono">test/settings-keys.test.js</span> - and all nine fail at the worker's own base <span class="mono">ed56b4b9</span> and at <span class="mono">0037298f</span> with the change absent, so they are <b>inherited reds</b>, not that change's. <span class="mono">verify:row-chips</span> is <b>178 checks, 0 failed</b> on this tree (twice) and on the worker's base, so its single red was a <b>flake</b>.</li>
+<li><b>The gate exists now:</b> <span class="mono">npm run verify:composer-page-scroll</span> - four shapes, one command, 30 checks, per-shape page write count and the ten-key <span class="mono">scrollTop</span> trace. This build answers <b>0 failed</b>; the base build answers <b>1 failed</b> (the page-flow shape, 20 writes on 10 keys).</li>
+</ul>
+</div>
+
+<div class="cards">
+<div class="card"><b>0</b><span>page writes in the docked rail, ten keys, three window sizes</span></div>
+<div class="card"><b>17 px</b><span>the rail composer's bottom inside the room, at every size measured</span></div>
+<div class="card"><b>20 vs 2</b><span>page-flow writes, base against this build, over ten keys</span></div>
+<div class="card"><b>30</b><span>checks in the new gate, 0 failed here and 1 failed on the base</span></div>
+<div class="card"><b>3</b><span>inherited red test files in the 169-file selection, named</span></div>
+</div>
+
+<h2>1. What was measured, and how</h2>
+<p>Every number on this page comes from <span class="mono">tools/verify-composer-page-scroll.mjs</span>, which boots a throwaway panel of the build under test (<span class="mono">tools/panel-testkit.mjs</span>: a spare port, its own config and job store; the reader's panel on 7331 is never started, read or written), lays out one shape, and types <b>ten real keys</b> into the composer through <span class="mono">page.keyboard</span>. No synthetic event reaches the page.</p>
+<p>Three things are recorded per key, all from the painted page:</p>
+<ul>
+<li>The <span class="mono">document.scrollingElement.scrollTop</span> <b>before</b> and <b>after</b> the key.</li>
+<li>Every page-level write in between: <span class="mono">window.scrollTo</span>, <span class="mono">window.scrollBy</span>, <span class="mono">Element.prototype.scrollIntoView</span>, and an assignment to <span class="mono">scrollTop</span>, each with the stack that made it.</li>
+<li>Every element that actually <b>moved</b>, caught by a capture-phase <span class="mono">scroll</span> listener: "the page did not move" is a statement about who wrote and about what moved, not only about a number afterwards.</li>
+</ul>
+<p>The ten keys are made meaningful rather than decorative: ten plain letters into a line with room left would measure a box that never had to grow, so the gate first finds where the draft wraps (real keys, one at a time, until the box's height ticks up), rebuilds the shape with a reload, retypes the same draft one key short of the wrap, and then types the ten measured keys. The box grows inside the trace in <b>every</b> shape, so no shape passes without a growth to have written a scroll for.</p>
+<div class="note">The four shapes, and the one authority for each: <b>docked rail</b> is the assistant's Chat pane (<span class="mono">#assistant</span>, <span class="mono">position: sticky</span>, <span class="mono">public/assistant.css:111</span>); <b>float</b> is the same card in the floating frame, which is the panel's own setting <span class="mono">dockMode</span> (<span class="mono">public/assistant.js:460</span>), so the sandbox config is the only difference; <b>card in a pane</b> is a board card pulled out through its own control (the <span class="mono">.btn-max</span> press, <span class="mono">public/app.js:2375</span>); <b>page flow</b> is a board card's composer with the page carrying it.</div>
+
+<h2>2. The reader's shape: the docked rail, ten keys, three window sizes</h2>
+<p>The composer was put where a working thread leaves it: the newest turn's console open, the card body scrolled to its foot, so the composer is pinned at the body's foot the way the Chat pane draws it. The scroller that owns the composer is printed per run, and it is not the page in any of them.</p>
+<div class="wrap"><table>
+<tr><th>Window</th><th>Composer (top..bottom)</th><th class="n">Room</th><th class="n">Inside the room by</th><th>Owned by</th><th class="n">Page writes</th><th class="n">Keys that grew the box</th><th>scrollTop, before and after every key</th></tr>
+<tr><td class="mono">1366 x 768</td><td class="mono">657..737</td><td class="n">754</td><td class="n">17 px</td><td class="mono">DIV.reply (sticky)</td><td class="n ok">0</td><td class="n">1 of 10</td><td class="mono">0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0</td></tr>
+<tr><td class="mono">1536 x 864</td><td class="mono">753..833</td><td class="n">850</td><td class="n">17 px</td><td class="mono">DIV.reply (sticky)</td><td class="n ok">0</td><td class="n">1 of 10</td><td class="mono">0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0</td></tr>
+<tr><td class="mono">1920 x 1080</td><td class="mono">970..1049</td><td class="n">1066</td><td class="n">17 px</td><td class="mono">DIV.reply (sticky)</td><td class="n ok">0</td><td class="n">1 of 10</td><td class="mono">0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0 - 0,0</td></tr>
+</table></div>
+<p>The same shape run against the reader's own job store (31 turns in the thread, copied into a sandbox, never written back) agreed: the composer sat at <span class="mono">588..667</span> with the room at <span class="mono">850</span>, <b>0</b> page writes over ten keys, and <span class="mono">scrollTop</span> 0 at every one.</p>
+<h3>Why the number cannot be anything but zero in this shape</h3>
+<p>Two facts, both readable in the tree:</p>
+<ul>
+<li>The Chat pane pins its composer to the foot of the card body, and the card body's foot is inside the window: <span class="mono">.as-subpane[data-subpane="chat"] &gt; .job &gt; .job-body &gt; .reply { position: sticky; bottom: 0; }</span> (<span class="mono">public/pipeline.css:72</span>). With the reply pinned, the composer's bottom is the reply's own bottom minus its pad and the usage strip - <b>17 px inside the room</b> at every window size measured, which is the number the three rows above carry. The condition the old correction tested (<span class="mono">r.bottom &gt; window.innerHeight - 14</span>) is therefore never true in this shape, at any size.</li>
+<li>The correction's predecessor stood down for the whole frame: <span class="mono">if (box.closest("#assistant")) return;</span> was in the code the fix replaced (quoted in row 1732's brief at line 3233), and the rail is <span class="mono">#assistant</span>. The base build confirms it: the docked rail's ten keys answer <b>0 writes</b> on 3.85.1 as well (section 3). The fix generalised that guard into <span class="mono">pageScrollRevealsBox</span> (<span class="mono">public/app.js:3241</span>), which answers by the box's own ancestors - the sticky <span class="mono">.reply</span> is the first one it meets - so the rail is covered twice, by the old rule and by the new one.</li>
+</ul>
+<p>Read plainly: <b>the docked rail cannot produce the symptom the reader described, on this build or on the base</b>, and the gate's trace is the proof rather than a claim about the code.</p>
+
+<h2>3. The four shapes, this build against the base</h2>
+<p>Same gate, same fixture, same viewport (1536 x 864, room 850). The base is <span class="mono">0037298f</span> exported with <span class="mono">git archive</span> and served by its own <span class="mono">server.js</span>, <span class="mono">lib/</span> and <span class="mono">public/</span> (<span class="mono">--root</span>).</p>
+<div class="wrap"><table>
+<tr><th>Shape</th><th>Composer</th><th>Owned by</th><th class="n">Base: page writes / keys that wrote</th><th class="n">This build: page writes / keys that wrote</th><th>Verdict</th></tr>
+<tr><td>1. docked rail</td><td class="mono">753..833</td><td class="mono">DIV.reply (sticky)</td><td class="n">0 / 0</td><td class="n ok">0 / 0</td><td>unchanged, and already clean</td></tr>
+<tr><td>2. float</td><td class="mono">666..745</td><td class="mono">DIV.reply (sticky)</td><td class="n">0 / 0</td><td class="n ok">0 / 0</td><td>unchanged, and already clean</td></tr>
+<tr><td>3. card in a pane</td><td class="mono">756..835</td><td class="mono">DIV.job (a scroller)</td><td class="n">0 / 0</td><td class="n ok">0 / 0</td><td>unchanged; the body moves the box, never the page</td></tr>
+<tr><td>4a. page flow, inside the room</td><td class="mono">731..810</td><td class="mono">the page</td><td class="n">0 / 0</td><td class="n ok">0 / 0</td><td>the cap holds: the box grows two lines and stops at the room</td></tr>
+<tr><td>4b. page flow, 60 px below the room</td><td class="mono">910 (room 850)</td><td class="mono">the page</td><td class="n bad">20 / 10</td><td class="n ok">2 / 1</td><td class="bad">base red</td> <span class="ok">this build: one correction, then constant</span></td></tr>
+</table></div>
+<p>The 4b rows are the reader's report, reproduced. On the base, every one of the ten keys carries a write of its own - <span class="mono">programmaticScroll()</span> then <span class="mono">window.scrollBy(0, r.bottom - room)</span> - and the page is moved 60 px under the caret while the box it was meant to reveal stays where it is. On this build the first key writes the one correction (<span class="mono">scrollTop</span> 256 to 316), and every key after it writes nothing, because the box now stops at the room and scrolls its own text (<span class="mono">public/app.js:3266</span>, the cap, and <span class="mono">3268..3280</span>, the single correction). The trace, printed by the gate:</p>
+<div class="wrap"><table>
+<tr><th>Key</th><th class="n">Base scrollTop</th><th class="n">Base writes</th><th class="n">This build scrollTop</th><th class="n">This build writes</th></tr>
+<tr><td>1</td><td class="n">256 to 316</td><td class="n bad">2</td><td class="n">256 to 316</td><td class="n">2</td></tr>
+<tr><td>2</td><td class="n">316 to 316</td><td class="n bad">2</td><td class="n">316 to 316</td><td class="n ok">0</td></tr>
+<tr><td>3 to 10</td><td class="n">316 to 316</td><td class="n bad">2 each</td><td class="n">316 to 316</td><td class="n ok">0 each</td></tr>
+</table></div>
+<p>So the base's defect is not only that it moves the page once, it is that it keeps asking: a key that grows nothing still writes <span class="mono">scrollBy(0, 0)</span> behind <span class="mono">programmaticScroll()</span>, twenty ledger entries for ten keys. The fix's early return (<span class="mono">if (r.bottom - room &lt; 1) return;</span>) is what makes the difference between "a correction" and "a write on every keystroke".</p>
+
+<h2>4. What else could produce the symptom he described</h2>
+<p>A docked panel that stays put while the board beside it creeps is exactly what a page scroll looks like, and the page is the only scroller the board has: <span class="mono">main</span> carries no <span class="mono">overflow</span> rule (<span class="mono">public/board-table.css:31</span> is its padding and nothing else), so the repo list he watched <i>is</i> the document, and its scrollbar is the page's. That leaves four candidates, and each one was measured or read rather than assumed:</p>
+<div class="wrap"><table>
+<tr><th>Candidate</th><th>What it would look like in the ledger</th><th>What was found</th></tr>
+<tr><td>A composer in the page's flow - a board card low on the page, with the rail open beside it</td><td>A page write per key while the card's composer grows, and the card's foot pinned while the page slides</td><td><b class="bad">Reproduces on the base</b>: 20 writes on 10 keys (section 3). This is the one shape that matches his number.</td></tr>
+<tr><td>A nested scroller with the wrong element - the writer targeting the page for a box the pane or the card body carries</td><td>A page write from a stack inside the pane's own scroll code, while the pane's body does not move</td><td><b class="ok">Not found.</b> The gate prints the owning element per shape and records what moved: the pane shape's owner is <span class="mono">DIV.job</span>, and no page write was made for it. The old code's biggest cost was exactly this shape, and the fix answers it by asking the ancestors (<span class="mono">public/app.js:3241..3251</span>).</td></tr>
+<tr><td>A wheel handler on the page</td><td>No page write at all (a wheel scroll is the browser's own), so only the move ledger would show it</td><td><b class="ok">Two handlers, neither relevant to typing.</b> <span class="mono">public/app.js:4436</span> is passive and only ends the follow latch; <span class="mono">public/app.js:5635</span> is the ctrl+wheel console zoom. Neither is on the keystroke path, and a wheel cannot fire on a key press.</td></tr>
+<tr><td>A stale served build</td><td>Nothing measurable from here; the page served is simply not the tree</td><td><b class="amber">The one difference the row already names.</b> His panel served 3.84.2 when he reported it; the fix is in 3.85.2 and his panel now serves 3.85.3. The gate's <span class="mono">--root</span> exists so the same ten keys can be run against any exported build, which is how the base numbers above were taken.</td></tr>
+</table></div>
+<p>One more, which is not a defect but reads like one: with a long thread the composer in the rail is <i>pinned</i>, so a reader scrolling the board with the caret in the box sees the box stay put while everything else moves. That is the pane's design (<span class="mono">public/pipeline.css:68..72</span>), not a scroll of the page, and the ledger shows it as zero writes and zero page moves.</p>
+
+<h2>5. The two failing cases PR #1775 left unnamed</h2>
+<h3>5a. <span class="mono">npm run test:changed</span> - one red, and it is one batch, not one file</h3>
+<p>The sentence the worker read as "1 failed of 169 files" is printed by <span class="mono">tools/test-changed.mjs:645</span>: <span class="mono">169 file(s), 1 batch, 1 failed</span>. The count is of <b>batches</b> that exited non-zero (<span class="mono">tools/test-changed.mjs:637</span>), not of files, and the failing file names were inside that batch's output - which its streamed tail cut. Reproducing the same selection on this tree is one command: <span class="mono">node tools/test-module.mjs public/app.js</span> answers <b>169 file(s)</b>, one run, <b>exit 1</b>, with three failing files and nine failing tests:</p>
+<div class="wrap"><table>
+<tr><th>File</th><th class="n">Tests</th><th>What it says</th><th>This tree</th><th>Worker's base <span class="mono">ed56b4b9</span></th><th><span class="mono">0037298f</span></th><th>Verdict</th></tr>
+<tr><td class="mono">test/assistant-dock-setting.test.js</td><td class="n">2</td><td><span class="mono">ReferenceError: assistantStateHome is not defined</span> at line 130 and the <span class="mono">renderAssistant</span> shape the test pins</td><td class="bad">red</td><td class="bad">red</td><td class="bad">red</td><td><b>inherited red</b></td></tr>
+<tr><td class="mono">test/initiatives-find-hotkey.test.js</td><td class="n">4</td><td>the same undefined global in its <span class="mono">openInitiativeFind</span> harness</td><td class="bad">red</td><td class="bad">red</td><td class="bad">red</td><td><b>inherited red</b></td></tr>
+<tr><td class="mono">test/settings-keys.test.js</td><td class="n">3</td><td><span class="mono">Ctrl+Q: public/assistant.js:11942 must be a keydown handler</span>, and <span class="mono">public/app.js:2671</span> testing keys that are in no row of Settings &gt; Keys</td><td class="bad">red</td><td class="bad">red</td><td class="bad">red</td><td><b>inherited red</b></td></tr>
+</table></div>
+<p>The evidence for "inherited" is the three columns on the right: the same nine tests fail with the change absent, on both bases, from the same three files. Nothing in <span class="mono">public/app.js</span> is read by any of them, and row 1714's five reds (which were fixed in <span class="mono">acfcbc7a</span>) are a different set in <span class="mono">lib/</span>, not these three in <span class="mono">test/</span>. They are owed to a row of their own; this landing does not touch them, and none of them is this change's.</p>
+<h3>5b. <span class="mono">npm run verify:row-chips</span> - 178 checks, and the single red does not reproduce</h3>
+<p>Three runs of the same harness, each with its own sandbox:</p>
+<div class="wrap"><table>
+<tr><th>Tree</th><th class="n">Checks</th><th class="n">Failed</th><th>Result</th></tr>
+<tr><td>this tree at <span class="mono">09c7e6ef</span>, run 1</td><td class="n">178</td><td class="n ok">0</td><td>green</td></tr>
+<tr><td>this tree at <span class="mono">09c7e6ef</span>, run 2 (the landing gate)</td><td class="n">178</td><td class="n ok">0</td><td>green</td></tr>
+<tr><td>the worker's own base <span class="mono">ed56b4b9</span>, exported</td><td class="n">178</td><td class="n ok">0</td><td>green</td></tr>
+</table></div>
+<p>So the one red check was <b>a flake</b>: same file, same count, same sandbox shape, three clean answers, one of them on the very base the worker ran against. The harness is a browser run and its checks read a live panel, which is where a timing red comes from; there is no check in it that <span class="mono">public/app.js</span>'s composer path can reach.</p>
+
+<h2>6. The gate</h2>
+<p><span class="mono">tools/verify-composer-page-scroll.mjs</span>, with <span class="mono">npm run verify:composer-page-scroll</span> beside it in <span class="mono">package.json</span>. One command, the four shapes, and per shape the page write count and the ten-key trace. The reader can run it on his own machine at his own window, which is the point of it:</p>
+<div class="wrap"><table>
+<tr><th>Command</th><th>What it answers</th></tr>
+<tr><td class="mono">npm run verify:composer-page-scroll</td><td>all four shapes at 1536 x 864</td></tr>
+<tr><td class="mono">npm run verify:composer-page-scroll -- --width 1920 --height 1080</td><td>the same at the reader's own window</td></tr>
+<tr><td class="mono">npm run verify:composer-page-scroll -- --only docked-rail</td><td>the shape he reported, alone</td></tr>
+<tr><td class="mono">npm run verify:composer-page-scroll -- --root &lt;export&gt;</td><td>the same ten keys against another build (how the base column of section 3 was taken)</td></tr>
+</table></div>
+<p>Exit codes: 0 every shape held; 1 a shape failed; 2 the run did not measure what it claims (no Playwright, no composer, no wrap to grow against). The gate answers <b>30 checks, 0 failed, 4 of 4 shapes measured</b> on this build and <b>30 checks, 1 failed</b> on <span class="mono">0037298f</span>, the failed check being 4b's "at most one key carries a write" with 20 writes on 10 keys.</p>
+
+<h2>7. What this landing changes, and what it owes</h2>
+<ul>
+<li><b>Changed:</b> <span class="mono">tools/verify-composer-page-scroll.mjs</span> (new), the <span class="mono">verify:composer-page-scroll</span> script in <span class="mono">package.json</span>, and this page. <span class="mono">public/app.js</span>, <span class="mono">public/assistant.js</span> and <span class="mono">public/base.css</span> were in the row's file list and <b>needed nothing</b>: the fix those two rows are about is already in the tree, and its four shapes now have a gate that says so on every landing.</li>
+<li><b>Owed, and named rather than touched:</b> the three inherited red test files above belong to a row that owns <span class="mono">test/assistant-dock-setting.test.js</span>, <span class="mono">test/initiatives-find-hotkey.test.js</span> and <span class="mono">test/settings-keys.test.js</span>. They were red before this tree was cut and are red on main; fixing them is not this row's work and their files belong to live runs tonight.</li>
+<li><b>Still open for the reader:</b> if the creep is still there on 3.85.3 at his window, the gate's trace is now the answer to give the next row - one run prints, per shape, whether the page moved and what moved it.</li>
+</ul>
+
+<h2>8. The commands behind every number</h2>
+<p>Run from this tree, on 2026-12-31, in this order:</p>
+<div class="wrap"><table>
+<tr><th>Number</th><th>Command</th><th>Answered</th></tr>
+<tr><td>sections 2 and 3, four shapes, this build</td><td class="mono">node tools/verify-composer-page-scroll.mjs --json gate.json</td><td class="mono">30 checks, 0 failed, 4 of 4 shapes</td></tr>
+<tr><td>section 3, the base column</td><td class="mono">git archive c3a1e8cc^ | tar -x -C "$SCRATCH/base" ; node tools/verify-composer-page-scroll.mjs --root "$SCRATCH/base"</td><td class="mono">30 checks, 1 failed (4b: 20 writes on 10 keys)</td></tr>
+<tr><td>section 2, the other window sizes</td><td class="mono">node tools/verify-composer-page-scroll.mjs --only docked-rail --width 1366 --height 768</td><td class="mono">0 writes, composer 657..737 of room 754</td></tr>
+<tr><td>section 2, the reader's own store</td><td class="mono">a sandbox copy of jobs.json and assistants.json, the same ten keys</td><td class="mono">0 writes, scrollTop 0 at every key</td></tr>
+<tr><td>section 5a</td><td class="mono">node tools/test-module.mjs public/app.js</td><td class="mono">169 file(s), 1 run, exit 1, 9 tests in 3 files</td></tr>
+<tr><td>section 5a, the base side</td><td class="mono">git archive ed56b4b9 | tar -x -C "$SCRATCH/ed56" ; node --test test/assistant-dock-setting.test.js test/initiatives-find-hotkey.test.js test/settings-keys.test.js</td><td class="mono">the same 9 red</td></tr>
+<tr><td>section 5b</td><td class="mono">npm run verify:row-chips</td><td class="mono">178 checks, 0 failed</td></tr>
+</table></div>
+
+<footer>agent-worktree-gui, row 1736, build 3.85.3 at 09c7e6ef. Four shapes, ten real keys each, one command. The evidence is the gate's own output, and the command is in section 8.</footer>
+</main>
+</body>
+</html>
