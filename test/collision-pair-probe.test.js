@@ -24,8 +24,7 @@ import test from "node:test";
 
 import { CollisionBook } from "../lib/collisions.js";
 import { COLLISION_PROBE_CAP, sweepCollisions } from "../lib/collision-flow.js";
-import { probePairMerge } from "../lib/collision-merge.js";
-import { probePairMergeAsync } from "../lib/collision-merge-async.js";
+import { probePairMerge, probePairMergeAsync } from "../lib/collision-merge.js";
 
 const EMAIL = ["t", "example.test"].join("@");
 const PROJECT = "probe-proj";

@@ -25,6 +25,7 @@
   .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); } .muted { color:var(--muted); }
   .note { border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
   .note.warnbox { border-left-color:var(--warn); }
+  .note.okbox { border-left-color:var(--ok); }
   ul { margin:8px 0; padding-left:20px; } li { margin:4px 0; }
   footer { color:var(--muted); font-size:12.5px; margin-top:40px; border-top:1px solid var(--rule); padding-top:12px; }
 </style>
@@ -190,7 +191,7 @@ loop hold 3270ms at 2026-12-31T02:19:41.781Z: phase collision merge probe (100% 
 <table>
   <thead><tr><th>file</th><th>change</th></tr></thead>
   <tbody>
-    <tr><td><code>lib/collision-merge-async.js</code></td><td>new: the async twin, <code>probePairMergeAsync</code>, same answer shape, conflict paths parsed by the same <code>mergeConflictPaths</code> imported from the synchronous module</td></tr>
+    <tr><td>a second module for the twin, deleted in 3.85.8</td><td>new here: the async twin, <code>probePairMergeAsync</code>, same answer shape, conflict paths parsed by the same <code>mergeConflictPaths</code> imported from the synchronous module. It was a file of its own only because <code>lib/collision-merge.js</code> was outside this row's lane; row 1731 folded it back and removed the module - see the note below.</td></tr>
     <tr><td><code>lib/collision-flow.js</code></td><td>the merge loop awaits its probe (value or promise), wraps each probe in the <code>collision merge probe</code> phase, and gives the loop back between pairs</td></tr>
     <tr><td><code>server.js</code></td><td>the panel's tick wires the async twin</td></tr>
     <tr><td><code>routes/collisions.js</code></td><td>the collision canary wires the same twin, so the two doors give one answer</td></tr>
@@ -198,14 +199,21 @@ loop hold 3270ms at 2026-12-31T02:19:41.781Z: phase collision merge probe (100% 
     <tr><td><code>docs/reports/treeless-local-branch-sweep-3.83.2.html</code></td><td>an INHERITED red repaired: the page claimed 3.83.2 and landed as 3.83.3, which refused this landing's gate on text it never touched (<code>report-landing-version.mjs --repair</code>, one field)</td></tr>
   </tbody>
 </table>
-<div class="note warnbox">
-  <code>lib/collision-merge.js</code> was NOT touched. It landed an hour before this row began (row 1691, PR #1763) and
-  this row's lane does not include it - which is why the twin is a file of its own rather than the pair of functions
-  beside <code>probePairMerge</code> it ought to be. That is a file boundary, not a second design: the next landing that
-  opens <code>lib/collision-merge.js</code> should fold <code>probePairMergeAsync</code> into it and delete
-  <code>lib/collision-merge-async.js</code>. Until then the two answers are held equal by the parity case, which asserts
-  the ANSWER - clean directions, conflict paths, merge base, both sides' commit counts and cut times - and not that the
-  two calls finished.
+<div class="note okbox">
+  <b>The fold-back this page promised is DONE</b> (queue row 1731, 3.85.8). <code>lib/collision-merge.js</code> was out
+  of row 1715's lane, which was the only reason the twin became a module of its own. Row 1731 moved
+  <code>probePairMergeAsync</code> in beside <code>probePairMerge</code>, deleted the second module, and repointed every
+  import (<code>server.js</code>, <code>routes/collisions.js</code>, <code>test/collision-pair-probe.test.js</code>) at the
+  one file. Both twins now END in the same two builders - <code>pairAnswer</code> or <code>pairFailure</code> - so the
+  answer shape cannot drift with the thread model, and the parity case still asserts the two answers deepEqual for a
+  clean pair, a conflicted pair and two refusals. It is a move, not a rewrite: the behaviour is unchanged, the sweep's
+  phase still reads <code>collision merge probe</code> with the same p50 and max, and a repository-wide grep for the
+  deleted module's name reads nothing.
+</div>
+<div class="note">
+  What holds the two answers equal, now that they share a file: the parity case in
+  <code>test/collision-pair-probe.test.js</code> asserts the ANSWER - clean directions, conflict paths, merge base, both
+  sides' commit counts and cut times - and not that the two calls finished.
 </div>
 
 <footer>
