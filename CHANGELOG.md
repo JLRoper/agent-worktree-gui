@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1573 releases from v0.1.0 (2026-10-20) to v3.85.2 (2026-12-30), 4448 commits listed between the tags. The landing's own version bump
+1574 releases from v0.1.0 (2026-10-20) to v3.85.3 (2026-12-30), 4450 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.3 — 2026-12-30 · 2 commits
+
+[`fb42f26`](https://github.com/JLRoper/agent-worktree-gui/commit/fb42f267ec0934ba96301789643d0d3773d70433) · [compare v3.85.2...v3.85.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.2...v3.85.3)
+
+### Fixed
+
+- fix: main's five inherited reds - two unwired gates, a stale CSS count, and two writers that disagreed (row 1714) ([`acfcbc7`](https://github.com/JLRoper/agent-worktree-gui/commit/acfcbc7aa40f2ab02fdb7780a12ff9713f4bc7ac))
+
+### Docs & tests
+
+- docs: render the changelog - 1573 releases ([`b0919f8`](https://github.com/JLRoper/agent-worktree-gui/commit/b0919f82bbe91fd6c7921821555d62cbbb0de471))
 
 ## v3.85.2 — 2026-12-30 · 3 commits
 
