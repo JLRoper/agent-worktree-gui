@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.15 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.16 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1626 releases from v0.1.0 (2026-10-20) to v3.92.15 (2026-12-31), 4596 commits listed between the tags. The landing's own version bump
+1627 releases from v0.1.0 (2026-10-20) to v3.92.16 (2026-12-31), 4598 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.16 — 2026-12-31 · 2 commits
+
+[`1623901`](https://github.com/JLRoper/agent-worktree-gui/commit/162390168cac7bd6e71c72966862553b94ee0c3a) · [compare v3.92.15...v3.92.16](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.15...v3.92.16)
+
+### Fixed
+
+- fix: a done's prose is a last resort that names the missing landing evidence, and reviewPr is settable (row 1749) ([`de96480`](https://github.com/JLRoper/agent-worktree-gui/commit/de964803ae01c71e941910a79a776953272aa939))
+
+### Docs & tests
+
+- docs: render the changelog - 1626 releases ([`23261a3`](https://github.com/JLRoper/agent-worktree-gui/commit/23261a3bd5ffa1d753febe387cab6efe181099ac))
 
 ## v3.92.15 — 2026-12-31 · 4 commits
 
