@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.91.3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1743 - the Initiatives search moves to Ctrl+U and answers from every single-line host - 2026-12-31</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1743 - the Initiatives search moves to Ctrl+U, and answers from every single-line host</h1>
+<p class="sub">agent-worktree-gui, turnover tree <code>20261231_1006_ASSISTANT-3_ctrlUHotkey</code>, landing 3.91.3 (origin/main 3.91.2 at the time of writing), 2026-12-31. Every number below is a run of this tree's own server or its own test files; the browser proof never touches the panel on port 7331.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">72 / 72</b><span>checks in a real Chromium, in a throwaway panel</span></div>
+  <div class="card"><b class="ok">14 / 14</b><span>cases in test/initiatives-find-hotkey.test.js</span></div>
+  <div class="card"><b class="ok">11</b><span>Keys rows certifying at public/assistant.js:12488</span></div>
+  <div class="card"><b class="warn">77 / 131</b><span>Keys source refs still stale, and none of them this chord's</span></div>
+</div>
+
+<h2>1. What moved, and what Ctrl+U answered before</h2>
+<p>The chord used to live in public/app.js, in its own window listener at <code>public/app.js:5571</code>, guarded by a local
+contenteditable test. That listener is <b>gone</b>: the chord is now one branch of the float's single keydown,
+<code>public/assistant.js:12488</code>, beside Ctrl+B, and it calls <code>openInitiativeFind()</code>
+(<code>public/assistant.js:6968</code>), the same opener the chart's chip reaches through
+<code>window.__assistantFocusInitiativeFind</code>.</p>
+
+<div class="note">
+<p><b>Ctrl+U had no prior binding in this panel, and the row's history is wrong about that.</b> A search of every commit
+for the key token returns nothing: <code>git log --all -S'KeyU'</code> is empty, no tracked file under public/, test/,
+docs/ or tools/ tests the key, and the Keys table never carried a Ctrl+U row. The only thing Ctrl+U answered before was
+the browser's own: <b>View Source</b> at page level in Chromium on Windows, and <b>underline</b> inside a
+contenteditable. Both are now refused, because <code>preventDefault</code> runs before either host test.</p>
+<p>What was <i>rebound</i> in this class was never the key but the guard: Ctrl+P's focus walk, Ctrl+B (row 1774) and
+Ctrl+I before this row were all answered or refused by one writing-host test in the same handler, and the reader
+overruled it three times. This row is the fourth report of that class, and it reuses the shipped rule rather than
+writing a fifth.</p>
+</div>
+
+<h2>2. The predicate: inDraftHost, reused</h2>
+<p><code>inDraftHost</code> (<code>public/assistant.js:2313</code>) is true for a TEXTAREA and for a CONTENTEDITABLE, or a
+node inside one, and false for every other host. The branch, in the order it runs:</p>
+<pre>if (!e.repeat &amp;&amp; e.ctrlKey &amp;&amp; !e.shiftKey &amp;&amp; !e.altKey &amp;&amp; !e.metaKey &amp;&amp;
+    (e.key === "u" || e.key === "U" || e.code === "KeyU")) {
+  e.preventDefault();                                          // the default first, refused or not
+  if (inDraftHost(e.target) || inDraftHost(document.activeElement)) return;
+  openInitiativeFind();
+  return;
+}</pre>
+<p><code>preventDefault</code> ahead of the test is the shipped Ctrl+B shape, and it is the whole reason the chord can be
+moved at all: a rename that claimed the key after the guard would trade one swallowed chord (italic) for another (View
+Source). <code>!e.repeat</code> is Ctrl+B's guard, and the modifiers are exact, so Ctrl+Shift+U stays the browser's own.</p>
+
+<h2>3. The proof: every single-line host opens it, with the caret in the box</h2>
+<p>From <code>npm run verify:initiatives-find-hotkey</code>, a real Chromium at 1440x900 against a throwaway panel. The
+press is a real keyboard press, and <code>defaultPrevented</code> is read from a window listener registered after the
+panel's own, so it is the answer the page gave. A probe set of real inputs of each type, and a select, is put on the page
+for this section.</p>
+<table>
+<tr><th>host</th><th>document.activeElement after the press</th><th>defaultPrevented</th><th>the field's value</th></tr>
+<tr><td>cold press, board (float shut, tab never read)</td><td><code>[data-init-find]</code> once the read drew it</td><td class="ok">true</td><td>-</td></tr>
+<tr><td>the float's own search box (<code>#as-search-q</code>)</td><td><code>[data-init-find]</code>, its text selected 0 to 5</td><td class="ok">true</td><td>-</td></tr>
+<tr><td>input type=text</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"a value", untouched</td></tr>
+<tr><td>input type=search</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"a value", untouched</td></tr>
+<tr><td>input type=number</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"12", untouched</td></tr>
+<tr><td>input type=password</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"a value", untouched</td></tr>
+<tr><td>input type=url</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"a value", untouched</td></tr>
+<tr><td>input type=email</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"a value", untouched</td></tr>
+<tr><td>select</td><td><code>[data-init-find]</code></td><td class="ok">true</td><td class="ok">"any project", untouched</td></tr>
+</table>
+<p>The cold press is the interesting one: the float was shut and the Initiatives tab had never read the store, so the ask
+is parked and the render that follows the read lands it. The box is the ACTIVE list's, the Archived list is not selected,
+and the browser still holds one page after the press - <b>View Source did not open</b>.</p>
+
+<h2>4. The refusal: a textarea and a contenteditable, and no other host</h2>
+<p>With the float on another tab, a real textarea with the words "draft words" typed into it:</p>
+<ul>
+<li>the text is <b>byte-identical</b> after the press: <code>"draft words"</code>;</li>
+<li>the caret never left it: <code>document.activeElement.id</code> is the textarea;</li>
+<li>the float did not switch to Initiatives: the selected tab is still <code>assistant-1</code>;</li>
+<li>and <code>defaultPrevented</code> is <b>true</b>, so neither View Source nor underline can fire under a press this panel
+answered.</li>
+</ul>
+<p>The card's own reply box (<code>#as-first-text</code>, a contenteditable) is the same four readings with the word
+"draft": text byte-identical, caret still in <code>as-first-text</code>, tab still <code>assistant-1</code>,
+<code>defaultPrevented</code> true.</p>
+
+<h2>5. Ctrl+I now, quoted</h2>
+<p>Ctrl+I is left to the browser, which is what the reader asked for: inside a composer it is italic, and that italic is
+kept. From the run, with the caret in the reply box and its word selected:</p>
+<pre>Ctrl+I is not claimed by any page listener in the composer: false
+Ctrl+I did not move the caret out of the composer: "as-first-text"
+Ctrl+I did not open the Initiatives search: "assistant-1"
+the browser's own italic is what Ctrl+I does now: queryCommandState(italic) true, html "&lt;i&gt;draft&lt;/i&gt;"</pre>
+<p>And from the board, with the float shut: a real Ctrl+I leaves it shut (<code>defaultPrevented: false</code>, no new
+tab), so at page level it now does nothing at all - which is Chrome's own answer on Windows, not a chord this page
+swallows. The marker line in public/app.js:5565 that names the old chord is a <b>boundary</b>, not a rule: it is where
+test/clarify-hotkey.test.js ends its slice of the Ctrl+Y handler, so it stays with a sentence saying where the chord
+went.</p>
+
+<h2>6. The Keys tab: what it draws, and what it can still certify</h2>
+<p>Settings &gt; Keys now draws one row for Ctrl+U, filed under the board's chords, and no row for Ctrl+I:</p>
+<pre>chord  Ctrl+U
+does   Put the caret in the Initiatives search box, with the last search selected so the next word replaces it
+where  the page - a single-line field (text, search, number, password, url or email), a select, the float's own
+       search box and a cold press; refused in a textarea or a contenteditable, where the words are the reader's draft</pre>
+<p>The row's <code>sources</code> names <code>public/assistant.js:12488</code>, the handler that accepts it. The table is
+pinned by test/settings-keys.test.js, which re-reads every source line and refuses a row whose handler no longer tests
+its keys - so a row is only as true as its line. Eleven rows now read that one handler and <b>all eleven certify</b>
+(keys and modifiers present in the handler, and every key the handler tests named by a row): Ctrl+Q, Ctrl+Shift+Q,
+Ctrl+Shift+S, Ctrl+Shift+A, Alt+Shift+A, A, Escape, Ctrl+P, Ctrl+Shift+P, Ctrl+U, and Ctrl+B - the last documented here
+for the first time, which is the row row 1774 said the table owed.</p>
+<div class="note warnbox">
+<p><b>The table still cannot certify anything else, and this landing does not pretend it can.</b> 77 of its 131 source
+refs no longer resolve to a keydown region: 55 in public/app.js, 7 in public/core/search-popover.js, 6 in
+public/assistant.js, 5 in public/clarify-history.js, 2 in public/board-scaffold.js, and one each in
+public/board/bugs-page.js and public/settings-display.js. test/settings-keys.test.js therefore still fails 2 of its 7
+cases, on the first unresolved row it meets (<code>Enter / Space: public/assistant.js:10232</code>) and on an
+undocumented key at <code>public/app.js:2671</code>. Before this row it failed 3 of 7; the third was the pending-mark
+pin, which the re-pointed Ctrl+P rows fixed. Re-pointing the rest is the same one-line-per-row repair, unowned by any
+queue row, and half doing it would leave rows that look certified and are not.</p>
+</div>
+
+<h2>7. The test: the predicate is sliced out of the source, not copied</h2>
+<p>test/initiatives-find-hotkey.test.js takes the branch and <code>inDraftHost</code> <b>out of public/assistant.js</b> by
+its own text, the way test/bugs-page-ctrl-b.test.js proves Ctrl+B, and runs them. A host that stops refusing a textarea,
+or starts refusing an input, is a red there instead of a silent divergence, and a rewrite that moves either slice throws
+rather than passing. Fourteen cases: the chord and its modifiers, the hot-key and code spellings, all seven single-line
+types plus a select, the caret being in a field while the event names the board, the textarea and contenteditable
+refusals, the held key, Ctrl+I no longer answering, the opener's four behaviours, the park-and-land tail, and a last case
+that re-reads the Keys row's own source line so the row cannot drift off the handler again.</p>
+<p>What was run, and what it answered:</p>
+<ul>
+<li><code>node --test test/initiatives-find-hotkey.test.js</code> - 14 of 14 pass.</li>
+<li><code>node --test test/clarify-hotkey.test.js test/bugs-page-ctrl-b.test.js</code> - 17 of 17 pass; the two chords
+beside this one are undisturbed.</li>
+<li><code>npm run verify:initiatives-find-hotkey</code> - 72 of 72 checks, in a real Chromium.</li>
+<li><code>npm run verify:row-chips</code> - 188 checks, 0 failed.</li>
+<li><code>npm run verify:landing-gates</code> - 8 of 8 readings pass; the two inherited version-tag findings are named as
+another change's, none of them this one's.</li>
+</ul>
+<p class="muted">The full <code>npm run test:changed</code> set for this diff is 362 files, 41 to 70 minutes, past the
+twenty-minute ceiling a cancelled run answers nothing at, so the gate was run as the chord's own set plus its neighbours
+and the row's recorded verify, and the reason is stated here rather than hidden in a green line.</p>
+
+<h2>8. What else changed, and what is not this row's</h2>
+<ul>
+<li><b>public/app.js</b>: the Ctrl+I listener is removed and replaced by the boundary comment above. Nothing else in that
+file answers the chord, and it tests no <code>KeyI</code> at all.</li>
+<li><b>public/assistant.js</b>: the new branch, plus the comments that named the old chord (the pane opener's header, the
+park-and-land note in the render, and the line publishing <code>__assistantFocusInitiativeFind</code>).</li>
+<li><b>public/settings-keys.js</b>: the Ctrl+U row, a Ctrl+B row, the eleven re-pointed sources, and a header paragraph
+that states the 77 stale refs so the next reader is not told the table is green.</li>
+<li><b>tools/verify-initiatives-find-hotkey.mjs</b>: the chord's own live gate, moved to Ctrl+U and extended to the host
+matrix, the two refusals, Ctrl+I's new behaviour and the Keys tab. It is not in the row's file list, and it is the
+chord's gate, so leaving it pressing Ctrl+I would have been a gate that lies.</li>
+<li><b>Unowned and named</b>: the 77 stale refs above, and test/assistant-search-scope-key.test.js, whose slice looks for
+<code>if (state.assistantOpen)</code> - a statement neither this tree nor its base carries, so it is red for the same
+reason row 1740 records.</li>
+</ul>
+
+<footer>Frozen at this branch. Proof screenshots: <code>.worktrees/.initiatives-find-hotkey-shots/</code>, produced by
+<code>npm run verify:initiatives-find-hotkey</code>. A later main is a new report, never an edit to this one.</footer>
+</main>
+</body>
+</html>
