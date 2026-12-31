@@ -3202,8 +3202,14 @@ function growBoxToDraft(box, maxLines, len = null, room = null) {
   // THE ROOM THE CALLER HAS FOR THIS BOX, when the page is what carries it: a box in the document's own flow that grows
   // past the window's bottom can only be kept visible by scrolling the page, which moves the whole board under the
   // reader's caret on every keystroke. It stops at the room instead and scrolls its own text, which is what the pane's
-  // composer already does (its body is the scroller). Never under the minimum: a box that cannot fit is still a box.
-  if (room != null) max = Math.max(min, Math.min(max, Math.round(room)));
+  // composer already does (its body is the scroller).
+  //
+  // THE ROOM WINS OVER THE BOX'S OWN `rows` FLOOR (row 1752). This is the last hole: a composer sitting close to the
+  // window's bottom has less room left than its two-row minimum, and the floor used to win - so its foot stayed below
+  // `innerHeight - 14` on every growth and the ENGINE scrolled the page to reveal the caret, one step per growth key,
+  // with no JS write for any instrument to catch. A box that cannot fit is a sliver that scrolls its own text: it
+  // moves nothing, and the key after the reader scrolls the board back grows it to a sensible height again.
+  if (room != null) max = Math.min(max, Math.max(0, Math.round(room)));
   // ONE forced layout while the draft GROWS. A box whose overflow is hidden already reports its full content
   // height, so the height:auto reset is only needed when the box may have to SHRINK (the content now fits inside
   // it). Writing auto and then the same height on every keystroke was two reflows per frame for a height that
@@ -3214,7 +3220,14 @@ function growBoxToDraft(box, maxLines, len = null, room = null) {
     box.style.height = "auto"; // the content fits: measure it against no floor at all
     want = box.scrollHeight + border;
   }
-  const h = Math.max(min, Math.min(want, max));
+  const h = Math.max(Math.min(min, max), Math.min(want, max));
+  // THE SHEET'S OWN FLOOR HAS TO MOVE WITH THE NUMBER (row 1752). `.reply-box` carries `min-height: 79px`
+  // (public/console.css:1100, and the pane and maximized-card overrides repeat it), so a height write under it is
+  // overruled and the box stays 79 tall however small the room is - which is what left its foot 31px past the room and
+  // let the ENGINE scroll the page. When the room is under the floor the floor is written too; when it is not, the
+  // inline floor is cleared and the sheet's own rule is back.
+  const floor = room != null && Math.round(room) < min ? `${Math.max(0, Math.round(room))}px` : "";
+  if ((box.style.minHeight || "") !== floor) box.style.minHeight = floor;
   if (box.style.height !== `${h}px`) box.style.height = `${h}px`;
   const overflow = want > max + 1 ? "auto" : "hidden";
   if (box.style.overflowY !== overflow) box.style.overflowY = overflow;
@@ -3248,35 +3261,45 @@ function pageScrollRevealsBox(box) {
   return true;
 }
 
-// Grow without moving the page - unless the box is the one being typed in, it now runs off the bottom, AND the page
-// is the scroller that carries it.
+// Grow without moving the page. AT ALL. Row 1752: the page write that used to live at the end of this function was
+// the only typing-path scroll the board ever felt, and it is DELETED rather than guarded.
+//
+// THE BOX NEVER RUNS OFF THE BOTTOM, so no scroll is ever needed for it. A box the page carries is capped at the room
+// under its own top - and it may SHRINK to that room, which is the one behavioural change here: before, a box hugging
+// the bottom kept its height and the PAGE was scrolled to keep it in view, once per growth key, for as long as the
+// reader kept typing. Its foot is now inside `innerHeight - 14` at every keystroke, and what is left of the draft
+// scrolls INSIDE the box (`growBoxToDraft` sets overflow-y: auto), which moves nothing else on the page. A composer
+// is brought into view when it takes FOCUS - a gesture the reader made, once - by the panes' own reveal; typing is
+// never a reason to move the board.
+//
+// WHY NOT `Math.max(boxRect.height, room - boxRect.top)` any more: that floor was there so a box near the bottom could
+// not shrink under the reader. It is also exactly what let its foot sit below the room forever, which is what the page
+// write was compensating for. The two cannot both be had: a foot inside the room, or a height that never shrinks. The
+// row asks the first and the reader's symptom is the price of the second.
 function growReplyBox(box, len = null) {
   if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
   const maxLines = box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES;
-  // WHICH SCROLLER OWNS THIS BOX, asked once and before the height is written: it decides both how tall the box may
-  // draw and whether a page scroll is the correction at all. A box the page carries stops at the room under its own
-  // top, so the page never has to be scrolled to keep it visible; a box in a pane, a float or a fixed card has its
-  // own scroller and keeps the growth its container has room for.
+  // WHICH SCROLLER OWNS THIS BOX, asked once and before the height is written: a box in a pane, a float or a fixed
+  // card has its own scroller and keeps the growth its container has room for; a box the PAGE carries stops at the
+  // room under its own top, and that stop is what keeps the page still.
   const room = window.innerHeight - 14;
   const boxRect = document.activeElement === box ? box.getBoundingClientRect() : null;
-  const measured = Boolean(boxRect) && pageScrollRevealsBox(box);
-  // Never under what the box already draws: a box hugging the window's bottom must not SHRINK because the reader
-  // scrolled the board up with the caret still in it. (The top is in this same rect, so this is no second read.)
-  const cap = measured ? Math.max(Math.round(boxRect.height), Math.round(room - boxRect.top)) : null;
+  // WHEN THE BOX IS CAPPED. Two questions, and either one is enough:
+  //   - the PAGE carries this box (no fixed/sticky ancestor, no ancestor scroller with content past its box): a page
+  //     scroll would be the reveal, and the page must never be moved, so the box stops at the room - which is what
+  //     keeps it inside the window in the first place;
+  //   - its foot is ALREADY past the room. Row 1752: an ancestor scroller can be exhausted or pin the box at its own
+  //     foot, and then `pageScrollRevealsBox` answers "not the page's to reveal" while nothing can reveal it either.
+  //     Measured on the build before this line: a board card's composer 60px below the room, its `.job-body` at its
+  //     max, wrote no JS scroll at all - and the ENGINE scrolled the page 11px on the first key to bring the caret's
+  //     line into view, one step per growth, which is the reader's symptom with no write for an instrument to catch.
+  //     Capping it here is the only answer that moves nothing: the box comes to the room and scrolls its own text.
+  const cap = boxRect && (boxRect.bottom > room || pageScrollRevealsBox(box)) ? Math.round(room - boxRect.top) : null;
   growBoxToDraft(box, maxLines, len, cap);
   // A taller composer is a pane foot that moved: a latched conversation follows it in this same task, before the next
   // line lands and the reader's answer starts below the fold.
   const cardBody = cardBodyOf(box);
   if (cardBody && cardBody._followLatch) followTailEvent(cardBody, "grow");
-  if (document.activeElement !== box) return;
-  const r = box.getBoundingClientRect();
-  // A sub-pixel overflow is not a box off screen, and a scroll of 0.19px on every keystroke frame is a page write
-  // (and an anchor re-baseline) that buys nothing.
-  if (r.bottom - room < 1) return;
-  if (!measured) return;
-  programmaticScroll();
-  window.scrollBy(0, r.bottom - room);
-  refreshAnchorBaseline();
 }
 
 // THE KEYSTROKE PATH'S ONLY SCHEDULER. A key that changes a composer does the minimum synchronously: the browser
@@ -4435,6 +4458,28 @@ for (const ev of ["wheel", "mousedown", "keydown", "touchstart"]) {
 // the whole document is a tax on every click for a question nobody asked.
 document.addEventListener("wheel", endFollowOnScroll, { passive: true });
 document.addEventListener("scroll", endFollowOnScroll, { passive: true, capture: true });
+// A COMPOSER THE PAGE CARRIES IS CAPPED WHEN THE PAGE MOVES UNDER IT (queue row 1752). The reader can scroll the board
+// with the caret still in the box, which leaves its foot below `innerHeight - 14`; the next typed character makes the
+// ENGINE scroll the page to reveal the caret, in the same task as the insertion and before any frame of ours runs - one
+// step of the board, with no JS write for an instrument to catch. Capped a frame after the scroll instead, the typing
+// that follows has nothing to reveal. Cheap by construction: it reads geometry only while the caret sits in a reply
+// box, and on a box the page does not carry (the docked rail, the float, a maximized card) `growReplyBox` hands the
+// growth to that box's own scroller and nothing moves.
+let composerRoomFrame = 0;
+document.addEventListener(
+  "scroll",
+  () => {
+    if (composerRoomFrame) return;
+    composerRoomFrame = requestAnimationFrame(() => {
+      composerRoomFrame = 0;
+      const box = state.lastReplyBox;
+      if (!box || !box.isConnected || document.activeElement !== box) return;
+      if (box.getBoundingClientRect().bottom <= window.innerHeight - 14) return;
+      growReplyBox(box);
+    });
+  },
+  { passive: true },
+);
 document.addEventListener("touchmove", endFollowOnScroll, { passive: true });
 
 async function retrySpawn() {

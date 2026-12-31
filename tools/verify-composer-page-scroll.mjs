@@ -10,15 +10,24 @@
 //   node tools/verify-composer-page-scroll.mjs --width 1920 --height 1080
 //   node tools/verify-composer-page-scroll.mjs --only page-flow    # one shape, for a quick read
 //
-// THE BUG THIS PINS (rows 1732 and 1736). A reader with the assistant panel docked right and a thread open typed a
-// reply and the BOARD moved under him - the repo list crept one step per key. The cause in public/app.js was
-// `growReplyBox`: it autosized the composer on every keystroke and ended with a PAGE scroll whenever the box's
-// bottom sat below `window.innerHeight - 14`. `html { overflow-anchor: none }` (public/base.css) turns the browser's
-// own correction off, so nothing cancelled that write: the page moved by the growth, once per key, while the box it
-// was meant to reveal never moved at all. Row 1732's fix made the correction ask the box's own ancestors instead of
-// naming `#assistant`: a `fixed` or `sticky` ancestor, or an ancestor that is itself a scroller with content past
-// its box, means a page scroll cannot reveal this composer and none is written; and a composer the page really
-// carries stops at the room under its own top instead of growing past the window's bottom.
+// THE BUG THIS PINS (rows 1732, 1736 and 1752). A reader with the assistant panel docked right and a thread open typed a
+// reply and the BOARD moved under him - the repo list crept one step per key, while the docked panel stood still.
+// Row 1732 found `growReplyBox` writing a PAGE scroll on every keystroke (`window.scrollBy(0, r.bottom - room)`) and
+// capped the box at the room under its own top; row 1736 proved the docked rail was not the writer, but its proof was
+// empty (the guard it read was `box.closest("#assistant")`, and the rail IS #assistant), so the reader's own shape was
+// never explained. Row 1752 measured the three candidates that were left - a per-keystroke state write that repaints the
+// board, the anchor's "keep the reader's place" pass landing on a stale baseline, and a scroll-into-view - and none of
+// them fires: with the rail docked, ten keys write nothing, move nothing, repaint nothing (0 childList records on the
+// board's lists) and resize nothing the anchor observes (0 entries on all six ids it watches). The one typing-path page
+// write the code still had was that same `growReplyBox` line, and it fires only for a composer the PAGE carries - which
+// is why the docked rail read 0 on every build, and why the row's report survived a fix aimed at the rail.
+//
+// SO THE PAGE WRITE IS GONE, not guarded: `growReplyBox` no longer calls window.scrollBy at all. A box the page carries
+// is capped at the room under its own top and may SHRINK to it, so its foot is inside `innerHeight - 14` at every key
+// and neither the app nor the browser has a reason to scroll the page for the caret. What is left of the draft scrolls
+// inside the box. This gate therefore holds ONE standard for every shape: ten real keys, ZERO page writes, a scrollTop
+// that is the same number either side of every key, no element moved - and the docked shape's series is quoted against
+// the float's, which is the same composer in the same sandbox with the panel NOT docked, as the control.
 //
 // WHAT IS MEASURED, per shape, from the painted page: ten real keys typed into the composer, and for each key the
 // `document.scrollingElement.scrollTop` BEFORE and AFTER, every page-level write in between (window.scrollTo,
@@ -36,12 +45,11 @@
 //   3. card in a pane  a board card pulled out to fill the window (`.job.maximized`), its `.job-body` the scroller
 //   4. page flow       a board card's composer riding the page, which is the one shape the page really carries
 //
-// WHAT EACH SHAPE MUST ANSWER. Shapes 1 to 3: ZERO page writes while typing and a scrollTop trace that is the same
-// number on both sides of every key - the page does not move, at all. Shape 4: the page does not move WHILE THE BOX
-// GROWS. A composer the page carries may ask for one correction when it is already off the bottom (the reader
-// scrolled the board away with the caret in the box); that single write is allowed, and after it the page must be
-// constant and the box must stop at the room and scroll its own text. A second write, a page that moves on a growth
-// key, or a box that grows past `innerHeight - 14` is a failure.
+// WHAT EACH SHAPE MUST ANSWER. ALL FOUR: ZERO page writes while typing, a scrollTop trace that is the same number on
+// both sides of every key, and no element moved - the page does not move, at all, in any shape. Shape 4 also proves the
+// box GREW inside the trace and that its foot never passes the room: a composer the page carries stops at the room
+// under its own top instead of asking the page to follow it. Shape 4b is the reader's own case (the box starting BELOW
+// the room): the box comes back inside the room on the first key and the page still does not move.
 //
 // THE FAILING-FIRST PROOF is `--root`, the rule the other page gates use: the same harness against a `git archive`
 // of another build, served with that build's own server.js, lib/ and public/. On the build before row 1732's fix
@@ -226,8 +234,48 @@ function installMovers() {
     },
     true,
   );
+  // A REPAINT OF THE BOARD IS A MUTATION, and row 1752's first candidate was "the draft save repaints the board, and
+  // the repaint's keep-the-reader's-place pass moves the list". Child records only, and NOT the ones the reader's own
+  // keystroke makes: a contenteditable inserts a text node per character, and that node is the draft, not a repaint.
+  // Counted per key, on the two lists a repaint would rebuild plus the three fixed blocks above them.
+  window.__mut = 0;
+  window.__mutWhere = {};
+  try {
+    window.__mo = new MutationObserver((recs) => {
+      const box = window.__box || null;
+      for (const r of recs) {
+        if (r.type !== "childList") continue;
+        if (box && (r.target === box || box.contains(r.target))) continue; // the draft's own text node
+        window.__mut += 1;
+        const host = r.target && r.target.closest ? r.target.closest("[id]") : null;
+        const where = `${r.target && r.target.nodeName ? r.target.nodeName.toLowerCase() : "?"}${host && host.id ? " in #" + host.id : ""}`;
+        window.__mutWhere[where] = (window.__mutWhere[where] || 0) + 1;
+      }
+    });
+    for (const id of ["projects", "jobs", "agents", "newagent", "approvals"]) {
+      const el = document.getElementById(id);
+      if (el) window.__mo.observe(el, { childList: true, subtree: true });
+    }
+  } catch {
+    /* no MutationObserver: the count stays 0 and the shape says so */
+  }
+  // CANDIDATE 2: THE ANCHOR'S OWN TRIGGER. `public/board/anchor.js` compensates the page only from a ResizeObserver on
+  // these six ids, so an observer on the same six answers "can the keep-the-reader's-place pass run at all while the
+  // reader types". Zero entries per key is the proof that it cannot; a count above zero with the page still constant is
+  // the paint being absorbed where it belongs.
+  window.__ro = 0;
+  try {
+    window.__roObs = new ResizeObserver(() => {
+      window.__ro += 1;
+    });
+    for (const id of ["main", "projects", "jobs", "newagent", "agents", "approvals"]) {
+      const el = document.getElementById(id);
+      if (el) window.__roObs.observe(el);
+    }
+  } catch {
+    /* no ResizeObserver: the count stays 0 and the shape says so */
+  }
 }
-
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const readBox = (page, sel) =>
   page.evaluate((s) => {
@@ -296,6 +344,8 @@ async function tenKeys(page, sel) {
     const before = await page.evaluate(() => {
       window.__writes = [];
       window.__moves = [];
+      window.__mut = 0;
+      window.__ro = 0;
       const root = document.scrollingElement || document.documentElement;
       const b = [...document.querySelectorAll(window.__sel)].find((x) => x.getBoundingClientRect().width > 80);
       const r = b.getBoundingClientRect();
@@ -307,12 +357,12 @@ async function tenKeys(page, sel) {
       const root = document.scrollingElement || document.documentElement;
       const b = [...document.querySelectorAll(window.__sel)].find((x) => x.getBoundingClientRect().width > 80);
       const r = b.getBoundingClientRect();
-      return { top: Math.round(root.scrollTop), bottom: Math.round(r.bottom), h: Math.round(r.height), writes: window.__writes, moves: window.__moves };
+      return { top: Math.round(root.scrollTop), bottom: Math.round(r.bottom), h: Math.round(r.height), writes: window.__writes, moves: window.__moves, repaints: window.__mut, resizes: window.__ro };
     });
     trace.push({ key: keys[i], before, after });
     console.log(
       `      key ${i + 1} ${JSON.stringify(keys[i])}  scrollTop ${before.top} -> ${after.top}  writes ${after.writes.length}` +
-        `  moved ${JSON.stringify(after.moves)}  box ${before.h} -> ${after.h}px  bottom ${before.bottom} -> ${after.bottom}`,
+        `  moved ${JSON.stringify(after.moves)}  repaints ${after.repaints}  anchor resizes ${after.resizes}  box ${before.h} -> ${after.h}px  bottom ${before.bottom} -> ${after.bottom}`,
     );
     for (const w of after.writes) console.log(`        WRITE ${w.what} ${w.detail} @top=${w.top}  ${w.stack}`);
   }
@@ -320,8 +370,11 @@ async function tenKeys(page, sel) {
 }
 
 const shapeNames = [
-  { id: "docked-rail", label: "1. docked rail - the assistant's Chat pane, composer pinned at the card body's foot" },
-  { id: "float", label: "2. float - the same card in the floating frame" },
+  // The reader's own geometry is the dock at HALF the window (row 1752's words: "docked to the right half"), and the
+  // rail's width is `assistant.js`'s clamp of `wm.assistantWidth` - so the shape is drawn by handing the page the number
+  // the reader's own drag would leave, not by writing a width here.
+  { id: "docked-rail", label: "1. docked rail - the assistant's Chat pane, composer pinned at the card body's foot", dockWidth: "half" },
+  { id: "float", label: "2. float - the same card in the floating frame (the UNDOCKED CONTROL for shape 1)", dockWidth: "half" },
   { id: "pane", label: "3. card in a pane - a board card maximized, its .job-body the scroller" },
   { id: "page-flow", label: "4. page flow - a board card's composer riding the page" },
 ];
@@ -354,15 +407,15 @@ try {
           browser,
           async ({ page, pageErrors }) => {
             page.on("pageerror", (e) => out.errors.push(`${shape.id}: ${String(e && e.message)}`));
-            await page.addInitScript(() => {
+            await page.addInitScript((width) => {
               try {
                 localStorage.setItem("wm.assistantOpen", "1");
-                localStorage.setItem("wm.assistantWidth", "480");
+                localStorage.setItem("wm.assistantWidth", String(width === "half" ? Math.round(innerWidth / 2) : 480));
                 localStorage.setItem("wtgui.streamWords", "0");
               } catch {
                 /* a browser with storage off runs the page's own defaults */
               }
-            });
+            }, shape.dockWidth || 480);
             // THE SHAPE, drawn twice: once to find where the draft wraps, once (after a reload, a fresh page) to type
             // the measured keys. Everything the shape needs - the frame, the thread open, the card at its foot, the
             // page's offset - is written here and nowhere else, so the two drawings cannot differ.
@@ -400,7 +453,10 @@ try {
                 }
                 sel = "#as-chat .reply-box[data-reply]";
                 // A thread OPEN: the newest turn's console showing, the body on its foot so the pinned composer is
-                // where the reader's caret goes.
+                // where the reader's caret goes. And THE BOARD PARKED MID-LIST, which is where the reader was when he
+                // reported this ("the normal scroll bar up and down through the different repos"): at the page's own
+                // top a page write has somewhere to go but nothing to prove, and the docked rail is pinned over a
+                // board that is scrolled under it.
                 await page.evaluate(() => {
                   const card = document.querySelector("#as-chat .job");
                   const body = card?.querySelector(":scope > .job-body");
@@ -408,6 +464,10 @@ try {
                   const last = turns[turns.length - 1];
                   if (last && last.classList.contains("folded")) last.click();
                   if (body) body.scrollTop = body.scrollHeight;
+                });
+                await page.evaluate(() => {
+                  const el = document.scrollingElement || document.documentElement;
+                  el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) * 0.45);
                 });
                 await page.waitForTimeout(400);
               } else if (shape.id === "pane") {
@@ -505,6 +565,7 @@ try {
             await page.evaluate(installMovers);
             await page.evaluate((s) => {
               window.__sel = s;
+              window.__box = [...document.querySelectorAll(s)].find((b) => b.getBoundingClientRect().width > 80) || null;
             }, sel);
             measured += 1;
             const trace = await tenKeys(page, sel);
@@ -524,18 +585,17 @@ try {
             void pageErrors;
 
             if (shape.id === "page-flow") {
-              // THE PAGE MUST NOT MOVE WHILE THE BOX GROWS. One correction is allowed when the box is already off
-              // the bottom; nothing else is. And the box stops at the room, scrolling its own text.
-              check(pageWrites <= 1, "4. at most one page write, never one per growth", `${pageWrites} writes`);
-              const afterFirst = trace[0].after.top;
-              check(trace.every((t) => t.after.top === afterFirst), "4. the page is constant from the second key to the last", `tops ${JSON.stringify(tops.map((x) => x[1]))}`);
+              // THE PAGE DOES NOT MOVE WHILE THE BOX GROWS - not once, not at all. The box stops at the room under its
+              // own top instead, and what is left of the draft scrolls inside it.
+              check(pageWrites === 0, "4. ZERO page writes while the box grows, in any key", `${pageWrites} writes`);
+              check(trace.every((t) => t.before.top === t.after.top), "4. scrollTop is the same number either side of every key", `tops ${JSON.stringify(tops)}`);
               const overRoom = trace.filter((t) => t.after.bottom > found.room + 1);
-              check(overRoom.length === 0, "4. the box never grows past the room", JSON.stringify(trace.map((t) => t.after.bottom)));
+              check(overRoom.length === 0, "4. the box's foot never passes the room", JSON.stringify(trace.map((t) => t.after.bottom)));
               check(grewOn > 0, "4. the box GREW inside the trace, so the shape measured a growth", `${grewOn} of 10 keys`);
 
-              // THE SECOND LEG: the composer already off the bottom, which is the reader's own report on the base
-              // build - there every key wrote a page scroll and the board crept by the growth. One correction is the
-              // whole of what this build may write, and the page must be constant after it.
+              // THE SECOND LEG: the composer already BELOW the room, which is the reader's own report on the base
+              // build - there every key wrote a page scroll and the board crept by the growth. The box comes back
+              // inside the room on the first key and the page is not asked to move for it at any key.
               const shifted = await page.evaluate((s) => {
                 const box = [...document.querySelectorAll(s)].find((b) => b.getBoundingClientRect().width > 80);
                 const el = document.scrollingElement || document.documentElement;
@@ -553,27 +613,48 @@ try {
               await page.evaluate(installMovers);
               await page.evaluate((s) => {
                 window.__sel = s;
+                window.__box = [...document.querySelectorAll(s)].find((b) => b.getBoundingClientRect().width > 80) || null;
               }, sel);
               note(`4b. the page moved back ${shifted.moved}px so the composer sits 60px below the room - ten keys again`);
               const trace2 = await tenKeys(page, sel);
               const writes2 = trace2.reduce((n, t) => n + t.after.writes.filter((w) => /^window\.|^scrollIntoView$/.test(w.what)).length, 0);
-              const keysWithWrites2 = trace2.filter((t) => t.after.writes.some((w) => /^window\.|^scrollIntoView$/.test(w.what))).length;
               const tops2 = trace2.map((t) => [t.before.top, t.after.top]);
               result.traceBelow = trace2;
               result.pageWritesBelow = writes2;
-              result.keysWithWritesBelow = keysWithWrites2;
-              note(`4b. page writes ${writes2} on ${keysWithWrites2} of 10 keys, scrollTop trace ${JSON.stringify(tops2)}`);
-              // ONE CORRECTION, not one write: the correction is `programmaticScroll()` plus the `window.scrollBy` that
-              // moves the page, so a single correction is two ledger entries on ONE key.
-              check(keysWithWrites2 <= 1, "4b. at most one key carries a write (the correction), never a write on every key", `${writes2} writes on ${keysWithWrites2} keys`);
-              const steady = trace2.slice(1).every((t) => t.after.top === trace2[1].after.top);
-              check(steady, "4b. the page is constant from the second key to the last (the box scrolls its own text)", `tops ${JSON.stringify(tops2.map((x) => x[1]))}`);
+              note(`4b. page writes ${writes2}, scrollTop trace ${JSON.stringify(tops2)}, box bottoms ${JSON.stringify(trace2.map((t) => t.after.bottom))} of room ${below ? below.room : "?"}`);
+              check(writes2 === 0, "4b. ZERO page writes - the box comes to the room instead of the page coming to the box", `${writes2} writes`);
+              check(trace2.every((t) => t.before.top === t.after.top), "4b. scrollTop is the same number either side of every key", `tops ${JSON.stringify(tops2)}`);
+              const backInRoom = trace2.filter((t) => t.after.bottom > (below ? below.room + 14 : 0));
+              check(backInRoom.length === 0, "4b. the box's foot is inside the WINDOW (the room plus its 14px margin) on every key - the caret never needs a page scroll", JSON.stringify(trace2.map((t) => t.after.bottom)));
             } else {
               check(pageWrites === 0, `${shape.label}: ZERO page writes while typing`, `${pageWrites} writes`);
               check(moved.length === 0, `${shape.label}: the page never moved`, JSON.stringify(moved.slice(0, 3)));
               check(tops.every(([a, b]) => a === b), `${shape.label}: scrollTop is the same number either side of every key`, JSON.stringify(tops));
               check(grewOn > 0, `${shape.label}: the box GREW inside the trace, so the shape measured a growth`, `${grewOn} of 10 keys`);
             }
+            // ROW 1752'S SERIES, for every shape: the page's own number on both sides of each key, the repaint count per
+            // key (childList records on the board's lists - the draft save that was candidate 1 would show here), and
+            // every element that moved (candidate 3's scroll-into-view would show here).
+            result.repaints = trace.map((t) => t.after.repaints);
+            result.series = [tops[0][0], ...tops.map((x) => x[1])];
+            const repaintKeys = trace.filter((t) => t.after.repaints > 0).length;
+            check(
+              repaintKeys <= 1,
+              `${shape.label}: no keystroke repaints the board (a background tick may land once in ten keys, never one per key)`,
+              `childList records per key ${JSON.stringify(result.repaints)}`,
+            );
+            result.resizes = trace.map((t) => t.after.resizes);
+            const resizeKeys = trace.filter((t) => t.after.resizes > 0).length;
+            check(
+              resizeKeys <= 1,
+              `${shape.label}: the anchor's own six containers do not resize under a keystroke (so its keep-the-reader's-place pass cannot run)`,
+              `resize entries per key ${JSON.stringify(result.resizes)}`,
+            );
+            check(
+              trace.every((t) => t.after.moves.length === 0),
+              `${shape.label}: no element on the page moved during the ten keys`,
+              JSON.stringify(trace.flatMap((t) => t.after.moves).slice(0, 3)),
+            );
             out.shapes.push(result);
           },
           { viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 },
@@ -600,6 +681,16 @@ console.log(`\ncomposer page scroll: ${checks} checks, ${failures} failed, ${mea
 for (const s of out.shapes) {
   if (s.pageWrites === undefined) continue;
   console.log(`  ${s.shape.padEnd(12)} page writes ${String(s.pageWrites).padStart(2)}  page moves ${s.pageMoved}  grew on ${s.grewOn}/10 keys  scroller ${s.owner.scroller}`);
+  if (s.series) console.log(`               scrollTop series ${JSON.stringify(s.series)}`);
+  if (s.repaints) console.log(`               board repaints per key ${JSON.stringify(s.repaints)}`);
+}
+// THE ROW'S OWN COMPARISON, printed as one pair: the docked shape against the same composer NOT docked.
+const dockedOut = out.shapes.find((s) => s.shape === "docked-rail");
+const control = out.shapes.find((s) => s.shape === "float");
+if (dockedOut?.series && control?.series) {
+  const deltas = (series) => series.slice(1).map((v, i) => v - series[i]);
+  console.log(`\nDOCKED   ${dockedOut.owner.scroller}  ten keys  scrollTop ${JSON.stringify(dockedOut.series)}  deltas ${JSON.stringify(deltas(dockedOut.series))}`);
+  console.log(`CONTROL  ${control.owner.scroller}  ten keys  scrollTop ${JSON.stringify(control.series)}  deltas ${JSON.stringify(deltas(control.series))}`);
 }
 if (out.errors.length) console.log(`page errors: ${JSON.stringify(out.errors.slice(0, 4))}`);
 if (measured < wanted.length) {
