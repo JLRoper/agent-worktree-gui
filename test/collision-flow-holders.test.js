@@ -15,11 +15,13 @@
 // The projects half (one process spawn per turn, the cache write awaited) is test/holders-async.test.js.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
-import { CollisionBook, detectCollisions, filesUnder, pairKey, stateOf, touchedOf } from "../lib/collisions.js";
+import { CollisionBook, detectCollisions, filesUnder, normCollisionPath, pairKey, stateOf, touchedOf } from "../lib/collisions.js";
+import { registeredWorktrees } from "../lib/collision-merge.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
 
 // The two symbols this row ADDS are imported dynamically, so this file still loads on the base (where they do not
@@ -241,4 +243,147 @@ test("the fixture's pair key is the detector's, so a record is the pair the swee
   const rows = [tree("tree-a"), tree("tree-b")];
   const [pair] = detectCollisions(rows);
   assert.equal(pair.key, pairKey(pair.a, pair.b));
+});
+
+// ---- 4. the registration list, read off the loop (queue row 1818) -------------------------------------------------
+//
+// The question "is this path a tree git still registers" reached `registeredWorktrees` (`execFileSync`, through the
+// composition root) and held the panel's only thread for the child's whole life. These cases prove the module answers it
+// itself: a real repository, real worktrees cut and removed inside the test, a leftover directory, and the synchronous
+// probe wired to a counter that must stay at zero.
+
+const repos = [];
+test.after(() => {
+  for (const dir of repos) rmSync(dir, { recursive: true, force: true });
+});
+
+const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+/** A real repository with one commit, so worktrees can be cut from it. */
+function gitRepo() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-register-")).replace(/\\/g, "/");
+  repos.push(dir);
+  git(dir, ["init", "-q", "."]);
+  git(dir, ["config", "user.email", "panel@example.test"]);
+  git(dir, ["config", "user.name", "panel"]);
+  writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "register", version: "1.0.0" }, null, 2));
+  git(dir, ["add", "."]);
+  git(dir, ["commit", "-qm", "one"]);
+  return dir;
+}
+
+/** Cut a worktree, and answer its path. */
+function cutTree(repo, name) {
+  mkdirSync(`${repo}/.worktrees`, { recursive: true });
+  const dir = `${repo}/.worktrees/${name}`;
+  git(repo, ["worktree", "add", "-q", dir, "-b", name]);
+  return dir;
+}
+
+/** THE LEFTOVER: the folder survives the removal - a dead run's child held a file - while git's own entry is gone. */
+function leaveLeftover(repo, dir) {
+  const dotGit = readFileSync(`${dir}/.git`, "utf8");
+  git(repo, ["worktree", "remove", "--force", dir]);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/.git`, dotGit);
+  writeFileSync(`${dir}/held.txt`, "a dead run's child holds this folder\n");
+  return dir;
+}
+
+const rowOfTree = (dir, head) => ({
+  project: PROJECT,
+  path: dir,
+  name: dir.split("/").pop(),
+  branch: `wtgui/${dir.split("/").pop()}`,
+  parent: "main",
+  head,
+  live: true,
+  dirtyFiles: [{ code: "M", path: "lib/shared.js" }],
+  untrackedFiles: [],
+  commitFiles: [],
+});
+
+test("a worktree cut after the list was taken is registered on the first ask", async () => {
+  const flow_ = await flow();
+  const reset = flow_.resetCollisionWorktreeList || (() => {});
+  const repo = gitRepo();
+  const one = cutTree(repo, "one");
+  reset();
+  assert.equal(await flow_.registeredWorktreeOf(one), true, "the tree git just cut is registered");
+  assert.equal(await flow_.registeredWorktreeOf(repo), true, "and so is the checkout the list is read from");
+  // The list is warm now. A tree cut AFTER it is the case the question exists for: one name appeared under
+  // `<repo>/.git/worktrees`, so the stamp moved and the next ask re-reads git instead of answering from the old list.
+  const two = cutTree(repo, "two");
+  assert.equal(await flow_.registeredWorktreeOf(two), true, "a tree cut one moment ago is not stale on a warm list");
+  // The same stamp moves the other way when a tree leaves: what is left of it is a folder git does not list.
+  const leftover = leaveLeftover(repo, two);
+  assert.equal(await flow_.registeredWorktreeOf(leftover), false, "a leftover directory is not a registered worktree");
+  // A `.git` newer than the list is the second witness (a moved or repaired tree): it re-asks git, and git's answer stands.
+  const later = new Date(Date.now() + 5_000);
+  utimesSync(`${leftover}/.git`, later, later);
+  assert.equal(await flow_.registeredWorktreeOf(leftover), false, "a touched witness re-asks git, and git still does not list it");
+});
+
+test("the list answers what `registeredWorktrees` answers, for the trees of one repository", async () => {
+  const flow_ = await flow();
+  const reset = flow_.resetCollisionWorktreeList || (() => {});
+  const repo = gitRepo();
+  const one = cutTree(repo, "one");
+  const two = cutTree(repo, "two");
+  const leftover = leaveLeftover(repo, two);
+  reset();
+  const listed = registeredWorktrees(repo);
+  assert.equal(listed.ok, true, "the synchronous twin answered");
+  for (const dir of [repo, one]) {
+    assert.equal(await flow_.registeredWorktreeOf(dir), true, `${dir} is listed`);
+    assert.equal(listed.paths.includes(normCollisionPath(dir)), true, `${dir} is listed by the synchronous twin too`);
+  }
+  assert.equal(listed.paths.includes(normCollisionPath(leftover)), false, "git no longer lists the leftover");
+  assert.equal(await flow_.registeredWorktreeOf(leftover), false, "and the off-the-loop list answers the same");
+});
+
+test("the sweep's registration answer comes from the list, so the synchronous probe is never reached", async () => {
+  const flow_ = await flow();
+  const reset = flow_.resetCollisionWorktreeList || (() => {});
+  const repo = gitRepo();
+  const one = cutTree(repo, "one");
+  const two = cutTree(repo, "two");
+  reset();
+  const at = Date.parse("2026-12-31T09:00:00.000Z");
+  const book = readerPair([rowOfTree(one, "aaaaaaa"), rowOfTree(two, "bbbbbbb")], at);
+  const ownerOfPath = (side) => (String(side.path).endsWith("/one") ? "assistant-1" : "assistant-2");
+  let asked = 0;
+  const probe = () => {
+    asked += 1;
+    return false;
+  };
+  const first = await sweepCollisions({
+    rows: [],
+    book,
+    now: at,
+    ownerOf: ownerOfPath,
+    tasksFor: () => [],
+    fileQueue: filed,
+    treeExists: () => true,
+    treeRegistered: probe,
+  });
+  assert.equal(asked, 0, "both sides are answered by the list: the synchronous `git worktree list` is not reached");
+  assert.deepEqual(first.gone, [], "a registered tree claims no absence");
+  assert.equal(stateOf(book.all()[0]), "reader", "the pair still waits on the reader");
+  // One side becomes a leftover: the same list answers false, and the pair leaves the count without the probe.
+  leaveLeftover(repo, two);
+  const second = await sweepCollisions({
+    rows: [],
+    book,
+    now: at + 10_000,
+    ownerOf: ownerOfPath,
+    tasksFor: () => [],
+    fileQueue: filed,
+    treeExists: () => true,
+    treeRegistered: probe,
+  });
+  assert.equal(asked, 0, "still no synchronous probe: the absence is the list's own answer");
+  assert.equal(second.gone.length, 1, "the leftover is the absence that closes the pair");
+  assert.equal(second.gone[0].how, "tree-unregistered");
+  assert.equal(stateOf(book.all()[0]), "absent", "the badge for a leftover directory leaves the count by itself");
 });
