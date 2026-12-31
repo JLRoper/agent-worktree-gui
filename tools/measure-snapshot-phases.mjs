@@ -1,11 +1,19 @@
 // THE SNAPSHOT'S PHASES, UNDER A LOAD OF REAL READS WITH A WRITE ARRIVING (queue row 1641).
 //
 //   node tools/measure-snapshot-phases.mjs --base http://127.0.0.1:7391 --out <file.json> [--seconds 45]
+//   node tools/measure-snapshot-phases.mjs --base <sandbox> --series docs/metrics/panel-series.jsonl --host quiet
 //
 // WHAT IT IS. A read-and-write harness against a panel that is already serving: it boots nothing and changes no product
 // file. The write it makes is the panel's own `POST /api/settings/scan {mode:"all"}` - a real whole-board write that
 // drops both memoised texts, arms the commit and broadcasts, with no side effect beyond a config value that is already
 // "all". Point it at a SANDBOX panel, never at the one the reader is using.
+//
+// THE SERIES (queue row 1690). `--series <file>` appends one line per metric this run measured - `/api/state`'s p95
+// under load, the panel's own snapshot build p50 and p95, and the write's p50 - to a JSONL series in the format
+// tools/metric-series.mjs owns. `--host quiet|shared` is the host state the line carries, and it defaults to `shared`:
+// a line that claims quiet without being told is the one claim this file must not make. The commit and version are read
+// at write time, and a run that cannot read either appends nothing rather than a number with no landing. A metric whose
+// sample count the run cannot state is refused by the same rule the file enforces.
 //
 // WHY THESE READS. They are the four the page and the dock poll (`/api/state` 4-5 s, `/api/jobs` 1-5 s,
 // `/api/assistant/queue` 20 s, `/api/clarify/history` 4 s), each on its own worker, so the write arrives while reads are
@@ -22,13 +30,23 @@
 //              reader feels as "the board froze", and it cannot be seen from a request's own clock alone.
 //
 // Exit code 0 whatever the numbers say: this is a probe, not a gate.
-import { writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import { appendMeasurement } from "./metric-series.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
 const BASE = String(opt("--base", "http://127.0.0.1:7391")).replace(/\/$/, "");
 const OUT = opt("--out", "");
+const SERIES = opt("--series", "");
+// A sentence the caller adds about the fixture the arm ran on (the board's size, its job store), because the harness
+// can see the arm's shape and not the panel's. It rides beside the built note, never instead of it.
+const NOTE = String(opt("--note", "")).trim();
+// THE HOST STATE IS ASKED FOR, NEVER INFERRED. `shared` is the default because it is the claim that cannot be wrong
+// without being told: a quiet line on a box another run was also measuring on is the one error this series exists to
+// stop. A value that is neither is a usage error, and the run says so before it measures anything.
+const HOST = String(opt("--host", "shared")).trim().toLowerCase();
 const SECONDS = Math.max(5, Number(opt("--seconds", 45)) || 45);
 const WRITE_EVERY_MS = Math.max(200, Number(opt("--write-every", 1200)) || 1200);
 const WORKERS = Math.max(1, Number(opt("--workers", 4)) || 4);
@@ -137,7 +155,84 @@ function serverFacts(stats, diagnostics) {
   };
 }
 
+// THE LANDING THE LINE CARRIES. Read at write time from the tree the harness runs in: a measurement with no commit
+// cannot be reproduced, and a version guessed from anywhere but package.json is a claim about a release this run did
+// not read.
+function landingFacts() {
+  try {
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", timeout: 10_000 }).trim();
+    const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+    if (!/^[0-9a-f]{7,40}$/.test(commit)) return { error: `git rev-parse HEAD answered "${commit}", which is not a commit id` };
+    if (!version) return { error: "package.json carries no version" };
+    return { commit, version };
+  } catch (err) {
+    return { error: err?.message || String(err) };
+  }
+}
+
+// APPEND WHAT THIS RUN MEASURED, one line per metric. A value the panel did not report is not written at all (a null is
+// not a measurement), and a metric with no sample count is left to the format's own refusal so the line never becomes
+// a rumour with a timestamp.
+function appendSeries(result) {
+  const facts = landingFacts();
+  const series = { file: SERIES, host: HOST, appended: [], refused: [] };
+  if (facts.error) {
+    series.refused.push({ metric: "*", why: `the landing cannot be read, so nothing was appended: ${facts.error}` });
+    return series;
+  }
+  const tool = `node tools/measure-snapshot-phases.mjs ${argv.join(" ")}`.trim();
+  // WHAT THE NUMBER WAS MEASURED ON, in the line's own words: the fixture is the half two numbers from two panels
+  // cannot carry, and a series mixing a live fleet with a sandbox would compare them as if they were one board.
+  const coldState = result.cold.find((c) => c.route === "/api/state");
+  const note = [
+    `${BASE}, ${SECONDS} s, ${result.workers.length} read worker(s), ` +
+      `${result.writes.readOnly ? "read-only (no write arm)" : `one real write every ${WRITE_EVERY_MS} ms`}, ` +
+      `cold /api/state ${coldState ? `${coldState.bytes} B` : "not read"}`,
+    NOTE,
+  ]
+    .filter(Boolean)
+    .join("; ");
+  const at = new Date().toISOString();
+  const builds = result.server.after.snapshot.builds || null;
+  const stateLoad = result.load["/api/state"] || null;
+  const wanted = [
+    { metric: "state.read.p95", value: stateLoad?.p95 ?? null, unit: "ms", samples: stateLoad?.n ?? null },
+    { metric: "snapshot.build.p50", value: builds?.p50Ms ?? null, unit: "ms", samples: builds?.samples ?? null },
+    { metric: "snapshot.build.p95", value: builds?.p95Ms ?? null, unit: "ms", samples: builds?.samples ?? null },
+  ];
+  if (!result.writes.readOnly) {
+    wanted.push({ metric: "write.commit.p50", value: result.writes.p50 ?? null, unit: "ms", samples: result.writes.count ?? null });
+  }
+  for (const w of wanted) {
+    if (w.value == null) {
+      series.refused.push({ metric: w.metric, why: "the panel did not report a value for it in this run, so no line was written" });
+      continue;
+    }
+    const out = appendMeasurement(SERIES, {
+      at,
+      commit: facts.commit,
+      version: facts.version,
+      metric: w.metric,
+      value: w.value,
+      unit: w.unit,
+      samples: w.samples,
+      host: HOST,
+      tool,
+      note,
+      reconstructed: false,
+    });
+    if (out.ok) series.appended.push({ metric: w.metric, value: w.value, unit: w.unit, samples: w.samples });
+    else series.refused.push({ metric: w.metric, why: out.problems.join("; ") });
+  }
+  return series;
+}
+
 async function main() {
+  if (!["quiet", "shared"].includes(HOST)) {
+    console.log(`measure-snapshot-phases: --host ${JSON.stringify(opt("--host"))} is neither "quiet" nor "shared" - nothing was measured`);
+    process.exitCode = 1;
+    return;
+  }
   const startedAtIso = new Date().toISOString();
   const before = serverFacts(await serverRead("/api/stats"), await serverRead("/api/diagnostics"));
 
@@ -197,6 +292,8 @@ async function main() {
     buildSeries: after.snapshot.builds || null,
     phases: after.syncPhases?.byPhase || null,
   };
+  // THE SERIES LINE IS WRITTEN BEFORE THE RESULT IS PRINTED, so a reader of this output can see what the file got.
+  if (SERIES) result.series = appendSeries(result);
   console.log(JSON.stringify(result, null, 1));
   if (OUT) {
     mkdirSync(path.dirname(OUT), { recursive: true });
