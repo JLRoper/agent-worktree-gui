@@ -54,6 +54,13 @@
 # not answer. A slow startup (over -SlowStartupSeconds, 8 s) is logged as a WARN on a pass that
 # finishes, so the next hang has a baseline to be compared with.
 #
+# EVERY MILLISECOND OF A KILLED PASS IS ACCOUNTED FOR. A pass can cost more than the ceiling - the
+# 13:09 pass on this host was killed after 83,315 ms against a 60 s ceiling - because process
+# creation and the wait for a killed process's output are not the child's run. So the launcher
+# times the three parts separately and names the two that are large: `the process took N ms to
+# appear, so the pass cost M ms in all` and `its output took a further N ms to close after the
+# kill`. A reader who adds them up gets the total, and no part of it is a number nobody explains.
+#
 # Installed as: AgentWorktreeGui_PanelWatchdog, action
 #   "<pythonw.exe>" "%USERPROFILE%\.wag\panel-watchdog-launch.py"
 # Deployed by `npm run watchdog:sync`, which also deploys the script this starts and verifies the
@@ -237,16 +244,24 @@ def main(argv):
         write_log(log_path, "FAIL", "launcher: pwsh could not be started (%s); the check did not run, so this pass says nothing about the panel" % error)
         return DID_NOT_RUN
 
+    # WHEN THE PROCESS ITSELF APPEARS is part of the launcher's startup cost, and on this host it is
+    # the biggest part of a bad pass: the 13:09 pass was killed after 83,315 ms against a 60 s
+    # ceiling, and nearly 20 s of that was Popen returning, not pwsh running. The ceiling is a bound on
+    # the CHILD's run, so the spawn is measured beside it and named when it is large: every millisecond
+    # in the line then belongs to something a reader can point at.
+    spawned = time.monotonic()
+    spawn_ms = int((spawned - started) * 1000)
+
     try:
         stdout, stderr = child.communicate(timeout=ceiling)
-        elapsed_ms = int((time.monotonic() - started) * 1000)
+        elapsed_ms = int((time.monotonic() - spawned) * 1000)
         code = child.returncode
     except subprocess.TimeoutExpired:
         # THE CEILING IS READ BEFORE THE KILL, and the reap is bounded too: on 2026-12-31 a live
         # kill at the 60 s ceiling wrote its line 10 s later because a loaded host took that long to
         # let go of the killed process's pipes. A ceiling that is followed by an unbounded wait is
         # not a ceiling, so the wait for the corpse is REAP_SECONDS and the line says when it ran over.
-        elapsed_ms = int((time.monotonic() - started) * 1000)
+        elapsed_ms = int((time.monotonic() - spawned) * 1000)
         child.kill()
         stdout, stderr = "", ""
         reaped = False
@@ -265,21 +280,25 @@ def main(argv):
                 child.wait(timeout=REAP_SECONDS)
             except subprocess.TimeoutExpired:
                 pass
-        reap_ms = int((time.monotonic() - started) * 1000) - elapsed_ms
+        total_ms = int((time.monotonic() - started) * 1000)
+        reap_ms = total_ms - spawn_ms - elapsed_ms
         startup = startup_ms_of(stdout, launch_ms)
         if startup is None:
             # No marker: pwsh never reached its first GET, so the ceiling was spent in startup.
             where = "it never reached its first GET, so the hang was in pwsh's own startup"
         else:
             where = "it reached its first GET %s ms after it was started and then a request did not return, so the hang was in the request" % ms(startup)
+        spawn_said = ""
+        if spawn_ms >= 1000:
+            spawn_said = "; the process took %s ms to appear, so the pass cost %s ms in all" % (ms(spawn_ms), ms(total_ms))
         reap_said = ""
         if not reaped or reap_ms >= 1000:
-            reap_said = "; its output took a further %s ms to close after the kill" % ms(reap_ms)
+            reap_said = "; its output took a further %s ms to close after the kill" % ms(max(0, reap_ms))
         write_log(
             log_path,
             "FAIL",
-            "launcher: pwsh did not finish in %d s and was killed after %s ms%s; %s; the check did not run, so this is not evidence about the panel"
-            % (ceiling, ms(elapsed_ms), reap_said, where),
+            "launcher: pwsh did not finish in %d s and was killed after %s ms%s%s; %s; the check did not run, so this is not evidence about the panel"
+            % (ceiling, ms(elapsed_ms), spawn_said, reap_said, where),
         )
         return DID_NOT_RUN
 
