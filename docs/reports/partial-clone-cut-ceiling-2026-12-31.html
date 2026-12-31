@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.91.1">
+<title>A cut in a blob:none partial clone: the checkout ceiling was the defect (2026-12-31)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  a { color: #9ecbff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A cut in a blob:none partial clone: the checkout ceiling was the defect</h1>
+  <p class="sub">Measured 2026-12-31 on branch <code>20261231_0959_ASSISTANT-3_partialCloneCut</code> at <code>ab0146ac</code>
+  (package.json <code>3.90.6</code>; <code>origin/main</code> was <code>3.91.0</code> while this ran). Row 1786, on row 1726's
+  measurement. The instrument is <code>tools/measure-cut-phases.mjs</code>; the numbers live in
+  <code>lib/cut-ceiling.js</code>. A later main is a new report, never an edit to this one.</p>
+
+  <div class="callout">
+    <strong>The one-line finding.</strong> One ceiling for every repo is wrong because the checkout's cost is the repo's
+    shape's: in the hermes-agent checkout this row names (row 1786) a <code>git worktree add</code> that had
+    <em>every blob already cached</em> still took <strong>44,370 ms</strong> against a <strong>45,000 ms</strong>
+    ceiling - 1.4% of headroom - and the cut that died there spent <strong>46,392 ms</strong>. A partial clone pays
+    the network per blob on top of that. The checkout now has two numbers: 45,000 ms for a full clone and
+    <strong>115,000 ms</strong> for a repo whose remote carries a blob filter.
+  </div>
+
+  <h2>1. The cleanup, first, before anything was changed</h2>
+  <p>Two locked half-trees and one stray temp worktree stood in that repo. They were unlocked, removed with
+  <code>--force</code>, pruned, and the temp directory deleted. Quoted as git printed them, with the checkout written
+  as <code>&lt;hermes-agent&gt;</code> (the row names it; a drive-letter path is no reader's to open):</p>
+  <pre>=== BEFORE: worktree list ===
+&lt;hermes-agent&gt;                                                      d8778557d3 (detached HEAD)
+&lt;hermes-agent&gt;/.worktrees/20261231_0933_ASSISTANT-3_gatewayPause402 8f5693af41 [20261231_0933_ASSISTANT-3_gatewayPause402] locked
+&lt;hermes-agent&gt;/.worktrees/gatewayPause402-c1b9c4                    4a402a25ee [wtgui/gatewayPause402-c1b9c4] locked
+&lt;a temp verify tree&gt;                                                 0449461281 (detached HEAD)
+
+=== AFTER: worktree list ===
+&lt;hermes-agent&gt; d8778557d3 (detached HEAD)</pre>
+
+  <h3>The main checkout, before and after</h3>
+  <p>It is a <strong>detached HEAD at <code>d8778557d325ba4ad5c7da02ec9717c7e7b72e66</code></strong>, and it is
+  <strong>not clean</strong>: 27 porcelain entries, 26 files in the index (1,280 insertions, 43 deletions) - somebody's
+  staged work, untouched by this run. The count is identical before and after the cleanup, so removing two worktrees
+  wrote nothing into the primary checkout. That staged work is not this row's and nothing here reset it.</p>
+  <pre>=== BEFORE / AFTER: porcelain count === 27 / 27
+=== AFTER: main head === d8778557d325ba4ad5c7da02ec9717c7e7b72e66</pre>
+  <p class="muted">One more piece of debris from the killed attempts: <code>.git/objects/pack/tmp_pack_Q36if6</code>,
+  which <code>git count-objects -v</code> reported as <code>garbage: 1</code>. It was deleted with the trees.</p>
+
+  <h2>2. The shape that made the ceiling wrong</h2>
+  <table>
+    <tr><th>Fact about hermes-agent</th><th class="n">Value</th><th>How it was read</th></tr>
+    <tr><td>The remote's filter</td><td class="n">blob:none</td><td><code>git remote -v</code> reads <code>[blob:none]</code>; <code>remote.origin.promisor=true</code>, <code>remote.origin.partialclonefilter=blob:none</code></td></tr>
+    <tr><td>Files in HEAD</td><td class="n">33,654</td><td><code>git ls-tree -r --name-only HEAD | wc -l</code></td></tr>
+    <tr><td>Blob bytes in HEAD</td><td class="n">325.9 MB</td><td><code>git ls-tree -r -l HEAD</code>, summed (333,675 KB)</td></tr>
+    <tr><td>Objects still missing locally</td><td class="n">277,890</td><td><code>git rev-list --objects HEAD --missing=print | grep -c '^?'</code></td></tr>
+    <tr><td>Loose objects before the third cut</td><td class="n">3,555 / 5,534 KB</td><td><code>git count-objects -v</code> (in-pack 859,970; size-pack 577,147 KB)</td></tr>
+  </table>
+  <p>A <code>git worktree add</code> in a blob:none clone does not copy from the object store: each blob it has not seen
+  is fetched from the promisor remote while the tree is being written. So the checkout's cost is
+  <strong>network work per file</strong>, and it is the one phase whose cost changes with the repo's shape.</p>
+
+  <h2>3. What the third attempt actually cost - and the number that decided everything</h2>
+  <p>A plain <code>git worktree add</code> was run with git's own counters taken on both sides of it:</p>
+  <pre>=== count-objects BEFORE ===
+count: 3555
+size: 5534
+in-pack: 859970
+size-pack: 577147
+=== add start ===
+Preparing worktree (new branch 'proof-partial-9d87')
+Updating files: 100% (33654/33654), done.
+HEAD is now at d8778557d3 feat(plugin-catalog): update LinkBunny Exchange to 1.0.7
+rc=0 elapsed_ms=44370
+=== count-objects AFTER ===
+count: 3555
+size: 5534
+in-pack: 859970
+size-pack: 577147</pre>
+  <div class="callout">
+    <strong>The counters did not move: the checkout fetched ZERO new objects, and still took 44,370 ms.</strong>
+    The two killed attempts had already hydrated every blob of the branch, so the third would have been local IO only -
+    and it still used 98.6% of the 45,000 ms ceiling. Caching the objects did not save the cut. That is why the answer
+    is a bigger number and not a one-off hydration step.
+  </div>
+
+  <h2>4. The measurements the 115,000 ms is chosen against</h2>
+  <table>
+    <tr><th>Cut</th><th class="n">Checkout</th><th class="n">Whole cut</th><th>Outcome</th></tr>
+    <tr><td>Row 1726's two attempts (2026-12-31, earlier)</td><td class="n">46,392 ms</td><td class="n">not published</td><td>killed at the 45,000 ms ceiling, left a locked half-tree each time</td></tr>
+    <tr><td>Direct <code>git worktree add</code>, all blobs cached</td><td class="n">44,370 ms</td><td class="n">44,370 ms</td><td>succeeded, 0 objects fetched</td></tr>
+    <tr><td>Panel cut #1 (<code>makeWorktree</code>, warm arm)</td><td class="n">29,632 ms</td><td class="n">40,209 ms</td><td>succeeded; tree removed by the tool</td></tr>
+    <tr><td>Panel cut #2 (<code>makeWorktree</code>, warm arm)</td><td class="n">34,546 ms</td><td class="n">47,898 ms</td><td>succeeded; tree removed by the tool</td></tr>
+  </table>
+  <p>So today's honest range for this repo's checkout is 29.6 to 46.4 s, on a box carrying at most three live worker
+  runs. The old ceiling sat <em>inside</em> that range, which is why two cuts died and two succeeded - not a starved
+  box, a number too small for the repo.</p>
+  <p>The two panel cuts above are the panel's own code path, not a re-enactment: the instrument prints the shape and
+  the ceiling it ran under before the arm starts.</p>
+  <pre>repo &lt;hermes-agent&gt;
+HEAD d8778557 · 1 worktree(s) · 33658 tracked files · 325.9 MB · git version 2.56.1.windows.1
+clone PARTIAL (blob:none) - a blob is network work per file · the checkout's ceiling here 115,000 ms
+
+-- warm cut
+   total                                      47898 ms
+     reads (git, every process)             11387.9 ms    23.8%
+     fresh-base fetch                             0 ms       0%
+     worktree add (the checkout phase)      34546.0 ms    72.1%
+   inside worktree add: total 34546.0 ms
+       git reset --hard --no-recurse-submodules     34 ... ms
+         ..label:Updating files                  ... ms
+   first scan of the new tree: status 392.8 ms, log 283.1 ms
+
+removed 20261231_1020_PROBE-1786_cutPhaseWarm: yes (git no longer lists it)</pre>
+  <p class="muted">Cut #1's own table, quoted from the first run: total 40,209 ms; reads 8,848.9 ms; add 29,632.1 ms;
+  <code>git reset --hard</code> 29,160 ms of it, of which <code>Updating files</code> 28,772.1 ms - the file writes, not a
+  fetch, which is the same reading the count-objects snapshot gave.</p>
+
+  <h2>5. The decision, and why it is this one</h2>
+  <p>Three options were on the table. <strong>Raise the ceiling for a repo whose remote carries a blob filter</strong>
+  was chosen, because:</p>
+  <ul>
+    <li>the checkout's cost is a property of the REPO, and the repo already states it in one local config read
+      (<code>remote.*.promisor</code> / <code>remote.*.partialclonefilter</code>) - no network, no new process kind;</li>
+    <li><strong>hydrating the clone once does not fix it</strong>: the measurement above is the hydrated case, and it is
+      still 44,370 ms against 45,000. Hydration would add a bounded network step and leave the ceiling that kills the
+      cut exactly where it was;</li>
+    <li>walking the tree in chunks with progress is a much larger change (streaming <code>git worktree add</code>
+      progress into the cut's own phase record) for the same object, and it would not by itself stop the kill at 45 s.</li>
+  </ul>
+  <p><strong>The number: 115,000 ms.</strong> It is 2.59x the 44,370 ms hydrated floor and 2.48x the 46,392 ms that died,
+  and it stops 5,000 ms short of the supervisor's hard cap on any git child
+  (<code>lib/child-tree.js HELPER_LIMITS.git = 120_000</code>, restated as <code>SUPERVISOR_GIT_CEILING_MS</code>).
+  That margin is deliberate: <code>run()</code> clamps a caller's timeout to its kind's limit, so a ceiling at or above
+  120,000 would be silently cut back and the reader would get a bare <code>timed out after 120s</code> instead of the
+  phase sentence. The cut's budget follows the shape with it: 25,000 + 115,000 + 20,000 = <strong>160,000 ms</strong>
+  for a partial clone, while a full clone keeps the 90,000 ms it had.</p>
+
+  <h3>The files, and the line each change sits on</h3>
+  <table>
+    <tr><th>File</th><th>What changed</th></tr>
+    <tr><td><code>lib/cut-ceiling.js:44</code></td><td><code>SUPERVISOR_GIT_CEILING_MS</code>, <code>PARTIAL_CLONE_CHECKOUT_CEILING_MS = 115_000</code>, <code>checkoutCeilingMs()</code>, <code>cutCeilingBudgetMs()</code>, <code>partialCloneFilter()</code> and <code>checkoutCeilingForRepo()</code> - one local config read, answering the full clone's ceiling whenever the read does not answer</td></tr>
+    <tr><td><code>lib/cut-ceiling.js:159</code></td><td>the failure sentence knows the shape: a partial clone is named as one, quotes the 44,370 ms the number was chosen against, and is never called "a box that stopped scheduling"</td></tr>
+    <tr><td><code>lib/jobs.js:4297</code>, <code>lib/jobs.js:4472</code></td><td>both cut sites (<code>makeWorktree</code>, <code>cutTurnoverTreeFor</code>) ask the repo for its ceiling instead of the one constant</td></tr>
+    <tr><td><code>lib/child-worktree.js:146</code></td><td>the child cut asks through its own seam, so a test can drive it without git</td></tr>
+    <tr><td><code>tools/measure-cut-phases.mjs</code></td><td>the instrument now prints the clone's shape and the ceiling it ran under, and notes when a checkout used 90% or more of it - the reading that was invisible when row 1726's cut died</td></tr>
+    <tr><td><code>test/cut-ceiling.test.js</code></td><td>11 tests, 6 of them new: the number against its measurement and the clamp, the config parse, the failed-read fallback, the shape in the sentence, and both cut sites asking for 115,000 on a partial clone</td></tr>
+  </table>
+
+  <h2>6. What was run</h2>
+  <pre>node --test test/cut-ceiling.test.js                                                     11 pass, 0 fail
+node --test test/cut-ceiling test/child-worktree test/cut-refusal test/cut-receipt
+             test/turnover-base test/fresh-base test/landing-cut                          56 pass, 0 fail
+npm run verify:row-chips                                                                 181 checks, 0 failed</pre>
+  <p><code>npm run test:changed</code> was read and NOT run: its set is 280 files and its own estimate is 32 to 54
+  minutes, past the twenty-minute ceiling a cancelled run answers nothing at. It was narrowed to the seven files above
+  by hand, which is the set that names or imports the cut.</p>
+
+  <h2>7. What this does not fix</h2>
+  <ul>
+    <li>Row 1726's code change (<code>agent/</code>, <code>public/</code>) is untouched and still parked; nothing here
+      touches those trees.</li>
+    <li>A <em>cold</em> partial clone - one that has never checked this branch out - pays the blob fetch on top of the
+      44 s. 115,000 ms covers 2.5x the hydrated floor and the supervisor caps this phase at 120,000, so a cold clone
+      near 326 MB is the next thing to measure; the instrument now prints the shape, so it can be.</li>
+    <li>The primary checkout of hermes-agent still holds 26 staged files that are nobody's in this row. Somebody should
+      look at them before a cut is taken from that checkout's HEAD.</li>
+  </ul>
+</main>
+</body>
+</html>

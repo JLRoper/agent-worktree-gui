@@ -10049,7 +10049,8 @@ const server = createServer(async (req, res) => {
       });
       if (!made.ok) {
         // A CUT THAT DIED AT ITS CEILING IS NOT A REFUSAL (queue row 1468). Nothing was denied: the box stopped
-        // scheduling, the checkout gave up inside its stated share of the cut's 90 s, and the sentence already names
+        // scheduling, the checkout gave up inside its stated share of the cut's budget (90 s for a full clone, 160 s
+        // for a partial one - queue row 1786), and the sentence already names
         // the phase, the number and what was cleaned up. It answers 500 with that sentence unadorned; a policy refusal
         // (a campaign another project owns, a landed container) keeps the 409 and the `refused:` prefix it always had.
         if (made.phase) {

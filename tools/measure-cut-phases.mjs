@@ -46,6 +46,7 @@ import { fileURLToPath } from "node:url";
 
 import { Jobs } from "../lib/jobs.js";
 import { panelChildren } from "../lib/child-tree.js";
+import { checkoutCeilingMs, partialCloneFilter } from "../lib/cut-ceiling.js";
 import { turnoverNameFor } from "../lib/project-turnover.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -470,10 +471,24 @@ async function removeTree(made) {
 // ---- main -------------------------------------------------------------------------------------------------
 async function run() {
   mkdirSync(TRACE, { recursive: true });
+  // WHICH CEILING THIS REPO'S CUT RUNS UNDER (queue row 1786). A remote carrying a blob filter makes the checkout pay
+  // the network per blob, so the cut asks for the fuller ceiling; a report of a checkout's milliseconds that does not
+  // say which shape it measured cannot be compared with the number the cut was bounded by.
+  let cloneConfig = "";
+  try {
+    cloneConfig = await gitRaw(["config", "--get-regexp", "^remote\\..*\\.(promisor|partialclonefilter)$"], { timeout: 10_000 });
+  } catch {
+    cloneConfig = "";
+  }
+  const cloneFilter = partialCloneFilter(cloneConfig);
+  const ceilingMs = checkoutCeilingMs({ partialClone: Boolean(cloneFilter) });
   const before = {
     at: new Date().toISOString(),
     repo: REPO,
     main: MAIN,
+    cloneFilter,
+    partialClone: Boolean(cloneFilter),
+    checkoutCeilingMs: ceilingMs,
     head: (await gitRaw(["rev-parse", "HEAD"])).trim(),
     trees: (await gitRaw(["worktree", "list"])).trim().split(/\r?\n/).length,
     trackedFiles: (await gitRaw(["ls-files"])).trim().split(/\r?\n/).length,
@@ -485,6 +500,7 @@ async function run() {
 
   console.log(`repo ${REPO}`);
   console.log(`HEAD ${before.head.slice(0, 8)} · ${before.trees} worktree(s) · ${before.trackedFiles} tracked files · ${r1(before.trackedBytes / 1048576)} MB · ${before.git}`);
+  console.log(`clone ${before.cloneFilter ? `PARTIAL (${before.cloneFilter}) - a blob is network work per file` : "full"} · the checkout's ceiling here ${Math.round(before.checkoutCeilingMs).toLocaleString("en-US")} ms`);
   console.log(`trace ${TRACE}\n`);
 
   const arms = [];
@@ -504,6 +520,9 @@ async function run() {
     console.log(`   ${line("  reads (git, every process)", p.reads, result.totalMs)}`);
     console.log(`   ${line("  fresh-base fetch", p.fetch, result.totalMs)}`);
     console.log(`   ${line("  worktree add (the checkout phase)", p.add, result.totalMs)}`);
+    // A CHECKOUT THAT USED MOST OF ITS CEILING SAYS SO. This is the reading queue row 1786 was filed on: 44,370 ms
+    // against a 45,000 ms ceiling read as a healthy line in a table, and the next cut died on it.
+    if (p.add && p.add >= ceilingMs * 0.9) console.log(`   NOTE: the checkout used ${Math.round((p.add / ceilingMs) * 100)}% of its ${Math.round(ceilingMs).toLocaleString("en-US")} ms ceiling`);
     console.log(`   ${line("  other git", p.other, result.totalMs)}`);
     console.log(`   ${line("  no git process (panel JS)", p.outside, result.totalMs)}`);
     console.log(`   seam only: ${p.seamChildren} ms of children, of which add ${p.seamAdd} ms and reads ${p.seamReads} ms; saveParents ${p.saveParents} ms`);

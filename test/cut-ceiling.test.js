@@ -34,10 +34,16 @@ import {
   CHECKOUT_CEILING_MS,
   CUT_CEILING_MS,
   FETCH_CEILING_MS,
+  PARTIAL_CLONE_CHECKOUT_CEILING_MS,
   READS_CEILING_MS,
+  SUPERVISOR_GIT_CEILING_MS,
+  checkoutCeilingForRepo,
   checkoutCeilingFailure,
+  checkoutCeilingMs,
+  cutCeilingBudgetMs,
   cutCeilingError,
   msText,
+  partialCloneFilter,
   timedOut,
 } from "../lib/cut-ceiling.js";
 import { configureRepo, git, slash } from "../tools/panel-testkit.mjs";
@@ -85,6 +91,62 @@ test("the ceilings are one decision: three shares of the 90 s, with the checkout
   assert.equal(msText(45_000), "45,000 ms");
 });
 
+// A PARTIAL CLONE'S CHECKOUT IS A DIFFERENT COST, SO IT GETS A DIFFERENT NUMBER (queue row 1786). The number is pinned
+// against the measurement that chose it, and against the supervisor's clamp that it must stay UNDER - a ceiling above
+// that clamp is silently cut back to it, and a reader would get `timed out after 120s` instead of the phase sentence.
+test("a partial clone's checkout has its own ceiling, chosen against the measured 44,370 ms and under the supervisor's clamp", () => {
+  assert.equal(PARTIAL_CLONE_CHECKOUT_CEILING_MS, 115_000, "the partial clone's checkout ceiling is one stated number");
+  assert.ok(PARTIAL_CLONE_CHECKOUT_CEILING_MS > 44_370 * 2, "it must be more than twice the 44,370 ms a checkout with every blob cached took on this host");
+  assert.ok(PARTIAL_CLONE_CHECKOUT_CEILING_MS > 46_392, "and above the 46,392 ms the cut that died at 45,000 ms had spent");
+  assert.ok(
+    PARTIAL_CLONE_CHECKOUT_CEILING_MS < SUPERVISOR_GIT_CEILING_MS,
+    "it must stop short of the supervisor's hard cap on a git child, or the panel's own phase sentence never fires",
+  );
+  assert.equal(SUPERVISOR_GIT_CEILING_MS, 120_000, "the clamp is lib/child-tree.js HELPER_LIMITS.git, restated here");
+  assert.equal(checkoutCeilingMs({ partialClone: false }), CHECKOUT_CEILING_MS, "a full clone keeps the 45,000 ms share");
+  assert.equal(checkoutCeilingMs({ partialClone: true }), PARTIAL_CLONE_CHECKOUT_CEILING_MS);
+  assert.equal(checkoutCeilingMs(), CHECKOUT_CEILING_MS, "the default answer is the full clone's, never the longer one");
+  assert.equal(cutCeilingBudgetMs({ partialClone: false }), 90_000, "a full clone's cut is still the 90 s a reader knows");
+  assert.equal(cutCeilingBudgetMs({ partialClone: true }), 160_000, "a partial clone's cut is fetch + checkout + reads, stated");
+});
+
+// WHAT MAKES A REPO A PARTIAL CLONE IS ONE LOCAL CONFIG READ. The parse is pinned on git's own two lines, and the
+// probe answers the FULL clone's ceiling whenever that read does not answer - a cut is never handed a longer ceiling
+// on the strength of a read that failed.
+test("the clone's shape is read from git config, and a read that fails answers the full clone's ceiling", async () => {
+  assert.equal(
+    partialCloneFilter("remote.origin.promisor true\nremote.origin.partialclonefilter blob:none"),
+    "blob:none",
+    "git's own two lines name the filter",
+  );
+  assert.equal(partialCloneFilter("remote.origin.promisor true"), "promisor", "a promisor with no filter named still means network per blob");
+  assert.equal(partialCloneFilter("remote.origin.promisor false"), null, "a promisor switched off is a full clone");
+  assert.equal(partialCloneFilter(""), null);
+  assert.equal(partialCloneFilter(null), null);
+
+  const asked = [];
+  const partial = await checkoutCeilingForRepo("/repo/partial", async (repo, args) => {
+    asked.push({ repo, args });
+    return "remote.origin.promisor true\nremote.origin.partialclonefilter blob:none";
+  });
+  assert.equal(partial.partialClone, true);
+  assert.equal(partial.ceilingMs, PARTIAL_CLONE_CHECKOUT_CEILING_MS);
+  assert.equal(partial.budgetMs, 160_000);
+  assert.equal(partial.filter, "blob:none");
+  assert.equal(asked.length, 1, "one config read decides it");
+  assert.deepEqual(asked[0].args.slice(0, 2), ["config", "--get-regexp"], "the read is a config read, nothing else");
+
+  const full = await checkoutCeilingForRepo("/repo/full", async () => null);
+  assert.equal(full.partialClone, false);
+  assert.equal(full.ceilingMs, CHECKOUT_CEILING_MS);
+
+  const failed = await checkoutCeilingForRepo("/repo/late", async () => {
+    throw new Error("git config timed out");
+  });
+  assert.equal(failed.partialClone, false, "a read that threw is not evidence of a partial clone");
+  assert.equal(failed.ceilingMs, CHECKOUT_CEILING_MS);
+});
+
 test("a starved checkout is named by phase, with its numbers and what was cleaned", () => {
   const failure = checkoutCeilingFailure({
     elapsed: 45_032,
@@ -114,6 +176,21 @@ test("a starved checkout is named by phase, with its numbers and what was cleane
   assert.equal(starved.phase, "checkout");
   assert.match(starved.message, /CHECKOUT phase/);
   assert.match(starved.message, /what it left behind could not be checked/i);
+
+  // A PARTIAL CLONE IS NOT CALLED A STARVED BOX (queue row 1786): the sentence names the shape, the fuller ceiling and
+  // the fuller budget, and it quotes the measurement that chose the number.
+  const partial = checkoutCeilingFailure({
+    elapsed: 115_032,
+    partialClone: true,
+    cleanup: { ok: true, anything: false, sentence: "nothing had been made yet, so nothing was left behind" },
+  });
+  assert.match(partial.message, /115,000 ms/, "the ceiling it hit is the partial clone's own");
+  assert.match(partial.message, /PARTIAL CLONE/, "the shape must be named");
+  assert.match(partial.message, /44,370 ms/, "the measurement the number was chosen against is quoted");
+  assert.doesNotMatch(partial.message, /stopped scheduling/, "a partial clone's slow checkout is not a starved box");
+  assert.equal(partial.facts.partialClone, true);
+  assert.equal(partial.facts.budgetMs, 160_000);
+  assert.equal(partial.facts.ceilingMs, PARTIAL_CLONE_CHECKOUT_CEILING_MS);
 });
 
 test("a half-cut tree the panel's own cut left is taken back off the disk: directory, record and the branch it made", async () => {
@@ -259,4 +336,61 @@ test("the SPAWN cut runs the stated ceiling, and hands the cleanup the branch an
   assert.equal(slash(seen.discard[0].target).includes("/.worktrees/"), true);
   assert.equal(seen.discard[0].createdBranch, true);
   assert.equal(seen.discard[0].startSha, mainSha);
+});
+
+// THE SAME CUT IN A PARTIAL CLONE ASKS FOR THE FULLER CEILING (queue row 1786), and its sentence names the shape.
+test("the SPAWN cut asks for the partial clone's ceiling when the repo's remote carries a blob filter", async () => {
+  const { repo, mainSha } = fixture();
+  git(repo, "config", "remote.origin.promisor", "true");
+  git(repo, "config", "remote.origin.partialclonefilter", "blob:none");
+  const jobs = new Jobs({
+    config: { apiServer: { url: "http://127.0.0.1:1" }, jobsFile: path.join(repo, "logs", "jobs.json"), branchParentsFile: path.join(repo, "logs", "parents.json"), jobMaxRuntimeSeconds: 60 },
+    onEvent: () => {},
+    onLog: () => {},
+  });
+  const seen = { timeouts: [], discard: [] };
+  const realExec = panelChildren.exec.bind(panelChildren);
+  panelChildren.exec = async (scope, bin, args = [], opts = {}) => {
+    if (bin === "git" && args[2] === "worktree" && args[3] === "add") {
+      seen.timeouts.push(opts.timeout);
+      throw new Error(TIMEOUT);
+    }
+    return realExec(scope, bin, args, opts);
+  };
+  jobs.discardHalfCut = async (args = {}) => {
+    seen.discard.push(args);
+    return { ok: true, anything: true, removedBranch: true, sentence: "the half-cut tree .worktrees/probe was removed (its directory and git's worktree record, and the branch it made)" };
+  };
+  try {
+    await assert.rejects(
+      () => jobs.makeWorktree(repo, "probe the partial clone's ceiling", { project: "demo", title: "probe the partial ceiling", from: "main" }),
+      (e) => {
+        assert.equal(e.code, "cut-checkout-ceiling");
+        assert.equal(e.phase, "checkout");
+        assert.match(e.message, /115,000 ms/, "the partial clone's ceiling is the one it hit");
+        assert.match(e.message, /PARTIAL CLONE/);
+        return true;
+      },
+    );
+  } finally {
+    panelChildren.exec = realExec;
+  }
+  assert.deepEqual(seen.timeouts, [PARTIAL_CLONE_CHECKOUT_CEILING_MS], "a partial clone is cut under the fuller ceiling, not the full clone's 45,000 ms");
+  assert.equal(seen.discard.length, 1);
+  assert.equal(seen.discard[0].startSha, mainSha);
+});
+
+// THE CHILD CUT READS THE SAME FACT through its own seam, and cuts for real under the fuller ceiling.
+test("the child cut asks for the partial clone's ceiling when the repo's remote carries a blob filter", async () => {
+  const { repo } = fixture({ withParent: true });
+  git(repo, "config", "remote.origin.promisor", "true");
+  git(repo, "config", "remote.origin.partialclonefilter", "blob:none");
+  const adds = [];
+  const run = async (dir, args, ms) => {
+    if (args[0] === "worktree" && args[1] === "add") adds.push(ms);
+    return gitIn(dir, args, ms);
+  };
+  const cut = await cutChildWorktree({ repoDir: repo, parentBranch: TURNOVER, tag: "e5f6a7", run, onLog: () => {} });
+  assert.equal(cut.ok, true, cut.error);
+  assert.deepEqual(adds, [PARTIAL_CLONE_CHECKOUT_CEILING_MS], "the child cut asks its seam for the partial clone's ceiling");
 });
