@@ -1,6 +1,8 @@
-# Landing: a capture writes into a sandbox, so a gate pass cannot dirty a tracked tree (3.85.11)
+# Landing: a capture writes into a sandbox, so a gate pass cannot dirty a tracked tree (3.85.12)
 
-Measured on this branch at origin/main `090d0932` (3.85.9), 2026-12-31 01:41 local / 06:41 UTC.
+Measured on this branch rebased onto origin/main `a5c7553c` (3.85.11), 2026-12-31 01:58 local / 06:58 UTC. The first
+readings were taken at `090d0932`; main then landed three commits and the rebase was taken, so the two gates below were
+re-run on the rebased tree and the figures quoted are that run's. They touch no file this change measures.
 
 The reader kept meeting a dirty local main and a stash-or-cut-from-remote card on every new cut, and asked what was
 causing it. The cause was our own capture tools. Each resolved its screenshots from its own file:
@@ -41,7 +43,7 @@ they were, nothing untracked, nothing deleted, and `--shot` writes where each to
     $ git status --short
     $
     $ ls -l .captures/clarify-reask/popup-with-reask.png
-    -rw-r--r-- 1 Roper 1074247 189079 Dec 31 01:41 popup-with-reask.png
+    -rw-r--r-- 1 Roper 1074247 194928 Dec 31 01:58 popup-with-reask.png
 
 The tool prints its capture as an absolute path; the tree prefix is shown as `<tree>` here so the line reads on any
 machine, and the sandbox line under it is the tool's own repo-relative rendering.
@@ -71,9 +73,9 @@ read empty again, because this landing publishes nothing.
       css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
       session-cost: green - 53/53 checks held
       report-versions: green - 52 landing-time reports under docs/reports, 52 naming the release that carries them
-      landing gates: 43.7 s for seven checks, eight readings
-    test:changed - 20 test files selected, 1 batch, 26.5s, exit 0
-      tests 194, pass 193, fail 0, skipped 1
+      landing gates: 37.0 s for seven checks, eight readings
+    test:changed - 20 test files selected, 1 batch, 26.3s, exit 0
+      tests 195, pass 194, fail 0, skipped 1
     $ git status --short
     $
 
@@ -153,6 +155,7 @@ this change's own tools did. That refusal was proved red: a probe tool carrying
 
 ## Version
 
-3.85.8 to 3.85.11, a patch. Nothing a reader sees on the board changes: this moves where a dev tool puts its own
-evidence, and adds the test that pins it. 3.85.9 and 3.85.10 are skipped because their tags are already anchored;
-origin/main stood at 3.85.9 when this branch was rebased onto it, so the branch carries a number above its base.
+3.85.8 to 3.85.11 on the branch's own line - a patch, because nothing a reader sees on the board changes: this moves
+where a dev tool puts its own evidence, and adds the test that pins it. A sibling landing then took 3.85.11 on main, so
+the rebase onto `a5c7553c` re-bumped this branch to 3.85.12 rather than leave the tip carrying the number main already
+has. The commits read 3.85.8 to 3.85.11 and then 3.85.11 to 3.85.12 for exactly that reason.
