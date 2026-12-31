@@ -49,6 +49,16 @@
 //        change adds: the 59 hits main already carries are recorded in tools/docs-shape-baseline.json and printed as
 //        inherited on a line of their own, so the gate cannot become the fourth one found red on base by accident.
 //
+//   SEVEN  The set said nothing a reader could audit when it passed (row 1721). A gate printed its summary and its
+//        refusal block, and a green run was silence after the eight summary lines - so the inherited findings the
+//        gates had just learned to compute (the report gate's stale stamps on pages this change does not touch, the
+//        shapes gate's standing hits, the anchor gate's "none of them this change's" failures) went into a COUNT and
+//        no line ever named one. Landing briefs quote this output as evidence, and an empty block is quoted as clean.
+//        Every gate now hands back its inherited entries, and landingGates prints one inherited block on EVERY run:
+//        the sentence that nothing is inherited, or one line per finding naming the gate, the subject and why it
+//        belongs elsewhere - with the fix where a gate knows one. Not one exit code, refusal or refusal count moved:
+//        the block says what the set saw, it does not decide anything.
+//
 // WHAT IT IS NOT. It is not the full suite and it replaces nothing: it is the fixed cost (measured 20.4 s on this
 // tree at 7ce839eb: the whole-tree scan 2 s, the two css-split halves 3 s, and the anchor gate's two refs the rest -
 // 7 s a ref, where the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before
@@ -278,6 +288,19 @@ export function versionTagsGate({ root = ROOT, base = null } = {}) {
   }
 
   const carried = H.refused.filter((p) => basePins.get(findingIdentity(p)) === "repair");
+  // THE FINDINGS THE BASE ALREADY CARRIED (row 1721). `headFails` counts them and the summary says "none of them this
+  // change's", and until this line nothing named ONE of them: a number with no subject is the defect the wave keeps
+  // finding. Each is handed to the set as an inherited entry, with the repair hint, so the run that passes still says
+  // which tag is missing and which branch holds the tag that is off main.
+  const headFailures = [...H.findings, ...H.refused, ...H.stalePins];
+  const carriedFailures = headFailures.filter((f) => baseAll.has(findingIdentity(f)));
+  const inheritedLines = carriedFailures.slice(0, 8).map((f) => ({
+    message: f.message || `${f.kind} ${f.version} ${short(f.sha)}`,
+    hint: repairHint(f) || null,
+  }));
+  if (carriedFailures.length > 8) {
+    inheritedLines.push({ message: `... and ${carriedFailures.length - 8} more carried by ${baseRef}: node tools/verify-version-tags.mjs --limit 0` });
+  }
   const notes = [];
   if (carried.length) {
     notes.push(
@@ -302,6 +325,8 @@ export function versionTagsGate({ root = ROOT, base = null } = {}) {
       ok: false,
       summary: `version-tags: REFUSED - ${refusals.length} failure${refusals.length === 1 ? "" : "s"} this change adds or leaves, against ${baseRef} at ${short(B.commit)}`,
       lines,
+      inherited: carriedFailures.length,
+      inheritedLines,
       head: H,
       base: B,
     };
@@ -314,6 +339,8 @@ export function versionTagsGate({ root = ROOT, base = null } = {}) {
       `against ${baseFails} at ${baseRef} and none of them this change's`,
     notes,
     lines: notes,
+    inherited: carriedFailures.length,
+    inheritedLines,
     head: H,
     base: B,
   };
@@ -784,6 +811,27 @@ export function shapesGate({ root = ROOT, base = null, scan = runShapeScan } = {
     return shown.length > 240 ? `${shown.slice(0, 240)} ...` : shown;
   };
 
+  // ONE HOME FOR THE INHERITED LINES (row 1721). These are the hits the change did not add - a standing one the base
+  // carried, or one a baseline justifies. They used to be pushed into the refusal block, which only prints when the
+  // gate REFUSES, so a green run said "1 inherited" in its summary and named nothing. They are handed back as entries
+  // now and the set prints them whether the gate passes or refuses, which is what makes a green run readable as
+  // "green, with the base's own hits named" rather than as "nothing found".
+  const inheritedLines = [];
+  for (const hit of inheritedBase.slice(0, 8)) {
+    inheritedLines.push({ message: `${hit.file}:${hit.line} col ${hit.column}  ${shapeName(hit)}  ${hit.why}` });
+  }
+  if (inheritedBase.length > 8) {
+    inheritedLines.push({ message: `... and ${inheritedBase.length - 8} more inherited from ${baseRef}: node ${SHAPES_TOOL} --inherited` });
+  }
+  for (const hit of justified.slice(0, 8)) {
+    inheritedLines.push({
+      message: `${hit.file}:${hit.line}  ${shapeName(hit)}  justified in ${SHAPES_SUBJECT}${hit.reason ? `: ${hit.reason}` : ""}`,
+    });
+  }
+  if (justified.length > 8) {
+    inheritedLines.push({ message: `... and ${justified.length - 8} more justified in ${SHAPES_SUBJECT}: node ${SHAPES_TOOL} --inherited` });
+  }
+
   if (fresh.length) {
     const lines = [];
     for (const hit of fresh.slice(0, 10)) {
@@ -798,20 +846,13 @@ export function shapesGate({ root = ROOT, base = null, scan = runShapeScan } = {
       `  address, a reference instead of a literal), or record it in ${SHAPES_SUBJECT} with the reason it stays - the`,
       `  baseline is where a hit the base already carries is allowed to live`,
     );
-    for (const hit of inheritedBase.slice(0, 8)) {
-      lines.push(`  inherited  ${hit.file}:${hit.line} col ${hit.column}  ${shapeName(hit)}  ${hit.why}`);
-    }
-    if (inheritedBase.length > 8) lines.push(`  ... and ${inheritedBase.length - 8} more inherited from ${baseRef}: node ${SHAPES_TOOL} --inherited`);
-    for (const hit of justified.slice(0, 8)) {
-      lines.push(`  inherited  ${hit.file}:${hit.line}  ${shapeName(hit)}  justified in ${SHAPES_SUBJECT}${hit.reason ? `: ${hit.reason}` : ""}`);
-    }
-    if (justified.length > 8) lines.push(`  ... and ${justified.length - 8} more justified in ${SHAPES_SUBJECT}: node ${SHAPES_TOOL} --inherited`);
     return {
       ok: false,
       summary:
         `docs-shapes: REFUSED - ${census}, ${fresh.length} hit${fresh.length === 1 ? "" : "s"} this change adds` +
         `${inherited ? `; ${inherited} inherited (${where}) and none of those fails` : ""}`,
       lines,
+      inheritedLines,
       changed: targets.length,
       judged: report.judgedFiles,
       fresh: fresh.length,
@@ -819,20 +860,12 @@ export function shapesGate({ root = ROOT, base = null, scan = runShapeScan } = {
     };
   }
 
-  const lines = [];
-  if (inherited) {
-    // THE INHERITED ONES, ON A LINE OF THEIR OWN (row 1669's rule, read here): a worker reading a green run has to be
-    // able to see that the standing hits exist and that none of them is the branch's.
-    lines.push(
-      `  inherited: ${inherited} hit${inherited === 1 ? "" : "s"} in the change's pages were on the base before this change ` +
-        `(${where}) and none of them fails this gate - node ${SHAPES_TOOL} --inherited prints each with its reason`,
-    );
-  }
   return {
     ok: true,
     skipped: null,
     summary: `docs-shapes: green - ${census}, 0 new hits${inherited ? `, ${inherited} inherited (${where})` : ", 0 inherited"}`,
-    lines,
+    lines: [],
+    inheritedLines,
     changed: targets.length,
     judged: report.judgedFiles,
     fresh: 0,
@@ -845,6 +878,13 @@ export function shapesGate({ root = ROOT, base = null, scan = runShapeScan } = {
 // both are read here (row 1497): the pin's summary prints beside the origin's, before it, in the order the gate itself
 // prints them. The pin takes the origin's own measurement of the sheets, so the two halves judge one read of the
 // files rather than two.
+//
+// WHAT A GREEN RUN SAYS (row 1721). Every gate's line carries its own name and its verdict - PASS, green, SKIPPED with
+// its reason, or REFUSED - so "all green" is read off the eight lines and never inferred from silence. Then ONE
+// inherited block follows, always: either the sentence that nothing inherited exists, or one line per finding this
+// tree carries from another change, naming the gate it came from, the subject, and why it is not this landing's. The
+// exit code and the refusal count are exactly what they were: a finding that belongs elsewhere is NAMED, never paid
+// for, and a green run with three inherited reds must not read like a run with none.
 //
 // EVERY CHECK IS TIMED, AND THE WHOLE SET PRINTS ONE TIMING LINE (row 1682). The cost of a gate is the reason a worker
 // in a hurry disables it, so the number is on the output rather than in a brief: the last line is the set's total, and
@@ -880,6 +920,32 @@ export function landingGates({ root = ROOT, base = null } = {}) {
     lines.push(...gate.lines);
     lines.push("");
   }
+  // THE INHERITED BLOCK, PRINTED ON EVERY RUN (row 1721). It sits after the gate lines and before the timing line, so
+  // the order a reader sees is still the order the checks run in, and it is the one place a finding that belongs to
+  // another change is named. A gate that passes still hands its inherited entries here - the shapes gate's standing
+  // hits and the report gate's stale stamps are exactly the findings a green run used to swallow - and a gate that
+  // refuses hands them here too, rather than burying them inside its refusal block where a refusal count reads as if
+  // every line were the branch's.
+  const inheritedEntries = gates.flatMap((gate, at) => (gate.inheritedLines || []).map((entry) => ({ gate: names[at], ...entry })));
+  const inheritedCount = gates.reduce((sum, gate) => sum + (gate.inherited || 0), 0);
+  if (!inheritedCount) {
+    lines.push(
+      `inherited: nothing inherited - ${gates.length} readings on this tree, and none of them reports a finding that was ` +
+        `carried by the base or belongs to another change`,
+    );
+  } else {
+    lines.push(
+      `inherited: ${inheritedCount} finding${inheritedCount === 1 ? " belongs" : "s belong"} to another change - named here, ` +
+        `${inheritedCount === 1 ? "and it is not counted" : "and none of them is counted"} as this landing's refusal:`,
+    );
+    for (const entry of inheritedEntries) {
+      lines.push(`  ${"inherited".padEnd(10)} ${entry.gate.padEnd(15)} ${entry.message}`);
+      if (entry.hint) lines.push(`    fix: ${entry.hint}`);
+    }
+    if (inheritedCount > inheritedEntries.length) {
+      lines.push(`  ... and ${inheritedCount - inheritedEntries.length} more inherited: each gate's own tool names them (--inherited)`);
+    }
+  }
   const total = gates.reduce((sum, gate) => sum + gate.elapsed, 0);
   const seconds = (value) => (value >= 10 ? value.toFixed(1) : value.toFixed(2));
   const timing =
@@ -887,7 +953,29 @@ export function landingGates({ root = ROOT, base = null } = {}) {
     gates.map((gate, at) => `${names[at]} ${seconds(gate.elapsed)}`).join(", ") +
     ` (docs-shapes is the changed selection's pages only; the whole docs tree is the reading a detector or baseline change takes)`;
   lines.push(timing);
-  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions, shapes, timing, seconds: total, lines };
+  return {
+    ok,
+    absolutePaths,
+    cssPin,
+    cssOrigin,
+    versionTags,
+    sessionCost,
+    stalePins,
+    reportVersions,
+    shapes,
+    inherited: inheritedEntries,
+    inheritedCount,
+    // THE CENSUS A READER CHECKS THE GREEN LINE AGAINST (row 1721): how many readings the set holds, how many of them
+    // ran and passed, and how many answered SKIPPED with a reason. `ran` is a reading that judged evidence; a SKIPPED
+    // one is not a pass and is never counted as one.
+    readings: gates.length,
+    ran: gates.filter((gate) => gate.ok && !gate.skipped).length,
+    skipped: gates.filter((gate) => gate.ok && gate.skipped).length,
+    refused: gates.filter((gate) => !gate.ok).length,
+    timing,
+    seconds: total,
+    lines,
+  };
 }
 
 // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573). Three pages landed naming a release they did not ship in: one
@@ -918,14 +1006,22 @@ export function reportVersionsGate({ root = ROOT, base = null } = {}) {
   }
   const mismatched = read.findings.filter((f) => f.kind === "mismatch" || f.kind === "unreadable" || f.kind === "ambiguous").length;
   const undeclared = read.findings.filter((f) => f.kind === "undeclared").length;
+  // THE PAGES THIS CHANGE DOES NOT TOUCH (row 1721). The check splits its findings - a page this change adds or edits
+  // refuses it, a page it does not touch is inherited and NAMED - and this gate read only the summary, so the inherited
+  // ones vanished into a count and a green line that never said which page, which release, or that the page was not
+  // this branch's. Every inherited finding is handed to the set as an entry now; none of them changes ok or the count.
+  const inheritedFindings = read.inherited || [];
+  const inheritedLines = inheritedFindings.map((f) => ({ message: f.message }));
+  const verdict = read.ok ? "green" : "REFUSED";
   const summary = read.claimed
-    ? `report-versions: ${read.claimed} landing-time report${read.claimed === 1 ? "" : "s"} under ${REPORT_DIR}, ` +
+    ? `report-versions: ${verdict} - ${read.claimed} landing-time report${read.claimed === 1 ? "" : "s"} under ${REPORT_DIR}, ` +
       `${read.claimed - mismatched} naming the release that carries ${read.claimed === 1 ? "it" : "them"}` +
       `${read.inFlight ? ` (${read.inFlight} still in flight)` : ""}` +
       `${undeclared ? `, ${undeclared} page${undeclared === 1 ? "" : "s"} added with a number and no declaration` : ""}` +
+      `${inheritedFindings.length ? `, ${inheritedFindings.length} inherited from ${read.base || "the base"} and named below` : ""}` +
       `${read.base ? "" : " - no base ref, so this change's own pages were not judged"}`
-    : `report-versions: ${read.pages} page${read.pages === 1 ? "" : "s"} under ${REPORT_DIR}, none claims a landing version, so nothing was compared`;
-  if (read.ok) return { ok: true, summary, lines: [], claimed: read.claimed, pages: read.pages };
+    : `report-versions: ${verdict} - ${read.pages} page${read.pages === 1 ? "" : "s"} under ${REPORT_DIR}, none claims a landing version, so nothing was compared`;
+  if (read.ok) return { ok: true, summary, lines: [], inherited: inheritedFindings.length, inheritedLines, claimed: read.claimed, pages: read.pages };
   const lines = [];
   for (const f of read.printed) lines.push(`  ${f.kind.padEnd(10)} ${f.message}`);
   if (read.more) lines.push(`  ... and ${read.more} more (node tools/report-landing-version.mjs --limit 0)`);
@@ -934,7 +1030,7 @@ export function reportVersionsGate({ root = ROOT, base = null } = {}) {
     "       (node tools/report-landing-version.mjs --write <version> writes it into every page this change ADDS;",
     "        --repair restores the release that first carried a page, and removes a field no release ever carried)",
   );
-  return { ok: false, summary, lines, claimed: read.claimed, findings: read.findings };
+  return { ok: false, summary, lines, inherited: inheritedFindings.length, inheritedLines, claimed: read.claimed, findings: read.findings };
 }
 
 // ---------- the command line ----------
@@ -964,8 +1060,19 @@ function main(argv) {
   const verdict = landingGates({ root, base });
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
+    // WHAT THE GREEN LINE COUNTS (row 1721). "all seven checks ran" was a claim a run of eight readings could not back:
+    // a tree with no tools SKIPPED every one of them and still read as a full pass. The line now states the census it
+    // measured - how many readings ran and passed, how many were SKIPPED with their reason, and whether anything was
+    // inherited - so a reader can tell "all green" from "green with three inherited reds" without counting lines.
+    const ran = verdict.ran;
+    const skipped = verdict.skipped;
     console.log("");
-    console.log("landing gates: PASS - all seven checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, every landing-time report naming the release that carries it, every test pin's literal found in a file its binding reads, and every page shape this change adds named by its file, line and masked text; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global, empties a file a pin greps or writes a page shape must record it");
+    console.log(
+      `landing gates: PASS - ${ran} of ${verdict.readings} readings ran and passed` +
+        `${skipped ? `, ${skipped} SKIPPED with the reason on its own line` : ""}, 0 refused, ` +
+        `${verdict.inheritedCount ? `${verdict.inheritedCount} inherited and named above` : "nothing inherited"}; ` +
+        "the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, every landing-time report naming the release that carries it, every test pin's literal found in a file its binding reads, and every page shape this change adds named by its file, line and masked text; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global, empties a file a pin greps or writes a page shape must record it",
+    );
     return 0;
   }
   console.log("");

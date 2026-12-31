@@ -4,18 +4,64 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1574 releases from v0.1.0 (2026-10-20) to v3.85.3 (2026-12-30), 4450 commits listed between the tags. The landing's own version bump
+1578 releases from v0.1.0 (2026-10-20) to v3.85.7 (2026-12-31), 4459 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.7 — 2026-12-31 · 3 commits
+
+[`023d9a3`](https://github.com/JLRoper/agent-worktree-gui/commit/023d9a31e43e2ab25ea2714a2d1f535aef41f213) · [compare v3.85.6...v3.85.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.6...v3.85.7)
+
+### Docs & tests
+
+- docs: render the changelog - 1577 releases ([`42c47c0`](https://github.com/JLRoper/agent-worktree-gui/commit/42c47c0619652ed5f6f324c1546b256b742afc76))
+- test: the composer gate - four shapes, ten real keys, one command (row 1736) ([`3690af1`](https://github.com/JLRoper/agent-worktree-gui/commit/3690af17fbecd7ef508dc2ed7ba0526ed50d74e6))
+- docs: the landing version the page now names (row 1736) ([`2653def`](https://github.com/JLRoper/agent-worktree-gui/commit/2653def76d591aa787314a344fb81fb8ae205ebf))
+
+## v3.85.6 — 2026-12-31 · 2 commits
+
+[`de06518`](https://github.com/JLRoper/agent-worktree-gui/commit/de065181cb26059703abb03154e467b2f17f17b7) · [compare v3.85.5...v3.85.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.5...v3.85.6)
+
+### Fixed
+
+- fix: the door a brief's "read row N first" needs is named, and a bare row= is refused (row 1735) ([`585b47c`](https://github.com/JLRoper/agent-worktree-gui/commit/585b47cedd32fc01201c68ead9d77a35951d2b0a))
+
+### Docs & tests
+
+- docs: render the changelog - 1576 releases ([`e3db8be`](https://github.com/JLRoper/agent-worktree-gui/commit/e3db8befa867039afa81f8a56278add7665f135a))
+
+## v3.85.5 — 2026-12-31 · 2 commits
+
+[`1f081bf`](https://github.com/JLRoper/agent-worktree-gui/commit/1f081bf31fa69d8c0fadb25f44c2564857a9b029) · [compare v3.85.4...v3.85.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.4...v3.85.5)
+
+### Fixed
+
+- fix: the three clarify verify tools read the card's band, not its old mark (row 1712) ([`4e3f982`](https://github.com/JLRoper/agent-worktree-gui/commit/4e3f9820b0e8382146cac16ddee1fbb88ff205dc))
+
+### Docs & tests
+
+- docs: render the changelog - 1575 releases ([`6e48a61`](https://github.com/JLRoper/agent-worktree-gui/commit/6e48a6171de60f6f0f8750c14851833cd04cd4ee))
+
+## v3.85.4 — 2026-12-31 · 2 commits
+
+[`a436fe4`](https://github.com/JLRoper/agent-worktree-gui/commit/a436fe4f0c0c96b10b35b06b68286a57fcecf876) · [compare v3.85.3...v3.85.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.3...v3.85.4)
+
+### Fixed
+
+- fix: the reaper, the cleanup sweep, the bug anchor and the branch-link verifier read a spawn failure as exit 1 (row 1734) ([`f184ff9`](https://github.com/JLRoper/agent-worktree-gui/commit/f184ff95c3998d6fa0fd46e3628970452e473e06))
+
+### Docs & tests
+
+- docs: render the changelog - 1574 releases ([`09c7e6e`](https://github.com/JLRoper/agent-worktree-gui/commit/09c7e6efe872e95a4cc9210db07f45448ed98fd3))
 
 ## v3.85.3 — 2026-12-30 · 2 commits
 
