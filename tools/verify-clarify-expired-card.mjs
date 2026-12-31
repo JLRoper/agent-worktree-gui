@@ -32,14 +32,12 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const TREE = path.resolve(HERE, "..");
-const shotFlag = argv.indexOf("--shot");
-const SHOT_DIR = shotFlag >= 0 && argv[shotFlag + 1]
-  ? path.resolve(argv[shotFlag + 1])
-  : path.join(TREE, "docs", "reports", "assets", "clarify-expired-card-2026-12-16");
+const SHOT_DIR = captureDir("clarify-expired-card-2026-12-16", "docs/reports/assets/clarify-expired-card-2026-12-16");
 
 const { startPanel, waitFor, git: gitIn, configureRepo } = await import(pathToFileURL(path.join(TREE, "tools", "panel-testkit.mjs")).href);
 const { loadPlaywright, notRun, withBrowser, openPage } = await import(pathToFileURL(path.join(TREE, "tools", "browser.mjs")).href);

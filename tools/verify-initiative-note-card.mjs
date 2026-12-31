@@ -39,6 +39,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPlaywright, notRun, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -46,7 +47,7 @@ const opt = (n, d = null) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
 const TREE = path.resolve(path.resolve(HERE, ".."));
 const ROOT = path.resolve(opt("--root", TREE));
 const EXPECT = opt("--expect", "card");
-const SHOTS = path.resolve(opt("--shots", path.join(TREE, "docs", "assets", "initiative-note-card")));
+const SHOTS = path.resolve(opt("--shots", captureDir("initiative-note-card", "docs/assets/initiative-note-card")));
 const JSON_OUT = opt("--json", "");
 const THREAD = "panel-assistant";
 

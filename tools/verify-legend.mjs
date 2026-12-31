@@ -34,6 +34,7 @@ import path from "node:path";
 import { loadPlaywright } from "./browser.mjs";
 import { ROOT, git, startPanel, waitFor, waitForState } from "./panel-testkit.mjs";
 import { buildKindFixture } from "./kind-fixture.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 let checks = 0;
 let failures = 0;
@@ -78,7 +79,7 @@ for (const name of ["zzz-filler-a", "zzz-filler-b"]) {
 }
 const fx = buildKindFixture(dir);
 
-const shotsDir = process.env.PANEL_SHOTS_DIR ? path.resolve(process.env.PANEL_SHOTS_DIR) : path.join(ROOT, "docs", "assets", "legend-disclosure");
+const shotsDir = process.env.PANEL_SHOTS_DIR ? path.resolve(process.env.PANEL_SHOTS_DIR) : captureDir("legend-disclosure", "docs/assets/legend-disclosure");
 mkdirSync(shotsDir, { recursive: true });
 
 const panel = await startPanel({

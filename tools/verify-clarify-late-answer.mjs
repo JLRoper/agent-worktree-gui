@@ -42,7 +42,7 @@ const argOf = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : fallback;
 };
 const keep = argv.includes("--keep");
-const outDir = argOf("out", path.join(ROOT, "docs", "assets", "clarify-late"));
+const outDir = argOf("out", captureDir("clarify-late", "docs/assets/clarify-late"));
 const dir = argOf("dir", path.join(os.tmpdir(), "wag-clarify-late-sandbox"));
 mkdirSync(outDir, { recursive: true });
 rmSync(dir, { recursive: true, force: true });

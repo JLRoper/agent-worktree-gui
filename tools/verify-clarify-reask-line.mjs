@@ -38,13 +38,13 @@ import { fileURLToPath } from "node:url";
 import { loadPlaywright } from "./browser.mjs";
 import { configureRepo, git, startPanel } from "./panel-testkit.mjs";
 import { ClarifyHistory } from "../lib/clarify-history.js";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
-const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const KEEP = argv.includes("--keep");
 const TREE = path.resolve(HERE, "..");
-const SHOT_DIR = path.resolve(opt("--shot", path.join(TREE, "docs", "reports", "assets", "clarify-reask-line")));
+const SHOT_DIR = captureDir("clarify-reask-line", "docs/reports/assets/clarify-reask-line");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let checks = 0;

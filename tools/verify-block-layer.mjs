@@ -27,7 +27,8 @@
 // THE BAND. One block is scoped to @media (max-height: 300px). A zero diff at an inactive media block is vacuous, so
 // one reading is taken at 1160x280 with a layout probe (body display, direction, overflow) beside it.
 //
-//   node tools/verify-block-layer.mjs                 # captures under docs/reports/block-layer
+//   node tools/verify-block-layer.mjs                 # captures into .captures/block-layer (ignored)
+//   node tools/verify-block-layer.mjs --shot          # publish into docs/reports/block-layer
 //   node tools/verify-block-layer.mjs --old <rev>     # another cut base (default 02c531b2, this row's base)
 //   node tools/verify-block-layer.mjs --out <dir>     # another capture directory
 //   node tools/verify-block-layer.mjs --detail        # keep every element's style map (a debug flag)
@@ -40,6 +41,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -50,7 +52,7 @@ const opt = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const OUT = path.resolve(opt("--out", path.join(ROOT, "docs", "reports", "block-layer")));
+const OUT = captureDir("block-layer", "docs/reports/block-layer");
 const DETAIL = has("--detail");
 const OLD = opt("--old", "02c531b2");
 const KEEP = has("--keep");

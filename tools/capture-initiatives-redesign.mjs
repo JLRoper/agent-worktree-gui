@@ -24,12 +24,13 @@ import { fileURLToPath } from "node:url";
 import { loadPlaywright, notRun, openPage, withBrowser, withPage } from "./browser.mjs";
 import { buildFixture, defaultHome, startFixturePanel, waitForFixtureRows, waitForInitiativesView } from "./initiatives-fixture.mjs";
 import { measureInteractions, measurePane, scoreInitiatives } from "./initiatives-measure.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const LABEL = String(opt("--label", "after"));
-const OUT = path.resolve(opt("--out", path.join(HERE, "..", "docs", "reports", "initiatives-redesign", LABEL)));
+const OUT = captureDir(`initiatives-redesign/${LABEL}`, `docs/reports/initiatives-redesign/${LABEL}`);
 const HOME = path.resolve(opt("--home", path.join(defaultHome(), LABEL)));
 const ROOT = path.resolve(opt("--root", path.join(HERE, "..")));
 const KEEP = argv.includes("--keep");

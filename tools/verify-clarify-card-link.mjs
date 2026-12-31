@@ -32,11 +32,12 @@ import { fileURLToPath } from "node:url";
 import { withBrowser } from "./browser.mjs";
 import { sliceBetween } from "./panel-testkit.mjs";
 import { styleLinkTags } from "./style-sheets.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const PORT = Number(process.env.CLARIFY_CARD_PORT || 7411);
-const SHOT_DIR = path.join(ROOT, "docs", "reports", "assets", "clarify-card-link-2026-11-09");
+const SHOT_DIR = captureDir("clarify-card-link-2026-11-09", "docs/reports/assets/clarify-card-link-2026-11-09");
 const CARD_SHOT = path.join(SHOT_DIR, "card.png");
 const OPENED_SHOT = path.join(SHOT_DIR, "opened.png");
 const CARD_PATH = "/card-page.html";

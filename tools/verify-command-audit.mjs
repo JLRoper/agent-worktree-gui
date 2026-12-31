@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { loadPlaywright, withBrowser, openPage } from "./browser.mjs";
 import { freePort, startPanel, waitFor } from "./panel-testkit.mjs";
 import { reconcileEntry, reconcileGuarded, warningLine, writeCommandAudit } from "../lib/assistant/command-audit.js";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -26,7 +27,7 @@ const opt = (name, dflt = null) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
-const SHOT_DIR = path.resolve(opt("--shots", path.join(HERE, "..", "docs", "reports")));
+const SHOT_DIR = path.resolve(opt("--shots", captureDir("command-audit", "docs/reports/command-audit")));
 mkdirSync(SHOT_DIR, { recursive: true });
 
 let checks = 0;

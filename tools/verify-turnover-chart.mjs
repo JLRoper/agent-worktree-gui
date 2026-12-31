@@ -23,13 +23,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, attachPageCollectors, openPage } from "./browser.mjs";
 import { createVerifier, git, slash, startPanel, waitFor, waitForState } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
-const OUT = path.resolve(opt("--out", "docs/assets/turnover-container-rows"));
+const OUT = captureDir("turnover-container-rows", "docs/assets/turnover-container-rows");
 
 const TURNOVER = "20261126_1800_TASK-406_the-complete-brief";
 const PROJECT = "turnover-chart";

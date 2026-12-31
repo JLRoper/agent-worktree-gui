@@ -40,6 +40,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
 import { ROOT, git, startPanel, waitFor, waitForRow } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const VIEWPORT = { width: 1440, height: 900 };
 const DOCK_INSET = 24;
@@ -229,7 +230,7 @@ async function main() {
     process.exit(2);
   }
   const tag = String(argOf("--tag", "current")).replace(/[^a-z0-9_-]/gi, "");
-  const shotsDir = path.resolve(ROOT, argOf("--shots", path.join("docs", "reports", "empty-band")));
+  const shotsDir = path.resolve(ROOT, argOf("--shots", captureDir("empty-band", "docs/reports/empty-band", { tree: ROOT })));
   const reportFile = argOf("--report", "");
   mkdirSync(shotsDir, { recursive: true });
   const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;

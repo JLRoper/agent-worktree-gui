@@ -19,11 +19,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPlaywright, notRun, withBrowser, withPage } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
 const REPORT = path.join(ROOT, "docs", "reports", "initiatives-wave-lane-options-2026-11-28.html");
-const OUT = path.join(ROOT, "docs", "reports", "wave-lane-options");
+const OUT = captureDir("wave-lane-options", "docs/reports/wave-lane-options");
 const STAGE_W = 1304;
 
 // The three members the report starts with, plus one per added lane. Two of the added lanes are agent-worktree-gui

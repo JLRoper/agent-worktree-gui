@@ -34,10 +34,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
-const OUT = process.env.COPY_FULL_OUT || path.join(ROOT, "docs", "assets", "copy-full-highlight");
+const OUT = process.env.COPY_FULL_OUT || captureDir("copy-full-highlight", "docs/assets/copy-full-highlight");
 
 let failures = 0;
 let checks = 0;

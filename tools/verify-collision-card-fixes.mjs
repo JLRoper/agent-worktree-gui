@@ -28,6 +28,7 @@ import { loadPlaywright, openPage, withBrowser } from "./browser.mjs";
 import { configureRepo, git, startPanel, waitFor } from "./panel-testkit.mjs";
 import { Jobs } from "../lib/jobs.js";
 import { CollisionBook } from "../lib/collisions.js";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -38,7 +39,7 @@ const opt = (name, dflt = null) => {
 const LABEL = opt("--label", "after");
 const EXPECT = opt("--expect", "fixed");
 const ROOT = path.resolve(opt("--root", path.resolve(HERE, "..")));
-const SHOTS = path.resolve(opt("--shots", path.join(HERE, "..", "docs", "reports", "collision-card-fixes")));
+const SHOTS = path.resolve(opt("--shots", captureDir("collision-card-fixes", "docs/reports/collision-card-fixes")));
 
 let checks = 0;
 let failures = 0;

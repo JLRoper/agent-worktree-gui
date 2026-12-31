@@ -46,6 +46,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, createVerifier, startPanel } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const argOf = (name, fallback = null) => {
@@ -54,7 +55,7 @@ const argOf = (name, fallback = null) => {
 };
 const keep = argv.includes("--keep");
 const tree = path.resolve(argOf("root", ROOT));
-const outDir = path.resolve(argOf("out", path.join(ROOT, "docs", "assets", "focus-walk")));
+const outDir = path.resolve(argOf("out", captureDir("focus-walk", "docs/assets/focus-walk")));
 const dir = path.resolve(argOf("dir", path.join(os.tmpdir(), "wag-focus-walk-sandbox")));
 mkdirSync(outDir, { recursive: true });
 mkdirSync(dir, { recursive: true });

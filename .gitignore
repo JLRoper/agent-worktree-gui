@@ -8,6 +8,13 @@ data/aa-rating-pages.json
 /PROMPT.md
 /.shots/
 
+# A capture tool's default output (queue row 1751). Every tool under tools/ that screenshots writes into
+# <tree>/.captures/<topic>/ unless `--shot` (or its own `--out`/`--shots`) names a directory, so running a gate can
+# never leave a TRACKED file modified - which no ignore rule could do, because git's ignore rules do not apply to
+# tracked files. The published captures stay in docs/reports/assets and docs/assets exactly as they are: `--shot` is
+# the deliberate case, so a diff there is a decision rather than a side effect of a gate pass.
+/.captures/
+
 # Matrix bridge (matrix-bridge/README.md): credentials and runtime state — never committed.
 bridge.env
 .venv/

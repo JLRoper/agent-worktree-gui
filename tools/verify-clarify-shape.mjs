@@ -25,11 +25,12 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const TREE = path.resolve(HERE, "..");
-const SHOT_DIR = path.join(TREE, "docs", "reports", "assets", "clarify-shape");
+const SHOT_DIR = captureDir("clarify-shape", "docs/reports/assets/clarify-shape");
 const STRIP_SHOT = path.join(SHOT_DIR, "card-strip.png");
 const POPUP_SHOT = path.join(SHOT_DIR, "popup-count.png");
 

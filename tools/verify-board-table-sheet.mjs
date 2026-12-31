@@ -24,7 +24,8 @@
 // sorted because Chromium enumerates custom properties in an unstable order. The ::before/::after
 // boxes are measured where they have content.
 //
-//   node tools/verify-board-table-sheet.mjs                  # both widths, captures under docs/reports/board-table-sheet
+//   node tools/verify-board-table-sheet.mjs                  # both widths, captures into .captures/ (ignored)
+//   node tools/verify-board-table-sheet.mjs --shot           # publish into docs/reports/board-table-sheet
 //   node tools/verify-board-table-sheet.mjs --old <rev>      # another pre-move revision (default 895e7282, the cut base)
 //   node tools/verify-board-table-sheet.mjs --out <dir>      # another capture directory
 //   node tools/verify-board-table-sheet.mjs --keep           # keep the export
@@ -36,6 +37,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -46,7 +48,7 @@ const opt = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const OUT = path.resolve(opt("--out", path.join(ROOT, "docs", "reports", "board-table-sheet")));
+const OUT = captureDir("board-table-sheet", "docs/reports/board-table-sheet");
 // The commit this cut was cut from: the sheet set the move replaced. A default of HEAD would compare
 // the tree to itself once the move is committed, which proves nothing.
 const OLD = opt("--old", "895e7282");

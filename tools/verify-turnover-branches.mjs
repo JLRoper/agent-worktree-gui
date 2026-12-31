@@ -32,6 +32,7 @@ import os from "node:os";
 import path from "node:path";
 import { startPanel, git, configureRepo, waitFor, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, openPage } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const PROJECT = "turnover-keyed-demo";
 // The shapes the reader's own record uses: a legacy release branch keyed by its task, and seven initiative branches.
@@ -306,7 +307,7 @@ try {
     check((await toggle.textContent())?.trim() === "1 gone ▸", "the toggle says how many are behind it", (await toggle.textContent())?.trim());
     check((await toggle.getAttribute("aria-expanded")) === "false", "and that it is folded");
 
-    const out = path.resolve("docs/assets/turnover-branches");
+    const out = captureDir("turnover-branches", "docs/assets/turnover-branches");
     mkdirSync(out, { recursive: true });
     // The chip's line is what the reader reads without opening anything, and the rows are the listing the bar opens.
     await chip.scrollIntoViewIfNeeded();

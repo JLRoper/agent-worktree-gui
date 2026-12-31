@@ -33,6 +33,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir, captureLine } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -40,7 +41,7 @@ const keep = argv.includes("--keep");
 const TREE = path.resolve(HERE, "..");
 // The popup with its missed rows and their buttons, for the landing doc. Written only when the gate runs green; a red
 // run's picture would be a picture of a defect.
-const SHOT_DIR = path.join(TREE, "docs", "reports", "assets", "clarify-reask");
+const SHOT_DIR = captureDir("clarify-reask", "docs/reports/assets/clarify-reask");
 const SHOT = path.join(SHOT_DIR, "popup-with-reask.png");
 
 const { startPanel, waitFor } = await import(pathToFileURL(path.join(TREE, "tools", "panel-testkit.mjs")).href);
@@ -488,6 +489,7 @@ try {
     mkdirSync(SHOT_DIR, { recursive: true });
     await page.screenshot({ path: SHOT });
     note(`capture: ${SHOT}`);
+    note(captureLine(SHOT_DIR, "docs/reports/assets/clarify-reask"));
 
     // ---- 2. two presses that arrive together send once -------------------------------------------------------
     section("2. the double press: two concurrent posts, one run");

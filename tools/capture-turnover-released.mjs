@@ -18,13 +18,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, openPage } from "./browser.mjs";
 import { git, startPanel, waitFor, waitForState } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
-const OUT = path.resolve(process.cwd(), opt("--out", "docs/assets/turnover-released"));
+const OUT = captureDir("turnover-released", "docs/assets/turnover-released");
 const PROJECT = "released-demo";
 const MERGED_AT = "2026-12-17T01:10:10.000Z";
 

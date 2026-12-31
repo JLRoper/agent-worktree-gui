@@ -56,6 +56,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, openSettingsGroup, withBrowser } from "./browser.mjs";
 import { ROOT, git, startPanel, waitFor, waitForRow } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const VIEWPORT = { width: 1440, height: 900 };
 const CORNERS = ["br", "bl", "tr", "tl"];
@@ -275,7 +276,7 @@ async function main() {
     console.log(notRun("the approvals dock's corner", "playwright is not installed (set PANEL_PLAYWRIGHT_ROOT)"));
     process.exit(2);
   }
-  const shotsDir = path.resolve(ROOT, argOf("--shots", path.join("docs", "reports", "dock-corner")));
+  const shotsDir = path.resolve(ROOT, argOf("--shots", captureDir("dock-corner", "docs/reports/dock-corner", { tree: ROOT })));
   const reportFile = argOf("--report", "");
   mkdirSync(shotsDir, { recursive: true });
   const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;

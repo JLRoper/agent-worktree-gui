@@ -36,6 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, createVerifier, startPanel } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const argOf = (name, fallback = null) => {
@@ -43,7 +44,7 @@ const argOf = (name, fallback = null) => {
   return i >= 0 ? argv[i + 1] : fallback;
 };
 const keep = argv.includes("--keep");
-const outDir = argOf("out", path.join(ROOT, "docs", "assets", "assistant-search-scroll"));
+const outDir = argOf("out", captureDir("assistant-search-scroll", "docs/assets/assistant-search-scroll"));
 const dir = argOf("dir", path.join(os.tmpdir(), "wag-assistant-search-scroll-sandbox"));
 mkdirSync(outDir, { recursive: true });
 mkdirSync(dir, { recursive: true });
