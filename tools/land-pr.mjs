@@ -137,7 +137,7 @@ import { fileURLToPath } from "node:url";
 import { branchesHolding, findDeclaration, repoRoot } from "./release-history.mjs";
 import { isSalvageSubject } from "./changelog-scope.mjs";
 import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
-import { checkReportVersions, writeLandingVersions } from "./report-landing-version.mjs";
+import { checkReportVersions, confirmLandingVersions, writeLandingVersions } from "./report-landing-version.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 import {
   LANDING_TREE_FAMILY,
@@ -1092,10 +1092,13 @@ export function landingReportRefusal({
     );
   }
   if (others.length) {
+    // A PAGE THE RELEASE ALREADY CARRIED IS NOT RESTAMPED WITH THIS LANDING'S NUMBER (row 1694): --write is for the
+    // pages this change adds that no release carries yet, and --repair restores the release that first carried a page.
+    // Both commands ask the page's own add commit, so neither applies one release's number to another release's page.
     lines.push(
       `  a page must name the release that carries it, or the number this landing will write (${landingVersion || "<version>"}):`,
-      `    node tools/report-landing-version.mjs --write ${landingVersion || "<version>"}   # the pages this change adds`,
-      "    node tools/report-landing-version.mjs --repair                       # a page that already landed, or a page git does not carry",
+      `    node tools/report-landing-version.mjs --write ${landingVersion || "<version>"}   # the pages this change adds that no release carries yet`,
+      "    node tools/report-landing-version.mjs --repair                       # a page an earlier release carried, or a page git does not carry; it never restamps a page a release owns",
     );
   }
   return lines;
@@ -2321,6 +2324,9 @@ function main(argv) {
     // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
     // reason are printed once, and nothing is owed for it.
     if (written.note) console.log(`land-pr: ${written.note}`);
+    // A PAGE A RELEASE ALREADY CARRIES IS LEFT ALONE, BY NAME (row 1694): the release's number is the page's, and this
+    // alignment may not relabel it with the number this landing writes.
+    for (const f of written.foreign || []) console.log(`land-pr: ${f.path} was not restamped - ${f.why}`);
     if (touched.length) {
       console.log(
         `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
@@ -2368,13 +2374,17 @@ function main(argv) {
         return 1;
       }
       if (!claims.ok) {
+        // ONLY THE PAGES THIS CHANGE TOUCHES REFUSE IT (row 1694). A stale stamp on a page another landing added is
+        // an inherited finding: tools/report-landing-version.mjs names it with its release and its landing, and this
+        // branch is not held for it - the same distinction rows 1669 and 1685 gave the shapes and version-tags gates.
+        const owned = claims.owned && claims.owned.length ? claims.owned : claims.findings;
         console.error(
-          `land-pr: refused - ${claims.findings.length} finding${claims.findings.length === 1 ? "" : "s"} in the ` +
+          `land-pr: refused - ${owned.length} finding${owned.length === 1 ? "" : "s"} in the ` +
             `landing-time reports; the branch declares ${takeover.branchVersion || "nothing"} and the number this landing writes is ${carriedNumber || "unknown"}`,
         );
-        for (const f of claims.findings) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
+        for (const f of owned) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
         for (const line of landingReportRefusal({
-          findings: claims.findings,
+          findings: owned,
           branchVersion: takeover.branchVersion,
           landingVersion: carriedNumber,
           targetVersion: takeover.targetVersion,
@@ -2383,7 +2393,21 @@ function main(argv) {
         })) {
           console.error(line);
         }
+        // The inherited pages are named beside the refusal too: they are not this branch's, and the reader still gets
+        // to see which landing's page is stale (and the one command that repairs it).
+        for (const f of claims.inherited || []) console.error(`  ${"inherited".padEnd(10)} ${f.message}`);
         return 1;
+      }
+      // A STALE STAMP A LANDING DID NOT WRITE IS NAMED, NEVER PAID FOR (row 1694): every inherited finding is printed
+      // with the release that carries its page and the landing that wrote the number it names, and the landing goes on.
+      if (claims.inherited && claims.inherited.length) {
+        const n = claims.inherited.length;
+        console.log(
+          `land-pr: ${n} landing-time report${n === 1 ? "" : "s"} on ${baseRef} name a release that does not carry ${n === 1 ? "it" : "them"}, ` +
+            `and this branch does not touch ${n === 1 ? "it" : "them"} - inherited, not this branch's:`,
+        );
+        for (const f of claims.inherited) console.log(`  ${"inherited".padEnd(10)} ${f.message}`);
+        console.log("land-pr: node tools/report-landing-version.mjs --repair restores the release that first carried each page");
       }
       if (claims.claimed) {
         console.log(
@@ -3020,6 +3044,29 @@ function main(argv) {
   })();
   steps.push(versionStep);
   console.log(stepLine(versionStep));
+
+  // 3c. THE LANDING-VERSION FIELD, WRITTEN AND THEN CONFIRMED (row 1694). The version step's own write stamps the
+  //     pages the landing carried with the number it writes; this reading says whether it took, asked of the same two
+  //     facts the check asks - the release whose tag carries the page, else this landing's number. It writes nothing:
+  //     a page that already names another release is that release's, and re-labelling it here would be the defect.
+  //     A page the write could not reach is named with the one command that repairs it, before the run ends.
+  if (pagePaths.length && versionStep.done && versionStep.version) {
+    const confirmed = confirmLandingVersions({ root: work, version: versionStep.version, base: baseRef, pages: pagePaths });
+    if (confirmed.ok) {
+      console.log(
+        `land-pr: the landing-version field is confirmed on ${confirmed.confirmed.length} page${confirmed.confirmed.length === 1 ? "" : "s"} ` +
+          `(${confirmed.confirmed.map((p) => p.path).join(", ")}): each names ${versionStep.version}, the release this landing writes`,
+      );
+    } else {
+      for (const p of confirmed.wrong) {
+        console.log(
+          `land-pr: the landing-version field is NOT confirmed on ${p.path} - it claims ${p.claimed || "nothing"}, and the number the release ` +
+            `that carries it names is ${p.real}${p.tag ? ` (${p.tag})` : ""}; node tools/report-landing-version.mjs --repair rewrites it`,
+        );
+      }
+      for (const p of confirmed.missing) console.log(`land-pr: the landing-version field cannot be confirmed - ${p} is not in the landing's tree`);
+    }
+  }
 
   // 4. THE CHANGELOG RENDER, its own step, in the order that makes its result knowable. tools/land.mjs is the whole
   //    of it (the incremental path, the one-file commit, the docs-only push, its own re-render proof) and it runs in
