@@ -194,7 +194,7 @@ function clarifyHistoryPopEl() {
       <button type="button" class="ch-searchclear" data-ch-searchclear disabled title="clear the search - Escape in the box does the same" aria-label="clear the clarify search">✕</button>
       <span class="ch-searchcount mono" data-ch-searchcount></span>
     </div>
-    <div class="ch-list" id="ch-list" role="listbox" aria-label="clarify questions, newest first"></div>
+    <div class="ch-list" id="ch-list" role="list" aria-label="clarify questions, newest first"></div>
     <div class="ch-foot" id="ch-foot">
       <span class="ch-foot-text mono" id="ch-foot-text"></span>
       <button id="ch-more" class="ch-more" type="button" hidden>show all</button>
@@ -300,9 +300,18 @@ function clarifyHistoryPopEl() {
 // so in the answer's own place with the way to the turn, and a closed row carries its reason instead of an answer, in
 // the warning colour, never the answered grey.
 //
-// A row is a DIV with role="option", not a button: an item with several attempts has a fold inside it, and a button
+// A row is a DIV with role="listitem", not a button: an item with several attempts has a fold inside it, and a button
 // inside a button is not HTML. The popup's own keydown opens the row under the caret, so a keyboard reader keeps the
 // same Enter and Space that a button gave them.
+//
+// NOT role="option" ANY MORE (row 1705). An option may not contain buttons, and every open card is a list of them, so
+// the list is role="list" and a row is a listitem: the legal structure for what is drawn. The roving focus the old
+// option role implied is the popup's own keydown (arrow keys, Home/End), unchanged.
+//
+// THE CARD THE READER CHOSE (row 1705, docs/reports/clarify-panel/index.html section 2b at 705ebb6f): a state band and
+// a heading on top, then the question, the choices and one line of metadata. Design 1's body under design 2's header.
+// The band carries the state as a WORD, the queue row and the age; the heading is the record's own `agent` string, the
+// question it was asked in; the age is not repeated in the footer, which keeps only the tree and the assistant.
 function chRowShell(entry, index, cls, body) {
   const C = chCore();
   const active = index === clarifyHist.active;
@@ -312,11 +321,119 @@ function chRowShell(entry, index, cls, body) {
   // tag is written onto the row by public/core/clarify-frozen.js, so this only draws it.
   const tag = String(entry?.sinceOpened || "");
   return `
-    <div class="ch-row ${cls}${active ? " is-active" : ""}" data-seq="${Number(entry.seq) || 0}" role="option" aria-selected="${active ? "true" : "false"}" tabindex="-1" title="${chEsc(question)}">
+    <div class="ch-row ${cls}${active ? " is-active" : ""} ch-card" data-seq="${Number(entry.seq) || 0}" role="listitem" tabindex="-1" aria-label="${chEsc(question)}" title="${chEsc(question)}">
       ${body}
       ${tag ? `<span class="ch-when mono" data-ch-since>${chEsc(tag)}</span>` : ""}
       ${chAttemptsHtml(entry)}
     </div>`;
+}
+
+// THE BAND. The card's first line answers "what state is this, which row, and how old" in that order, in the popup's
+// mono face. The state is a WORD here, not only the 3px border colour the row used to carry: an answered row and a
+// cancelled one are told apart by reading, not by knowing what amber means. The row number is the queue row the asking
+// turn was working on, captured at ask time on the record's own `context.tasks[0].id` (lib/clarify-answer.js
+// `resumeContextFor`); a question asked outside a row simply has no number and the segment is absent rather than empty.
+function chStateWord(state) {
+  if (state === "answered") return { word: "answered", cls: "ch-mark-answered", why: "the reader chose one of this card's choices" };
+  if (state === "replied") return { word: "replied", cls: "ch-mark-replied", why: "the answer landed as a reply on the asking thread" };
+  if (state === "closed") return { word: "closed", cls: "ch-mark-closed", why: "the question went away with no answer - the reason is under it" };
+  if (state === "late") return { word: "late", cls: "ch-mark-late", why: "the turn that asked has ended, and an answer still continues it" };
+  return { word: "unanswered", cls: "ch-mark-open", why: "the card is still parked on its turn and can be answered from here" };
+}
+
+function chBandHtml(entry, state) {
+  const C = chCore();
+  const age = C.ageText(entry);
+  const tasks = entry?.context && Array.isArray(entry.context.tasks) ? entry.context.tasks : [];
+  const id = Number(tasks[0]?.id) || 0;
+  const said = chStateWord(state);
+  // The pill keeps the sheet's own five state faces (`ch-mark-*`), which is why the band adds no colour of its own: the
+  // same word, in the same ink, moved to the top of the card where a scanning reader meets it first.
+  const bits = [`<span class="ch-mark ${said.cls} ch-state" title="${chEsc(said.why)}">${said.word}</span>`];
+  if (id > 0) bits.push(`<span class="ch-rowno" title="the queue row the asking turn was working on">row ${id}</span>`);
+  const sep = `<span class="ch-sep" aria-hidden="true"> · </span>`;
+  // The age keeps its dot INSIDE its own span: the span is pushed to the right edge by its own margin, and a
+  // separator left in the flow behind it would strand a dot in the middle of an empty line.
+  const ageBit = age ? `<span class="ch-age" title="how long ago this question was asked">${sep}${chEsc(age)}</span>` : "";
+  return `<div class="ch-band mono">${bits.join(sep)}${ageBit}</div>`;
+}
+
+// THE HEADING: what is being asked, in the reader's own words - the record's `agent` string, which is the task the
+// asking turn was on (and the string the footer used to wrap onto a second line). It is an H3 on purpose: it is this
+// card's heading for a screen reader, it can be jumped between by heading, and it is NOT a tab stop - the band and the
+// heading add no key to the card, which is why the chosen design still walks six stops.
+function chHeadingHtml(entry) {
+  const C = chCore();
+  const names = C.namesOf(entry);
+  return `<h3 class="ch-heading" title="${chEsc(names.agent)}">${chEsc(names.agent)}</h3>`;
+}
+
+// ONE LINE OF METADATA. The tree and the assistant, joined by the same separator the band uses; the age is in the
+// band, and the agent is the heading, so neither is said twice. The project is printed only when it is not the tree's
+// own name - on most rows they are the same string, and printing both would be one fact twice on the line whose whole
+// point is that it is one line. The full agent string stays in the tooltip for a heading the card had to clip.
+function chMetaHtml(entry) {
+  const C = chCore();
+  const names = C.namesOf(entry);
+  const project = String(entry?.project || "").trim();
+  const tree = String(names.tree || "").trim();
+  const bits = [];
+  if (project && project !== tree) bits.push(`<span class="ch-project" title="the project it asked from">${chEsc(project)}</span>`);
+  bits.push(`<span class="ch-tree" title="the tree it asked from">${chEsc(tree)}</span>`);
+  bits.push(`<span class="ch-assistant" title="the assistant that asked">${chEsc(names.assistant)}</span>`);
+  return `<span class="ch-meta mono ch-one-line" title="${chEsc([names.agent, tree, names.assistant].filter(Boolean).join(" - "))}">${bits.join(`<span class="ch-sep" aria-hidden="true"> · </span>`)}</span>`;
+}
+
+// A PATH IN A QUESTION IS A CHIP, NEVER PROSE. The record already carries the file as `links[] = {label, kind,
+// target}` - the label the turn's own card draws - and the popup used to re-derive the path out of the sentence and
+// linkify it, so a 146-character target was the loudest ink on the card and broke across two lines mid-token. This
+// splits the question at that target and draws the LABEL inline as a chip whose tooltip is the target: the sentence
+// still reads as written, the path is one short box on one line, and a press still reaches the panel's own file door
+// (`data-open-file`, the same anchor public/core/dom-format.js `fileAnchor` makes, so lib/open-url.js resolves it in
+// the reader's browser). A record whose question does not contain its link target - or a question with no link at all -
+// keeps today's drawing: the linkifier's anchor, which is a link with the target in its tooltip, never dead text.
+function chLinkFor(entry, question) {
+  const links = Array.isArray(entry?.links) ? entry.links : [];
+  for (const link of links) {
+    const target = String(link?.target || "");
+    // A URL is already a legible link as itself, and the reader may well want to read it: only a FILE is chipped.
+    if (!target || String(link?.kind || "") === "url") continue;
+    if (question.includes(target)) return link;
+  }
+  return null;
+}
+
+function chFileName(target) {
+  const parts = String(target || "").split(/[\\/]/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : String(target || "");
+}
+
+function chChipHtml(link, base) {
+  const target = String(link?.target || "");
+  const label = String(link?.label || "").trim() || chFileName(target);
+  const absolute = /^[A-Za-z]:\//.test(target) || target.startsWith("/");
+  const root = absolute ? "" : String(base || "").trim();
+  // The same rule the linkifier keeps: a relative target with no tree is not a link, so the chip carries the label and
+  // the target in its tooltip and says why in the tooltip instead of offering a press that answers "no such file".
+  if (!absolute && !root) {
+    return `<span class="ch-chip is-relative" data-ch-stop="0" title="${chEsc(`${target} - a relative path, and this record carries no tree to resolve it against`)}">${chEsc(label)}</span>`;
+  }
+  return `<a class="out-file ch-chip" href="#" data-ch-stop="0" data-open-file="${chEsc(target)}"${root ? ` data-open-file-base="${chEsc(root)}"` : ""} title="${chEsc(`open ${target} in your browser`)}">${chEsc(label)}</a>`;
+}
+
+function chQuestionHtml(entry, base) {
+  const C = chCore();
+  const question = C.questionLine(entry) || "(the question was not recorded)";
+  const link = chLinkFor(entry, question);
+  if (!link) return chLinked(question, base);
+  const target = String(link.target);
+  const at = question.indexOf(target);
+  if (at < 0) return chLinked(question, base);
+  // The two halves are linkified separately: no pass ever sees the anchor just written, so a path inside the chip's own
+  // attributes can never be linked again.
+  const before = question.slice(0, at);
+  const after = question.slice(at + target.length);
+  return `${chLinked(before, base)}${chChipHtml(link, base)}${chLinked(after, base)}`;
 }
 
 // A QUESTION'S LINKS ARE THE PANEL'S LINKS. Every other surface draws agent text through the board's one linkifier
@@ -357,25 +474,46 @@ function chAttemptsHtml(entry) {
     </span>`;
 }
 
-// THE CHOICES ARE PRESSES. The turn's card draws each offered label as a button, and this draws the same values in
-// the same order, with the no-preference answer LAST - both surfaces read `choices` from
+// THE CHOICES ARE PRESSES, DRAWN AS COMPACT ROWS (row 1705). The turn's card draws each offered label as a button, and
+// this draws the same VALUES in the same order, with the no-preference answer LAST - both surfaces read `choices` from
 // public/core/clarify-answer-card.js, so a value one offers the other offers too. A card that offers no choices has
 // nothing to press: the reader answers that one in words on its turn, and the popup says so rather than drawing an
 // empty row.
+//
+// THREE THINGS CHANGED FROM THE CHIP LIST, and each is one of the faults the reader named:
+//   - THE RECOMMENDATION IS A BADGE, not a "(Recommended)" suffix inside the sentence. The label is stripped with the
+//     same expression the turn's card uses (public/turn-question.js RECOMMENDED_RE), and the badge leads the row. The
+//     suffix stays in `data-chvalue`, because that is the value the run offered and the one the route must record -
+//     the drawing changed, never the answer.
+//   - EVERY CHOICE IS THE SAME FULL-WIDTH ROW. The old chips wrapped to whatever width their text needed, so four
+//     directions read as four different-sized blocks and the eye had no column to scan.
+//   - THE NO-PREFERENCE ANSWER SHARES THAT SHAPE (dashed, dimmer). It is a real answer value
+//     (public/core/clarify-choice.js), not a lesser one, so it is the same box in the same column - only its border and
+//     ink say it is not one of the proposed directions.
 function chChoicesHtml(entry) {
   const A = chAnswer();
   const values = A && typeof A.choices === "function" ? A.choices(entry) : [];
   if (!values.length) return `<span class="ch-choices is-open-answer"><span class="ch-choice is-free">a written answer</span></span>`;
   const seq = Number(entry.seq) || 0;
   const busy = clarifyHist.answering.has(seq);
-  const one = (v) => {
+  // The run marks its best choice by suffixing the label; a record may also carry the index the four-direction rule
+  // measured (`shape.recommendedIndex`), so either fact earns the badge and the two can never disagree about nothing.
+  const recommended = /^(.*?)\s*\(Recommended\)$/;
+  const shape = entry && typeof entry.shape === "object" && entry.shape ? entry.shape : null;
+  const recAt = Number(shape?.recommendedIndex);
+  const one = (v, i) => {
     const any = Boolean(A && typeof A.isNoPreference === "function" && A.isNoPreference(v));
+    const marked = recommended.exec(String(v));
+    const label = marked ? marked[1] : String(v);
+    const rec = Boolean(marked) || (Number.isFinite(recAt) && recAt === i && !any);
     const why = any
       ? "answer without choosing either direction - the run is told the answer carries no preference, and it is not a denial"
-      : "send this answer from here - the same route the turn's own card uses, so the card is answered even when its turn cannot draw it";
-    return `<button type="button" class="ch-choice${any ? " is-any" : ""}" data-chanswer="${seq}" data-chvalue="${chEsc(v)}"${busy ? " disabled" : ""} title="${chEsc(why)}">${chEsc(v)}</button>`;
+      : rec
+        ? "send this answer from here - it is the choice this card recommends, and the same route the turn's own card uses"
+        : "send this answer from here - the same route the turn's own card uses, so the card is answered even when its turn cannot draw it";
+    return `<button type="button" class="ch-choice ch-opt${any ? " is-any" : ""}${rec ? " is-rec" : ""}" data-chanswer="${seq}" data-ch-stop="${i + 1}" data-chvalue="${chEsc(v)}"${busy ? " disabled" : ""} title="${chEsc(why)}">${rec ? `<span class="ch-badge mono" aria-hidden="true">recommended</span>` : ""}${chEsc(label)}</button>`;
   };
-  return `<span class="ch-choices${busy ? " is-sending" : ""}">${values.map(one).join("")}</span>`;
+  return `<span class="ch-choices is-rows${busy ? " is-sending" : ""}">${values.map(one).join("")}</span>`;
 }
 
 // The press's own line, under the choices: what is happening, or why nothing happened. A REFUSAL NEVER TAKES THE
@@ -410,19 +548,16 @@ function chReaskHtml(entry) {
 function clarifyHistoryRowHtml(entry, index) {
   const C = chCore();
   const state = C.stateOf(entry);
-  const names = C.namesOf(entry);
-  const question = C.questionLine(entry) || "(the question was not recorded)";
   // The asking turn's tree, for every relative path in the record. Read once here and handed to each line that is
   // drawn through the linkifier, so the question, the answer and a reply cannot resolve against two different trees.
   const base = typeof C.baseOf === "function" ? C.baseOf(entry) : "";
-  const age = C.ageText(entry);
-  const meta = `
-    <span class="ch-meta mono">
-      <span class="ch-agent" title="the agent that asked">${chEsc(names.agent)}</span>
-      <span class="ch-tree" title="the tree it asked from">${chEsc(names.tree)}</span>
-      <span class="ch-assistant" title="the assistant that asked">${chEsc(names.assistant)}</span>
-      ${age ? `<span class="ch-age">${chEsc(age)}</span>` : ""}
-    </span>`;
+  // THE CARD'S FIVE BANDS, in the order the reader asks them: what is this about (the heading), what is being asked
+  // (the question, its file a chip), what can I do (the choices), and one line of who asked from where. The band on
+  // top says what state the card is in, as a word. A row the read resolved as LATE is state "open" on the record (the
+  // card is still answerable) and says so in the band, because "unanswered" alone would hide that the turn has ended.
+  const band = entry.late && state === "open" ? "late" : state;
+  const head = `${chBandHtml(entry, band)}${chHeadingHtml(entry)}`;
+  const foot = chMetaHtml(entry);
   if (state === "answered") {
     const answer = C.answerText(entry) || "(no answer recorded)";
     // The record's `by` is an id ("reader") or a name the panel wrote, so the row says it as a sentence: the reader's
@@ -439,11 +574,11 @@ function clarifyHistoryRowHtml(entry, index) {
       index,
       "is-answered",
       `
-        <span class="ch-mark ch-mark-answered">✓ answered</span>
+        ${head}
         <span class="ch-answer">${chLinked(answer, base)}</span>
-        <span class="ch-q is-muted">${chLinked(question, base)}</span>
+        <span class="ch-q is-muted">${chQuestionHtml(entry, base)}</span>
         <span class="ch-when mono">${how}${when}</span>
-        ${meta}`,
+        ${foot}`,
     );
   }
   if (state === "replied") {
@@ -459,25 +594,28 @@ function clarifyHistoryRowHtml(entry, index) {
       index,
       "is-replied",
       `
-        <span class="ch-mark ch-mark-replied">↩ answered in a reply</span>
+        ${head}
         <span class="ch-answer">${chLinked(said, base)}</span>
-        <span class="ch-q is-muted">${chLinked(question, base)}</span>
+        <span class="ch-q is-muted">${chQuestionHtml(entry, base)}</span>
         <span class="ch-when mono">the reader replied${when ? ` ${chEsc(when)}` : ""} · <span class="ch-live">open the turn →</span></span>
-        ${meta}`,
+        ${foot}`,
     );
   }
   if (state === "closed") {
     // A MISSED question is the one row that may be asked again, and the record decides which half it draws: NO button
-    // once the reader has re-asked it (the store's one-send record), so the double press cannot even be offered.
+    // once the reader has re-asked it (the store's one-send record), so the double press cannot even be offered. The
+    // reason and how long it waited are the row's own line under the question - the band says the state in a word, and
+    // the sentence says why.
     return chRowShell(
       entry,
       index,
       "is-closed",
       `
-        <span class="ch-mark ch-mark-closed">✕ ${chEsc(C.closedLine(entry))}</span>
-        <span class="ch-q">${chLinked(question, base)}</span>
+        ${head}
+        <span class="ch-q">${chQuestionHtml(entry, base)}</span>
+        <span class="ch-when mono">${chEsc(C.closedLine(entry))}</span>
         ${chReaskHtml(entry)}
-        ${meta}`,
+        ${foot}`,
     );
   }
   if (entry.late) {
@@ -487,18 +625,22 @@ function clarifyHistoryRowHtml(entry, index) {
     // thread. The choices are the same presses a live card draws; the re-ask stays beside them for a reader who would
     // rather the agent asked again than carry an answer to work that has moved on.
     const why = C.closedLine(entry);
+    // THE REASON IS SAID ONCE. `closedLine` counts the wait from the ask, so an ended turn's own record reads "the
+    // turn ended after 3m" - which is the sentence above, said twice. The line appends the reason only when it names
+    // something the sentence has not: a timed-out or cancelled card keeps its own words, as it always did.
+    const ended = /^the turn ended$/i.test(String(entry.closedWhy || "").trim());
     return chRowShell(
       entry,
       index,
       "is-late",
       `
-        <span class="ch-mark ch-mark-late">→ its turn ended - an answer continues it</span>
-        <span class="ch-q">${chLinked(question, base)}</span>
-        ${why ? `<span class="ch-when mono">${chEsc(why)}</span>` : ""}
+        ${head}
+        <span class="ch-q">${chQuestionHtml(entry, base)}</span>
+        <span class="ch-when mono">its turn ended - an answer continues it${why && !ended ? ` · ${chEsc(why)}` : ""}</span>
         ${chChoicesHtml(entry)}
         ${chAnswerNote(entry)}
         ${chReaskHtml(entry)}
-        ${meta}`,
+        ${foot}`,
     );
   }
   const choices = chChoicesHtml(entry);
@@ -507,11 +649,11 @@ function clarifyHistoryRowHtml(entry, index) {
     index,
     "is-open",
     `
-      <span class="ch-mark ch-mark-open">● unanswered</span>
-      <span class="ch-q">${chLinked(question, base)}</span>
+      ${head}
+      <span class="ch-q">${chQuestionHtml(entry, base)}</span>
       ${choices}
       ${chAnswerNote(entry)}
-      ${meta}`,
+      ${foot}`,
   );
 }
 
@@ -549,6 +691,10 @@ function paintClarifyHistory() {
   if (clarifyHist.active >= cap.rows.length) clarifyHist.active = Math.max(0, cap.rows.length - 1);
   const focused = document.activeElement?.closest?.(".ch-row");
   const keep = focused ? Number(focused.dataset.seq) : Number(cap.rows[clarifyHist.active]?.seq || 0);
+  // WHICH CONTROL THE READER WAS STANDING ON, not merely which row: the card's stops are marked `data-ch-stop`, so a
+  // poll that lands under a keyboard reader's hands puts the caret back on the chip or the choice they were on instead
+  // of on the row around it. A row focus restores to the row, as before.
+  const keepStop = focused ? String(document.activeElement?.dataset?.chStop ?? "") : "";
   const retry = `<button type="button" class="ch-retry" id="ch-retry">try again</button>`;
   // A FAILED READ SAYS SO. When rows were already drawn they stay under the sentence: a read that did not answer is
   // no reason to take the reader's list away, and it is certainly no reason to print the empty store's sentence.
@@ -617,7 +763,10 @@ function paintClarifyHistory() {
   }
   if (keep) {
     const again = list.querySelector(`.ch-row[data-seq="${CSS.escape(String(keep))}"]`);
-    if (again && focused) again.focus({ preventScroll: true });
+    if (again && focused) {
+      const sameStop = keepStop !== "" ? again.querySelector(`[data-ch-stop="${CSS.escape(keepStop)}"]`) : null;
+      (sameStop || again).focus({ preventScroll: true });
+    }
   }
   list.querySelector("#ch-retry")?.addEventListener("click", () => void clarifyHistoryFetch());
 }
@@ -1193,6 +1342,22 @@ function clarifyHistoryOpenProject(project) {
 // ---- keyboard --------------------------------------------------------------------------------------------------
 // Up/Down step one row, Home/End go to the ends, Enter/Space open the row under the caret (or the active one when the
 // caret is on the popup itself), Escape closes and hands the caret back to the header button.
+//
+// TAB NEVER CLOSES THE POPUP (row 1705). It used to: a press of Tab on the popup closed it and dropped the caret on the
+// header's stats button, which is how a keyboard reader lost the list they were reading. Tab now steps into the active
+// card's first stop (the file chip) and the browser's own order walks the rest of that card - chip, four choices, the
+// no-preference answer - and Shift-Tab steps to the card's last stop. Leaving the last stop is the browser's: Tab moves
+// on to the next card's controls and finally out of the popup. THE COUNT IS UNCHANGED at six stops, because the state
+// band and the heading are text (a div and an h3), not controls.
+//
+// THE STOPS ARE MARKED, NOT INFERRED. Every control a card draws carries `data-ch-stop` (0 for the chip, 1..n for the
+// choices), so this walk and the repaint's focus restore read the list the markup itself wrote, and a row with no
+// controls (an answered card whose question names no file) leaves the browser's own order alone.
+function chTabStops(row) {
+  if (!row) return [];
+  return [...row.querySelectorAll("[data-ch-stop]")].filter((el) => !el.disabled && el.getClientRects().length > 0);
+}
+
 function clarifyHistoryKeydown(e) {
   const pop = clarifyHist.el;
   if (!pop) return;
@@ -1236,9 +1401,22 @@ function clarifyHistoryKeydown(e) {
     e.preventDefault();
     const target = on >= 0 ? rows[on] : rows[clarifyHist.active] || rows[0];
     return clarifyHistoryOpenItem(Number(target.dataset.seq));
-  } else if (e.key === "Tab" && on < 0) {
-    // Tab leaves a listbox; it does not walk fifty rows. The popup closes behind the reader.
-    clarifyHistoryClose();
+  } else if (e.key === "Tab") {
+    // The card's own stops, walked from the row (or from the popup, where a fresh open puts the caret).
+    const row = (on >= 0 ? rows[on] : rows[clarifyHist.active]) || rows[0];
+    const stops = chTabStops(row);
+    if (!stops.length) return;
+    if (e.shiftKey) {
+      if (on < 0) {
+        e.preventDefault();
+        stops[stops.length - 1].focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (on < 0) {
+      e.preventDefault();
+      stops[0].focus({ preventScroll: true });
+    }
     return;
   }
   if (next == null) return;

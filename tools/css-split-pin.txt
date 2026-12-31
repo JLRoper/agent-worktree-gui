@@ -2,7 +2,8 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3905, split sheets 19, split rules 3814
+# sheets 21, rules 3927, split sheets 19, split rules 3836
+# re-pin: row 1705 - the clarify popup's card is the one the reader chose. TWENTY-TWO rules ADDED in feedback.css and none edited or removed: the card's own box (`.ch-row.ch-card`), the band and its separator, row number, age and the uppercase the state word now wears, the heading, the question's own size on the card, the file chip and its hover, focus, question-ink and relative-path faces, the choice column, the choice row and its hover, focus and disabled faces, the recommendation badge, the no-preference row's dashed face on the same box, and the one-line metadata. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin moves 3814 to 3836 rules and the 19 split sheets hold the same. Nothing was removed: the five `.ch-mark` rules the old card drew stay, because the band now wears them and the collision popup shares their base rule
 # re-pin: row 1673 - the tall empty band inside a thread card. FOUR rules EDITED in board-table.css and none added or removed: the two bottom-corner rules and the two top-corner rules that reserved the dock height on `.job-body>.reply` now reserve it at the PAGE edge (main padding-bottom / padding-top) and name no card. A reserve inside a card the dock does not cover grew it by the dock whole height and drew a blank band under its token footer with no border, no placeholder and no control - the reader screenshot, measured at 360px of reserve plus the card own 18px. Both pairs arrived after the split (row 1640), so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin counts stand still - four selectors in, four out - and only what they pad moves. The composer scroll-margin pair is untouched
 # re-pin: row 1640 - the approvals dock's corner is a SETTING, and a card reserves the room it needs. EIGHT rules ADDED in board-table.css and none edited or removed: the four corner rules `.approval-dock.dock-br`, `.dock-bl`, `.dock-tr` and `.dock-tl` (each pins the dock to its corner and unsets the other two sides, so one class decides the position), the bottom-corner pair that gives `html[data-dock-open=\"1\"][data-dock-corner=\"br\"|\"bl\"] .job-body>.reply` its `padding-bottom`, its top-corner twin over `\"tr\"|\"tl\"` with `padding-top`, and the two `scroll-margin` pairs on `.reply-box` that make a box scrolled into view land clear as well. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt for them; the pin moves 3897 to 3905 rules and the 19 split sheets hold 3806 to 3814, which is exactly the 0 lost / 8 added delta this gate printed before the re-measure. The settings row itself (public/settings-display.js) and the reservation writer (public/board/approvals.js) carry no CSS of their own
 # re-pin: row 1610 - the Links tab draws in the reader's order. SIX rules ADDED in panes.css and none edited or removed: `.links-sortseg` (the two-state segment beside the search box), `.links-sortbtn` and its `:first-child` border, its `:hover` face, its pressed face keyed on `aria-pressed` and its `:focus-visible` ring. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin's own total moves 3891 to 3897 rules and the split rule count 3800 to 3806
@@ -2450,7 +2451,14 @@
 |.ch-pop .ch-attempt.is-newest|color:#b9c2cf;
 |.ch-pop .ch-attempts|grid-column:1 / -1;display:block;margin-top:2px;
 |.ch-pop .ch-attempt|font:9.5px/1.6 var(--mono);color:#8f97a5;overflow-wrap:anywhere;
+|.ch-pop .ch-badge|display:inline-block;margin-right:6px;padding:0 5px;border-radius:3px;font:600 9px/1.6 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:#0f1219;background:#a371f7;vertical-align:1px;
+|.ch-pop .ch-band .ch-age|margin-left:auto;color:#8a94a6;
+|.ch-pop .ch-band .ch-mark|text-transform:uppercase;
+|.ch-pop .ch-band .ch-rowno|color:#b9c2cf;
+|.ch-pop .ch-band|grid-column:1 / -1;display:flex;align-items:baseline;gap:5px;font:9.5px/1.6 var(--mono);color:var(--dimmer);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+|.ch-pop .ch-chip|display:inline-block;max-width:100%;vertical-align:baseline;font:10.5px/1.5 var(--mono);color:#cdb6ff;background:#1c1730;border:1px solid #3b2f5c;border-radius:4px;padding:0 5px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 |.ch-pop .ch-choice.is-free|color:#9aa4b2;background:#171d27;border-color:#2a3444;
+|.ch-pop .ch-choices.is-rows|display:flex;flex-direction:column;flex-wrap:nowrap;gap:3px;
 |.ch-pop .ch-choices|grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px;
 |.ch-pop .ch-choice|font:10.5px/1.6 var(--mono);color:#cdb6ff;background:#1c1730;border:1px solid #3b2f5c;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere;
 |.ch-pop .ch-close:hover|color:var(--text);border-color:var(--line);
@@ -2460,6 +2468,7 @@
 |.ch-pop .ch-foot-text|flex:1 1 auto;min-width:0;
 |.ch-pop .ch-foot|flex:none;display:flex;align-items:center;gap:8px;padding:5px 9px;border-top:1px solid #2a2340;background:#12101c;font:10px/1.5 var(--mono);color:var(--dim);
 |.ch-pop .ch-head::before|content:"";flex:none;width:8px;height:14px;background-image:radial-gradient(circle,#6d5a95 1px,transparent 1.3px);background-size:4px 4px;background-position:0 1px;opacity:.9;
+|.ch-pop .ch-heading|grid-column:1 / -1;margin:1px 0 0;font:600 13px/1.4 var(--ui);color:#e9e3f7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
 |.ch-pop .ch-head|display:flex;align-items:center;gap:8px;flex:none;padding:7px 10px;border-bottom:1px solid #2a2340;background:#151122;cursor:grab;touch-action:none;
 |.ch-pop .ch-list|flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;padding:4px;
 |.ch-pop .ch-live|color:#b79bff;text-decoration:underline dotted;
@@ -2469,12 +2478,15 @@
 |.ch-pop .ch-mark-open|color:#e7d6ff;background:#2a1f45;
 |.ch-pop .ch-mark-replied|color:#d9c6ff;background:#241a3c;text-transform:none;
 |.ch-pop .ch-mark|grid-column:1;justify-self:start;font:600 9.5px/1.7 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:0 5px;border-radius:3px;
+|.ch-pop .ch-meta.ch-one-line|display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dimmer);
 |.ch-pop .ch-meta|grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:3px 8px;font:9.5px/1.6 var(--mono);color:var(--dimmer);overflow-wrap:anywhere;
 |.ch-pop .ch-more[hidden]|display:none;
 |.ch-pop .ch-more|flex:none;font:10px/1.6 var(--mono);color:#e7d6ff;background:#241a3c;border:1px solid #4b3a75;border-radius:4px;padding:0 6px;cursor:pointer;
 |.ch-pop .ch-none.is-error|color:#ffb4ae;
 |.ch-pop .ch-none|padding:14px 10px;color:var(--dim);font-size:11.5px;
 |.ch-pop .ch-q a,.ch-pop .ch-answer a|color:#b79bff;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer;
+|.ch-pop .ch-q a.ch-chip:hover|text-decoration:underline dotted;
+|.ch-pop .ch-q a.ch-chip|text-decoration:none;
 |.ch-pop .ch-q a:hover,.ch-pop .ch-answer a:hover|color:#d9c6ff;text-decoration:underline solid;
 |.ch-pop .ch-q.is-muted|color:#5f6875;font-weight:400;
 |.ch-pop .ch-q|grid-column:1 / -1;color:var(--text);font-weight:500;overflow-wrap:anywhere;
@@ -2486,6 +2498,8 @@
 |.ch-pop .ch-resize:hover|opacity:1;
 |.ch-pop .ch-resize|position:absolute;right:3px;bottom:3px;z-index:1;width:16px;height:16px;border-radius:2px;cursor:nwse-resize;touch-action:none;opacity:.9;background-image:linear-gradient(135deg,transparent 0 78%,#8b6cf0 78% 90%,transparent 90% 100%),linear-gradient(135deg,transparent 0 52%,#8b6cf0 52% 64%,transparent 64% 100%),linear-gradient(135deg,transparent 0 26%,#8b6cf0 26% 38%,transparent 38% 100%);
 |.ch-pop .ch-retry|margin-left:6px;font:10px/1.6 var(--mono);color:#e7d6ff;background:#241a3c;border:1px solid #4b3a75;border-radius:4px;padding:0 6px;cursor:pointer;
+|.ch-pop .ch-row.ch-card .ch-q|font-size:12.5px;line-height:1.5;
+|.ch-pop .ch-row.ch-card|gap:5px 0;padding:9px 9px 8px;
 |.ch-pop .ch-row.is-answered:hover|background:#141a22;opacity:1;
 |.ch-pop .ch-row.is-answered|background:#101419;border-left-color:#3a4150;opacity:.86;
 |.ch-pop .ch-row.is-closed .ch-q|color:#c9cdd4;
@@ -2510,16 +2524,25 @@
 |.ch-pop .ch-searchrow|flex:none;display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid #2a2340;background:#12101c;
 |.ch-pop .ch-search|flex:1 1 auto;min-width:0;height:24px;padding:0 8px;font:11.5px/1.4 var(--mono);color:var(--text);background:#0b0e14;border:1px solid #2a3444;border-radius:5px;
 |.ch-pop .ch-sending|grid-column:1 / -1;font:9.5px/1.5 var(--mono);color:var(--dimmer);
+|.ch-pop .ch-sep|color:#55607a;
 |.ch-pop .ch-shapes[hidden]|display:none;
 |.ch-pop .ch-shapes|flex:none;padding:4px 11px 5px;border-bottom:1px solid #2a2340;background:#120f1d;font:9.5px/1.5 var(--mono);color:#a78ad6;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 |.ch-pop .ch-title|font:600 11.5px/1.4 var(--ui);color:#e7d6ff;
 |.ch-pop .ch-tree|color:#7d8797;
 |.ch-pop .ch-when|grid-column:1 / -1;font:9.5px/1.5 var(--mono);color:var(--dimmer);
+|.ch-pop a.ch-chip:focus-visible|outline:1px solid #a98bff;outline-offset:1px;
+|.ch-pop a.ch-chip:hover|color:#e6dcff;border-color:#6f5bb0;text-decoration:underline dotted;text-underline-offset:2px;
+|.ch-pop button.ch-choice.ch-opt.is-any|color:#cbbfe4;background:#191527;border-style:dashed;border-color:#4a3f6b;
+|.ch-pop button.ch-choice.ch-opt:disabled|opacity:.55;cursor:default;
+|.ch-pop button.ch-choice.ch-opt:focus-visible|outline:1px solid #a98bff;outline-offset:1px;
+|.ch-pop button.ch-choice.ch-opt:hover:not(:disabled)|color:#e6dcff;border-color:#6f5bb0;background:#241d3d;
+|.ch-pop button.ch-choice.ch-opt|display:block;width:100%;font:11px/1.5 var(--ui);color:#cdb6ff;background:#1c1730;border:1px solid #3b2f5c;border-radius:4px;padding:3px 7px;text-align:left;overflow-wrap:anywhere;
 |.ch-pop button.ch-choice.is-any|color:#cbbfe4;background:#191527;border-style:dashed;border-color:#4a3f6b;
 |.ch-pop button.ch-choice:disabled|opacity:.55;cursor:default;
 |.ch-pop button.ch-choice:focus-visible|outline:1px solid #a98bff;outline-offset:1px;
 |.ch-pop button.ch-choice:hover:not(:disabled)|color:#e6dcff;border-color:#6f5bb0;background:#241d3d;
 |.ch-pop button.ch-choice|cursor:pointer;text-align:left;font-family:var(--mono);appearance:none;
+|.ch-pop span.ch-chip.is-relative|color:#9aa4b2;border-style:dashed;border-color:#2a3444;
 |.ch-pop.is-dragging .ch-head|cursor:grabbing;
 |.ch-pop.is-dragging|user-select:none;
 |.ch-pop.is-resizing|user-select:none;

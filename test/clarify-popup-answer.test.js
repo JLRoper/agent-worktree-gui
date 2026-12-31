@@ -197,7 +197,7 @@ test("the popup draws the turn's choices with the no-preference answer last", as
   const html = row.clarifyHistoryRowHtml(state.entries[0], 0);
   const values = [...html.matchAll(/data-chvalue="([^"]*)"/g)].map((m) => m[1].replace(/&#39;/g, "'"));
   assert.deepEqual(values, ["the turn that asked", "only the agent", choice.NO_PREFERENCE], "the offered labels, then no-preference last");
-  assert.match(html, /class="ch-choice is-any"/, "the no-preference answer keeps its own dashed shape");
+  assert.match(html, /class="ch-choice ch-opt is-any"/, "the no-preference answer keeps its own dashed shape, in the rows' own box");
   assert.equal((html.match(/<button type="button"/g) || []).length, 3, "every choice is a press, not a label");
 });
 
@@ -265,7 +265,7 @@ test("an answered card leaves the waiting count and appears as its receipt, on t
   const row = await rowHarness(popup.clarifyHist);
   const html = row.clarifyHistoryRowHtml(answered, 0);
   assert.match(html, /class="ch-row is-answered/, "it is drawn as the answered row it will be after the poll");
-  assert.match(html, /✓ answered/, "marked answered");
+  assert.match(html, /class="ch-mark ch-mark-answered ch-state"[^>]*>answered</, "marked answered, as a word in the band");
   assert.match(html, /class="ch-answer">the turn that asked</, "with the answer standing out");
   assert.match(html, /class="ch-when mono">answered by the reader · \d\d:\d\d</, "and the receipt's time");
   assert.match(
