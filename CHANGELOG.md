@@ -4,18 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.83.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.83.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1561 releases from v0.1.0 (2026-10-20) to v3.83.0 (2026-12-30), 4415 commits listed between the tags. The landing's own version bump
+1563 releases from v0.1.0 (2026-10-20) to v3.83.2 (2026-12-30), 4420 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.83.2 — 2026-12-30 · 3 commits
+
+[`b9d4d6a`](https://github.com/JLRoper/agent-worktree-gui/commit/b9d4d6afd17f0cffd50bd2fdb9120b10555b96e0) · [compare v3.83.1...v3.83.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.83.1...v3.83.2)
+
+### Fixed
+
+- fix: the two readers the shell loads before app.js answer instead of throwing (row 1708) ([`da61759`](https://github.com/JLRoper/agent-worktree-gui/commit/da61759b40d70577fb89305dfb54b8e28afc2f14))
+
+### Docs & tests
+
+- docs: render the changelog - 1562 releases ([`00816ea`](https://github.com/JLRoper/agent-worktree-gui/commit/00816ea60a1b804141eea3e6cabff9deb6af5f02))
+- docs: the landing version the page now names ([`7ca75df`](https://github.com/JLRoper/agent-worktree-gui/commit/7ca75df47f9f97b55ba2cb5920c2145026dd31c1))
+
+## v3.83.1 — 2026-12-30 · 2 commits
+
+[`96f8481`](https://github.com/JLRoper/agent-worktree-gui/commit/96f8481f5ce6efea402fbe9e9d13036b173894c5) · [compare v3.83.0...v3.83.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.83.0...v3.83.1)
+
+### Fixed
+
+- fix: a reported note's evidence probe runs off the loop (row 1691) ([`4dfebb9`](https://github.com/JLRoper/agent-worktree-gui/commit/4dfebb9cb6ef223ed17aecbb4cf98db0805c4c67))
+
+### Docs & tests
+
+- docs: render the changelog - 1561 releases ([`76975fb`](https://github.com/JLRoper/agent-worktree-gui/commit/76975fbf4b3f19907545b97ca155177370c4e38c))
 
 ## v3.83.0 — 2026-12-30 · 3 commits
 
