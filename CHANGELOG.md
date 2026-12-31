@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1581 releases from v0.1.0 (2026-10-20) to v3.85.10 (2026-12-31), 4468 commits listed between the tags. The landing's own version bump
+1582 releases from v0.1.0 (2026-10-20) to v3.85.11 (2026-12-31), 4472 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.11 — 2026-12-31 · 4 commits
+
+[`a5c7553`](https://github.com/JLRoper/agent-worktree-gui/commit/a5c7553cb4e8e0a691e019b547579f5059597480) · [compare v3.85.10...v3.85.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.10...v3.85.11)
+
+### Fixed
+
+- fix: a clarify card is counted only while it can be answered, and its cap is recorded (row 1741) ([`7679936`](https://github.com/JLRoper/agent-worktree-gui/commit/7679936d08dca5f9eaee9e0786dac889b5a74862))
+- fix: a stored-closed card is never reopened as waiting by a live run still parked on it (row 1741) ([`0cb7d0e`](https://github.com/JLRoper/agent-worktree-gui/commit/0cb7d0ed9a39f23424f4807bcbf86031d4565883))
+
+### Docs & tests
+
+- docs: render the changelog - 1581 releases ([`1a4f93a`](https://github.com/JLRoper/agent-worktree-gui/commit/1a4f93ac50bdd3d43bfbfa84a2c5ab9805fa7f9f))
+- test: the chip's press is proved on the scope it sets, not on a pre-filled search (row 1741) ([`1ad3961`](https://github.com/JLRoper/agent-worktree-gui/commit/1ad3961efcf2746ffa380795a1df2b1e89973478))
 
 ## v3.85.10 — 2026-12-31 · 3 commits
 
