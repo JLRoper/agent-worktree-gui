@@ -4,18 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1577 releases from v0.1.0 (2026-10-20) to v3.85.6 (2026-12-31), 4456 commits listed between the tags. The landing's own version bump
+1578 releases from v0.1.0 (2026-10-20) to v3.85.7 (2026-12-31), 4459 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.7 — 2026-12-31 · 3 commits
+
+[`023d9a3`](https://github.com/JLRoper/agent-worktree-gui/commit/023d9a31e43e2ab25ea2714a2d1f535aef41f213) · [compare v3.85.6...v3.85.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.6...v3.85.7)
+
+### Docs & tests
+
+- docs: render the changelog - 1577 releases ([`42c47c0`](https://github.com/JLRoper/agent-worktree-gui/commit/42c47c0619652ed5f6f324c1546b256b742afc76))
+- test: the composer gate - four shapes, ten real keys, one command (row 1736) ([`3690af1`](https://github.com/JLRoper/agent-worktree-gui/commit/3690af17fbecd7ef508dc2ed7ba0526ed50d74e6))
+- docs: the landing version the page now names (row 1736) ([`2653def`](https://github.com/JLRoper/agent-worktree-gui/commit/2653def76d591aa787314a344fb81fb8ae205ebf))
 
 ## v3.85.6 — 2026-12-31 · 2 commits
 
