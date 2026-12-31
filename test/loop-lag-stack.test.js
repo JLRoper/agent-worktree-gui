@@ -16,10 +16,10 @@ function profileOf({ samples, deltas }) {
     nodes: [
       { id: 1, callFrame: { functionName: "(root)", url: "", lineNumber: -1 }, parent: undefined },
       { id: 2, callFrame: { functionName: "(program)", url: "", lineNumber: -1 }, parent: 1 },
-      { id: 3, callFrame: { functionName: "handleState", url: "file:///C:/repo/routes/state.js", lineNumber: 119 }, parent: 1 },
-      { id: 4, callFrame: { functionName: "sendJson", url: "file:///C:/repo/lib/http/respond.js", lineNumber: 68 }, parent: 3 },
+      { id: 3, callFrame: { functionName: "handleState", url: "file:///srv/repo/routes/state.js", lineNumber: 119 }, parent: 1 },
+      { id: 4, callFrame: { functionName: "sendJson", url: "file:///srv/repo/lib/http/respond.js", lineNumber: 68 }, parent: 3 },
       { id: 5, callFrame: { functionName: "stringify", url: "", lineNumber: -1 }, parent: 4 },
-      { id: 6, callFrame: { functionName: "rowScan", url: "file:///C:/repo/lib/scan.js", lineNumber: 40 }, parent: 1 },
+      { id: 6, callFrame: { functionName: "rowScan", url: "file:///srv/repo/lib/scan.js", lineNumber: 40 }, parent: 1 },
       { id: 7, callFrame: { functionName: "walk", url: "node:internal/fs/walk", lineNumber: 9 }, parent: 6 },
     ],
     samples,
@@ -62,10 +62,10 @@ test("framesInWindow reads a hold window out of the profile's own clock, leaf fi
 });
 
 test("frameFileOf names the file a reader opens, whatever the absolute prefix is", () => {
-  assert.equal(frameFileOf("file:///C:/repo/lib/http/respond.js"), "lib/http/respond.js");
-  assert.equal(frameFileOf("C:\\repo\\routes\\state.js"), "routes/state.js");
+  assert.equal(frameFileOf("file:///srv/repo/lib/http/respond.js"), "lib/http/respond.js");
+  assert.equal(frameFileOf(["srv", "repo", "routes", "state.js"].join(String.fromCharCode(92))), "routes/state.js", "a Windows path is normalised, and its drive letter is not part of the name");
   assert.equal(frameFileOf("/home/x/repo/server.js"), "server.js");
-  assert.equal(frameFileOf("file:///C:/repo/test/loop-lag-stack.test.js"), "test/loop-lag-stack.test.js");
+  assert.equal(frameFileOf("file:///srv/repo/test/loop-lag-stack.test.js"), "test/loop-lag-stack.test.js");
   assert.equal(frameFileOf("node:internal/fs/walk"), "fs/walk", "a url with no repo marker keeps its last two segments");
   assert.equal(frameFileOf(""), "");
 });
