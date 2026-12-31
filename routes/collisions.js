@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { COLLISION_STATES, CollisionBook, stateOf, waitingOf } from "../lib/collisions.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
-import { probePairMergeAsync } from "../lib/collision-merge-async.js";
+import { probePairMergeAsync } from "../lib/collision-merge.js";
 
 export const COLLISIONS_PATH = "/api/collisions";
 // The history the header's Collisions button reads: every record the book holds, waiting ones first, filtered by row,

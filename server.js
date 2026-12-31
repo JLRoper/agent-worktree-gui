@@ -93,10 +93,16 @@ import { ReviewInbox } from "./lib/review-inbox.js";
 // the three conditions; routes/collisions.js is the read, the ask and the ruling.
 import { CollisionBook, filingKey, owningTaskFor, taskOpen } from "./lib/collisions.js";
 import { filingKeyFor, rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
-import { probeLanded, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
-// THE MERGE QUESTION'S ASYNC TWIN (queue row 1715): a merge-tree pair per candidate is up to nine git processes, and
-// six of them on the sweep's tick used to run synchronously inside a hold that opened no phase.
-import { probePairMergeAsync } from "./lib/collision-merge-async.js";
+// THE MERGE QUESTION'S ASYNC TWIN (queue rows 1715 and 1731): a merge-tree pair per candidate is up to nine git
+// processes, and six of them on the sweep's tick used to run synchronously inside a hold that opened no phase. It lives
+// in lib/collision-merge.js beside the synchronous probe it mirrors.
+import {
+  probeLanded,
+  probePairMergeAsync,
+  probeSharedFilesAsync,
+  probeVersionOnly,
+  registeredWorktrees,
+} from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
 // What each TREE is waiting on: the reviewer's re-check or the stage's own run, in the durable wait book. A pipeline
