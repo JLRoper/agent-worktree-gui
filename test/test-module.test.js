@@ -255,3 +255,21 @@ test("a deliberately tiny budget splits the set into runs instead of failing", (
   }
   assert.match(r.stdout, /3 file\(s\), \d+ argv chars, 3 runs, .*exit 0/);
 });
+
+// THE RECEIPT'S OWN RULE, PROVEN FROM THE OUTSIDE (row 1702). tools/verify-landing.mjs matches every `test-*` script
+// in this repository by name and runs it with `node --test`; PR 1769's pre-flight refused because
+// `node --test tools/test-module.mjs` called main() with no target and exited 2, and the receipt read that as
+// "tools/test-module.mjs FAILS (0 pass, 1 fail)". Each runner now does nothing under the runner's own child, so the
+// file passes and the command is never run as a test. These are the real commands, run the way the receipt runs them.
+test("run as a file under node --test, the three runners are inert and pass", () => {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  for (const name of ["test-module.mjs", "test-batches.mjs", "test-changed.mjs"]) {
+    const r = spawnSync(process.execPath, ["--test", path.join(HERE, "tools", name)], { encoding: "utf8", timeout: 120_000, windowsHide: true, env });
+    const text = `${r.stdout}${r.stderr}`;
+    assert.equal(r.status, 0, `${name} fails when the landing receipt's runner runs it as a test:\n${text}`);
+    assert.doesNotMatch(text, /'test failed'/, `${name} was read as a failing test:\n${text}`);
+    // Inert: no batch, no gate and no module set started under the runner.
+    assert.doesNotMatch(text, /test:batch\d|test:changed - |test:module - /, `${name} did work under the test runner:\n${text}`);
+  }
+});

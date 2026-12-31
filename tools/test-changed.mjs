@@ -102,6 +102,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { CORES_PER_TEST_LANE, clampLine, poolLine, testLanes } from "./test-concurrency.mjs";
 import { splitForceExit } from "./test-force-exit.mjs";
 import { isAlive, killTree, reapOrphans } from "./test-processes.mjs";
@@ -109,6 +110,16 @@ import { changedPaths, HUB_FANOUT, selectTests } from "./test-select.mjs";
 import { PACKAGE_JSON, versionOnlyPackageChange } from "./package-json-change.mjs";
 import { ARGV_LIMIT, argvChars, budgetVerdict, CEILING_20_MIN, humanDuration, planRuns, SECONDS_PER_FILE } from "./test-runs.mjs";
 import { landingGates } from "./landing-gates.mjs";
+
+// A CLI, NOT A TEST FILE (row 1702): tools/verify-landing.mjs matches every `test-*` script here by name and runs it
+// with `node --test`, which sets NODE_TEST_CONTEXT in the child. This file's whole body below is the gate, so under
+// that runner it must do nothing - otherwise the landing receipt spends its pre-flight running a whole suite by
+// accident. The file's real tests are test/test-changed.test.js, and they run; the three runners defuse the rule the
+// same way, so a command that returns non-zero with no arguments cannot fail a landing as a "test file" either. Only
+// the file the runner was pointed at stands down: a test file imports its siblings inside a runner's child too.
+const isEntryFile = () =>
+  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (process.env.NODE_TEST_CONTEXT && isEntryFile()) process.exit(0);
 
 // A FILE THAT NEEDS THE HOST TO ITSELF, AND WHY A NAMED LIST IS THE RULE (row 1590). `node --test` starts up to
 // `testConcurrency()` files at once, which is right for a suite that mostly waits on a child: a slot is a wait, and

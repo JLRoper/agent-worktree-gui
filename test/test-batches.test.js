@@ -191,7 +191,14 @@ test("both halves of every batch run at the landing's cap, and a narrower reques
 test("--list prints the cap in force, honours --lanes, and says a clamped request out loud", () => {
   const cap = testPoolCap();
   const cores = hostCores();
-  const run = (extra) => spawnSync(process.execPath, [path.join(ROOT, "tools", "test-batches.mjs"), "--list", ...extra], { encoding: "utf8", timeout: 120_000, windowsHide: true });
+  // NODE_TEST_CONTEXT is dropped on purpose: this test runs INSIDE `node --test`, and the command now stands down
+  // when a runner's child holds that variable (a CLI, not a test file - row 1702). The command is spawned as the
+  // command line here, so its environment is cleaned the same way test/test-module.test.js's harness cleans its own.
+  const run = (extra) => {
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    return spawnSync(process.execPath, [path.join(ROOT, "tools", "test-batches.mjs"), "--list", ...extra], { encoding: "utf8", timeout: 120_000, windowsHide: true, env });
+  };
   const plain = run([]);
   assert.equal(plain.status, 0, plain.stderr);
   assert.ok(

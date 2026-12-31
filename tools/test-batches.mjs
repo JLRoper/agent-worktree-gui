@@ -60,6 +60,14 @@ import { clampLine, poolCapLine, poolLine, testLanes, testPoolCap } from "./test
 import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
+// A CLI, NOT A TEST FILE (row 1702): tools/verify-landing.mjs matches every `test-*` script here and runs it with
+// `node --test`, and this file would start a whole batch. Under the runner it does nothing, so the landing receipt
+// reads the file as inert and runs the file's real tests (test/test-batches.test.js) instead. Only the file the
+// runner was pointed at stands down - a test file imports this module inside a runner's child too.
+const isEntryFile = () =>
+  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (process.env.NODE_TEST_CONTEXT && isEntryFile()) process.exit(0);
+
 // The files that cannot take the flag, and the rule that decides which files take it, live in
 // tools/test-force-exit.mjs: `test:changed` asks the same question of the same files, and a second copy of the
 // answer would drift. How many there are is never written into a sentence here - it is read off the set and
