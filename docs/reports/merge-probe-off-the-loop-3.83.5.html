@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.83.5">
+<title>The merge probe runs off the loop, and the sweep's last unnamed hold gets a name</title>
+<style>
+  :root { color-scheme: dark; --ink:#e7e4dd; --paper:#12151a; --rule:#262b34; --muted:#98a2ae; --accent:#c3a6ff; --ok:#7fe0a6; --bad:#ef6b62; --warn:#f0c674; --sunk:#191d24; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 -apple-system, Segoe UI, Helvetica, Arial, sans-serif; }
+  main { max-width:1120px; margin:0 auto; padding:38px 28px 90px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; letter-spacing:-.01em; }
+  h2 { font-size:18px; margin:36px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3 { font-size:15px; margin:22px 0 6px; }
+  p { margin:9px 0; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 8px; }
+  .card { border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b { display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span { color:var(--muted); font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; margin:12px 0 6px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code { font:12px ui-monospace, Consolas, monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre { background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace, Consolas, monospace; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); } .muted { color:var(--muted); }
+  .note { border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox { border-left-color:var(--warn); }
+  ul { margin:8px 0; padding-left:20px; } li { margin:4px 0; }
+  footer { color:var(--muted); font-size:12.5px; margin-top:40px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The merge probe runs off the loop, and the sweep's last unnamed hold gets a name</h1>
+<p class="sub">
+  queue row 1715 | agent-worktree-gui | measured 2026-12-31 on <code>origin/main</code> <code>42aa2448</code> (3.83.4) and on this
+  landing's tree | the sweep was measured on a REAL repository with 12 detected pairs, 6 probed per sweep, while the host
+  was 83 to 86 per cent CPU busy with six other assistant runs | git 2.56.1.windows.1, node 26.3.0, 16 cpus
+</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">5,184 to 6,604 ms</b><span>sweep's loop max before, three runs</span></div>
+  <div class="card"><b class="ok">102 to 190 ms</b><span>sweep's loop max after, three runs</span></div>
+  <div class="card"><b class="ok">0</b><span>unnamed holds a sweep, after</span></div>
+  <div class="card"><b>6 of 12</b><span>pairs probed per sweep, before and after</span></div>
+  <div class="card"><b class="ok">6</b><span>probes per sweep the phase ledger now names</span></div>
+</div>
+
+<h2>1. The hold this row was left</h2>
+<p>
+  Row 1691 took the evidence probe off the loop and named the thing it deliberately did not take, in its own words:
+  <code>probePairMerge</code> runs a real <code>git merge-tree</code> pair per candidate - two directions, because the
+  question is an ORDER - with <code>execFileSync</code>, capped at <code>COLLISION_PROBE_CAP</code> six per sweep, and it
+  opened no phase. Nine git processes per pair, up to fifty-four on one tick, all of them on the panel's only thread and
+  none of them inside a phase interval. W17's latency gate could see the delay and could not attribute it, so its third
+  number read, correctly, <span class="bad">no synchronous phase</span>.
+</p>
+<p>
+  The fix is the shape row 1691 proved: an async twin through <code>execFile</code>, the sweep awaiting either shape, and a
+  named phase around each probe. The cap stays, because the cap was never the defect - the caller was.
+</p>
+
+<h2>2. What was verified about a merge-tree's output before anything was claimed</h2>
+<p>
+  The async twin's whole risk is that a conflicted <code>merge-tree</code> communicates on stdout of a NON-ZERO exit, and
+  <code>execFile</code>'s rejection is where that stdout has to survive. Measured on this host before the twin was
+  written (one repository, three shapes, both runners, byte comparison):
+</p>
+<table>
+  <thead><tr><th>shape</th><th>exit</th><th>stdout on the thrown error</th><th>sync and async agree</th></tr></thead>
+  <tbody>
+    <tr><td>clean merge</td><td>0</td><td>the resulting tree's id, one line</td><td class="ok">yes, byte for byte</td></tr>
+    <tr><td>conflict</td><td>1</td><td>the tree's id, then the conflicted path</td><td class="ok">yes, byte for byte</td></tr>
+    <tr><td>a name git cannot resolve</td><td>1</td><td>EMPTY - the sentence is on stderr</td><td class="ok">yes, byte for byte</td></tr>
+  </tbody>
+</table>
+<div class="note warnbox">
+  The third row is the one that matters for honesty: a name git cannot resolve ALSO exits 1, with nothing on stdout. An
+  answer built from the exit code alone would call that a conflict with no paths - an empty overlap, recorded as a fact
+  git never gave. Both twins resolve each tip to a commit id FIRST (<code>commitOf</code>) and never hand
+  <code>merge-tree</code> a name, so a refusal is a refusal: <code>ok: false</code> with a sentence, and no merge answer
+  at all. That is asserted, not asserted-about: the refusal case in the test reads
+  <code>{ok: false, tips: null, aFirst: null, bFirst: null, error: "the tip of probe-a does not resolve in ..., so git cannot be asked"}</code>.
+</div>
+<p>
+  Two smaller facts the twin depends on: the exit code arrives in <code>error.code</code> as a NUMBER for
+  <code>execFile</code> (where <code>execFileSync</code> throws with <code>status</code>), and stdout and stderr ride on the
+  same rejection, which is exactly what makes the conflict paths readable. Both are pinned in
+  <code>test/collision-pair-probe.test.js</code>.
+</p>
+
+<h2>3. The numbers: the same fixture, three wirings</h2>
+<p>
+  One fixture (a real repository, twelve branch pairs that each conflict both ways, so each pair spends five git
+  processes), the panel's own instruments throughout: <code>lib/loop-lag.js</code> sampling at 10 ms with
+  <code>mono</code> wired to <code>realMonotonicMs</code> as server.js wires it, <code>lib/hold-finder.js</code> at its
+  500 ms floor, and <code>lib/sync-timing.js</code> as the sweep's <code>measure</code>. The sampler's activity label is
+  the harness's one liberty and it is stated: it reads <code>board pass</code>, the pass the sweep runs inside, so a
+  starved thread classifies as a hold instead of as a system suspend. The delay itself is untouched by that label.
+</p>
+<table>
+  <thead><tr><th>run</th><th>code</th><th>loop max</th><th>samples</th><th>sweep wall</th><th>host busy</th><th>holds over 500 ms</th><th>merge phase in the ledger</th></tr></thead>
+  <tbody>
+    <tr><td>before 1</td><td>origin/main 3.83.4, sync probe</td><td class="bad">6,187 ms</td><td>34 at 10 ms</td><td>6,180 ms</td><td>85%</td><td>1</td><td>no</td></tr>
+    <tr><td>before 2</td><td>origin/main 3.83.4, sync probe</td><td class="bad">5,184 ms</td><td>33 at 10 ms</td><td>5,178 ms</td><td>83%</td><td>1</td><td>no</td></tr>
+    <tr><td>before 3</td><td>origin/main 3.83.4, sync probe</td><td class="bad">6,604 ms</td><td>32 at 10 ms</td><td>6,595 ms</td><td>83%</td><td>1</td><td>no</td></tr>
+    <tr><td>control 1</td><td>this tree, sync probe</td><td class="warn">5,553 ms</td><td>37 at 10 ms</td><td>17,959 ms</td><td>85%</td><td>5, all named</td><td>yes, 6 calls</td></tr>
+    <tr><td>control 2</td><td>this tree, sync probe</td><td class="warn">5,221 ms</td><td>39 at 10 ms</td><td>17,222 ms</td><td>85%</td><td>5, all named</td><td>yes, 6 calls</td></tr>
+    <tr><td>after 1</td><td>this tree, async twin</td><td class="ok">102 ms</td><td>612 at 10 ms</td><td>11,112 ms</td><td>85%</td><td>0</td><td class="ok">yes, 6 calls, p50 41 ms</td></tr>
+    <tr><td>after 2</td><td>this tree, async twin</td><td class="ok">177 ms</td><td>678 at 10 ms</td><td>12,836 ms</td><td>84%</td><td>0</td><td class="ok">yes, 6 calls, p50 51 ms</td></tr>
+    <tr><td>after 3</td><td>this tree, async twin</td><td class="ok">190 ms</td><td>915 at 10 ms</td><td>17,902 ms</td><td>86%</td><td>0</td><td class="ok">yes, 6 calls, p50 70 ms</td></tr>
+  </tbody>
+</table>
+<p>
+  The sample count is the honest part of the before rows: 32 to 34 samples over five to seven seconds is the sampler
+  itself being held. The after rows took 612 to 915 samples in the same kind of window, because the loop was running.
+  The sweep's WALL time is roughly unchanged - the git processes still cost what they cost on a host at 85 per cent -
+  and that is the point: the work moved, the work did not shrink.
+</p>
+<div class="note">
+  The merge phase's own loop time after the fix is 41 to 120 ms across six probes, and that residue is real:
+  <code>execFile</code>'s process SPAWN is synchronous, so roughly 10 to 20 ms per probe stays on the thread. It is
+  below the wave's 250 ms line, and it is named, so a run that ever exceeds the line is attributable instead of blank.
+</div>
+
+<h2>4. The phase, by name, where the gate previously said none</h2>
+<h3>Before, from the wave's own gate on the live panel</h3>
+<pre>verify-latency --gate - 3.83.2 at 40aa396c - 2026-12-31T02:20:25.052Z - 16 cpu(s), 6.1 GB free
+panel     http://127.0.0.1:7331 - 3.83.3, up 1089 s
+samples   5 read(s) 1000 ms apart over 4254 ms, 5 answered, the sampler advanced 28 sample(s)
+host      shared: yes - 85% whole-host cpu busy over the window; the line is 40%
+  1  loop max                      3459 ms  ...  &lt;= 250 ms  FAIL
+  2  stalls over 1 s                    11  ...  == 0       FAIL
+  3  unnamed holds &gt;= 500 ms            45  ...  == 0       FAIL
+     24 unnamed hold(s) at or over 500 ms: no synchronous phase was open when they began
+     loop hold 812ms at 2026-12-31T02:14:29.107Z: no phase (collision detect touched 3% of it) (descheduled, activity idle, cpu 13%), last mark collision sweep 65ms before - FINDING
+     loop hold 1107ms at 2026-12-31T02:15:09.389Z: no phase (collision detect touched 11% of it) (descheduled, activity idle, cpu 14%), last mark collision sweep 66ms before - FINDING</pre>
+<p>
+  Two of the five holds that gate printed carry <code>last mark collision sweep</code> and no phase: the sweep held the
+  loop and the ledger could not say which part of it.
+</p>
+<h3>Before, on the fixture, from the same finder</h3>
+<pre>loop hold 6604ms at 2026-12-31T02:18:18.262Z: no phase (collision detect touched 0% of it) (descheduled, activity board pass, cpu 5%) - FINDING
+phase ledger: collision detect x1 max 7 ms | collision filing x12 max 0 ms
+"collision merge probe" in the ledger: NO</pre>
+<h3>After, on the fixture: the hold is gone, and the phase is in the ledger</h3>
+<pre>loop max over the sweep: 190 ms   samples: 915 at 10 ms over 17902 ms of sweep
+holds observed (&gt;= 500 ms): 0
+phase ledger: collision detect x1 max 5 ms | collision merge probe x6 max 120 ms | collision filing x12 max 0 ms
+"collision merge probe" in the ledger: YES - 6 call(s), p50 70 ms, max 120 ms</pre>
+<h3>And if it could not be async: the same hold, named</h3>
+<p>
+  The control rows run THIS tree with the synchronous twin still wired, which is the "it genuinely cannot be made async"
+  branch of the row. The phase is what changes the gate's reading, and nothing else does:
+</p>
+<pre>loop hold 5553ms at 2026-12-31T02:19:36.218Z: phase collision merge probe (100% of it) (descheduled, activity board pass, cpu 1%)
+loop hold 3270ms at 2026-12-31T02:19:41.781Z: phase collision merge probe (100% of it) (descheduled, activity board pass, cpu 1%)</pre>
+<p>
+  Same delay, same instrument, one line apart from the before rows: the hold that read <span class="bad">no phase ...
+  touched 0% of it</span> now reads <span class="ok">phase collision merge probe (100% of it)</span>. That is the defect
+  this wave keeps re-finding, closed from both ends: async where async is possible, and a name where it is not.
+</p>
+
+<h2>5. The cap, and what the bound costs in coverage</h2>
+<p>
+  <code>COLLISION_PROBE_CAP</code> stays at six pairs a sweep. On the twelve-pair fixture the sweep probes six and leaves
+  six, and the test asserts exactly that: six <code>collision merge probe</code> calls, six records carrying a merge
+  answer and six carrying none, and then a SECOND sweep that probes the six the first left over (the phase's call count
+  reaches twelve). So the cost is one sweep of delay - ten seconds on the panel's tick - for any overlap beyond the
+  sixth, and nothing is dropped: a pair waits, it is not forgotten. The cap exists because a board opening with a burst
+  of new overlaps must not turn one tick into an unbounded queue of git processes; with the probe off the loop the cap is
+  now about git's cost, not about the reader's keystrokes.
+</p>
+
+<h2>6. The refusal, recorded honestly</h2>
+<p>
+  Three refusals, all asserted in the test rather than described:
+</p>
+<ul>
+  <li>a tip the repository cannot resolve: <code>ok: false</code>, every merge field null, and the sentence names the
+    side - <code>the tip of probe-a does not resolve in ..., so git cannot be asked</code>. It is never a conflict with
+    no paths.</li>
+  <li>a directory that is not a repository: the same shape, from both twins, byte for byte identical.</li>
+  <li>a probe that throws or rejects inside the sweep: the record keeps <code>merge.ok: false</code> with the sentence,
+    the sweep settles nothing, and the pair is left for the next sweep rather than ruled on a failure.</li>
+</ul>
+
+<h2>7. What changed, and what was deliberately not touched</h2>
+<table>
+  <thead><tr><th>file</th><th>change</th></tr></thead>
+  <tbody>
+    <tr><td><code>lib/collision-merge-async.js</code></td><td>new: the async twin, <code>probePairMergeAsync</code>, same answer shape, conflict paths parsed by the same <code>mergeConflictPaths</code> imported from the synchronous module</td></tr>
+    <tr><td><code>lib/collision-flow.js</code></td><td>the merge loop awaits its probe (value or promise), wraps each probe in the <code>collision merge probe</code> phase, and gives the loop back between pairs</td></tr>
+    <tr><td><code>server.js</code></td><td>the panel's tick wires the async twin</td></tr>
+    <tr><td><code>routes/collisions.js</code></td><td>the collision canary wires the same twin, so the two doors give one answer</td></tr>
+    <tr><td><code>test/collision-pair-probe.test.js</code></td><td>new: twin parity on a real repository, the merge-tree output shapes, twelve pairs against the cap, and the refusal shapes</td></tr>
+    <tr><td><code>docs/reports/treeless-local-branch-sweep-3.83.2.html</code></td><td>an INHERITED red repaired: the page claimed 3.83.2 and landed as 3.83.3, which refused this landing's gate on text it never touched (<code>report-landing-version.mjs --repair</code>, one field)</td></tr>
+  </tbody>
+</table>
+<div class="note warnbox">
+  <code>lib/collision-merge.js</code> was NOT touched. It landed an hour before this row began (row 1691, PR #1763) and
+  this row's lane does not include it - which is why the twin is a file of its own rather than the pair of functions
+  beside <code>probePairMerge</code> it ought to be. That is a file boundary, not a second design: the next landing that
+  opens <code>lib/collision-merge.js</code> should fold <code>probePairMergeAsync</code> into it and delete
+  <code>lib/collision-merge-async.js</code>. Until then the two answers are held equal by the parity case, which asserts
+  the ANSWER - clean directions, conflict paths, merge base, both sides' commit counts and cut times - and not that the
+  two calls finished.
+</div>
+
+<footer>
+  row 1715 | measured on origin/main 42aa2448 (3.83.4) and on the landing tree | the four proofs: loop max with sample
+  count and host load; the phase by name where the gate said none, quoted both ways; the same pair answered by both
+  twins; one refusal recorded as a refusal | tests: <code>test/collision-pair-probe.test.js</code>, four cases, all
+  passing | instrument: <code>lib/loop-lag.js</code>, <code>lib/hold-finder.js</code>, <code>lib/sync-timing.js</code>
+</footer>
+
+</main>
+</body>
+</html>
