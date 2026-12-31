@@ -3193,12 +3193,17 @@ function growMetrics(box) {
   return m;
 }
 
-function growBoxToDraft(box, maxLines, len = null) {
+function growBoxToDraft(box, maxLines, len = null, room = null) {
   if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
   const { line, border, chrome } = growMetrics(box);
   const rows = Math.max(2, Number(box.getAttribute("rows") || box.dataset.rows) || 2);
   const min = Math.round(rows * line + chrome);
-  const max = Math.max(min, Math.min(Math.round(line * maxLines + chrome), Math.round(window.innerHeight * 0.45)));
+  let max = Math.max(min, Math.min(Math.round(line * maxLines + chrome), Math.round(window.innerHeight * 0.45)));
+  // THE ROOM THE CALLER HAS FOR THIS BOX, when the page is what carries it: a box in the document's own flow that grows
+  // past the window's bottom can only be kept visible by scrolling the page, which moves the whole board under the
+  // reader's caret on every keystroke. It stops at the room instead and scrolls its own text, which is what the pane's
+  // composer already does (its body is the scroller). Never under the minimum: a box that cannot fit is still a box.
+  if (room != null) max = Math.max(min, Math.min(max, Math.round(room)));
   // ONE forced layout while the draft GROWS. A box whose overflow is hidden already reports its full content
   // height, so the height:auto reset is only needed when the box may have to SHRINK (the content now fits inside
   // it). Writing auto and then the same height on every keystroke was two reflows per frame for a height that
@@ -3218,26 +3223,60 @@ function growBoxToDraft(box, maxLines, len = null) {
   box.dataset.grownFor = String(len == null ? readBox(box).length : len);
 }
 
-// Grow without moving the page - unless the box is the one being typed in and it now runs off the bottom.
+// CAN A PAGE SCROLL PUT THIS BOX BACK IN VIEW AT ALL? Asked of the box's own ancestors, never of a container's
+// name: the float, the docked rail, a card in a pane and a maximized card are four shapes of the same answer and the
+// next layout will invent a fifth.
+//
+//   - An ancestor PAINTED OFF THE FLOW (`fixed`) does not move with the page, and one PINNED BY A STICKY SCROLLPORT
+//     (`sticky` - the docked rail's column is exactly this) holds its place while the page slides under it. Scrolling
+//     the page for a box inside either one moves the board the reader is looking at, repaints and hit-tests all of
+//     it, and never brings the box anywhere: the correction is never paid off, it is re-written on the next key.
+//   - An ancestor that is ITSELF A SCROLLER with content past its box (a card's body, a pane's list) is the one thing
+//     that can bring the composer into view. A page scroll cannot move a box inside it by a pixel, so the write is
+//     pure cost - and with `html { overflow-anchor: none }` (public/base.css) nothing cancels it: the board creeps by
+//     the growth on every keystroke while the box stands still.
+//
+// A composer in the page's own flow answers true, which is the one shape the correction below exists for: a card low
+// on a long board, where the page really is what carries the box.
+function pageScrollRevealsBox(box) {
+  const root = document.scrollingElement || document.documentElement;
+  for (let n = box.parentElement; n && n !== root && n !== document.documentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.position === "fixed" || cs.position === "sticky") return false;
+    if (/(^|\s)(auto|scroll|overlay)(\s|$)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
+  }
+  return true;
+}
+
+// Grow without moving the page - unless the box is the one being typed in, it now runs off the bottom, AND the page
+// is the scroller that carries it.
 function growReplyBox(box, len = null) {
   if (!box || (box.tagName !== "TEXTAREA" && !(box.dataset && box.dataset.chipbox))) return;
   const maxLines = box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES;
-  growBoxToDraft(box, maxLines, len);
+  // WHICH SCROLLER OWNS THIS BOX, asked once and before the height is written: it decides both how tall the box may
+  // draw and whether a page scroll is the correction at all. A box the page carries stops at the room under its own
+  // top, so the page never has to be scrolled to keep it visible; a box in a pane, a float or a fixed card has its
+  // own scroller and keeps the growth its container has room for.
+  const room = window.innerHeight - 14;
+  const boxRect = document.activeElement === box ? box.getBoundingClientRect() : null;
+  const measured = Boolean(boxRect) && pageScrollRevealsBox(box);
+  // Never under what the box already draws: a box hugging the window's bottom must not SHRINK because the reader
+  // scrolled the board up with the caret still in it. (The top is in this same rect, so this is no second read.)
+  const cap = measured ? Math.max(Math.round(boxRect.height), Math.round(room - boxRect.top)) : null;
+  growBoxToDraft(box, maxLines, len, cap);
   // A taller composer is a pane foot that moved: a latched conversation follows it in this same task, before the next
   // line lands and the reader's answer starts below the fold.
   const cardBody = cardBodyOf(box);
   if (cardBody && cardBody._followLatch) followTailEvent(cardBody, "grow");
   if (document.activeElement !== box) return;
-  // A composer inside the assistant float is fixed on screen: its growth cannot run off the PAGE, and scrolling the
-  // board underneath it repaints and hit-tests the whole board for a box the reader is looking at in the float.
-  if (box.closest("#assistant")) return;
   const r = box.getBoundingClientRect();
-  const room = window.innerHeight - 14;
-  if (r.bottom > room) {
-    programmaticScroll();
-    window.scrollBy(0, r.bottom - room);
-    refreshAnchorBaseline();
-  }
+  // A sub-pixel overflow is not a box off screen, and a scroll of 0.19px on every keystroke frame is a page write
+  // (and an anchor re-baseline) that buys nothing.
+  if (r.bottom - room < 1) return;
+  if (!measured) return;
+  programmaticScroll();
+  window.scrollBy(0, r.bottom - room);
+  refreshAnchorBaseline();
 }
 
 // THE KEYSTROKE PATH'S ONLY SCHEDULER. A key that changes a composer does the minimum synchronously: the browser
