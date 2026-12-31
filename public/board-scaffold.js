@@ -516,7 +516,8 @@ function attentionChipHtml(name, words, approvalIds) {
 // The attention chip's press, in app.js's delegated block beside the violet panels chip's. It reuses the two gestures
 // the page already owns rather than inventing a third: the dock's unfold is the same one `[data-approval-jump]` makes
 // (unfold, then scroll its own list - scrollIntoView on a fixed dock only moves the page), and the clarify history is
-// opened by its own opener, with the project put in its search so the rows are the ones this chip counted.
+// opened by its own opener, SCOPED to this project - the list is the array this chip counted, not a text search over
+// the store that could match another project's question or miss a card whose words do not carry the name (row 1741).
 function jumpToProjectAttention(project, { surface = "", approval = "" } = {}) {
   const name = String(project || "");
   if (surface !== "approvals") {

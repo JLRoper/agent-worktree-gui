@@ -1229,8 +1229,10 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("with the panels chip and nothing waiting, the bar is last with panels IMMEDIATELY to its left", settled.barLast && settled.order.slice(-2).join(",") === "panels,bar", JSON.stringify(settled.order));
   await page.locator(`${headerSel("chip-proj")}`).screenshot({ path: path.join(shots, "chips-13-bar-last-after-panels-1440.png") });
 
-  // QUESTIONS ONLY: no approval left, one open clarify card for the project, and the press lands on the clarify history
-  // with the project in its search - the rows this chip counted, not the whole store.
+  // QUESTIONS ONLY: nothing is left of the approval, one open clarify card for the project, and the press lands on the
+  // clarify history SCOPED to that project - the list is the very array the chip counted, not a text search that could
+  // match a different project's question or miss a card whose words do not carry the name (row 1741: the number and
+  // the list must never disagree). The search box is left EMPTY, because the filter here is the scope, not a query.
   await page.evaluate(() => {
     state.jobs.delete("gate-attn-turn");
     state.approvals.delete("ap-gate-1");
@@ -1248,20 +1250,60 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("a clarify question alone still earns the chip", (askOnly.att?.text || "").startsWith("\u26a0 1 waiting on you"), askOnly.att?.text);
   eq("…and the press is pointed at the other surface", askOnly.att?.surface, "clarify");
   ok("…which its sentence says, rather than promising a dock", /1 clarify question waiting for an answer - press to open the clarify history$/.test(askOnly.att?.aria || ""), askOnly.att?.aria);
-  await page.click(`${headerSel("chip-proj")} .chip-attention`);
-  const clarifyLanding = await page.evaluate(() => {
+  // THE CARD AND THE PRESS ARE ONE SYNCHRONOUS BLOCK. The page replaces `clarifyHist.cards` from the server whenever its
+  // snapshot reads stale (public/core/liveness.js), so a fixture set one call earlier can be gone by the press - the
+  // board's answer, not this section's, and the scope would then honestly draw zero. Setting the card, repainting and
+  // pressing in one evaluate with no await between them leaves no turn for that read to land in, and the press is still
+  // the chip's own click walking the page's delegated handler.
+  const clarifyLanding = await page.evaluate((chipSel) => {
+    state.jobs.delete("gate-attn-turn");
+    state.approvals.delete("ap-gate-1");
+    invalidatePanelMap();
+    clarifyHist.cards = {
+      open: [{ requestId: "ch-gate-1", project: "chip-proj", thread: "gate-thread", question: "Which way does the export go?", state: "open" }],
+      late: [],
+      unplaced: [],
+      at: Date.now(),
+    };
+    repaintAgentState();
+    renderApprovals();
+    document.querySelector(chipSel)?.click();
     const btn = document.getElementById("btn-clarify");
     const box = document.querySelector("[data-ch-search]");
+    const scopeLine = document.querySelector("[data-ch-scope]");
+    const list = document.getElementById("ch-list");
     return {
       btnExpanded: btn?.getAttribute("aria-expanded") || "",
       // The popup's own element, whichever id the sheet gives it: the search box is inside it.
       popupUp: Boolean(box) && !box.closest("[hidden]"),
       search: box?.value ?? "",
       focused: document.activeElement === box,
+      scope: clarifyHist.scope || "",
+      scopeAttr: scopeLine?.getAttribute("data-ch-scope") || "",
+      scopeRows: (clarifyHist.scopeRows || []).length,
+      drained: (clarifyHist.scopeRows || []).filter((c) => String(c.project || "") !== "chip-proj").length,
+      drawn: list ? list.querySelectorAll(".ch-card").length : -1,
+      scopeLine: scopeLine?.textContent || "",
+      counted: clarifyWaitingFor("chip-proj"),
     };
-  });
+  }, `${headerSel("chip-proj")} .chip-attention`);
   ok("the press opens the clarify history", clarifyLanding.btnExpanded === "true" && clarifyLanding.popupUp, JSON.stringify(clarifyLanding));
-  eq("…with the project in its search, so the rows are the ones the chip counted", clarifyLanding.search, "chip-proj");
+  ok(
+    "…scoped to the project, so the rows are the ones the chip counted",
+    clarifyLanding.scope === "chip-proj" &&
+      clarifyLanding.scopeAttr === "chip-proj" &&
+      clarifyLanding.counted === 1 &&
+      clarifyLanding.scopeRows === clarifyLanding.counted &&
+      clarifyLanding.drained === 0,
+    JSON.stringify({ scope: clarifyLanding.scope, attr: clarifyLanding.scopeAttr, counted: clarifyLanding.counted, rows: clarifyLanding.scopeRows, drained: clarifyLanding.drained }),
+  );
+  ok("…its list drawing that same array, one card for the one the chip counted", clarifyLanding.drawn === clarifyLanding.counted && clarifyLanding.drawn === 1, JSON.stringify({ drawn: clarifyLanding.drawn, counted: clarifyLanding.counted }));
+  ok(
+    "…and its line saying so, with the way back to the whole history",
+    /chip-proj: 1 card waiting on you - exactly the set the header's chip counted/.test(clarifyLanding.scopeLine) && /show the whole history/.test(clarifyLanding.scopeLine),
+    clarifyLanding.scopeLine,
+  );
+  eq("…and an EMPTY search box, because the filter is the scope and not a query over the store", clarifyLanding.search, "");
   ok("…and the caret in that box, where the reader's next word goes", clarifyLanding.focused, JSON.stringify(clarifyLanding));
   await page.evaluate(() => {
     if (typeof clarifyHistoryClose === "function") clarifyHistoryClose();
