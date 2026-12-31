@@ -1611,12 +1611,135 @@ const boardFrameParts = createFrameParts();
 const boardPartsText = (value) => boardFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
 const boardCache = createSnapshotCache({
   build: () => syncTiming.measure("board construction", boardSnapshot),
+  // THE BOARD IS BUILT ACROSS TURNS TOO (queue row 1819): the same walk as `boardSnapshot`, one step per turn budget,
+  // so the 333 ms p50 this frame cost on one unbroken turn is spread over the turns the loop gives back. The object is
+  // the same one `boardSnapshot` returns, filled in the same order - `boardBodyAsync` below states the rule.
+  buildAsync: boardBodyAsync,
   serialize: boardPartsText,
   assemble: boardPartsText,
 });
-function invalidateSnapshot() {
+
+// ---- THE INVALIDATION COALESCES (queue row 1819) ------------------------------------------------
+//
+// WHAT WAS WRONG. `invalidateSnapshot` bumped BOTH caches' generations on every event. A generation is not a count of
+// news - it is the cache's "what I hold is out of date" signal - so bumping it per frame made every read a miss, and a
+// hit became impossible: on 3.92.11 the board cache reported 112,916 invalidations against 115 misses and ZERO hits,
+// and on 3.92.14 the same shape read 4,466 invalidations against 5 misses and ZERO hits after 133 s of uptime (33
+// bumps a second). What a miss costs is not free: a /api/state poll that found the OBJECT stale built the whole board
+// on the request's own turn (`syncTiming` "snapshot construction" p50 368 ms, max 2093 ms on that reading), and the
+// board cache could never answer with the bytes it had just built because the next frame had already moved the number
+// again.
+//
+// WHAT IT IS NOW. A store emit or a client frame MARKS the board dirty and stops there. One timer per floor interval
+// (`snapshotRefreshFloor`, the same 3000 ms idle / 10000 ms during a full scan the refresh itself pays) turns the
+// pending mark into ONE generation bump, so a burst of a thousand row frames costs one bump and one rebuild - "at most
+// one rebuild per floor interval", which is what the floor was already trying to say. A second mark while the timer is
+// armed adds a number and nothing else; the accumulator is what the diagnostics print as `maxMarksPerBump`, so the
+// coalescing is a readout rather than a claim.
+//
+// A WRITE STILL BUMPS AT ONCE (`{ flush: true }`). A save, a job STATUS move, a turnover stamp and the eps sample all
+// drop the answered text on their way through, and the read after them must build the board the write left - those
+// callers cancel the pending bump and take it now. They are rare by nature (one per press, one per status move); a
+// frame is not, and that split is the whole reason the counter used to move 33 times a second.
+//
+// THE TIMER BUMPS WHETHER OR NOT ANYONE IS READING. It has to: a panel with no tab attached collects marks, and a read
+// arriving twenty minutes later must not find the cache "current" because the bump it was waiting for never needed a
+// reader. A bump is two integer increments, so an idle window costs one of them per floor.
+let snapshotDirty = false;
+let snapshotDirtySince = 0;
+let snapshotInvalidationTimer = null;
+let snapshotBumpAt = 0;
+let snapshotMarksThisWindow = 0;
+// WHEN SOMETHING LAST ASKED TO DRAW THE BOARD. A rebuild is scheduled from the bump only while a reader is about: a
+// panel nobody is watching must not pay one build per floor forever, and a panel being polled wants the frame committed
+// right after the bump rather than half a floor behind it (see bumpSnapshotGeneration).
+let snapshotReadAt = 0;
+function noteSnapshotRead() {
+  snapshotReadAt = Date.now();
+}
+const snapshotInvalidation = {
+  marks: 0,
+  bumps: 0,
+  flushes: 0,
+  maxMarksPerBump: 0,
+  dirty: false,
+  dirtyForMs: 0,
+  bySource: {},
+  lastBumpAt: null,
+};
+function bumpSnapshotGeneration() {
   snapshotCache.invalidate();
   boardCache.invalidate();
+  snapshotBumpAt = Date.now();
+  snapshotInvalidation.bumps += 1;
+  if (snapshotMarksThisWindow > snapshotInvalidation.maxMarksPerBump) {
+    snapshotInvalidation.maxMarksPerBump = snapshotMarksThisWindow;
+  }
+  snapshotMarksThisWindow = 0;
+  snapshotInvalidation.dirty = false;
+  snapshotInvalidation.dirtyForMs = 0;
+  snapshotInvalidation.lastBumpAt = new Date(snapshotBumpAt).toISOString();
+  snapshotDirty = false;
+  snapshotDirtySince = 0;
+  // THE BUMP AND THE REBUILD ARE ONE EVENT, NOT TWO CLOCKS. The refresh has its own floor and it used to fire wherever
+  // that floor happened to land relative to the bump, which on a busy board was just BEFORE the next bump: the text
+  // committed at generation G and was made stale a moment later by the bump to G+1, so a reader polling every two
+  // seconds almost never found a current text (board `textHits` 0 against 115 misses on 3.92.11, and 1 against 16 on
+  // 3.92.14 in this row's own reading). Scheduling the rebuild from the bump puts the commit at the START of the fresh
+  // window instead of the end: the readers that poll during the rest of the floor are answered from the cache, which is
+  // the whole point of having one. It is not an extra build - the refresh already fired once per floor - and it is
+  // skipped entirely when nothing has read the board for two floors, so an unwatched panel still builds nothing.
+  if (snapshotReadAt && Date.now() - snapshotReadAt <= 2 * invalidationFloorMs() && typeof scheduleSnapshotRefresh === "function") {
+    scheduleSnapshotRefresh(true);
+  }
+}
+function invalidationFloorMs() {
+  // THE FLOOR IS THE PANEL'S OWN (3000 ms idle, 10000 ms during a full scan), read at arm time. The try is for one
+  // window only: the two constants are declared further down this file (the refresh floor, queue row 1345), and a mark
+  // that lands during boot - the eps ring's first sample is one - would otherwise read them before their declaration
+  // and throw. An early mark waits the idle floor and is corrected by the next one, which is what a boot wants anyway.
+  try {
+    return snapshotRefreshFloor();
+  } catch {
+    return 3000;
+  }
+}
+function armSnapshotInvalidation() {
+  if (snapshotInvalidationTimer) return;
+  // The wait is what is LEFT of the floor, measured from the last bump, so a burst that starts just before the floor
+  // expires is not made to wait a whole second one.
+  const wait = Math.max(25, invalidationFloorMs() - (Date.now() - snapshotBumpAt));
+  snapshotInvalidationTimer = setTimeout(() => {
+    snapshotInvalidationTimer = null;
+    if (!snapshotDirty) return;
+    bumpSnapshotGeneration();
+  }, wait);
+  if (typeof snapshotInvalidationTimer.unref === "function") snapshotInvalidationTimer.unref();
+}
+// `why` names the emitter (a frame type, `store:<type>`, `write`, `jobs-status`, `eps`) so the diagnostics can say
+// WHICH source a burst came from instead of only how many there were. `flush` is the write path's: a drawn value the
+// read after it must see now rather than at the next floor.
+function invalidateSnapshot({ why = "emit", flush = false } = {}) {
+  snapshotInvalidation.marks += 1;
+  snapshotMarksThisWindow += 1;
+  const key = String(why || "emit");
+  snapshotInvalidation.bySource[key] = (snapshotInvalidation.bySource[key] || 0) + 1;
+  if (flush) {
+    if (snapshotInvalidationTimer) {
+      clearTimeout(snapshotInvalidationTimer);
+      snapshotInvalidationTimer = null;
+    }
+    snapshotInvalidation.flushes += 1;
+    bumpSnapshotGeneration();
+    return;
+  }
+  if (!snapshotDirty) {
+    snapshotDirty = true;
+    snapshotDirtySince = Date.now();
+  }
+  snapshotInvalidation.dirty = true;
+  snapshotInvalidation.dirtyForMs = Math.max(0, Date.now() - snapshotDirtySince);
+  armSnapshotInvalidation();
 }
 
 // ---- THE POLLED READS: ONE ANSWER PER KEY, AND A SECOND POLL WAITS FOR IT (queue row 1287) ----------------------
@@ -1684,7 +1807,9 @@ const epsRing = createEpsRing({
   readCount: () => store.stats.rowEvents,
   onChange: (payload) => {
     store.stats.eps = payload;
-    invalidateSnapshot();
+    // A SAMPLE IS A WRITE (queue row 1819): the header's series is drawn from the frame, so it lands at once rather
+    // than at the next floor. Once a minute, so it is not the traffic the coalescer exists for.
+    invalidateSnapshot({ why: "eps", flush: true });
   },
   log: (line) => log(line),
 });
@@ -1735,7 +1860,10 @@ function jobStatusMoved(job) {
   return prev !== undefined && prev !== status;
 }
 function broadcastJobs(evt = null) {
-  invalidateSnapshot();
+  // A JOB STATUS MOVE IS A WRITE (queue row 1819): the jobs pane is drawn from the frame and the text below is
+  // dropped, so the generation moves now - a frame that only carries stats is refused by `jobStatusMoved` above and
+  // never reaches this function at all.
+  invalidateSnapshot({ why: "jobs-status", flush: true });
   snapshotCache.dropText();
   // THE SAME PROMISE A SAVE OWES (queue rows 1358 and 1365): the text is gone, so the write commits the board as it is
   // now rather than leaving the next read to build it - and what it commits is the `jobs` pane it just moved, not a
@@ -1753,7 +1881,9 @@ function broadcastJobs(evt = null) {
 // that moved the projects with it (scan roots) passes nothing, and the commit is the whole build it always was. The
 // parts a write can name are SNAPSHOT_PARTS below, so an unnamed key is a refusal that falls back to the build.
 function dropBoardText(keys = null) {
-  invalidateSnapshot();
+  // A WRITE BUMPS NOW (queue row 1819), not at the next floor: this function's whole contract is that the read after
+  // the save describes the board after the save.
+  invalidateSnapshot({ why: "write", flush: true });
   // BOTH texts: /api/state answers the full snapshot once the boot pass is done and the BOARD frame while it is still
   // walking (routes/state.js), and each is memoised by its own cache. Dropping only one leaves the other free to answer
   // the value from before the save - the settings select during boot was exactly that read.
@@ -2036,6 +2166,7 @@ function scheduleSnapshotRefresh(immediate = false) {
   if (typeof snapshotRefreshTimer.unref === "function") snapshotRefreshTimer.unref();
 }
 function snapshotText() {
+  noteSnapshotRead();
   const fresh = snapshotCache.freshText();
   if (fresh !== null) return fresh;
   // THE FRAME FROM THE LAST PROCESS IS NOT THIS READ'S ANSWER (queue row 1312). It carries per-boot facts beside the
@@ -2117,6 +2248,7 @@ const stateSequence = createStateSequence({ base: STATE_SEQ_BASE });
 //     always served, and the refresh behind it lands in seconds) and is stamped with NO sequence, so the client keeps
 //     a number it knows rather than being handed one that would lie about what it holds.
 function stateFrameText({ since = null, full = false } = {}) {
+  noteSnapshotRead();
   const startedAt = process.hrtime.bigint();
   // THE LEAN ANSWER FIRST, and it is the only one that needs the snapshot OBJECT. A delta is a comparison of states,
   // so the state has to exist: `snapshot()` builds it when something invalidated the cache since the last build (the
@@ -2187,6 +2319,7 @@ function boardSnapshot() {
 }
 
 function boardText() {
+  noteSnapshotRead();
   const fresh = boardCache.freshText();
   if (fresh !== null) return fresh;
   const last = boardCache.lastText();
@@ -2208,6 +2341,40 @@ function boardText() {
 
 function boardTextFresh() {
   return syncTiming.measure("board serialization", () => boardCache.text());
+}
+
+// THE SAME BOARD, IN MANY TURNS (queue row 1819). `boardSnapshot` is one unbroken walk of the fifteen core steps and
+// measured 333 ms p50 on the live board (445 ms p95), all of it on one turn - the hold the reader's sampler named "board
+// construction" at 741 ms. This is the same walk with the loop handed back on the budget `snapshotBodyAsync` already
+// uses (`createBuildYielder`, 12 ms between turns), step by step and in the same order, filling the same object in
+// place: the rows are decorated by the same functions, so nothing downstream can tell which path built it - the bytes
+// are the same bytes, which is what test/board-async-build.test.js holds together against `boardSnapshot`.
+//
+// The literal below is `boardSnapshot`'s own, deliberately NOT pulled out into a shared helper: test/board-decoration.
+// test.js slices `boardSnapshot` out of this file and drives it with stubs, so a helper it had to reach would break that
+// test's scope. The two literals are pinned together by the test named above rather than by one being defined in terms
+// of the other.
+async function boardBodyAsync() {
+  const yieldTo = createBuildYielder();
+  const startedAt = performance.now();
+  let snap = {
+    ...store.snapshot({ settings: settingsOut() }),
+    treeList: treeListInfo(),
+    hosts: { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) },
+    scanRoots: config.scanRoots || [],
+  };
+  for (const [name, step] of SNAPSHOT_CORE_STEPS) {
+    const stepStartedAt = performance.now();
+    snap = (await drainStepAsync(step, snap, yieldTo)) || snap;
+    // WHICH STEP GREW, NAMED, on the same ledger the synchronous build writes: a phase total that names no step is a
+    // number nobody can move (queue row 1692 made that point for the panes).
+    syncTiming.note(`board step ${name}`, performance.now() - stepStartedAt);
+    await yieldTo();
+  }
+  // The phase the synchronous path reports through `syncTiming.measure("board construction", ...)` in the cache's own
+  // `build`: same name, so the two paths' totals land in one row of the ledger and the reading is comparable.
+  syncTiming.note("board construction", performance.now() - startedAt);
+  return snap;
 }
 
 // A full-snapshot push after a write: invalidate FIRST so the frame carries current state, then broadcast. Invalidation is idempotent (a generation bump), so `broadcast` doing it too
@@ -2605,7 +2772,10 @@ function broadcast(evt) {
   // before it builds, so it must not bump the generation again here. `invalidateSnapshot`
   // is read through the optional global so source-extraction tests (broadcast-idle.test.js)
   // can run this body with a minimal scope; in the running panel the function exists.
-  if (evt && evt.type !== "snapshot" && typeof invalidateSnapshot === "function") invalidateSnapshot();
+  // A FRAME IS A MARK, NOT A BUMP (queue row 1819): the coalescer turns the burst into one generation bump per floor
+  // interval, so a scan's thousand row frames cost one rebuild instead of a thousand misses. `why` is the frame's own
+  // type, which is what /api/diagnostics reports as `invalidator.bySource`.
+  if (evt && evt.type !== "snapshot" && typeof invalidateSnapshot === "function") invalidateSnapshot({ why: evt.type });
   // What the tabs are told about a row, recorded where it is told: a later push can then skip a row the scan has
   // already delivered (the `printOf` ledger, see broadcastSnapshot). Read through the optional global for the same
   // reason `invalidateSnapshot` above is: broadcast-idle.test.js runs this body with a minimal scope.
@@ -2649,7 +2819,12 @@ store.onEvent((evt) => {
   // cached snapshot can never be served stale on a plain HTTP poll. The optional global keeps
   // the source-extraction test (broadcast-idle.test.js) able to run this handler with a minimal
   // scope. The broadcast below carries the frame to whoever IS attached.
-  if (typeof invalidateSnapshot === "function") invalidateSnapshot();
+  // A store emit is a MARK on the coalescer (queue row 1819), not a generation bump: the emit still invalidates
+  // unconditionally - the cached snapshot can never be served stale on a plain HTTP poll - but the bump that makes a
+  // read rebuild happens at most once per floor interval. The optional global keeps the source-extraction test
+  // (broadcast-idle.test.js) able to run this handler with a minimal scope. The broadcast below carries the frame to
+  // whoever IS attached.
+  if (typeof invalidateSnapshot === "function") invalidateSnapshot({ why: `store:${evt?.type || "event"}` });
   if (!clients.size) return;
   // During the boot pass (`bootPassFinishedAt` is 0 until its finally) only ROW frames are withheld: a boot boards
   // ~400 trees and each row was its own frame, so a page open through a restart drew the board four hundred times
@@ -8610,6 +8785,11 @@ const server = createServer(async (req, res) => {
         // force and what it refused, so a quiet panel writing nothing is a readout rather than a claim.
         snapshotFile: snapshotFile.stats(),
         board: boardCache.stats(),
+        // THE COALESCER (queue row 1819): how many marks the frames and store emits made, how many of them became a
+        // generation bump, how many marks the busiest single bump absorbed, and which emitters the marks came from.
+        // `bumps` is the number the caches' own `invalidations` now follows, so a bump per frame would read as
+        // marks == bumps and a working coalescer reads as marks in the thousands against a bump every floor.
+        invalidator: snapshotInvalidation,
         // THE COALESCER (queue row 1641): how many builds this process started for a burst of writes, and whether one is
         // running now. A write that arrives mid-build marks the change instead of starting a second build, so a scan
         // storm reads as rounds ~= 1 with inFlight true rather than as one build per frame.
@@ -10329,6 +10509,7 @@ const server = createServer(async (req, res) => {
         scanQueue: pool.stats(),
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
+        invalidator: snapshotInvalidation,
         store: store.stats,
         // THE JOB STORE'S WRITER, ON THE SAME RECORD (queue row 1259): the window it waits out, whether a timer is
         // armed, the snapshot it is holding and for how long, any queued write still in flight, and the last write
