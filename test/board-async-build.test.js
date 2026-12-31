@@ -85,7 +85,7 @@ function fixture() {
     treeListInfo: () => ({ branches: 2 }),
     hosts: { state: () => ({ hosts: [] }), view: (p) => ({ name: p.name }) },
     registry: { projects: [{ name: "a", path: "/repos/a" }] },
-    config: { scanRoots: ["C:/repos"] },
+    config: { scanRoots: ["/repos"] },
     SNAPSHOT_CORE_STEPS,
     drainStep,
     drainStepAsync,
