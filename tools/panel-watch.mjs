@@ -374,8 +374,12 @@ async function pass({ dryRun = false, noAnnounce = false } = {}) {
   const keep = directives.filter((d) => d.keep);
   const idleBook = { ...idle.state.idle };
   for (const d of keep) {
+    // A refused nudge is not a rung spent and not a hold released: the entry goes back to what the file held, with
+    // the escalation and the holds restored beside the clock and the key.
     const before = loaded.state.idle[d.assistantId] || null;
-    idleBook[d.assistantId] = before ? { since: before.since, key: before.key } : { since: idleBook[d.assistantId]?.since || 0, key: null };
+    idleBook[d.assistantId] = before
+      ? { since: before.since, key: before.key, ladder: before.ladder || null, holds: before.holds || {} }
+      : { since: idleBook[d.assistantId]?.since || 0, key: null, ladder: null, holds: {} };
   }
   const parkedBook = idle.card && card !== "filed" && card !== "already filed (one open card for this set)" ? loaded.state.parked : idle.state.parked;
   const nextState = { ...result.state, ...idle.state, idle: idleBook, parked: parkedBook };
