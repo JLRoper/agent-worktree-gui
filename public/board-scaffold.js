@@ -377,17 +377,28 @@ function chipsHtml(name) {
   // on a generic span is dropped by assistive tech), and the reader asked for the held count to reach a screen reader
   // too, not only the pointer.
   const out = [`<span class="chip" role="img" aria-label="${esc(trees.say)}" title="${esc(trees.say)}">${trees.label}</span>`];
-  // A ROW THAT IS NOT A TREE IS NAMED, NOT ADDED. The container rows the chart draws for turnover branches with no
-  // worktree are a count of branches, and the rows kept for an agent after git stopped listing a tree are a count of
-  // absences: each is its own capsule with its own sentence, and neither is folded into the number above.
-  if (trees.containers) out.push(`<span class="chip" title="${esc(trees.containerSay)}">${trees.containerLabel}</span>`);
-  // THE SWEEP'S PRESS SITS BESIDE THE COUNT IT CLEANS UP (queue row 1719). The capsule above is the number the reader
-  // acted on ("34 turnover branches with no tree") and until this row nothing on the panel could do anything about it:
-  // the sweep was `npm run sweep:branches` and nothing else, so the only reader who could use it was one who remembered
-  // a command. The press opens the dry run's own lines; the bar's second press is the only thing that removes a ref, and
-  // opening this one removes nothing. A project with no container rows draws nothing at all - the count is not there to
-  // be answered.
-  if (trees.containers) out.push(sweepPressHtml(name));
+  // THE BRANCHES WITH NO WORKTREE, IN ONE NUMBER WITH ITS OWN LABEL (queue row 1783). This slot used to draw
+  // "41 turnover branches with no tree" while the sweep beside it printed "treeless 63", and both were right: the chip
+  // counted the turnover NAMES the chart draws as container rows and the sweep counted every local head with no
+  // worktree - cleanup/, backup/, keep/, salvage/, fix/ and stranded/ names included. Nothing on either surface said
+  // that, so the reader reconciled two numbers by hand. The chip is now the SWEEP'S number, derived by the one function
+  // both of them use (public/core/no-tree-count.js `counts`, through lib/turnover-prune.js `sweepCounts`), fed from the
+  // split the panel stamps on the project from its own ref read (server.js `checkTurnoverRefs`) and, once a dry run has
+  // answered in this pane, from that plan's own counts - so the chip and the COUNTS block one line under it cannot
+  // disagree. The label names the set and, when a sweep has measured it, the deletable half; the tooltip carries the
+  // definition, the age and the narrower turnover number the chart's container rows still are.
+  const sweepBar = sweepBarOf(name);
+  const noTree = wtNoTreeCount.read({
+    project: name,
+    split: state.projects.get(name)?.turnoverRef?.split || null,
+    sweep: sweepBar?.counts ? { ...sweepBar.counts, at: sweepBar.at || "" } : null,
+    containers: trees.containers,
+  });
+  if (noTree.count) out.push(`<span class="chip" title="${esc(noTree.say)}">${esc(noTree.label)}</span>`);
+  // THE SWEEP'S PRESS SITS BESIDE THE COUNT IT CLEANS UP (queue row 1719). It used to be drawn only for a project with
+  // container rows, which is a NARROWER set than the one the press acts on: a checkout whose treeless branches are all
+  // cleanup/ or fix/ names had no count and no press at all. The count is the sweep's now, so the press follows it.
+  if (noTree.count) out.push(sweepPressHtml(name));
   if (trees.stale) out.push(`<span class="chip warn" title="${esc(trees.staleSay)}">${trees.staleLabel}</span>`);
   // NOTHING IS PUSHED FOR THE CHART'S FOLD (queue row 1388): the rows this chart is holding back are the last clause of
   // `trees.say` above, so a project whose chart is collapsed still says how many of its trees are below the top N - on
@@ -1347,7 +1358,8 @@ function closeTurnoverBar(name) {
 
 // ---- the sweep's press: the dry run's own lines, and the second press that removes what they named (queue row 1719) --
 //
-// THE PRESS THE COUNT NEVER HAD. The head line's chip says "N turnover branches with no tree", and until this row the
+// THE PRESS THE COUNT NEVER HAD. The head line's chip says "N branches with no worktree" (it said "N turnover branches
+// with no tree" before queue row 1783, and the sweep beside it counted a wider set), and until this row the
 // only thing that could clean that up was `npm run sweep:branches` in a terminal - so the number was a fact the reader
 // could do nothing about from the surface that showed it. The press beside the chip opens THIS bar:
 //
@@ -1601,6 +1613,9 @@ async function toggleSweepBar(name) {
       lines: Array.isArray(out.lines) ? out.lines : [],
       plan: out.plan && Array.isArray(out.plan.rows) ? out.plan : null,
       counts: out.counts || null,
+      // WHEN THE PLAN MEASURED, for the chip that prints the same counts (queue row 1783): the number and its age are
+      // one statement, and this is the instant the server read them.
+      at: String(out.at || ""),
       result: null,
     };
     repaintBar(name, "sweep");

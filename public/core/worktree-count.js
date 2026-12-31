@@ -154,12 +154,9 @@
       age,
       label,
       say: bits.join("; "),
-      containerLabel: `${containers} turnover branch${containers === 1 ? "" : "es"} with no tree`,
-      containerSay: `${plural(
-        containers,
-        "turnover branch this project names",
-        "turnover branches this project names",
-      )} that no worktree stands on: each is drawn as a container row so its children have a container to hang under, and none is a worktree on disk`,
+      // THE NARROW CHIP'S WORDS MOVED (queue row 1783): "N turnover branches with no tree" is still a true sentence, but
+      // it is a DIFFERENT set from the sweep's treeless count, and it is printed by the one function that can say both
+      // (public/core/no-tree-count.js `read`), fed with this `containers` number. Nothing here spells it a second time.
       staleLabel: `${stale} off disk`,
       staleSay: `${plural(
         stale,

@@ -32,7 +32,7 @@
 // reader was shown.
 import { applySweepPlan, readSweepPlan, sweepNorm, sweepPressPlan } from "../lib/sweep-landed-branches.js";
 import { gitIn } from "../lib/scan.js";
-import { worktreeBranches } from "../lib/turnover-prune.js";
+import { noTreeSplit, worktreeBranches } from "../lib/turnover-prune.js";
 
 /** The one path this module answers, and the row the mount table in server.js matches on. */
 export const SWEEP_PATH = "/api/sweep/branches";
@@ -79,9 +79,12 @@ async function readSweepHeads({ project, git, timeout = 20000 } = {}) {
     .map((line) => line.trim())
     .filter(Boolean);
   const trees = worktreeBranches(String(listed.out || ""));
-  const standing = new Set(trees.map((tree) => String(tree.branch || "").trim().toLowerCase()).filter(Boolean));
-  const treeless = names.filter((name) => !standing.has(name.toLowerCase())).length;
-  return { ok: true, why: "", heads: names.length, trees: trees.length, treeless, ms: Date.now() - started };
+  // THE CHEAP STAGE COUNTS WHAT THE PLAN COUNTS, BY THE SAME FUNCTION (queue row 1783). This line used to be its own
+  // Set subtraction, a third spelling of "treeless" beside the card's chip and the plan's COUNTS block. It is
+  // public/core/no-tree-count.js `splitOf` now - the function the card's chip is fed by - so the number this stage
+  // shows while the slow half runs is the number the plan will end on.
+  const split = noTreeSplit({ heads: names, trees: trees.map((tree) => tree.branch), at: new Date().toISOString() });
+  return { ok: true, why: "", heads: split.heads, trees: trees.length, treeless: split.treeless, ms: Date.now() - started };
 }
 
 export function createSweepBranchRoutes({ registry, sendJson, readBody, authorised, getConfig, log = () => {}, liveTrees = null, git = null } = {}) {
@@ -158,6 +161,9 @@ export function createSweepBranchRoutes({ registry, sendJson, readBody, authoris
         repo: read.payload.repo,
         base: read.payload.base,
         baseSha: read.payload.baseSha,
+        // THE INSTANT THE PLAN MEASURED, carried so the card's chip can say how old its own number is: the chip reads
+        // this same counts object once a dry run has answered (queue row 1783).
+        at: read.payload.at,
         counts: read.payload.counts,
         rows: read.payload.rows,
         lines: read.lines,

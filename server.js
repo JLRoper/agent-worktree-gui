@@ -218,7 +218,7 @@ import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
 import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, treeReleasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverListSignature, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
-import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
+import { containerFactsFrom, noTreeSplit, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
 // THE TURNOVER THE BOARD SHOWS IS CHECKED, NOT REMEMBERED (queue row 1217): resolve each named branch (or its recorded
 // tip) before presenting it, report a vanished one as absent with its sha and reason, follow a renamed one. The tip book
 // is the persisted half git cannot answer for a deleted ref.
@@ -4061,15 +4061,25 @@ async function checkTurnoverRefs(project) {
   const name = String(project?.name || "").trim();
   if (!name) return { ok: false, why: "no project was named" };
   const entries = turnoverBranchesOf(project);
-  if (!entries.length) {
-    const stamp = { checkedAt: new Date().toISOString(), byBranch: {}, absent: [], renamed: [] };
-    writeTurnoverStamp(name, project, stamp);
-    return { ok: true, stamp, absent: [], renamed: [] };
-  }
+  // THE NO-TREE SPLIT IS READ FOR EVERY PROJECT, entries or none (queue row 1783). The card's chip prints how many
+  // local heads have no worktree, and this pass already holds both halves of that question - `readTurnoverRefs` lists
+  // every `refs/heads` entry and `turnoverRefsFor` lists the branch of every worktree - so the split costs no git read
+  // of its own and is derived by the same function the sweep's COUNTS block prints from
+  // (public/core/no-tree-count.js `splitOf`, through lib/turnover-prune.js). A project that names no turnover branch
+  // still gets one: its treeless branches are still branches the sweep exists for, and a chip that counted only the
+  // turnover names is the "41 beside 63" this row was filed for.
   const refs = await turnoverRefsFor(project);
   if (refs.ok !== true) return { ok: false, why: refs.why };
   const at = new Date().toISOString();
   const prior = project && typeof project.turnoverRef === "object" && project.turnoverRef ? project.turnoverRef : null;
+  // A WORKTREE LIST THAT DID NOT READ ANSWERS NOTHING (fail closed): every head would count as treeless, which is the
+  // biggest possible lie about this number. The previous split is carried instead, and the next pass asks again.
+  const split = Array.isArray(refs.trees) ? noTreeSplit({ heads: refs.heads, trees: refs.trees, at }) : prior?.split || null;
+  if (!entries.length) {
+    const stamp = { checkedAt: at, byBranch: {}, absent: [], renamed: [], ...(split ? { split } : {}) };
+    writeTurnoverStamp(name, project, stamp);
+    return { ok: true, stamp, absent: [], renamed: [] };
+  }
   const tips = turnoverTips.get(name);
   // THE REFLOG ASKS FOR THE RENAMES THE SHA CANNOT NAME. A recorded tip shared by several branches (the normal shape of
   // a fresh repository, where every branch starts at one commit) is not evidence of which one the old name became, and
@@ -4199,6 +4209,11 @@ async function checkTurnoverRefs(project) {
     // own chip and its own words; `released` above stays what it always was - a branch that LANDED.
     noTree: resolution.noTree,
     renamed: resolution.renamed,
+    // THE BROADER HALF BESIDE THE NARROW ONE (queue row 1783): `noTree` above is the turnover containers the chart draws
+    // (the chip's OLD 41), and `split` is every local head with no worktree (the sweep's 63). Both come from the one
+    // function in public/core/no-tree-count.js, so the card can print either with words that name its set - and prints
+    // the broad one first, because that is the number the sweep acts on.
+    ...(split ? { split } : {}),
     // WHAT THE PLAN DID, for the wire, the report and the next pass's transition test. Bounded: only the names this pass
     // retired, which is empty in the steady state.
     retired: retiredWritten ? plan.retired.map((row) => ({ branch: row.branch, key: row.key || null, proof: row.proof, pr: row.releasedPr || 0, at: row.clockAt })) : [],

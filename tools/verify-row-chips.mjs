@@ -51,6 +51,10 @@
 //      back, no "N more hidden" chip is drawn anywhere in the strip, the tree capsule's title ends with the number held
 //      back and the rule, its accessible name is that same sentence on a role=img capsule, the capsule's own number
 //      does not move with the fold, and the clause leaves that same capsule once every row is drawn
+//  18. THE BRANCHES-WITH-NO-WORKTREE CHIP SAYS THE SWEEP'S NUMBER (row 1783): on a fixture with two treeless heads, one
+//      of them a `cleanup/` name, the chip as RENDERED reads "N branches with no worktree" where N is what the sweep's
+//      own cheap stage (`GET /api/sweep/branches?project=<name>&stage=heads`) answers and what git itself counts; its
+//      title names the set it counted; the tree capsule still leads the strip and the sweep press sits beside it
 //
 // AND THE FIXTURE PROVES ITSELF BEFORE ANY OF IT (row 1363). Three trees cut from one commit stand on ONE head, rule
 // `same-head` drops that pair before a relation is built, and the sweep then reports 0 pairs - at which point every
@@ -219,6 +223,13 @@ const THREE = path.join(repo, ".worktrees", "chip-three-cccc").replace(/\\/g, "/
 git(["worktree", "add", "-b", "wtgui/chip-one", ONE]);
 git(["worktree", "add", "-b", "wtgui/chip-two", TWO]);
 git(["worktree", "add", "-b", "wtgui/chip-three", THREE]);
+// TWO HEADS WITH NO WORKTREE (queue row 1783). The card's chip prints how many local heads no worktree stands on, and
+// the defect this gate now covers was that the chip counted only the turnover CONTAINER rows the chart draws while the
+// sweep counted every treeless head: a fixture whose branches all stand on trees cannot tell the two counters apart.
+// One of the two is a `cleanup/` name, which is exactly the kind the old chip could not see, and neither stands on a
+// tree, so the chip's number and the sweep's cheap stage must agree on them.
+git(["branch", "cleanup/chip-gate-20261231-1200-abcd"]);
+git(["branch", "fix/chip-gate"]);
 // THREE GENUINELY DIFFERENT HEADS, one real unlanded commit on each tree (queue row 1320). Three worktrees cut from one
 // commit stand on ONE head, and rule `same-head` drops every pair among them before any relation is built, so the sweep
 // would report no pair at all and the reported note would be suppressed the same way - the checks below would then be
@@ -478,6 +489,90 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     await page.waitForFunction(() => document.querySelectorAll("tr.row[data-key]").length >= 4, null, { timeout: 45_000 });
   };
   await reachProject();
+
+  // ---- the branches-with-no-worktree chip: its number, its label, and the route the sweep press uses --------------
+  // THE FAULT THIS COVERS (queue row 1783). The chip read "41 turnover branches with no tree" while the sweep printed
+  // "treeless 63", and both were right: the chip counted the turnover container rows and the sweep every local head.
+  // So this section reads the chip AS RENDERED and reads the number back from the ROUTE THE PRESS ACTS ON, on a fixture
+  // whose two treeless heads are the kinds the old chip could not see.
+  section("the no-worktree chip: one number, its own label, and the route the sweep press uses");
+  const headsAnswer = await page.evaluate(async () => {
+    const res = await fetch("/api/sweep/branches?project=chip-proj&stage=heads");
+    return res.ok ? await res.json() : { ok: false, error: `HTTP ${res.status}` };
+  });
+  ok(
+    "the sweep's cheap stage answers the project's heads, worktrees and treeless count",
+    headsAnswer?.ok === true && headsAnswer?.stage === "heads",
+    JSON.stringify(headsAnswer).slice(0, 240),
+  );
+  // THE SAME COUNT FROM GIT, so the route is not grading itself: every local head, minus the branches the worktrees
+  // stand on (a detached worktree stands on none).
+  const gitHeads = git(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+    .toString()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const gitTrees = git(["worktree", "list", "--porcelain"])
+    .toString()
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("branch "))
+    .map((line) => line.slice("branch ".length).replace("refs/heads/", "").trim());
+  const standingNow = new Set(gitTrees.map((b) => b.toLowerCase()));
+  const treelessNow = gitHeads.filter((h) => !standingNow.has(h.toLowerCase())).length;
+  ok(
+    "…and its treeless count is git's own: every head no worktree stands on",
+    headsAnswer?.treeless === treelessNow && treelessNow === 2,
+    `route ${headsAnswer?.treeless}, git ${treelessNow} over ${gitHeads.length} heads (${gitHeads.join(", ")})`,
+  );
+  ok(
+    "…counting a `cleanup/` name the old turnover-only chip could not see",
+    gitHeads.includes("cleanup/chip-gate-20261231-1200-abcd") && gitHeads.includes("fix/chip-gate") && !standingNow.has("fix/chip-gate"),
+    JSON.stringify(gitHeads.filter((h) => !standingNow.has(h.toLowerCase()))),
+  );
+
+  // THE CHIP, WAITED FOR AS A RENDERING: the panel's turnover pass stamps the split, and the strip draws it.
+  await page
+    .waitForFunction(
+      () => {
+        const strip = document.querySelector('section.project[data-project="chip-proj"] [data-chips]');
+        return [...(strip?.children || [])].some((c) => /branches? with no worktree/.test(c.textContent || ""));
+      },
+      null,
+      { timeout: 90_000 },
+    )
+    .catch(() => {});
+  const noTreeChip = await page.evaluate(() => {
+    const strip = document.querySelector('section.project[data-project="chip-proj"] [data-chips]');
+    const cells = [...(strip?.children || [])];
+    const i = cells.findIndex((c) => /branches? with no worktree/.test(c.textContent || ""));
+    if (i < 0) return null;
+    const cell = cells[i];
+    const next = cells[i + 1] || null;
+    return {
+      text: (cell.textContent || "").replace(/\s+/g, " ").trim(),
+      title: cell.getAttribute("title") || "",
+      index: i,
+      nextTag: next ? next.tagName : "",
+      nextSweep: next ? next.getAttribute("data-sweep-project") || "" : "",
+      trees: (cells[0]?.textContent || "").trim(),
+    };
+  });
+  ok("the card draws a chip for the branches with no worktree", Boolean(noTreeChip), JSON.stringify(noTreeChip));
+  ok(
+    "…labelled with the SWEEP's number, not the turnover container count",
+    noTreeChip?.text === `${headsAnswer?.treeless} branches with no worktree`,
+    `chip "${noTreeChip?.text}" against the route's "${headsAnswer?.treeless} branches with no worktree"`,
+  );
+  ok(
+    "…and it says what it counted, so the two sets are never left to be reconciled by hand",
+    /every local head/.test(noTreeChip?.title || "") && /no worktree stands on/.test(noTreeChip?.title || "") && /cleanup\//.test(noTreeChip?.title || ""),
+    noTreeChip?.title,
+  );
+  ok(
+    "…the tree capsule still leads the strip, and the sweep press sits beside the count it answers",
+    noTreeChip?.index === 1 && /^\d+ worktrees?$/.test(noTreeChip?.trees || "") && noTreeChip?.nextSweep === "chip-proj",
+    JSON.stringify({ index: noTreeChip?.index, trees: noTreeChip?.trees, next: noTreeChip?.nextTag, sweep: noTreeChip?.nextSweep }),
+  );
 
   const keyOfTree = (t) => `chip-proj::${t}`;
   const rowSel = (t) => `tr.row[data-key="${keyOfTree(t)}"]`;

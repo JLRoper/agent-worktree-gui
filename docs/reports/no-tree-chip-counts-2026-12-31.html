@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.90.5">
+<title>Row 1783 - the card said 41, the sweep said 63, and now one function says both</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1783 - the card said 41, the sweep said 63, and now one function says both</h1>
+<p class="sub">agent-worktree-gui, the turnover tree <code>20261231_0917_ASSISTANT-3_chipTruth</code>, cut from origin/main <code>f0659a9a</code> (package.json 3.90.5), measured 2026-12-31. The release that carries this page is the number in its own <code>landing-version</code> field, written by the landing in its bump commit; this prose names no release number, so it cannot go stale when another lane spends one first. One defect, two surfaces: the project card's chip and <code>npm run sweep:branches</code> printed two different numbers for one question, and neither said what it had counted.</p>
+
+<div class="cards">
+  <div class="card"><b>41 vs 63</b><span>the card's chip and the sweep, on one checkout, minutes apart</span></div>
+  <div class="card"><b>3 of 3</b><span>places that counted "treeless" before this row; now one function feeds all three</span></div>
+  <div class="card"><b>63</b><span>treeless on this checkout today, and 5 of them deletable - the same split the row measured</span></div>
+  <div class="card"><b>0</b><span>piles whose deletion rule changed: pile 1 is still byte-identity, and nothing else</span></div>
+  <div class="card"><b>188</b><span>checks in <code>verify:row-chips</code>, 0 failed, the chip read out of a real rendered strip</span></div>
+</div>
+
+<h2>What the row asked</h2>
+<p>The reader's own sweep run on 2026-12-31, against this project at base <code>b6fa527b</code>, read the card's chip as <b>41 turnover branches with no tree</b> and the sweep's COUNTS block as <b>treeless 63 (the branches this sweep exists for), of which deletable now 5</b>, over <b>128 local heads and 66 worktrees</b>. Both numbers were right, and they still disagreed: the reader had no way to tell which one was the truth, or how either was defined. The row's instruction was to make the chip say the same thing or say what it counts, and to derive the chip and the plan's COUNTS block from one function over one store read.</p>
+
+<h2>What each counter was counting</h2>
+<p>The two numbers were two sets, and neither surface named its set:</p>
+<table>
+  <thead><tr><th>surface</th><th>what it counted</th><th>why it read what it read</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>the card's chip</td>
+      <td>the turnover CONTAINER rows the chart draws - branches the project NAMES that no worktree stands on</td>
+      <td><code>public/core/worktree-count.js</code> counted <code>row.placeholder</code> rows and the strip drew that number with its own label. A branch whose name is <code>cleanup/</code>, <code>backup/</code>, <code>keep/</code>, <code>salvage/</code>, <code>fix/</code> or <code>stranded/</code> is not a turnover name, so it was invisible to this counter - the 41.</td>
+    </tr>
+    <tr>
+      <td>the sweep's plan</td>
+      <td>every LOCAL HEAD with no worktree, no live run and nothing uncommitted</td>
+      <td><code>lib/turnover-prune.js</code> <code>sweepCounts</code> counted the fleet read's facts. That is the set the sweep acts on, and the one the row's arithmetic reconciles: 63 = content-on-main 5 + only-copy 36 + cleanup-unproved 15 + backup-unruled 4 + reader-keep 3.</td>
+    </tr>
+    <tr>
+      <td>the sweep's cheap stage</td>
+      <td>every local head minus the branches the worktrees stand on</td>
+      <td><code>routes/sweep-branches.js</code> <code>readSweepHeads</code> did its own Set subtraction: a THIRD spelling of the same word, and the one the bar shows while the slow half runs.</td>
+    </tr>
+  </tbody>
+</table>
+<div class="note">
+  <p><b>The sweep's arithmetic was sound, and it is now printed.</b> The 128 heads split as treeless 63 + tree 57 + dirty 7 + run 1, and the 63 split as pile 1 5 + pile 2 54 + awaiting 4. Both sums were true before this row and neither was on the page; a reader had to reconstruct them to see that the two numbers could both be right.</p>
+</div>
+
+<h2>The fix: one function, one store read, and a label that says what it counts</h2>
+<p><code>public/core/no-tree-count.js</code> is the one counting rule now. It is the page's classic script and the server's reading, the pattern <code>public/core/worktree-count.js</code> already set:</p>
+<ul>
+  <li><b>the rule</b>, <code>public/core/no-tree-count.js:56</code> - a branch is treeless when no worktree stands on it, no live run holds it and its tree is not dirty. That is the order <code>sweepFate</code> already asks its keep facts in.</li>
+  <li><b>the counts</b>, <code>public/core/no-tree-count.js:80</code> - the flag split (<code>heads = treeless + tree + dirty + run</code>), the piles (<code>treeless = pile 1 + pile 2 + awaiting</code>) and the two deletable kinds, from one list of branch records.</li>
+  <li><b>the panel's cheap split</b>, <code>public/core/no-tree-count.js:132</code> - every <code>refs/heads</code> name against the branches the worktrees stand on: the same two reads the project's turnover check already makes.</li>
+  <li><b>the chip's words</b>, <code>public/core/no-tree-count.js:171</code> - the label, the tooltip, and the one place the NARROW turnover number is still printed (with its own words) when no broader number has been read yet.</li>
+</ul>
+<p>The plan's COUNTS block is that same function: <code>lib/turnover-prune.js:497</code> <code>sweepCounts</code> is <code>noTreeCounts(list, { fateOf: sweepFate })</code>, so the deletion rule is still <code>sweepFate</code>'s and the counting is the page's. The pile names are checked against the page's copy at load (<code>lib/turnover-prune.js:338</code>), because a rename that reached one side only would count every pile as zero while both surfaces still printed a number. The route's cheap stage is the same function too (<code>routes/sweep-branches.js:86</code>).</p>
+<p>The chip's feed is the panel's own ref read, which it was already making for the turnover check: <code>server.js:4077</code> stamps <code>turnoverRef.split = { at, heads, onTree, treeless }</code>, and <code>public/board-scaffold.js:391</code> draws the chip from it - or, once a dry run has answered in this pane, from that plan's own <code>counts</code> (<code>public/board-scaffold.js:391-397</code>), so the chip and the COUNTS block one line under it are the same object. A worktree list that did not read stamps nothing rather than counting every head as treeless: the previous split is carried and the next pass asks again.</p>
+
+<h2>The COUNTS block, printed by the command, on this checkout today</h2>
+<p><code>node tools/sweep-landed-branches.mjs</code> (a dry run: it removes nothing), 2026-12-31, 130 local heads and 68 worktrees:</p>
+<pre>COUNTS
+  total 130: pile 1 5 + pile 2 54 + kept 67 + awaiting 4 = 130
+  treeless 63 (every local head no worktree, live run or uncommitted change stands on, so cleanup/,
+  backup/, keep/, salvage/, fix/ and stranded/ names are counted and not only the turnover branches the card draws),
+  of which deletable now 5
+  the treeless split: pile 1 5 + pile 2 54 + awaiting 4 = 63, which is the treeless total
+  heads 130: treeless 63 + tree 58 + dirty 9 + run 0 = 130, which is every local head read
+  by reason: tree 58, only-copy 36, cleanup-unproved 15, dirty 9, content-on-main 5, backup-unruled 4, reader-keep 3</pre>
+<p>(The block prints each of those on one line; they are wrapped here for the page. The command's own output is unwrapped.) <code>countsLines</code> is <code>lib/sweep-landed-branches.js:123</code>, and it is what the board's sweep bar draws, verbatim.</p>
+
+<h2>The chip, as rendered</h2>
+<p>A chip is proved by a rendering, so <code>tools/verify-row-chips.mjs</code> boots a throwaway panel over a git fixture, adds two heads with no worktree (one <code>cleanup/</code> name, which the old chip could not see) and reads the strip out of the page. The strip, in DOM order:</p>
+<pre>["4 worktrees","2 branches with no worktree","sweep...","bar"]</pre>
+<p>and the chip itself, <code>2 branches with no worktree</code>, whose title says:</p>
+<pre>2 branches of chip-proj's checkout that no worktree stands on, and that no live run holds and no
+uncommitted work sits in: every local head, so cleanup/, backup/, keep/, salvage/, fix/ and stranded/
+names are counted, not only the turnover branches the chart draws; of the 2 local heads, 2 stand on a
+worktree; no sweep has measured how many are safe to delete - the sweep beside this chip runs the dry
+run and prints the same number with the deletable half; read 3s ago; press sweep beside this chip for
+the per-branch proof</pre>
+<p>Three numbers are asserted against surfaces that do not grade themselves: the chip's N against the route the press acts on (<code>GET /api/sweep/branches?project=chip-proj&amp;stage=heads</code>), that route's N against <code>git for-each-ref refs/heads</code> minus <code>git worktree list</code>, and the tree capsule against its own rule. When a dry run has answered, the label becomes <code>N branches with no worktree, of which M are safe to delete</code> and both numbers come from that plan's <code>counts</code> - the same object its COUNTS block prints.</p>
+
+<h2>The other chips on the card, audited for the same fault</h2>
+<p>The row asked for this second check: a chip whose number cannot be reproduced from the tool that acts on it. Every chip in the strip was read against what feeds it.</p>
+<table>
+  <thead><tr><th>chip</th><th>its number</th><th>reproducible from the thing that acts on it?</th></tr></thead>
+  <tbody>
+    <tr><td><code>N worktrees</code></td><td>rows that are worktrees on disk</td><td><span class="ok">yes</span> - equals <code>git worktree list</code>, pinned by <code>test/worktree-count.test.js</code> against a real repository, and the server's <code>worktreeCount</code> is the same file's reading.</td></tr>
+    <tr><td><code>N branches with no worktree</code></td><td>every local head no worktree stands on</td><td><span class="ok">yes, from this row</span> - equals the sweep's <code>stage=heads</code> and the plan's <code>treeless</code>, one function.</td></tr>
+    <tr><td><code>N off disk</code></td><td>rows kept for an agent after git stopped listing the tree</td><td><span class="ok">yes</span> - the panel's own stale rows; the act on one is the row's removal, and the count is the rows it would take.</td></tr>
+    <tr><td><code>N serving</code>, <code>N hermes</code>, <code>N claude</code>, <code>N panels</code></td><td>signals on those rows</td><td><span class="ok">yes</span> - each counts the rows' own signals, and no second surface states those numbers.</td></tr>
+    <tr><td><code>N waiting on you</code></td><td>agents parked on a permission request plus waiting clarify questions</td><td><span class="ok">yes</span> - the press opens the dock or the clarify history, and the gate asserts the card it counted is the card drawn.</td></tr>
+    <tr><td>the tally bar</td><td>merged / no commits / unmerged / dirty over the counted trees</td><td><span class="ok">yes</span> - <code>public/core/project-tally.js</code>, and the gate recomputes it from the rows in its own process rather than reading the bar's answer back.</td></tr>
+  </tbody>
+</table>
+<p>Only the no-tree chip had the fault. Its neighbour <code>sweep...</code> is a control, not a count, and it now appears wherever that chip does - it used to require a turnover container row, which is a narrower set than the one its press acts on.</p>
+
+<h2>The deletion rule is untouched</h2>
+<p>This row changes counters and labels. <code>sweepFate</code> is unchanged, and what may be deleted is unchanged with it: <code>identical === true</code> is pile 1 and the only value that makes a branch deletable by the sweep, a <code>cleanup/</code> row needs its own merge target proved to carry its work, and a branch a tree, a live run or a dirty tree holds is kept whatever its files say. <code>test/no-tree-count.test.js</code> pins the rule beside the counts so a later edit to one cannot quietly move the other, and <code>test/sweep-landed-branches.test.js</code> still drives a real clone: pile 1 removed, every kept branch byte-identical at the same tip, the dirty tree and the live run untouched.</p>
+
+<h2>What was run</h2>
+<table>
+  <thead><tr><th>command</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test test/no-tree-count.test.js</code></td><td><span class="ok">8/8 pass</span> - the measured split, the plan's arithmetic line by line, the chip's label in all three states, and a real clone where the panel's split and the sweep's fleet read answer the same number.</td></tr>
+    <tr><td><code>node --test test/worktree-count.test.js</code></td><td><span class="ok">9/9 pass</span> - the tree count is still git's own listing; the container label is no longer spelled here.</td></tr>
+    <tr><td><code>node --test test/sweep-landed-branches.test.js test/sweep-branches-route.test.js</code></td><td><span class="ok">12/12 pass</span> - the rule, the real clone, the route's dry run and press, and the CLI's text.</td></tr>
+    <tr><td><code>node --test test/row-chips.test.js</code></td><td><span class="ok">20/20 pass</span> - the strip driven from the shipped <code>chipsHtml</code>: the tree capsule first, the fold still its sentence's last clause, the new chip drawn from the one function.</td></tr>
+    <tr><td><code>node --test test/sweep-press-feedback.test.js test/turnover-ref.test.js test/verify-sweep.test.js test/row-chips-settled.test.js</code></td><td><span class="ok">35/35 pass</span> - the press, the stamp that now carries <code>split</code>, and the settled strip.</td></tr>
+    <tr><td><code>node --test test/boot-chunking.test.js test/turnover-retire.test.js test/turnover-stamp-board-text.test.js</code></td><td><span class="ok">13/13 pass</span> - the pass that now stamps a split for a project that names no turnover branch, once.</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">188 checks, 0 failed</span> - a real panel, a real fixture, headless Chromium, the chip read as rendered.</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td><span class="warn">not affordable, said so</span> - it selected 236 test files (234 of them by name, because they name <code>server.js</code>) at an estimate of 27 to 46 minutes, past the 20 minute ceiling a cancelled run answers nothing at, and it was stopped there. The files above are the touched surfaces, run by name.</td></tr>
+  </tbody>
+</table>
+
+<h2>What this row did not touch, and the one gap left open</h2>
+<p>The panel still does not read a project's local heads on the board's polling path. The split rides the turnover check, which is age-guarded (<code>lib/scheduler-passes.js:855</code>), and that check used to skip a project that names no turnover branch at all. It now runs for such a project until it has stamped a split, then skips it again (<code>lib/scheduler-passes.js:861</code>) - one ref read after a restart, not one per clock tick. Where a project has never been stamped and has no split yet, the chip falls back to the narrow turnover number with its own words, and says in its tooltip that the wider count has not been read for that project and that the sweep's plan prints it. Nothing there claims to be the sweep's number.</p>
+
+<footer>
+  agent-worktree-gui 3.90.5, turnover tree <code>20261231_0917_ASSISTANT-3_chipTruth</code> cut from origin/main <code>f0659a9a</code>, measured 2026-12-31. Lane: <code>public/core/no-tree-count.js</code>, <code>lib/turnover-prune.js</code>, <code>lib/sweep-landed-branches.js</code>, <code>routes/sweep-branches.js</code>, <code>server.js</code>, <code>lib/scheduler-passes.js</code>, <code>public/board-scaffold.js</code>, <code>public/core/worktree-count.js</code>, <code>public/index.html</code>, <code>tools/verify-row-chips.mjs</code>, <code>test/no-tree-count.test.js</code> and the tests named above. Frozen at the version it measured: a later main is a new report.
+</footer>
+
+</main>
+</body>
+</html>

@@ -1874,7 +1874,7 @@ button.btn-cleanup:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1
 .cleanup-form .cleanup-actions > button { align-self: flex-start; }
 
 /* ---- the sweep's bar: the dry run's own lines, one press away from the count it cleans up (queue row 1719) --------- */
-/* The press under "N turnover branches with no tree" opens this bar, and the bar's first answer is the plan as
+/* The press under "N branches with no worktree" opens this bar, and the bar's first answer is the plan as
    `npm run sweep:branches` prints it - so the proof beside a branch on the board is the proof beside it in a terminal.
    The block is ONE <pre> so its textContent is the command's output, one line per branch, and it scrolls rather than
    growing the header without limit. Nothing here removes anything: the press below the block is the only control that

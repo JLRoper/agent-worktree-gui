@@ -517,8 +517,13 @@ with the recorded one marked and `none` always a choice. **Save** writes `fast`,
 policy to the project's config.json row. Nothing in the chip or the bar runs a command: it only records what the prompt
 composer says.
 
-**The sweep chip** (`sweep...`) sits beside the `N turnover branches with no tree` count on the same line, and it is
-the one control that retires those branches from the page rather than from a terminal. Its first press is a **dry run**
+**The sweep chip** (`sweep...`) sits beside the `N branches with no worktree` count on the same line, and it is
+the one control that retires those branches from the page rather than from a terminal. That count is the sweep's own
+number - every local head no worktree stands on, `cleanup/`, `backup/`, `keep/`, `salvage/`, `fix/` and `stranded/`
+names included - derived by one function for the chip and for the plan's COUNTS block
+(`public/core/no-tree-count.js`), so the pane and the plan cannot print two numbers for one question. Once a dry run has
+answered, the label also carries the deletable half (`63 branches with no worktree, of which 5 are safe to delete`), read
+from that same plan. Its first press is a **dry run**
 of `npm run sweep:branches`: the same functions, the same proof per branch and the same lines, drawn in the bar beneath
 the line. Nothing is removed until you press the bar's `remove N branches` control, and that press re-measures every row
 before it removes one. The dry run is a read of every local head of the checkout - 27 to 50 seconds on a 120-branch
