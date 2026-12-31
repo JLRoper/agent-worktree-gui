@@ -40,7 +40,15 @@
 //   npm run test:batch1 .. npm run test:batch4   # one bounded run, its own files, force exit
 //   npm run test:batches                         # all four in order, a table at the end, exit 1 if any failed
 //   node tools/test-batches.mjs --list           # print the plan, run nothing
-//   node tools/test-batches.mjs 2 --concurrency 6   # one batch, a different parallelism
+//   node tools/test-batches.mjs 2 --lanes 2      # one batch, two lanes (the landing cap is the ceiling)
+//
+// THE LANES ARE THE LANDING'S POOL'S NUMBER (row 1702). This gate used to open `--test-concurrency` from
+// tools/test-concurrency.mjs on its own, with no cap and no ears: a worker running `test:batch<N>` beside a landing
+// put the host back where row 1647 found it, and `--concurrency 6` was documented but never reached the argv. The cap,
+// the core count, the lanes a request resolves to and the line printed at the end of a run all come from
+// tools/test-concurrency.mjs now - the same import, the same numbers and the same shape `test:changed` and
+// `test:module` print - so `--lanes` narrows the cap, a wider request is clamped and said, and one `--test-concurrency`
+// is on both halves of a batch (the forced half and the files that cannot take `--test-force-exit`).
 //
 // An inherited red is NOT skipped or weakened: the batches run the tests as they are, and a batch's exit code is
 // the runner's own. `npm run test:fast` (tools/test-changed.mjs) is the secondary, the tests a diff touches.
@@ -48,7 +56,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { testConcurrency } from "./test-concurrency.mjs";
+import { clampLine, poolCapLine, poolLine, testLanes, testPoolCap } from "./test-concurrency.mjs";
 import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
@@ -81,9 +89,10 @@ export const BOUNDARIES = [
 ];
 // Files are separate processes and most of them wait on a child (a panel boot, a git push, a timer); the machine's
 // own parallelism, capped at eight, keeps a batch's wall time inside its bound on a 16-core machine without turning
-// it into a queue. The number lives in tools/test-concurrency.mjs so this gate, `test:changed` and `test:module`
-// cannot disagree about it.
-export const DEFAULT_CONCURRENCY = testConcurrency();
+// it into a queue. This default is THE LANDING'S POOL CAP, not the per-run rule (rows 1647 and 1702): one lane per
+// four logical cores, four on this host, which is the share a landing may take while other landings, the panel and
+// every `server.js` a test boots are running. `--lanes` narrows it; nothing here can raise it above the cap.
+export const DEFAULT_CONCURRENCY = testPoolCap();
 
 export const slash = (p) => String(p).replace(/\\/g, "/");
 
@@ -155,10 +164,13 @@ export function batchCommand(batch, plan = null, { root = ROOT, concurrency = DE
   return buildRuns(files, { root, flags: ["--test", "--test-force-exit", `--test-concurrency=${concurrency}`], limit });
 }
 
-// The safe half: no force exit; a per-test timeout still bounds a genuinely stuck test.
-export function safeCommand(batch, plan = null, { root = ROOT, timeoutMs = 600000, limit = ARGV_LIMIT } = {}) {
+// The safe half: no force exit; a per-test timeout still bounds a genuinely stuck test, and the same lane count
+// bounds the files that run at once. The lanes were missing here once (row 1702): this half started `node --test`
+// with no `--test-concurrency` at all, so the nine files that cannot take `--test-force-exit` ran at node's own
+// default concurrency - fifteen on this host - which is the cap walked around rather than read.
+export function safeCommand(batch, plan = null, { root = ROOT, timeoutMs = 600000, concurrency = DEFAULT_CONCURRENCY, limit = ARGV_LIMIT } = {}) {
   const files = safeFiles(batch, plan, root);
-  return buildRuns(files, { root, flags: ["--test", `--test-timeout=${timeoutMs}`], limit });
+  return buildRuns(files, { root, flags: ["--test", `--test-timeout=${timeoutMs}`, `--test-concurrency=${concurrency}`], limit });
 }
 
 // One spawn per packed run, sequentially. A run that cannot start is reported by the name the platform gave it: the
@@ -181,8 +193,9 @@ function spawnRuns(batch, command) {
   return code;
 }
 
-function runBatch(batch, plan, concurrency) {
+function runBatch(batch, plan, pool) {
   const b = plan.find((x) => x.batch === Number(batch));
+  const concurrency = pool.lanes;
   const started = Date.now();
   let code = 0;
   const force = batchCommand(batch, plan, { concurrency });
@@ -193,17 +206,20 @@ function runBatch(batch, plan, concurrency) {
     );
     code = code || spawnRuns(batch, force);
   }
-  const safe = safeCommand(batch, plan);
+  const safe = safeCommand(batch, plan, { concurrency });
   if (!safe.skipped) {
     console.log(
-      `test:batch${batch} - ${safe.files.length} file(s) without force exit (they close their own handles): ` +
-        `${safe.argvChars} argv chars in ${safe.runs.length} run(s) (budget ${safe.limit})`,
+      `test:batch${batch} - ${safe.files.length} file(s) without force exit (they close their own handles), ` +
+        `--test-concurrency=${concurrency}: ${safe.argvChars} argv chars in ${safe.runs.length} run(s) (budget ${safe.limit})`,
     );
     code = code || spawnRuns(batch, safe);
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const chars = (force.argvChars || 0) + (safe.argvChars || 0);
   console.log(`test:batch${batch} - ${b.count} file(s), ${chars} argv chars, ${seconds}s, exit ${code}`);
+  // THE SAME POOL LINE THE LANDING PRINTS (rows 1647 and 1702), from the same function in the same module: a worker
+  // running this gate beside a landing can read the cap, the lanes and the wall clock off its own output.
+  console.log(poolLine({ label: `test:batch${batch}`, files: b.count, cap: pool.cap, cores: pool.cores, lanes: concurrency, asked: pool.asked, seconds, exit: code }));
   return { batch: Number(batch), count: b.count, argvChars: chars, seconds: Number(seconds), code };
 }
 
@@ -217,7 +233,12 @@ function main(argv) {
     else args.splice(i, 1);
     return value ?? true;
   };
-  const concurrency = Number(flag("--concurrency")) > 0 ? Number(flag("--concurrency")) : DEFAULT_CONCURRENCY;
+  // ONE LANES DECISION, READ ONCE (row 1702). `--concurrency` used to be read twice - the first read spliced it out
+  // of `args`, so the second answered null and `--concurrency 6` reached the argv as `--test-concurrency=0`. Both
+  // names are read once now, `--lanes` is what all three runners take, and the answer comes from the shared module.
+  const lanesArg = flag("--lanes");
+  const concurrencyArg = flag("--concurrency");
+  const pool = testLanes({ asked: lanesArg !== null ? lanesArg : concurrencyArg });
   const listOnly = flag("--list") === true;
   const printFiles = flag("--print-files") === true;
   const target = args.find((a) => !a.startsWith("--")) || "1";
@@ -240,9 +261,12 @@ function main(argv) {
   if (listOnly) {
     console.log(`test:batches - ${total} test files in ${BATCH_COUNT} batches, in filename order:`);
     console.log(noForceExitLine());
+    // The cap in force, in the same words the run's own line uses, so a plan and a run cannot disagree.
+    console.log(poolCapLine({ label: "test:batches", cap: pool.cap, cores: pool.cores, lanes: pool.lanes }));
+    if (pool.clamped) console.log(clampLine({ label: "test:batches", asked: pool.asked, cap: pool.cap, cores: pool.cores }));
     for (const b of plan) {
-      const forced = batchCommand(b.batch, plan);
-      const safe = safeCommand(b.batch, plan);
+      const forced = batchCommand(b.batch, plan, { concurrency: pool.lanes });
+      const safe = safeCommand(b.batch, plan, { concurrency: pool.lanes });
       const runs = (forced.runs || []).length + (safe.runs || []).length;
       const chars = (forced.argvChars || 0) + (safe.argvChars || 0);
       console.log(`  batch ${b.batch}: ${b.count} file(s), ${runs} run(s), ${chars} argv chars, ${b.first} .. ${b.last}`);
@@ -250,13 +274,20 @@ function main(argv) {
     return 0;
   }
 
+  // A WIDER REQUEST IS CLAMPED AND SAID BEFORE ANY FILE STARTS, the same sentence `test:changed` and `test:module`
+  // print, so a worker who asked for eight lanes sees four and why.
+  if (pool.clamped) console.log(clampLine({ label: "test:batches", asked: pool.asked, cap: pool.cap, cores: pool.cores }));
+
   if (target === "all") {
     const runs = [];
-    for (const b of plan) runs.push(runBatch(b.batch, plan, concurrency));
+    const started = Date.now();
+    for (const b of plan) runs.push(runBatch(b.batch, plan, pool));
+    const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
     console.log(`test:batches - ${runs.length} batches, ${total} files:`);
     for (const r of runs) console.log(`  batch ${r.batch}: ${r.count} file(s), ${r.seconds}s, exit ${r.code}`);
     const worst = runs.reduce((a, b) => (b.seconds > a.seconds ? b : a), runs[0]);
     console.log(`test:batches - slowest batch ${worst.batch} at ${worst.seconds}s; exit ${runs.some((r) => r.code) ? 1 : 0}`);
+    console.log(poolLine({ label: "test:batches", files: total, cap: pool.cap, cores: pool.cores, lanes: pool.lanes, asked: pool.asked, seconds, exit: runs.some((r) => r.code) ? 1 : 0 }));
     return runs.some((r) => r.code) ? 1 : 0;
   }
 
@@ -265,7 +296,7 @@ function main(argv) {
     console.error(`test:batches - name 1 to ${BATCH_COUNT}, or all. Got ${target}.`);
     return 2;
   }
-  return runBatch(n, plan, concurrency).code;
+  return runBatch(n, plan, pool).code;
 }
 
 // An import (the test) must not run the suite; only the command line does.

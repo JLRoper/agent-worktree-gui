@@ -7,12 +7,14 @@
 // boundaries is counted the moment it is written, and a file deleted cannot renumber the others into the wrong
 // batch.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BATCH_COUNT, BOUNDARIES, NO_FORCE_EXIT, batchCommand, noForceExitLine, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
+import { BATCH_COUNT, BOUNDARIES, DEFAULT_CONCURRENCY, NO_FORCE_EXIT, batchCommand, noForceExitLine, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
+import { hostCores, testPoolCap } from "../tools/test-concurrency.mjs";
 import { ARGV_LIMIT } from "../tools/test-runs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -155,4 +157,56 @@ test("the no-force-exit line prints the set's own size, not a number typed into 
   assert.equal(printedCount(noForceExitLine(new Set([...NO_FORCE_EXIT].slice(1)))), NO_FORCE_EXIT.size - 1);
   // And the line a reader actually gets is the real set's size.
   assert.equal(printedCount(noForceExitLine()), NO_FORCE_EXIT.size, "the default line is not the real set's size");
+});
+
+// THE LANES ARE THE LANDING'S CAP, ON BOTH HALVES (rows 1647 and 1702). This gate used to open its own
+// `--test-concurrency` at the per-run rule with no cap: a worker running `test:batch<N>` beside a landing put the
+// host back where row 1647 found it. The forced half carried the flag, the half that cannot take
+// `--test-force-exit` carried NO `--test-concurrency` at all - so those files ran at node's own default
+// concurrency, fifteen on this host - and `--concurrency` was read twice, the first read splicing it out of `args`,
+// which is how a documented `--concurrency 6` reached the argv as a zero. Everything below is read off the module
+// and the plan, never written into the test as a host number.
+test("both halves of every batch run at the landing's cap, and a narrower request is honoured", () => {
+  const cap = testPoolCap();
+  assert.equal(DEFAULT_CONCURRENCY, cap, "the batch gate's default is the landing's cap, not the per-run rule");
+  const plan = planBatches(ROOT);
+  for (const b of plan) {
+    for (const command of [batchCommand(b.batch, plan), safeCommand(b.batch, plan)]) {
+      if (command.skipped) continue;
+      for (const run of command.runs) {
+        assert.ok(run.args.includes(`--test-concurrency=${cap}`), `batch ${b.batch}'s argv does not carry the cap ${cap}`);
+      }
+    }
+    // A request under the cap is the number the run uses, on both halves.
+    const one = batchCommand(b.batch, plan, { concurrency: 1 });
+    if (!one.skipped) for (const run of one.runs) assert.ok(run.args.includes("--test-concurrency=1"), "a narrower batch request is not honoured");
+    const oneSafe = safeCommand(b.batch, plan, { concurrency: 1 });
+    if (!oneSafe.skipped) for (const run of oneSafe.runs) assert.ok(run.args.includes("--test-concurrency=1"), "a narrower request is not honoured on the safe half");
+  }
+});
+
+// The CLI's own line, on real output: the cap and the core count, `--lanes` narrowing it, and a wider request
+// clamped with both numbers said out loud. `--list` runs nothing, so this is cheap and it is still the command a
+// worker types.
+test("--list prints the cap in force, honours --lanes, and says a clamped request out loud", () => {
+  const cap = testPoolCap();
+  const cores = hostCores();
+  const run = (extra) => spawnSync(process.execPath, [path.join(ROOT, "tools", "test-batches.mjs"), "--list", ...extra], { encoding: "utf8", timeout: 120_000, windowsHide: true });
+  const plain = run([]);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.ok(
+    plain.stdout.includes(`test:batches - the landing's pool: cap ${cap} lane(s) on ${cores} core(s) (one lane per 4 cores), this run uses ${cap} at a time`),
+    `the plan does not print the cap in force:\n${plain.stdout}`,
+  );
+  const one = run(["--lanes", "1"]);
+  assert.ok(one.stdout.includes(`this run uses 1 at a time`), `--lanes 1 is not honoured:\n${one.stdout}`);
+  assert.doesNotMatch(one.stdout, /CLAMPED/, "one lane is under the cap and is not a clamp");
+  const wide = run(["--lanes", String(cap + 5)]);
+  assert.ok(
+    wide.stdout.includes(`the request for ${cap + 5} lane(s) is above the landing cap on ${cores} core(s), ${cap}; CLAMPED to ${cap}`),
+    `a wider request is not said out loud:\n${wide.stdout}`,
+  );
+  // The old spelling still means lanes, and it is read once: a documented `--concurrency 1` is one lane, not zero.
+  const legacy = run(["--concurrency", "1"]);
+  assert.ok(legacy.stdout.includes("this run uses 1 at a time"), `--concurrency 1 did not resolve to one lane:\n${legacy.stdout}`);
 });

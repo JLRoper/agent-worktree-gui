@@ -30,15 +30,22 @@
 //   npm run test:module lib/jobs.js            # run what names or imports lib/jobs.js
 //   npm run test:module lib/jobs.js --list     # print the set and the runs it would take, run nothing
 //   npm run test:module jobs.js --list         # a bare name resolves when it is unique in the tree
+//   npm run test:module lib/jobs.js --lanes 1  # one file at a time: narrower than the landing cap, and said so
 //   npm run test:module lib/jobs.js --argv-limit 3000   # pack at a smaller budget (proof and tuning)
 //   npm run test:module lib/jobs.js --root <another checkout>   # another tree (the tests use this)
+//
+// THE LANES ARE THE LANDING'S POOL'S NUMBER (row 1702). This command used to start `node --test` at the per-run rule
+// with no cap and no ears: a worker running it beside a landing put the host back where row 1647 found it. The cap,
+// the core count, the lanes a request resolves to and the line printed at the end of a run all come from
+// tools/test-concurrency.mjs - the same import and the same line `test:changed` and `test:batch<N>` print - so
+// `--lanes` narrows the cap, a wider request is clamped and said, and the run's own line quotes the cap it ran under.
 //
 // Exit codes: the run's own status; 2 for a path this tree does not have (or one that names more than one file); 0
 // for a set that is empty.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { testConcurrency } from "./test-concurrency.mjs";
+import { clampLine, poolCapLine, poolLine, testLanes, testPoolCap } from "./test-concurrency.mjs";
 import { resolveTarget, selectTests } from "./test-select.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
@@ -64,7 +71,7 @@ export function moduleSet(root, target) {
 // The set as the runs it takes: `node --test` over paths RELATIVE to `root`, cwd the root, packed by
 // tools/test-runs.mjs into as many runs as `limit` allows. `files` is the whole set and `runs` is what a caller
 // spawns, so the plan a reader sees and the processes that start are the same list in the same order.
-export function moduleCommand(files, { root = ROOT, concurrency = testConcurrency(), limit = ARGV_LIMIT } = {}) {
+export function moduleCommand(files, { root = ROOT, concurrency = testPoolCap(), limit = ARGV_LIMIT } = {}) {
   if (!files.length) return { cmd: process.execPath, cwd: root, files: [], runs: [], limit, argvChars: 0, skipped: true };
   const flags = ["--test", `--test-concurrency=${concurrency}`];
   const runs = planRuns(files, { limit }).map((chunk) => {
@@ -108,12 +115,18 @@ export function main(argv) {
   const listOnly = flag("--list") === true;
   const rootArg = flag("--root");
   const limitArg = flag("--argv-limit");
+  // ONE LANES DECISION (row 1702): `--lanes` is what all three runners take, `--concurrency` is accepted because it
+  // is what this command and `test:changed` documented, and the answer - cap, cores, lanes, clamp - comes from
+  // tools/test-concurrency.mjs so this run and a landing beside it cannot disagree about how many files may start.
+  const lanesArg = flag("--lanes");
+  const concurrencyArg = flag("--concurrency");
+  const pool = testLanes({ asked: lanesArg !== null ? lanesArg : concurrencyArg });
   const limit = typeof limitArg === "string" && Number(limitArg) > 0 ? Number(limitArg) : ARGV_LIMIT;
   const root = typeof rootArg === "string" && rootArg ? path.resolve(rootArg) : ROOT;
   const target = args.find((a) => !a.startsWith("--"));
 
   if (!target) {
-    console.error("test:module - name one file or module: npm run test:module <path> [--list] [--argv-limit <n>] [--root <dir>]");
+    console.error("test:module - name one file or module: npm run test:module <path> [--lanes <n>] [--list] [--argv-limit <n>] [--root <dir>]");
     return 2;
   }
 
@@ -135,17 +148,22 @@ export function main(argv) {
     return 0;
   }
 
-  const command = moduleCommand(set.map((s) => s.file), { root, limit });
+  const command = moduleCommand(set.map((s) => s.file), { root, limit, concurrency: pool.lanes });
   console.log(
     `test:module - the set is ${command.argvChars} argv chars in ${command.runs.length} run${command.runs.length === 1 ? "" : "s"} ` +
       `within ${limit}, relative paths from the repo root`,
   );
+  // The cap in force, from the same function the run's own line uses, so `--list` and a run cannot disagree.
+  console.log(poolCapLine({ label: "test:module", cap: pool.cap, cores: pool.cores, lanes: pool.lanes }));
+  if (pool.clamped) console.log(clampLine({ label: "test:module", asked: pool.asked, cap: pool.cap, cores: pool.cores }));
   if (listOnly) return 0;
 
   const started = Date.now();
   const code = spawnRuns(command);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`test:module - ${set.length} file(s), ${command.argvChars} argv chars, ${command.runs.length} run${command.runs.length === 1 ? "" : "s"}, ${seconds}s, exit ${code}`);
+  // THE SAME POOL LINE THE LANDING PRINTS (rows 1647 and 1702).
+  console.log(poolLine({ label: "test:module", files: set.length, cap: pool.cap, cores: pool.cores, lanes: pool.lanes, asked: pool.asked, seconds, exit: code }));
   return code;
 }
 
