@@ -20,6 +20,19 @@
 // THE READ IS ONE REQUEST. GET /api/bugs?all=1 returns every project's entries (already in the store's order) plus the
 // per-project counts and the vocabularies, so opening the page is one read and a filter change is no read at all.
 //
+// GROUPED BY PROJECT (queue row 1763). The reader saw the light-blue project name repeated above every bullet: a
+// project with seven bugs said its own name seven times, and the eye had no way to see where one project ended. The
+// heading is that SAME blue span, promoted - no new colour, no new font - one per project, in the order the store names
+// the projects, with that project's entries beneath it and the count in the head. The row keeps its
+// `data-bugs-page-row`, so every press and every selector still finds its row.
+//
+// THE TEXT BOX ORs ON SPACES (row 1763). A space separates words and ANY word is enough, where every other box in the
+// panel requires all of them; the words are still public/core/link-search.js's own (see bugPageQueryHit). It filters on
+// every keystroke - the `input` listener below, no submit - because the entries are already in hand: no read, no pause.
+//
+// CTRL+B IS THIS PAGE'S DOOR (row 1763). The chord is registered with the panel's others in public/assistant.js and
+// calls `openBugPageToSearch`, which opens the page with the caret in the text box; Escape still closes it.
+//
 // 390. The filters are a wrapping row at every width; at 390 each one takes its own line, the list scrolls inside the
 // page, and the entry keeps the layout public/board/bugs.js already draws at that width.
 //
@@ -86,9 +99,15 @@ function bugPageMatches(entry) {
   if (page.project && String(entry?.project || "") !== page.project) return false;
   if (page.severity && String(entry?.severity || "") !== page.severity) return false;
   if (page.status && String(entry?.status || "") !== page.status) return false;
-  const q = String(page.q || "").trim().toLowerCase();
+  const q = String(page.q || "").trim();
   if (!q) return true;
-  const hay = [
+  return bugPageQueryHit(bugPageHay(entry), q);
+}
+
+/** One entry's whole searchable text, folded once: the title, the body, the repro, the anchor and its notes, in the
+ *  order a reader would say them. Built once per entry per query rather than once per word. */
+function bugPageHay(entry) {
+  return [
     entry?.title,
     entry?.body,
     entry?.repro,
@@ -99,7 +118,31 @@ function bugPageMatches(entry) {
     .filter(Boolean)
     .join("\n")
     .toLowerCase();
-  return q.split(/\s+/).every((word) => hay.includes(word));
+}
+
+/** Whether ANY word of the query is in the entry (queue row 1763). A SPACE IS AN OR HERE, and that is the one
+ *  deliberate difference from the panel's other boxes: those hand their query to `wtLinkSearch.rowMatches`, which
+ *  requires EVERY term (public/core/link-search.js states the rule: "a space means AND"), so "scan cache" finds nothing
+ *  unless one entry holds both words. The WORDS are still that module's, not a split invented here: `parseQuery` folds
+ *  the case once, collapses doubled spaces, keeps a double quoted phrase together and lets `*` span any run. The OR is
+ *  that same module's own any-term pattern too - `parsed.re` is what `parseQuery` builds to answer "matches ANY one
+ *  term" (the highlight and excerpt half of the same file), which is exactly the question this box asks - so this box
+ *  reads the panel's parser and asks it the other question rather than carrying a second matcher.
+ *  A page that did not load the module (a unit test, a broken script tag) falls back to the same words from a
+ *  whitespace split and the same OR, so the box cannot go dead on a missing global. */
+function bugPageQueryHit(hay, q) {
+  const api = globalThis.wtLinkSearch;
+  if (api && typeof api.parseQuery === "function") {
+    const parsed = api.parseQuery(q);
+    if (!parsed.terms.length) return true;
+    return parsed.re.test(hay);
+  }
+  const words = String(q || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return true;
+  return words.some((word) => hay.includes(word));
 }
 
 /** The entries the list currently draws, in the store's order (severity, then age, then id). */
@@ -125,16 +168,31 @@ function bugPageOptions(values, current, anyLabel) {
   return options.join("");
 }
 
-/** One row: the project it belongs to, then the entry itself - the bar's renderer, unchanged. */
-function bugPageRowHtml(entry, { assistants = [] } = {}) {
+/** One project's heading: the SAME blue span the row used to carry, promoted to a group head (queue row 1763). No new
+ *  colour, no new font, no new class - the light-blue `bugs-page-project` line the reader saw repeated is the heading
+ *  now. The count rides it because the data is already in hand: the entries DRAWN under it, and the store's own total
+ *  for that project when the read answered with one, so a narrowed group says "3 of 7 entries" instead of hiding it. */
+function bugPageGroupHeadHtml(project, drawn, held) {
+  const n = Math.max(0, Number(drawn) || 0);
+  const all = Math.max(0, Number(held) || 0);
+  const count = all > n ? `${n} of ${all} entries` : `${n} ${n === 1 ? "entry" : "entries"}`;
+  return `<div class="bugs-page-row-head"><span class="bugs-page-project mono" data-bugs-page-head="${esc(project)}" title="the project these entries belong to, and how many of its entries sit under this heading">${esc(project)} - ${esc(count)}</span></div>`;
+}
+
+/** One row: the entry itself - the bar's renderer, unchanged. `head` is the group heading this row carries
+ *  (`{drawn, held}`) or null for a row that sits under the heading already drawn, so one project draws ONE heading
+ *  rather than one label per entry. The row still carries its project as `data-bugs-page-row`, which is what every
+ *  press and every read finds the row by, so dropping the repeated label takes nothing away from the markup. */
+function bugPageRowHtml(entry, { assistants = [], head = null } = {}) {
   const project = String(entry?.project || "");
   // THE PAGE DRAWS THE FORM THE PRESS OPENED HERE (queue row 1319). The record names the surface it was opened on, and
   // only that surface draws it, so the page and the bar never hold two copies of one form - the bar's copy is the one
   // the page's overlay would hide.
   const rec = bugState().promoting;
   const promoting = rec && rec.surface === "page" && rec.project === project && Number(rec.id) === Number(entry.id) ? rec : null;
+  const heading = head ? bugPageGroupHeadHtml(project, head.drawn, head.held) : "";
   return `<div class="bugs-page-row" data-bugs-page-row="${esc(project)}">
-      <div class="bugs-page-row-head"><span class="bugs-page-project mono" title="the project this entry belongs to">${esc(project)}</span></div>
+      ${heading}
       ${bugEntryHtml(project, entry, { assistants, promoting, busy: Boolean(promoting?.busy) })}
     </div>`;
 }
@@ -148,14 +206,39 @@ function bugPageLineText() {
   return `${shown.length} of ${page.entries.length} entries shown - ${page.entries.filter((e) => e.status === "open").length} open in the store, severity first then age`;
 }
 
-/** The list alone, as the rows' own markup: shared by the full paint and the filter paint, so the two cannot differ. */
+/** The list alone, as the rows' own markup: shared by the full paint and the filter paint, so the two cannot differ.
+ *  ONE HEADING PER PROJECT, IN THE STORE'S ORDER (queue row 1763). The store's order is severity first, then age, so
+ *  two projects interleave: grouping is by FIRST APPEARANCE (the order the store names the projects in), and each
+ *  project's own entries keep the store's order under its heading - which is what makes the heading appear exactly
+ *  once per project and never once per entry. A project whose entries the filters all removed is not in `shown` at
+ *  all, so it is never reached: no heading is drawn over nothing, and no empty heading can be left standing. The line
+ *  above still counts ENTRIES (bugPageLineText), not headings, so the two numbers cannot disagree about what a filter
+ *  did. */
 function bugPageListHtml() {
   const page = bugPage();
   const shown = bugPageFiltered();
   const assistants = Array.isArray(bugState().assistants) ? bugState().assistants : [];
-  if (shown.length) return shown.map((entry) => bugPageRowHtml(entry, { assistants })).join("");
-  if (page.loading) return "";
-  return `<span class="bug-empty dimmer">no entry answers these filters - clear one to see more, or file a finding with POST /api/bugs</span>`;
+  if (!shown.length) {
+    if (page.loading) return "";
+    return `<span class="bug-empty dimmer">no entry answers these filters - clear one to see more, or file a finding with POST /api/bugs</span>`;
+  }
+  const groups = new Map();
+  for (const entry of shown) {
+    const name = String(entry?.project || "");
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(entry);
+  }
+  // The store's own per-project total, for a heading that has to say how much of the project a filter is hiding.
+  const held = new Map();
+  for (const rec of page.projects || []) if (rec?.project) held.set(String(rec.project), Number(rec?.counts?.total) || 0);
+  const out = [];
+  for (const [name, list] of groups) {
+    list.forEach((entry, i) => {
+      const head = i === 0 ? { drawn: list.length, held: held.get(name) || 0 } : null;
+      out.push(bugPageRowHtml(entry, { assistants, head }));
+    });
+  }
+  return out.join("");
 }
 
 /** The whole surface: the head, the three filters, the line, the list. */
@@ -182,7 +265,7 @@ function bugPageHtml() {
       <label title="where the entry stands: gone is the re-check's own answer">status
         <select class="bug-select" data-bugs-page-filter="status" aria-label="filter by status">${bugPageOptions(statuses, page.status, "any status")}</select>
       </label>
-      <label class="bugs-page-q" title="a case-insensitive filter over the title, the body, the repro, the anchor and the notes: a space means every word has to be there">filter
+      <label class="bugs-page-q" title="a case-insensitive filter over the title, the body, the repro, the anchor and the notes: ANY word is enough, and a space separates words, so 'scan cache' finds an entry that says only one of them">filter
         <input class="bug-input" type="search" autocomplete="off" spellcheck="false" data-bugs-page-filter="q" value="${esc(page.q)}" aria-label="filter the entries by text" placeholder="title, body, anchor...">
       </label>
     </div>
@@ -295,18 +378,52 @@ async function loadAllBugs({ force = false } = {}) {
   return page.entries;
 }
 
-/** Open the page: paint, then read. A second press leaves it open rather than toggling it shut under a mis-click. */
-async function openBugPage({ focus = true } = {}) {
+/** The control a filter kind answers to, or the first control when the kind is unknown or "". The kind is a NAME, not a
+ *  selector, so a caller cannot hand this file a selector of its own. */
+function bugPageFilterSelector(kind) {
+  const name = String(kind || "");
+  return /^(q|project|severity|status)$/.test(name) ? `[data-bugs-page-filter='${name}']` : "[data-bugs-page-filter]";
+}
+
+/** Open the page: paint, then read. A second press leaves it open rather than toggling it shut under a mis-click.
+ *  `filter` names the control the caret lands in - "q" for the text box, "" for the first control there is (queue row
+ *  1763). THE CARET IS PLACED TWICE ON PURPOSE: once on the frame, so typing works while the read is in flight, and
+ *  once after it, because the read REPAINTS the controls and a caret placed only before it is thrown away - which is
+ *  what a cold press used to do. The second placement only happens when the caret is not already inside the page, so a
+ *  reader who clicked another control during the read keeps it. */
+async function openBugPage({ focus = true, filter = "" } = {}) {
   const page = bugPage();
   page.open = true;
   paintBugPage();
   const node = bugPageEl();
   node.hidden = false;
-  if (focus) {
-    const first = node.querySelector("[data-bugs-page-filter]");
-    if (first && typeof first.focus === "function") first.focus({ preventScroll: true });
-  }
+  const sel = bugPageFilterSelector(filter);
+  const land = () => {
+    const target = node.querySelector(sel);
+    if (target && typeof target.focus === "function" && document.activeElement !== target) target.focus({ preventScroll: true });
+  };
+  if (focus) land();
   await loadAllBugs({ force: !page.loaded });
+  if (!focus) return;
+  const careted = document.activeElement && document.activeElement !== document.body && node.contains(document.activeElement);
+  if (!careted) land();
+}
+
+/** Ctrl+B's door (queue row 1763): the page opens with the caret IN its text box, ready to type. A press on a page
+ *  that is ALREADY open only moves the caret back into the box - it does not repaint, so nothing the reader has typed
+ *  can be cleared and a second press is not a reset. */
+function openBugPageToSearch() {
+  const page = bugPage();
+  if (page.open) {
+    const node = bugPage().el;
+    const box = node ? node.querySelector("[data-bugs-page-filter='q']") : null;
+    if (box) {
+      if (document.activeElement !== box && typeof box.focus === "function") box.focus({ preventScroll: true });
+      return true;
+    }
+  }
+  void openBugPage({ filter: "q" });
+  return true;
 }
 
 /** Close the page and hand the caret back to the header button that opened it. */

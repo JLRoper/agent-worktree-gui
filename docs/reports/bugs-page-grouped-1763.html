@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugs popup: grouped by project, OR search, Ctrl+B (row 1763)</title>
+<style>
+  :root { --bg: #0e1116; --panel: #151a21; --line: #232b36; --text: #e6edf5; --dim: #93a1b3; --dimmer: #6b7889; --blue: #a8cdf2; --ok: #5fd08a; --bad: #f2777a; --warn: #e5c07b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 28px 64px; background: var(--bg); color: var(--text); font: 14px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 13px; margin: 20px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: var(--text); }
+  .lede { color: var(--dim); margin: 0 0 14px; }
+  .meta { font: 11.5px ui-monospace, Consolas, monospace; color: var(--dimmer); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  code, .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .quote { background: var(--panel); border-left: 2px solid var(--blue); padding: 10px 14px; margin: 8px 0 14px; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .warn { color: var(--warn); }
+  figure { margin: 14px 0 20px; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 4px; display: block; }
+  figcaption { color: var(--dim); font-size: 12px; margin-top: 6px; }
+  ul { margin: 6px 0 14px; padding-left: 22px; }
+  .src { color: var(--dimmer); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bugs popup: one heading per project, an OR search, and Ctrl+B</h1>
+  <p class="lede">Queue row 1763. Every claim below was read back from a real Chromium run against this build: a panel booted
+  from this worktree over a 23-entry fixture store of three projects, driven with real keystrokes.</p>
+  <p class="meta">Measured build: 3.87.0, from the worktree this page was written in (main's changelog render 1588 plus this
+  row's commit). Chrome (Playwright), 1440x900, a 23-entry fixture store of three projects, the panel booted from that
+  worktree. The numbers are that build's; a later main is a new report, not an edit of this one.</p>
+
+  <h2 id="group">1. Grouped by project</h2>
+  <p>The light-blue span that used to sit over every bullet is promoted to a group head. It is the same element and the
+  same rule: <code>.bugs-page-project</code> at <span class="src">public/board-table.css:2252</span>, colour
+  <code>#a8cdf2</code>. Nothing in that sheet changed.</p>
+
+  <h3>Heading names and per-project counts, as drawn</h3>
+  <div class="quote mono">
+    alpha-repo - 8 entries<br>
+    beta-repo - 8 entries<br>
+    gamma-repo - 7 entries
+  </div>
+  <p>The 23 rows under them are contiguous by project (8, 8, 7), and the heading element computes to the same blue:
+  <code>rgb(168, 205, 242)</code>, class <code>bugs-page-project mono</code>. The line above the list is unchanged in what
+  it counts: <code>23 of 23 entries shown - 23 open in the store, severity first then age</code>. It counts ENTRIES, not
+  headings.</p>
+
+  <h3>The same store, rendered by the code this row replaced</h3>
+  <p>The old file's own <code>bugPageListHtml</code> was taken from <code>git show HEAD:public/board/bugs-page.js</code>,
+  run in the same browser against the same 23-entry store, and drawn into the live list node. It produced
+  <b>23 project labels for 23 rows</b>, in the store's interleaved order. First six labels:
+  <span class="mono">alpha-repo, beta-repo, beta-repo, alpha-repo, gamma-repo, beta-repo</span>.</p>
+
+  <figure>
+    <img src="assets/bugs-page-grouped/grouped-before.png" alt="The bug list before the change: a project label above every row">
+    <figcaption>BEFORE: the old renderer, same store. One blue project line per entry - 23 labels over 23 rows - and the
+    projects interleave because the store orders by severity then age.</figcaption>
+  </figure>
+  <figure>
+    <img src="assets/bugs-page-grouped/grouped-after.png" alt="The bug list after the change: one heading per project with its count">
+    <figcaption>AFTER: three headings, each with its own count, and each project's entries beneath it.</figcaption>
+  </figure>
+
+  <h3>A group whose entries are all filtered out</h3>
+  <p>It draws no heading at all. The list is built from the entries the filters leave, grouped by first appearance, so a
+  project with nothing left is never reached: no heading stands over an empty group, and the heading count can never
+  exceed the entries. A partially filtered group says how much of itself is hidden - the count in the head is
+  <code>drawn of held</code> - which is what the OR search shows below (<code>1 of 8 entries</code> under each of two
+  headings).</p>
+
+  <h2 id="or">2. The search ORs on spaces, lazily</h2>
+  <p>Query typed with real keystrokes, one per character: <span class="mono">scan cache</span>. Two entries name one
+  word each, in two projects.</p>
+  <div class="quote">
+    <p class="mono">scan cache</p>
+    <p><b>2 of 23 entries shown</b> - rows returned:</p>
+    <table>
+      <tr><th>project</th><th>entry</th></tr>
+      <tr><td class="mono">alpha-repo</td><td>the scan rewrite doubled the commit time</td></tr>
+      <tr><td class="mono">beta-repo</td><td>the cache is not invalidated when a row is renamed</td></tr>
+    </table>
+  </div>
+  <p>The predicate this row replaced, run on the same store in the same browser: <span class="mono">ids: []</span> out of
+  23 entries. The AND found nothing; the OR finds both.</p>
+
+  <figure>
+    <img src="assets/bugs-page-grouped/or-scan-cache.png" alt="The search box holding 'scan cache' and the two rows it returned">
+    <figcaption>The two words in the box, the two rows they found, and the two headings saying "1 of 8 entries" each.</figcaption>
+  </figure>
+
+  <h3>Which search was copied, and why</h3>
+  <p><b>None of the panel's searches ORs.</b> The Initiatives search, the assistant's turn search with its mine/scope
+  chips, and the clarify list all hand their query to <span class="mono">public/core/link-search.js</span>, whose rule is
+  stated in its own header: "a space means AND" (<span class="src">public/core/link-search.js:37</span>, landed by
+  <span class="mono">593e52a1</span> "Give every search box one parser where a space means AND"). There was no OR
+  behaviour to copy.</p>
+  <p>What was copied is that same module's PARSER, and its own any-term pattern. <code>parseQuery</code> returns
+  <code>re</code>, the pattern it builds "which is what a highlight or an excerpt window needs" - matches ANY one term
+  (<span class="src">public/core/link-search.js:90</span>). This box reads a query with that parser (so a word means the
+  same thing here as everywhere else: case folded once, doubled spaces collapsed, a double quoted phrase kept whole, a
+  typed <code>*</code> spanning any run) and asks it the OR question instead of the AND one. No second matcher, no
+  second word-splitting rule. A page that never loaded the module falls back to a whitespace split with the same OR, so
+  the box cannot go dead on a missing global.</p>
+
+  <h3>Lazy: keystroke to list, on the full 23-entry store</h3>
+  <p>Each sample is one real keydown on the text box to the frame in which the list reflects it. The clock is armed by
+  the keydown and consumed by the list's own mutation, so a repaint the harness causes is never counted.</p>
+  <table>
+    <tr><th>samples</th><th>median</th><th>p95</th><th>max</th><th>median (list updated, before paint)</th><th>store</th></tr>
+    <tr><td>46</td><td>4.8 ms</td><td>16.8 ms</td><td>17.6 ms</td><td>1.5 ms</td><td>23 entries</td></tr>
+  </table>
+  <p>No submit, no request: the entries are already in hand, so a keystroke costs one filter pass and one innerHTML of
+  the list. That is the number behind the word "lazy".</p>
+
+  <h2 id="ctrlb">3. Ctrl+B opens the tracker with the caret in that box</h2>
+  <p>Registered in the panel's own window keydown, beside Ctrl+Q and Ctrl+P (<span class="src">public/assistant.js</span>,
+  the handler at <code>window.addEventListener("keydown"</code>). Ctrl+B had no binding in <code>public/</code> or
+  <code>lib/</code> before this row.</p>
+
+  <h3>Cold panel, first press</h3>
+  <p>Before the press: the page element did not exist, <code>document.activeElement</code> was <code>BODY</code>. After a
+  single <code>Control+b</code>:</p>
+  <div class="quote mono">
+    hidden: false<br>
+    activeElement: INPUT, data-bugs-page-filter="q", type="search",<br>
+    &nbsp;&nbsp;aria-label="filter the entries by text"<br>
+    defaultPrevented on the keydown: true<br>
+    entries in the store: 23
+  </div>
+  <p>The browser's own Ctrl+B never ran: a window listener registered after the panel's read
+  <code>defaultPrevented === true</code>.</p>
+
+  <h3>Typing in a textarea does not open it</h3>
+  <p>With the caret in a focused textarea, <code>Control+b</code> left the page <code>hidden: true</code>,
+  <code>document.activeElement</code> still the textarea, its value untouched, and the keydown still reported handled.
+  The same holds for the panel's own note field: with the caret in the note input, the press left the caret there and the
+  page open, and the search box still holding its text.</p>
+
+  <h3>A second press does not clear what was typed</h3>
+  <table>
+    <tr><th>press</th><th>box before</th><th>box after</th><th>activeElement after</th><th>list node</th></tr>
+    <tr><td>Ctrl+B with the caret in the box</td><td class="mono">scan</td><td class="mono">scan</td><td class="mono">q</td><td>unchanged</td></tr>
+    <tr><td>Ctrl+B from the close button, page open</td><td class="mono">scan</td><td class="mono">scan</td><td class="mono">q</td><td>same node, no repaint</td></tr>
+  </table>
+  <p>The open-page press only moves the caret back into the box: it paints nothing, so nothing typed can be lost.</p>
+
+  <h2 id="gates">4. What was run, and what it answered</h2>
+  <table>
+    <tr><th>command</th><th>answer</th></tr>
+    <tr><td class="mono">npm run test:module public/board/bugs-page.js</td><td class="ok">5 files, 56 pass, 0 fail</td></tr>
+    <tr><td class="mono">npm run verify:row-chips</td><td class="ok">181 checks, 0 failed</td></tr>
+    <tr><td class="mono">node tools/absolute-paths.mjs</td><td class="ok">clean, 4383 tracked files, none new</td></tr>
+    <tr><td class="mono">npm run verify:bugs-slice</td><td class="bad">red at its first wait, on the base too - see below</td></tr>
+    <tr><td class="mono">npm run verify:version-tags</td><td class="warn">2 failures, both tags: v3.79.4 untagged, v3.87.1 held off main. Neither is this change.</td></tr>
+    <tr><td class="mono">npm run test:changed</td><td class="warn">not run whole: its own estimate is 226 files, 26 to 44 minutes, past the 20-minute ceiling. The 5 files that name the touched page were run instead (56 pass).</td></tr>
+  </table>
+  <p><b>verify:bugs-slice is red before it reaches the page.</b> It times out waiting for
+  <code>.btn-bugs[data-bugs-project='alpha-repo']</code> to stop saying <code>bugs: ?</code>. The same run was repeated
+  with this row's changes stashed and failed identically at the same line, so it is not this change: the project's chip
+  is absent from the folded card at HEAD (<span class="src">public/board/bugs.js refreshBugsChip</span> returns false
+  when the card is not drawn open, while the gate expects the chip on the fold header). It is named here rather than
+  fixed, because that file belongs to another row.</p>
+
+  <h2 id="files">5. Files this row touched</h2>
+  <ul>
+    <li><span class="mono">public/board/bugs-page.js</span> - grouping, the OR search, the open-to-the-box door</li>
+    <li><span class="mono">public/assistant.js</span> - the Ctrl+B branch, beside Ctrl+Q and Ctrl+P</li>
+    <li><span class="mono">test/bugs-page.test.js</span> - grouping, counts, the OR, the parser's own rules, the fallback</li>
+    <li><span class="mono">test/bugs-page-ctrl-b.test.js</span> - the chord, the field refusal, the no-reset press</li>
+    <li>this page and its two captures</li>
+  </ul>
+  <p><b>Not touched, and needed by a later row:</b> <span class="mono">public/settings-keys.js</span> is the table that
+  documents every chord and pins each row to a <code>file:line</code> handler. It is already red at HEAD - three of its
+  seven cases fail, its Ctrl+P row points at a line that is now <code>onDown</code>, and two keydown regions (Enter,
+  Escape) are undocumented - so a Ctrl+B row written into it could not be certified, and the table's repair belongs to
+  the row that owns it. Queued row 1743 also names that file and this one, for the Ctrl+I to Ctrl+U move.</p>
+</main>
+</body>
+</html>
