@@ -195,6 +195,10 @@ function toggleTurn(key) {
 //   assistant-spawn     the assistant cut a tree and started the turn: "assistant", with the tree in the tooltip.
 //   row-refresh         the refresh press on a worktree row: "assistant", with what it found in the tooltip.
 //   subagent-delivery   a subagent's result started the turn: "from subagent #N".
+//   continue-press      the not-running pill (or the "probe all stopped" sweep) sent the panel's own canned sentence:
+//                       "continue". No person typed it, so the turn arrives collapsed and this chip says why.
+//   retry-press         the Retry on a settled turn's foot or on the spawn card: "retry".
+//   panel-press         a preset this page has not been taught a word for: "panel". A record is never absence.
 // Anything else, and any turn with no origin at all, draws nothing: an absent record is not evidence for a word.
 const WATCHDOG_PROMPT_PREFIX = "Watchdog: ";
 const WATCHDOG_TITLE = "the panel's watchdog: a turn the sentry started when it found a run worth reporting";
@@ -312,6 +316,15 @@ function turnSource(turn) {
     const what = Array.isArray(o.evidence) && o.evidence.length ? o.evidence.join(" · ") : "nothing that moved";
     const title = `started by the refresh press on this worktree's row to double-check the TODO, the description and the merge state; what it found: ${what}`;
     return { word: "assistant", title };
+  }
+  if (o.kind === "continue-press" || o.kind === "retry-press" || o.kind === "panel-press") {
+    // A PRESS IS NOT A TYPIST (queue row 1816). The panel sent the words and a person pressed a button, so the turn is
+    // not the reader's own: it arrives collapsed and this chip is how the head says so - the chip in front of the
+    // composer names what started it. `via` is the control that pressed, when the caller named one.
+    const word = o.kind === "continue-press" ? "continue" : o.kind === "retry-press" ? "retry" : "panel";
+    const via = String(o.via || "").trim();
+    const title = `the ${via || word} press started this turn with the panel's own words - no person typed it, so it arrives collapsed and moves nothing`;
+    return { word, title };
   }
   if (o.kind !== "subagent-delivery") return null;
   const subs = Array.isArray(o.subagents) ? o.subagents : [];

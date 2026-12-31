@@ -15,7 +15,8 @@
 // readBox, writeBox (board/paste-chips.js); replyBoundTo, pressBoxFor, clearSentDraft, restoreSentDraft (drafts.js);
 // queueReply (queue.js); attachmentsFor, attachmentBlockFor, attachmentBlock, clearAttachments (board/attachments.js);
 // rememberReply, assistantSessionFor, updateJob, applyAssistant, focusReplyBox, ownSendFocus, followTailSubmit,
-// inflightToolName, jobLines, turnLive, wtTurnOwnSend and public/app.js's own warn line.
+// inflightToolName, jobLines, turnLive, wtTurnOwnSend, wtTurnOrigin (the one origin fact) and public/app.js's own warn
+// line.
 
 // One press of Steer turn, from the button or from Ctrl/Cmd+Enter: send what the box holds into the turn that is
 // running now. The button carries the id of the turn it was drawn for; from the keyboard the live turn on this
@@ -33,7 +34,7 @@ function steerFromBox(thread, turnId = null, pressed = null) {
   if (!id) return Promise.resolve(false);
   return steerTurn(thread, id, readBox(target), pressed, target);
 }
-async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null, origin = null, box = null } = {}) {
+async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null, origin = null, box = null, via = "" } = {}) {
   // THE BOX THIS PRESS CAME FROM, when the caller was a press (the Send button, Enter, a card's own control). A
   // preset (Retry turn, Continue, the queue's drain) has no press and falls back to the thread's own box on the page.
   // The caller resolves it with pressBoxFor, so a thread drawn twice is never answered by the other box.
@@ -66,7 +67,20 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
   // The origin a caller supplies (the clarify popup's queued re-ask names itself `clarify-reask`) travels with the
   // turn, so an automated message is never counted as the reader answering the question it asks again. A held record
   // carries its own copy to the panel, which is why this only rides the body this page posts itself.
-  const turnOrigin = origin && typeof origin === "object" ? origin : null;
+  //
+  // A PRESET IS NOT A TYPIST (queue row 1816). Retry, Continue, the Ask owner chip and the probe sweep all send the
+  // page's own words, and they used to post with NO origin at all - which the page's fold book read as "a person typed
+  // this" (so the turn opened and took the card) while the follow rule read as "nobody sent this" (so the page did not
+  // move). A turn with no record now means exactly one thing: the console's own box was typed in and Send pressed. So
+  // every preset records its initiator, and public/core/turn-origin.js is what every reader asks.
+  const turnOrigin =
+    origin && typeof origin === "object"
+      ? origin
+      : preset && !heldId
+        ? (typeof wtTurnOrigin === "object" && wtTurnOrigin && typeof wtTurnOrigin.press === "function"
+            ? wtTurnOrigin.press(wtTurnOrigin.PANEL, { via })
+            : { kind: "panel-press", ...(via ? { via } : {}) })
+        : null;
   // The typed part only: the attachment block is panel-added, and recalling it would duplicate the files.
   rememberReply(thread, typed);
   // CLEAR ON THE PRESS, BEFORE ANY REQUEST IS MADE (row 1271). The typed words leave the box, the draft map and the
@@ -139,7 +153,8 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
       path: !preset && !heldId ? wtTurnOwnSend.SEND : "",
       origin: d.job && d.job.origin,
     });
-    if (ownSend) ownSendFocus(thread, d.job.id);
+    // The card the press came from travels with it: a thread drawn twice must not be followed in the other copy.
+    if (ownSend) ownSendFocus(thread, d.job.id, target?.closest?.(".job") || null);
     // Sending is one keystroke away from the follow-up: keep the caret in the box instead of dropping
     // it (the click on Send used to move focus to the button, and the rebuild replaces the textarea). A press puts the
     // caret back in the box it came from when that node is still on the page; the two later calls find the rebuilt one.

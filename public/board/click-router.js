@@ -1292,8 +1292,21 @@ async function onBoardClick(e) {
   const turnToggle = e.target.closest("[data-toggle-turn]");
   if (turnToggle) {
     e.preventDefault();
-    const id = turnToggle.dataset.toggleTurn;
-    keepInPlace(() => document.querySelector(`[data-turn-head="${CSS.escape(id)}"]`), () => toggleTurn(id));
+    const key = turnToggle.dataset.toggleTurn;
+    // THE MANUAL RULE, THROUGH ITS ONE OWNER (public/core/turn-scroll.js). The pressed head keeps its exact y in
+    // whichever scroller holds it - the card's own body when the sheet makes it a scroller, the page everywhere else -
+    // and the reading anchor stands down for the gesture. Two things are the fix here:
+    //   * the selector is the SAME key the toggle works on (`data-toggle-turn`), so a starred copy's click resolves its
+    //     own head. It used to look up `[data-turn-head="<fold key>"]`, and a pin's key (`pin:<id>`) is on no
+    //     `data-turn-head` at all, so a pin's click found nothing and ran with no correction; a page copy under a pin
+    //     found the PIN's head (drawn above it) and corrected the wrong node.
+    //   * the correction goes to the box that actually moved, not always the page.
+    wtTurnScroll.click({
+      key,
+      findHead: () => document.querySelector(`[data-toggle-turn="${CSS.escape(key)}"]`),
+      toggle: () => toggleTurn(key),
+      anchor: (ms) => (typeof holdAnchorFor === "function" ? holdAnchorFor(ms) : null),
+    });
     return;
   }
   // Turn pagination: the arrows sit in the card head, next to the turn count. Going up and back down IS the collapse

@@ -82,6 +82,15 @@ function cardBodyFollowing(body) {
   // A LATCHED pane follows even when its own record says it is off the foot: the latch is the reader's "keep me on
   // the newest turn" (a submit or a jump), and a clamp that landed mid-repaint is not the reader leaving it.
   // board/conversation.js arms it and clears it; this is the one place every append path asks.
+  //
+  // A FOLD A HAND IS IN THE MIDDLE OF OWNS THIS BODY (public/core/turn-scroll.js): the rule measured the pressed head
+  // before the repaint and corrects it on its own passes, so the pane must not follow its new foot in between - that
+  // write is exactly what moved a clicked header 215 px out from under the pointer (measured:
+  // tools/verify-turn-fold-owner.mjs, case 1).
+  //
+  // AN ARRIVAL THE READER DID NOT CAUSE OWNS IT TOO: a machine turn lands collapsed and moves nothing, so the pane does
+  // not follow it either (`still`, same module, holds the reader's line while the new turn is drawn under it).
+  if (typeof wtTurnScroll === "object" && wtTurnScroll && typeof wtTurnScroll.holdsPlace === "function" && wtTurnScroll.holdsPlace(body)) return false;
   return body._followLatch === true || body._atBottom !== false;
 }
 

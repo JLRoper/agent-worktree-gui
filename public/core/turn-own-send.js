@@ -1,17 +1,22 @@
 // core/turn-own-send.js - the reader's own send: one predicate, one page action, one tail rule.
 //
 // WHAT IT ANSWERS. A turn reaches a console card two ways. The reader types into the card's input box and sends it, or
-// something automated writes the turn: the watchdog, an assistant wake, an assistant message, an assistant reply, a
-// spawn, a row refresh, a held reply, a fresh clarify, a re-asked clarify or a re-asked permission. Only the first is
-// the reader's own, and only the first may move the page: page to the last page, fold every turn, open the one he just
-// sent, follow its
-// tail. Every automated turn must leave the page index, the folds and every scrollTop exactly where he left them.
+// something else writes the turn: the watchdog, an assistant wake, an assistant message, an assistant reply, a
+// spawn, a row refresh, a held reply, a fresh clarify, a re-asked clarify, a re-asked permission, or a press on a
+// control that sends for the reader (the not-running pill's Continue, a Retry). Only the first is the reader's own,
+// and only the first may move the page: page to the last page, fold every turn, open the one he just sent, follow its
+// tail. Every other turn must leave the page index, the folds and every scrollTop exactly where he left them.
 //
-// WHY THE TRIGGER IS THE SEND PATH. Each automated writer records an `origin` with a kind, and the console's own send
-// records none, which is why a turn the reader typed draws no chip. That absence is not evidence: a repaint of a turn
-// with no origin draws nothing either, so "no chip" cannot be the test. The page knows it just posted, and only that
-// call passes SEND. Any origin on the answered turn defeats the stamp, so a writer this page does not know yet can
-// never inherit the reader's jump.
+// THE FACT IS ONE, AND IT LIVES IN public/core/turn-origin.js. `readerWrote(origin)` answers true for a person's own
+// words and false for every machine start - including the presses, which the send path now RECORDS with a kind instead
+// of sending no origin at all. That absence was this file's problem: a Continue press posted a canned sentence with no
+// origin, so the page's fold book read it as the reader's own (and opened it) while this predicate read it as nobody's
+// (no send stamp). Both read the same record now, so one turn cannot have two answers.
+//
+// WHY THE TRIGGER IS STILL THE SEND PATH. Each automated writer records an `origin` with a kind, and the console's own
+// send records none - but "no chip" cannot be the test, because a repaint of a turn with no origin draws nothing
+// either. The page knows it just posted, and only that call passes SEND. Any origin on the answered turn defeats the
+// stamp, so a writer this page does not know yet can never inherit the reader's jump.
 //
 // THE THREE ANSWERS, all pure except the fold book they write through wtTurnFold:
 //   isOwnSend   true only for the console send path with no recorded origin; false for each of ORIGIN_KINDS.
@@ -28,9 +33,9 @@
   // it, and a path that does not hold it cannot move the page however the turn it drew came to exist.
   const SEND = "console-send";
 
-  // The ten kinds every automated writer records on the job. The predicate below is stricter than this list on
-  // purpose (any origin defeats the stamp), and the list is here so the test can name each one and the report can say
-  // which writers were proven to leave the page alone.
+  // The kinds every automated writer records on the job, and the three a PRESS records. The predicate below is
+  // stricter than this list on purpose (any record that does not name the reader defeats the stamp), and the list is
+  // here so the test can name each one and the report can say which writers were proven to leave the page alone.
   const ORIGIN_KINDS = Object.freeze([
     "watchdog",
     "assistant-wake",
@@ -42,6 +47,12 @@
     "clarify-fresh",
     "clarify-reask",
     "permissions-reask",
+    // The presses: a panel control sending for the reader. They were the hole - a Continue press sent no record at
+    // all, so absence read as the reader's hand. public/core/turn-origin.js names them, public/board/replies/send.js
+    // records them, and public/turns.js draws the chip that names their initiator.
+    "continue-press",
+    "retry-press",
+    "panel-press",
   ]);
 
   // A job's origin, as the one word that says who wrote the turn. An object, a bare string or nothing at all.
@@ -52,12 +63,15 @@
   }
 
   // THE PREDICATE. `mark` is what the send path knows at the moment the POST answers: that it was the console's own
-  // send, and the origin the answered turn carries. True for the first with no origin at all, false for everything
-  // else. An origin field holding anything (a kind, a bare word, an object with no kind yet) is a record of a writer,
-  // so the stamp is defeated rather than guessed at.
+  // send, and the origin the answered turn carries. True for the first with no record at all, false for everything
+  // else. The record is read by the ONE fact (public/core/turn-origin.js): an origin holding anything that does not
+  // name the reader as its writer (a kind, a bare word, an object with no kind yet) is a record of a writer, so the
+  // stamp is defeated rather than guessed at.
   function isOwnSend(mark) {
     if (!mark || typeof mark !== "object") return false;
     if (mark.path !== SEND) return false;
+    const origin = root.wtTurnOrigin;
+    if (origin && typeof origin.readerWrote === "function") return origin.readerWrote(mark.origin);
     return mark.origin == null;
   }
 

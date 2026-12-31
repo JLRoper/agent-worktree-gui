@@ -1487,6 +1487,9 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
   }));
   const prevBody = el.querySelector(".job-body");
   const bodyTop = prevBody ? prevBody.scrollTop : 0;
+  // WHICH TURNS THIS CARD ALREADY HAD, read before the swap: the newest turn's id is compared against it below to tell
+  // a REPAINT (the card is redrawn around the same turns) from an ARRIVAL (a turn this card did not hold a moment ago).
+  const prevTurnIds = new Set([...el.querySelectorAll(":scope > .job-body > .turn[data-turn]")].map((n) => n.dataset.turn));
   // The body's own record wins over the band when it says NOT following. A corner gesture's release records this
   // transcript off its foot even when the gap is under a line (console-grip.js end -> noteCardBodyScroll(body, 0)), and
   // a rebuild that measured only the DOM read that gap as "on the foot", scrolled it away, and took the corner with
@@ -1540,7 +1543,34 @@ function renderConversation(thread, { scroll = false, card = null } = {}) {
     // A rebuilt card is a fresh node: carry the latch onto it, or the pane the reader armed would follow the turn
     // that rebuilt it once and then fall back to "nobody touched me".
     body._followLatch = latchedTail && isCardScrollport(body);
-    setScroll(body, bodyAtBottom ? body.scrollHeight : Math.min(bodyTop, Math.max(0, body.scrollHeight - body.clientHeight)));
+    // A FOLD RULE IN FLIGHT OWNS THIS BODY'S PLACE (public/core/turn-scroll.js): it measured the pressed head (or the
+    // composer) before this rebuild and seats it on its own passes, so the restore must not place the body first and
+    // make the correction fight it. The fresh node starts at 0, which is exactly what that correction assumes.
+    const heldByRule = typeof wtTurnScroll === "object" && wtTurnScroll && typeof wtTurnScroll.holdsBody === "function" && wtTurnScroll.holdsBody(body);
+    if (!heldByRule) {
+      // A TURN THE READER DID NOT TYPE MOVES NOTHING (queue row 1816). An agent's, a watchdog's, a watch's or a press's
+      // turn arrives COLLAPSED; this rebuild must then keep the line the reader was on - not take the fresh body to its
+      // foot, and not clamp it against the height this card has before the new turn is laid out, which is what put a
+      // parked reader back 56 px up (measured, tools/verify-turn-fold-owner.mjs case 5b: body 120 -> 64 on a watch
+      // arrival). The place is held across the same passes a fold gets, in public/core/turn-scroll.js `still`, because
+      // the content this rebuild is still drawing changes the box's maximum on every one of them.
+      const newestId = conv.latest && conv.latest.id != null ? String(conv.latest.id) : "";
+      const readerTyped =
+        typeof wtTurnOrigin === "object" && wtTurnOrigin && typeof wtTurnOrigin.readerWrote === "function"
+          ? wtTurnOrigin.readerWrote(conv.latest ? conv.latest.origin : null)
+          : !(conv.latest && conv.latest.origin);
+      const arrival = Boolean(newestId) && !prevTurnIds.has(newestId) && !readerTyped && scroll !== true;
+      // THE PLACE THIS REBUILD INTENDS IS THE PLACE IT GETS, ON EVERY CARD. The restore used to write that place once,
+      // against a maximum measured before the fresh card was laid out - which is how a pane that was at its foot came
+      // back 635 px up on a Continue press and 56 px up on a watch arrival. Now every rebuild states its intent and the
+      // module keeps it for the same passes a fold gets: the reader's own line for an arrival or a parked pane, the
+      // foot for a following one. The offset for an arrival is read before the swap (bodyTop), so nothing new moves it.
+      const intend = arrival ? bodyTop : bodyAtBottom ? "foot" : bodyTop;
+      const keep = typeof wtTurnScroll === "object" && wtTurnScroll && typeof wtTurnScroll.still === "function"
+        ? wtTurnScroll.still(body, intend)
+        : null;
+      if (!keep || !keep.ran) setScroll(body, bodyAtBottom ? body.scrollHeight : Math.min(bodyTop, Math.max(0, body.scrollHeight - body.clientHeight)));
+    }
     // …and the answer travels with the new node: `_atBottom` is what `stickCardBodySoon` reads before it lets an
     // arriving line carry the body down, and a fresh node would otherwise say "following" for a reader parked up
     // the transcript, who would be dragged to the bottom by the next streamed line. Read back off the box the panel
