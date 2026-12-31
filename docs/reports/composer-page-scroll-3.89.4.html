@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.89.4">
+<title>the docked composer's creep: the write is gone, and the engine's reveal with it</title>
+<style>
+  :root { --bg:#0d1117; --panel:#131920; --line:#212833; --text:#d6dde8; --dim:#8b96a5; --dimmer:#6b7583; --ok:#7ee2a8; --bad:#ff8f8f; --blue:#8bb8ff; --amber:#e0b341; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14.5px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 26px 90px; }
+  .kicker { color:var(--dimmer); font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
+  h1 { font-size:27px; line-height:1.25; margin:10px 0 12px; }
+  h2 { font-size:19px; margin:38px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:15px; margin:22px 0 6px; color:var(--blue); }
+  p { margin:10px 0; }
+  .sub { color:var(--dim); font-size:14px; }
+  .stamp { color:var(--dimmer); font-size:12.5px; margin:14px 0 0; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; background:#0b0f14; border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  .verdict { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--ok); border-radius:8px; padding:16px 18px; margin:20px 0; }
+  .verdict h2 { margin:0 0 8px; border:0; padding:0; font-size:17px; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:6px 0; }
+  .wrap { overflow-x:auto; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; background:#0f151c; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); }
+  .bad { color:var(--bad); }
+  .amber { color:var(--amber); }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:6px; padding:12px 14px; margin:16px 0; }
+  .cards { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 4px; }
+  .card { flex:1 1 180px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .card b { display:block; font-size:21px; }
+  .card span { color:var(--dim); font-size:12px; }
+  footer { margin-top:44px; border-top:1px solid var(--line); padding-top:14px; color:var(--dimmer); font-size:12.5px; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; font-family: Consolas, "Cascadia Mono", monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">agent-worktree-gui, queue row 1752 - measured, not estimated</p>
+<h1>The typing path no longer writes the page at all - and the one step that was left came from the browser, not from our code.</h1>
+<p class="sub">Row 1732 fixed a real page write and could not reproduce the reader's own docked case. Row 1736 "proved" the docked rail was innocent with a guard that could never have fired: it read <span class="mono">box.closest("#assistant")</span>, and the rail <i>is</i> <span class="mono">#assistant</span>. Row 1752 was opened to find what was left. This page answers it in the reader's own geometry, with ten real keys per shape, the page's number printed before and after every key, every write with the stack that made it, every element that moved, a repaint count per keystroke, and a resize count on the six containers the anchor watches.</p>
+<p class="stamp">Measured on <span class="mono">20261231_0422_ASSISTANT-3_dockedCreep2</span> at <span class="mono">dcf94381</span> (this change), rebased onto <span class="mono">origin/main</span> at <span class="mono">8f4d8429</span>, build <span class="mono">3.89.4</span>, 2026-12-31. The "before" column is the same gate run against <span class="mono">git archive HEAD</span> with this change absent (<span class="mono">b7022b88</span>, build 3.89.1); the "base" column is <span class="mono">c3a1e8cc^</span> (build 3.85.1, the commit before row 1732's fix). A later main is a new report, never an edit to this one. Nothing here is a screenshot: every number is printed by a run whose command is in section 8.</p>
+
+<div class="verdict">
+<h2>The answer on one screen</h2>
+<ul>
+<li><b>None of the three candidates fires in the docked rail.</b> Ten real keys in the reader's shape - rail docked at <b>half the window</b>, a thread open, the <b>board parked mid-list</b> (scrollTop 423 of a 17-row board) - write <b>0</b> page scrolls, move <b>0</b> elements, and produce <b>0</b> resize entries on all six containers the anchor's ResizeObserver watches. The scrollTop series is <span class="mono">[423,423,423,423,423,423,423,423,423,423,423]</span>: deltas <span class="mono">[0,0,0,0,0,0,0,0,0,0]</span>. There is no per-keystroke state write that repaints the board (the draft is memory-only; there is no draft route), no stale anchor restore (the observer never runs), and no scroll-into-view.</li>
+<li><b>The one page writer the typing path had was ours, and it is deleted, not guarded.</b> <span class="mono">growReplyBox</span> ended with <span class="mono">programmaticScroll(); window.scrollBy(0, r.bottom - room)</span> (<span class="mono">public/app.js:3278</span> before this change) for a composer the <i>page</i> carries. On the build before this change that is <b>2 ledger entries on the first key</b> and the board jumps <b>60 px</b>; on the 3.85.1 base it is <b>20 writes on 10 keys</b> and the same 60 px jump. On this build: <b>0 writes</b>, and the page does not move.</li>
+<li><b>The step that survived our own writes came from the ENGINE.</b> With the write removed but the box not yet kept inside the window, a composer whose foot sat 31 px below the room wrote <b>nothing</b> - and Chromium scrolled the page <b>11 px</b> on the first key to bring the caret's line into view. No instrument that watches JS would have caught it. The box is now capped as soon as the page moves under it, and the series reads <span class="mono">[256 x 11]</span>, flat.</li>
+<li><b>The control agrees.</b> The same composer in the same sandbox with the panel <b>floating</b> instead of docked prints <span class="mono">[247,247,247,247,247,247,247,247,247,247,247]</span>, deltas <span class="mono">[0 x10]</span>. Docked and undocked are the same flat line.</li>
+<li><b>One standard now, for every shape:</b> ten keys, <b>0 page writes</b>, scrollTop the same number either side of every key, <b>no element moved</b>. The gate is <span class="mono">npm run verify:composer-page-scroll</span> - four shapes at the reader's dock width, the ten-key series per shape, the repaint count per key, the anchor's six containers watched: <b>43 checks, 0 failed</b> on this build; <b>2 failed</b> on the build before this change (2 writes, a 60 px move); <b>2 failed</b> on the 3.85.1 base (20 writes).</li>
+</ul>
+</div>
+
+<div class="cards">
+<div class="card"><b>0</b><span>page writes, ten keys, docked rail at half the window, board mid-list</span></div>
+<div class="card"><b>[423 x 11]</b><span>the docked series; the float's is [247 x 11] - both flat</span></div>
+<div class="card"><b>20 / 2 / 0</b><span>page writes on ten keys: base, before this change, after</span></div>
+<div class="card"><b>11 px</b><span>the engine's own caret reveal that no JS write accounted for</span></div>
+</div>
+
+<h2>1. The reader's shape, and the numbers the row asked for</h2>
+<p>The shape is his, not a convenience: the rail docked at half the window (<span class="mono">wm.assistantWidth = innerWidth / 2</span>, the number his own drag leaves, clamped by <span class="mono">assistant.js</span>), the Chat pane open with a thread, the newest turn showing at the card body's foot, and the board parked 45% into a 17-row list - he was reading repos, not the top of the page. The ten keys are typed into the composer through <span class="mono">page.keyboard</span>: the draft is first typed to one key short of a wrap, the page is reloaded so the box is the page's own again, and the ten measured keys cross that wrap, so the box really grows inside the trace.</p>
+<p>Five instruments run for every key, all from the painted page:</p>
+<ul>
+<li>the <span class="mono">document.scrollingElement.scrollTop</span> before and after the key;</li>
+<li>every page-level write in between - <span class="mono">window.scrollTo</span>, <span class="mono">window.scrollBy</span>, <span class="mono">Element.prototype.scrollIntoView</span> and an assignment to <span class="mono">scrollTop</span> - each with the stack that made it;</li>
+<li>every element that actually moved, caught by a capture-phase <span class="mono">scroll</span> listener: a browser-made scroll fires <b>no write</b>, so this is the only instrument that can see it;</li>
+<li>a childList count on <span class="mono">#projects</span>, <span class="mono">#jobs</span>, <span class="mono">#agents</span>, <span class="mono">#newagent</span> and <span class="mono">#approvals</span>, excluding the text node the keystroke itself inserts into the box - the repaint candidate 1 is about;</li>
+<li>a <span class="mono">ResizeObserver</span> on the six ids <span class="mono">public/board/anchor.js</span> watches - the only trigger its keep-the-reader's-place pass has (candidate 2).</li>
+</ul>
+<div class="wrap">
+<table>
+<thead><tr><th>shape</th><th>who owns the composer</th><th class="n">page writes</th><th>scrollTop series (before key 1, then after each)</th><th>repaints / key</th><th class="n">resizes / key</th><th class="n">grew on</th></tr></thead>
+<tbody>
+<tr><td><b>1. docked rail</b> (the reader's shape, board mid-list)</td><td><span class="mono">DIV.reply</span> - sticky at the card body's foot</td><td class="n ok">0</td><td class="mono">[423,423,423,423,423,423,423,423,423,423,423]</td><td class="mono">0 x9, 12 on key 10 (a background tick)</td><td class="n">0 x10</td><td class="n">1 of 10</td></tr>
+<tr><td><b>2. float</b> - the UNDOCKED CONTROL</td><td><span class="mono">DIV.reply</span> - same card, floating frame</td><td class="n ok">0</td><td class="mono">[247,247,247,247,247,247,247,247,247,247,247]</td><td class="mono">0 x10</td><td class="n">0 x10</td><td class="n">1 of 10</td></tr>
+<tr><td><b>3. card in a pane</b></td><td><span class="mono">DIV.job</span> - fixed, its own body scrolls</td><td class="n ok">0</td><td class="mono">[0,0,0,0,0,0,0,0,0,0,0]</td><td class="mono">0 x10</td><td class="n">0 x10</td><td class="n">1 of 10</td></tr>
+<tr><td><b>4. page flow</b></td><td>the page</td><td class="n ok">0</td><td class="mono">[338,338,338,338,338,338,338,338,338,338,338]</td><td class="mono">0 x10</td><td class="n">0 x10</td><td class="n">1 of 10</td></tr>
+<tr><td><b>4b. page flow, composer 60 px BELOW the room</b></td><td>the page, its card body already at max scroll</td><td class="n ok">0</td><td class="mono">[256,256,256,256,256,256,256,256,256,256,256]</td><td class="mono">0 x10</td><td class="n">0 x10</td><td class="n">-</td></tr>
+</tbody>
+</table>
+</div>
+<p class="sub">Shape 1 is the reader's own dock width; shape 2 is the same composer in the same sandbox with one config value changed (<span class="mono">dockMode: floating</span>), which is what makes it the control rather than a second layout. Every shape's box grew inside its trace (1 of 10 keys crosses the wrap), so no shape passes without a growth to have written a scroll for. The one repaint in the docked trace is a background tick on the last key: 12 childList records landed in the board's lists and the page still did not move - which is the check that matters, not the repaint count on its own.</p>
+
+<h2>2. The three candidates, answered one at a time</h2>
+
+<h3>(1) A per-keystroke state write that repaints the board, whose keep-the-reader's-place pass moves the list</h3>
+<p><span class="bad">Not the cause.</span> Typing into a composer writes <span class="mono">state.replyDrafts[thread]</span>, <span class="mono">state.lastReplyBox</span> and <span class="mono">state.lastReplyCaret</span> in memory and nothing else; there is no draft route in <span class="mono">routes/</span> and no <span class="mono">fetch</span> on that path, so no snapshot can come back. The childList count on the board's two lists and the three fixed blocks above them is <b>0 on nine of the ten keys</b> in the docked shape, and the one count that lands (12, on the last key) is a background tick that moves nothing. What a repaint would trigger - <span class="mono">renderAllBoard</span>'s own page restore and <span class="mono">scheduleBoardSweep</span> - therefore never has a reason to run.</p>
+
+<h3>(2) The board's scroll restore landing on a stale anchor because the dock changed the layout height</h3>
+<p><span class="bad">Not the cause, and it cannot be while typing.</span> <span class="mono">public/board/anchor.js</span> compensates only from a <span class="mono">ResizeObserver</span> on <span class="mono">main</span>, <span class="mono">#projects</span>, <span class="mono">#jobs</span>, <span class="mono">#newagent</span>, <span class="mono">#agents</span> and <span class="mono">#approvals</span>. An observer on exactly those six ids, installed for the trace, recorded <b>0 entries</b> across the ten keys - the rail's growth is absorbed by its own card body, which is the scroller (<span class="mono">.as-subpane[data-subpane="chat"] > .job > .job-body { flex: 1; min-height: 0; overflow: auto }</span>, <span class="mono">public/blocks.css:167</span>), so none of the six changes size. The rail's own height is written once by <span class="mono">paintDock()</span> as <span class="mono">vh - topbar</span> (<span class="mono">public/assistant.js</span>), which pins the composer's foot <b>17 px inside</b> the room at every window size.</p>
+
+<h3>(3) A scroll-into-view fired by the composer or by the list itself</h3>
+<p><span class="amber">This is where it was, in two parts - and only one of them was ours.</span></p>
+<p><b>Ours:</b> <span class="mono">growReplyBox</span> ended with a page write (<span class="mono">public/app.js:3277-3278</span> before this change): <span class="mono">programmaticScroll(); window.scrollBy(0, r.bottom - room); refreshAnchorBaseline();</span>. It fires for a composer the <i>page</i> carries, once per keystroke that grows the box while its foot is below <span class="mono">innerHeight - 14</span> - the reader's "one step per key", in a shape whose card simply is not in the docked rail. Row 1736's guard never covered it and never could: the guard was about the rail, and the rail's composer never reached this line because its ancestor is a scroller (<span class="mono">pageScrollRevealsBox</span>, <span class="mono">public/app.js:3241</span>).</p>
+<p><b>The engine's:</b> with a card body already at its maximum scroll, <span class="mono">pageScrollRevealsBox</span> answers "not the page's to reveal" - correctly, an ancestor scroller exists - but that scroller is <i>exhausted</i> and cannot reveal anything either. Nothing capped the box, its foot stayed 31 px below the room, and on the first key Chromium scrolled the page <b>11 px</b> to bring the caret's line into view. <b>No JS write is made</b>: the write ledger is empty and only the capture-phase scroll listener sees it. That is why every gate that watched writes came back green while the list still moved.</p>
+
+<h2>3. The fix, by file and line</h2>
+<ul>
+<li><b><span class="mono">public/app.js:3279</span></b> - the page write is <b>deleted</b>, not guarded. <span class="mono">growReplyBox</span> no longer calls <span class="mono">window.scrollBy</span>, <span class="mono">programmaticScroll</span> or <span class="mono">refreshAnchorBaseline</span> at all; it sizes the box and hands the tail follow to the card body.</li>
+<li><b><span class="mono">public/app.js:3297</span></b> - the box is capped at the room under its own top when <i>either</i> the page carries it <i>or</i> its foot is already past the room. The second half is the exhausted-scroller hole: a box nothing can reveal is a box that must come to the room itself.</li>
+<li><b><span class="mono">public/app.js:3212</span></b> - <span class="mono">growBoxToDraft</span> lets the room win over the box's own <span class="mono">rows</span> floor. A composer with 19 px of room left and a two-row minimum used to draw at its minimum, which is exactly how its foot stayed outside the window.</li>
+<li><b><span class="mono">public/app.js:3229</span></b> - the sheet's <span class="mono">min-height: 79px</span> (<span class="mono">public/console.css:1100</span>) is written over when the room is under it and cleared when it is not: a height write under a CSS floor is otherwise ignored, which is why a first attempt at this cap changed nothing measurable.</li>
+<li><b><span class="mono">public/app.js:4461</span></b> - a page scroll caps the focused composer one animation frame later when its foot has left the room. This is what closes the engine's reveal: by the time the reader types again the caret is inside the window, so there is nothing for the engine to scroll to.</li>
+<li><b><span class="mono">test/composer-growth-never-scrolls-page.test.js</span></b> - 8 cases: no page writer in the growth path (nor in its frame scheduler), the room rule, the shrink under the old floor, the exhausted scroller, the CSS floor write, and the room beating the <span class="mono">rows</span> minimum.</li>
+<li><b><span class="mono">tools/verify-composer-page-scroll.mjs</span></b> - one standard for all four shapes, the reader's dock width, the board parked mid-list, the ten-key series and repaint/resize counts printed per shape, the float quoted as the undocked control.</li>
+</ul>
+
+<h2>4. Before and after, on three builds</h2>
+<p>The gate is the same file in all three columns; only the tree it serves changes (<span class="mono">--root</span>). "Before" is <span class="mono">b7022b88</span> with this change absent; "base" is <span class="mono">c3a1e8cc^</span>, the build before row 1732's fix.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>reading</th><th>base 3.85.1 (<span class="mono">c3a1e8cc^</span>)</th><th>before (<span class="mono">b7022b88</span>)</th><th>after (this build)</th></tr></thead>
+<tbody>
+<tr><td>docked rail, ten keys: page writes</td><td class="n">0</td><td class="n">0</td><td class="n ok">0</td></tr>
+<tr><td>docked rail: scrollTop series</td><td class="mono">[423 x11]</td><td class="mono">[423 x11]</td><td class="mono ok">[423 x11]</td></tr>
+<tr><td>page flow, composer below the room: page writes</td><td class="n bad">20 (two entries on every key)</td><td class="n bad">2 (one key)</td><td class="n ok">0</td></tr>
+<tr><td>the same shape: the board moved</td><td class="n bad">60 px, first key</td><td class="n bad">60 px, first key</td><td class="n ok">0 px</td></tr>
+<tr><td>the engine's caret reveal (no JS write at all)</td><td class="n">not measured</td><td class="n">not measured</td><td class="n ok">0 px</td></tr>
+</tbody>
+</table>
+</div>
+<p class="sub">The 3.85.1 column is the base side of row 1732's own failing-first proof, re-measured with this gate so the three columns are one instrument. The "engine's reveal" row was measured while this change was being built, on the intermediate tree where the page write was already gone but the box was not yet kept inside the window: 11 px on the first key, with a write ledger of 0. It is recorded here because it is the reason the last two lines of the fix exist, not because it is a column of its own - the final build does not produce it.</p>
+
+<h2>5. What each instrument would have caught, and what only one of them did</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>instrument</th><th>what it sees</th><th>on the old build</th><th>on this build</th></tr></thead>
+<tbody>
+<tr><td>patched <span class="mono">window.scrollBy</span> / <span class="mono">scrollTo</span> / <span class="mono">scrollIntoView</span> / <span class="mono">scrollTop</span>, with stacks</td><td>every page write the page makes, and the line that made it</td><td class="bad">2 entries on one key (<span class="mono">growReplyBox</span>); 20 on the base</td><td class="ok">0</td></tr>
+<tr><td>capture-phase <span class="mono">scroll</span> listener on every element</td><td>every element that moved, whoever moved it</td><td class="bad">the document, 60 px</td><td class="ok">nothing</td></tr>
+<tr><td><span class="mono">scrollTop</span> sampled before and after each key</td><td>the net position the reader sees</td><td class="bad">256 -> 316 -> 316 ...</td><td class="ok">256 -> 256 ...</td></tr>
+<tr><td>childList count on the board's lists, per key</td><td>a repaint (candidate 1)</td><td class="ok">0 per key</td><td class="ok">0 per key (one background tick in ten)</td></tr>
+<tr><td><span class="mono">ResizeObserver</span> on the anchor's six ids</td><td>whether the anchor's compensation can run at all (candidate 2)</td><td class="ok">0 entries per key</td><td class="ok">0 entries per key</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note"><b>The lesson in one line:</b> three of the five instruments watch what the page's code DOES, and the step that was left was made by the engine, which does nothing the code can see. A gate that only counts writes will keep coming back green on a page that still moves. That is why the capture-phase <span class="mono">scroll</span> listener - "what moved", not "what wrote" - is the check this row is closed on.</div>
+
+<h2>6. The four shapes, and why each one is in the gate</h2>
+<ul>
+<li><b>docked rail</b> - the reader's own shape at his dock width (half the window), with the board parked mid-list. This is the one every earlier gate got wrong by drawing a 480 px rail and calling it his, at the page's top.</li>
+<li><b>float</b> - the same card, the same composer, one config value different. It is the undocked control: the series must be identical to the docked one, and it is (a different absolute number, the same flat deltas).</li>
+<li><b>card in a pane</b> - a board card maximized, its <span class="mono">.job-body</span> the scroller. A composer inside a fixed card must never be the page's to reveal.</li>
+<li><b>page flow</b>, in two legs - the composer inside the room, then 60 px below it, which is the shape that used to write and the shape the reader's own sentence describes when his composer is not in the rail.</li>
+</ul>
+
+<h2>7. What this does not claim</h2>
+<ul>
+<li>It does not claim to know which composer the reader was in. His panel reported the symptom on 3.84.2 and 3.85.2/3; the docked rail reads 0 writes on all of them, so the rail was never it. What this page proves is what it measured: no shape writes the page any more, and the one engine-side step is closed too.</li>
+<li>It does not claim a composer below the window is pretty. In that pathological case the box shrinks to the room - a sliver that scrolls its own text - and it grows back on the next key once the reader scrolls the board. The alternative was a board that moves.</li>
+<li>It does not touch <span class="mono">public/assistant.js</span>: the branch is rebased onto <span class="mono">origin/main</span> at <span class="mono">8f4d8429</span> (which carries <span class="mono">f1e17483</span>, the wave-on-add fix), and <span class="mono">git diff origin/main</span> lists only <span class="mono">public/app.js</span>, the gate and the test file.</li>
+</ul>
+
+<h2>8. How to re-run every number on this page</h2>
+<pre># this build, four shapes, the series and the repaint / resize counts
+npm run verify:composer-page-scroll
+
+# the reader's shape alone
+node tools/verify-composer-page-scroll.mjs --only docked-rail
+
+# the build before this change (the "before" column)
+git archive b7022b88 | tar -x -C /tmp/before
+node tools/verify-composer-page-scroll.mjs --root /tmp/before --only page-flow
+
+# the base before row 1732's fix (the "base" column)
+git archive c3a1e8cc^ | tar -x -C /tmp/base
+node tools/verify-composer-page-scroll.mjs --root /tmp/base --only page-flow
+
+# the unit-level pin, with no browser
+node --test test/composer-growth-never-scrolls-page.test.js</pre>
+
+<footer>
+agent-worktree-gui, queue row 1752. Ten real keys per shape, four shapes, one standard: zero page writes, an unmoved page, no element moved. Measured 2026-12-31 on <span class="mono">dcf94381</span>, build 3.89.4.
+</footer>
+</main>
+</body>
+</html>
