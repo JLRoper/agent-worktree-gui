@@ -1,9 +1,12 @@
-// The Queue sub-tab's row: one task, its four markers, one sub-row per AGENT and the presses on it.
+// The Queue sub-tab's row: one task, its six state words and marks, one sub-row per AGENT and the presses on it.
 //
 // The row renderer is the page's own code, sliced out of public/queue-cards.js and driven against stubs — the same
 // style as assistant-subtabs.test.js. What this pins:
 //
-//   - ○ queued, ● running, ⏸ parked, ✓ done still reach the task's own marker, and a done row is the only greyed one;
+//   - the door's six words (queued, running, ready, parked, done, abandoned) reach the marker, the chip and the word,
+//     and a word outside them draws an explicit UNKNOWN mark and name rather than falling through to queued;
+//   - an abandoned row carries the reason the door required, on the note line, in both card modes;
+//   - a done row is the only greyed one;
 //   - one sub-row per thread on `threads[]`, each carrying the mark and the card's own pill (class + word) for the
 //     status its RUN has in the job map — never the task's stored state, which is why a parked task with a live run
 //     still reads RUNNING and a running task whose run is gone reads EXITED;
@@ -39,7 +42,7 @@ const build = ({ ids = ["assistant-1", "assistant-2"], label = (t) => t } = {}) 
     "sessionById",
     "assistantThreadName",
     `${region}
-return { queueMark, queueStateName, queueAgentChip, taskCardHtml };`,
+return { queueMark, queueStateName, queueStateKey, QUEUE_STATES, queueStateTitle, queueAgentChip, taskCardHtml };`,
   )(esc, () => ids, (id) => ({ id, name: `Assistant ${id}` }), label);
   // THE QUEUE PANE'S OWN CALL, as the pane makes it: a row and the mode, with the assistant and its maps in `kit`.
   // The adapter exists because the renderer gained a mode and a kit object - one function, called twice - and every
@@ -51,23 +54,42 @@ return { queueMark, queueStateName, queueAgentChip, taskCardHtml };`,
 
 const jobs = (pairs) => new Map(pairs);
 
-test("the queue's five markers are the brief's five", () => {
+// THE DOOR'S OWN LIST, read out of the server module rather than copied into this file: the page cannot import it, so
+// this read is what keeps the pane's six words and the route's six words ONE vocabulary (queue row 1780).
+const doorStates = JSON.parse(
+  /export const TASK_STATES = (\[[^\]]*\]);/.exec(readFileSync(new URL("../lib/assistant/queue.js", import.meta.url), "utf8"))[1],
+);
+
+test("the pane's six state words are the door's own six", () => {
+  const { QUEUE_STATES } = build();
+  assert.deepEqual([...QUEUE_STATES], doorStates);
+  assert.deepEqual(doorStates, ["queued", "running", "ready", "parked", "done", "abandoned"], "abandoned is a state, not a flag");
+});
+
+test("the queue's six markers are the server's six, and a word the pane does not know gets its own mark", () => {
   const { queueMark } = build();
   assert.equal(queueMark("queued"), "○");
   assert.equal(queueMark("running"), "●");
   assert.equal(queueMark("ready"), "◎");
   assert.equal(queueMark("parked"), "⏸");
   assert.equal(queueMark("done"), "✓");
+  assert.equal(queueMark("abandoned"), "✕", "abandoned carries the server's own ✕ (lib/assistant/queue-read.js markerOf)");
+  // A SEVENTH WORD IS NOT QUEUED. The silent fall-through is the defect row 1780 was filed for, so the unknown mark is a
+  // glyph no state draws, and nothing quietly wears the queued ○.
+  assert.equal(queueMark("bogus"), "?");
+  assert.equal(queueMark(undefined), "?");
+  assert.notEqual(queueMark("bogus"), queueMark("queued"), "an unknown word never draws the queued mark");
 });
 
-test("queueStateName names each of the five states and falls every unknown one back to queued", () => {
+test("queueStateName names each of the six and says UNKNOWN - quoting the word - for anything else", () => {
   const { queueStateName } = build();
-  assert.equal(queueStateName("queued"), "queued");
-  assert.equal(queueStateName("running"), "running");
-  assert.equal(queueStateName("ready"), "ready");
-  assert.equal(queueStateName("parked"), "parked");
-  assert.equal(queueStateName("done"), "done");
-  assert.equal(queueStateName("bogus"), "queued");
+  for (const state of ["queued", "running", "ready", "parked", "done", "abandoned"]) {
+    assert.equal(queueStateName(state), state);
+  }
+  assert.equal(queueStateName("bogus"), "unknown (bogus)");
+  assert.equal(queueStateName(""), "unknown (no state)");
+  assert.equal(queueStateName(undefined), "unknown (no state)");
+  assert.notEqual(queueStateName("bogus"), "queued", "an unknown word is never filed as queued");
 });
 
 test("each task row renders its state's marker and its marker class", () => {
@@ -76,8 +98,10 @@ test("each task row renders its state's marker and its marker class", () => {
   const cases = [
     ["queued", "○"],
     ["running", "●"],
+    ["ready", "◎"],
     ["parked", "⏸"],
     ["done", "✓"],
+    ["abandoned", "✕"],
   ];
   for (const [state, mark] of cases) {
     const html = queueTaskHtml("assistant-1", { ...base, state }, new Map());
@@ -85,6 +109,88 @@ test("each task row renders its state's marker and its marker class", () => {
     assert.ok(html.includes(`as-task-mark is-${state}`), `${state} carries its marker class`);
     assert.equal(html.includes("as-task is-done"), state === "done", `${state} row's greyed class`);
   }
+});
+
+test("an abandoned row draws its own word, its own mark and the REASON the door required (queue row 1780)", () => {
+  const { queueTaskHtml, taskCardHtml, queueStateTitle } = build();
+  const row = {
+    id: 42,
+    title: "the work nobody will do",
+    state: "abandoned",
+    files: ["public/board/queue-row.js"],
+    abandoned: { reason: "the branch was rebuilt as #43 and this copy is dead", at: "2026-12-31T09:15:00.000Z", by: "reader" },
+  };
+  const full = queueTaskHtml("assistant-1", row, new Map());
+  // THE WORD AND THE MARK, from the row's own state.
+  assert.ok(full.includes('<span class="as-task-state is-abandoned"'), "the chip is the abandoned one");
+  assert.ok(full.includes(">abandoned</span>"), "and the word a reader sees is abandoned");
+  assert.ok(full.includes('class="as-task-mark is-abandoned" aria-hidden="true">✕'), "the marker is the server's ✕");
+  assert.ok(full.includes('data-as-qstate="abandoned"'), "the stored state the pane sorts by is unchanged");
+  // THE SENTENCE, with the reason ON the line and who recorded it, and the whole of it on hover.
+  const said = /<div class="as-task-note is-bad" data-as-qabandoned="reason"[^>]*>([\s\S]*?)<\/div>/.exec(full);
+  assert.ok(said, "the note line is drawn");
+  assert.match(said[1], /abandoned - the branch was rebuilt as #43 and this copy is dead/, "the reason is on the line, not only in a hover");
+  assert.match(said[1], /\(by reader on 2026-12-31\)/, "and who decided it, with the day");
+  assert.match(full, /title="ABANDONED - a person dropped this work: nothing landed and nothing will/, "the hover says what the state means");
+  assert.ok(!full.includes(">queued</span>"), "nothing on the card calls it queued");
+  assert.ok(!full.includes("as-task-nowave"), "a closed row keeps no membership chip, exactly as a done one does not");
+  // The chip's own hover quotes the reason too, because the reason IS the record of the decision.
+  assert.match(queueStateTitle(row), /abandoned - a person dropped this work[\s\S]*"the branch was rebuilt as #43 and this copy is dead"/);
+  // THE COMPACT CARD (the Initiatives tab) draws the same head from the same function: one renderer, two modes.
+  const compact = taskCardHtml(row, "compact", { own: "assistant-1" });
+  assert.ok(compact.includes("as-task is-compact"), "the compact mode still wears its own class");
+  assert.ok(compact.includes('<span class="as-task-state is-abandoned"'), "the compact card says abandoned too");
+  assert.ok(compact.includes('class="as-task-mark is-abandoned" aria-hidden="true">✕'), "and carries the same ✕");
+  assert.ok(!compact.includes(">queued</span>"), "and never says queued");
+  // A ROW THAT CARRIES THE STATE AND NO REASON says so in words: a hand-written file can bypass the door, and silence
+  // after the dash would read as "nothing to say" when the reason is the whole record.
+  const bare = queueTaskHtml("assistant-1", { id: 44, title: "dropped by hand", state: "abandoned", files: [] }, new Map());
+  const bareLine = /data-as-qabandoned="no-reason"[^>]*>([\s\S]*?)<\/div>/.exec(bare);
+  assert.ok(bareLine, "the line states that no reason was recorded");
+  assert.match(bareLine[1], /abandoned - the row records no reason, which the door requires/);
+});
+
+test("an abandoned row keeps its own word over a capped or stale flag left on it (queue row 1780)", () => {
+  const { queueTaskHtml } = build();
+  const html = queueTaskHtml(
+    "assistant-1",
+    {
+      id: 45,
+      title: "dropped after its cap ran out",
+      state: "abandoned",
+      files: [],
+      capped: { why: "its run ended at its tool-call budget" },
+      stale: true,
+      staleWhy: "its thread has no live run",
+      abandoned: { reason: "the tree was released", at: "2026-12-31T10:00:00.000Z", by: "reader" },
+    },
+    new Map(),
+  );
+  // The WORD is the person's decision; capped and stale are the history of a run that is not the row's business now.
+  assert.ok(html.includes('<span class="as-task-state is-abandoned"'), "abandoned wins the chip");
+  assert.ok(!html.includes(">capped</span>"), "a capped flag does not steal the word");
+  assert.ok(!html.includes(">stale</span>"), "a stale flag does not steal it either");
+  assert.ok(html.includes("data-as-qabandoned"), "and the reason is the sentence the card prints");
+  assert.ok(!html.includes("as-task-note is-stale"), "the CAPPED/STALE lines and their repair presses are not drawn");
+  assert.ok(!html.includes('data-as-qact="continue"'), "no Continue press on work that was dropped");
+});
+
+test("a state word outside the door's six draws UNKNOWN rather than queued, and quotes the word it read", () => {
+  const { queueTaskHtml, queueStateTitle } = build();
+  const row = { id: 43, title: "a row from a newer panel", state: "paused", files: [] };
+  const html = queueTaskHtml("assistant-1", row, new Map());
+  assert.ok(html.includes('class="as-task-mark is-unknown" aria-hidden="true">?'), "the mark is the unknown one, not ○");
+  assert.ok(!html.includes("as-task-mark is-queued"), "an unknown row never wears the queued mark");
+  assert.ok(html.includes('<span class="as-task-state is-unknown"'), "the chip has its own class, never a known state's colour");
+  assert.ok(html.includes(">unknown (paused)</span>"), "the word quotes what the file actually holds");
+  assert.ok(!html.includes(">queued</span>"), "and nothing calls it queued");
+  assert.ok(html.includes('data-as-qstate="paused"'), "the stored word is untouched, so the door can still be told what it was");
+  const note = /<div class="as-task-note is-bad" data-as-qunknown="paused"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+  assert.ok(note, "the detail pane says the state is unknown");
+  assert.match(note[1], /UNKNOWN STATE - this row reads "paused", which this pane does not know/);
+  const hover = queueStateTitle(row);
+  assert.match(hover, /this row's state reads "paused", which is not one of the queue's six \(queued, running, ready, parked, done, abandoned\)/);
+  assert.doesNotMatch(hover, /queued - not started/, "the hover does not explain the queued state this row is not in");
 });
 
 test("a stale row and a skipped row carry their reason under the marker", () => {

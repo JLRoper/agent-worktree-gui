@@ -125,6 +125,52 @@ test("a queue file that does not exist yet draws its own empty state, and the sp
   assert.equal(api.queueCache.get("assistant-1").loading, false, "and the cache is not left reading");
 });
 
+test("the pane counts a dropped row apart from done, and draws its word and reason (queue row 1780)", async () => {
+  const abandoned = {
+    id: 2,
+    title: "the copy nobody will finish",
+    state: "abandoned",
+    owner: "assistant-1",
+    files: [],
+    abandoned: { reason: "the branch was rebuilt as #43", at: "2026-12-31T09:00:00.000Z", by: "reader" },
+  };
+  const { api, host } = pane({
+    read: async () =>
+      reply({
+        queue: view({
+          tasks: [{ id: 1, title: "landed", state: "done", owner: "assistant-1", files: [] }, abandoned],
+          counts: { total: 2, done: 1, abandoned: 1 },
+        }),
+        assistant: {},
+      }),
+  });
+  api.renderAssistantQueue("assistant-1", true);
+  await api.queueInflight.get("assistant-1");
+  const html = host().innerHTML;
+  assert.match(html, /· 1 done · 1 abandoned/, "the counts line says the sixth close by name, beside done");
+  assert.match(html, /class="as-task-state is-abandoned"/, "the row wears its own word");
+  assert.match(html, /abandoned - the branch was rebuilt as #43/, "and the reason the door required is on the card");
+  assert.doesNotMatch(html, />queued<\/span>/, "nothing in the painted pane calls the dropped row queued");
+});
+
+test("a queue with no dropped row reads exactly as it did, with no abandoned segment (queue row 1780)", async () => {
+  const { api, host } = pane({
+    read: async () =>
+      reply({
+        queue: view({
+          tasks: [{ id: 1, title: "waiting", state: "queued", owner: "assistant-1", files: [] }],
+          counts: { total: 1, queued: 1 },
+        }),
+        assistant: {},
+      }),
+  });
+  api.renderAssistantQueue("assistant-1", true);
+  await api.queueInflight.get("assistant-1");
+  const html = host().innerHTML;
+  assert.equal(html.includes("abandoned"), false, "an ordinary pane says nothing about a state it does not hold");
+  assert.match(html, /class="as-task-state is-queued"/, "and the queued row draws as it always did");
+});
+
 test("three forced paints start ONE read, and the read's own repaint starts none", async () => {
   let release;
   const gate = new Promise((r) => {

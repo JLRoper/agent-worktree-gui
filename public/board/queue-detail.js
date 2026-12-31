@@ -67,7 +67,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // The row cut's state and its head pieces, read back under the spellings the bodies below already use.
   const {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, queueDropNotes, QUEUE_FIRST, QUEUE_MORE,
-    queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
+    queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateKey, QUEUE_STATES, queueStateTitle,
     queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueAgentHtml,
     queueTaskTally,
     // THE WARM HEAD's record (queue row 1615), owned by the row cut and read here: how many finished rows a read asks
@@ -234,7 +234,10 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // BUTTON; the compact card is read-only by construction, so there it is the same chip as a span with the same
   // title, and a press on it opens the row in its real queue like every other press on that card.
   function queueNoWaveChip(t, id, press = true) {
-    if (t?.state === "done") return "";
+    // CLOSED WORK KEEPS NO MEMBERSHIP CHIP (queue row 1780 includes abandoned with done): a wave is a plan for work that
+    // is going to run, so a row that landed or was dropped reads its membership as history, and offering it to a plan
+    // would be the pane proposing to schedule work nobody will do.
+    if (t?.state === "done" || t?.state === "abandoned") return "";
     if (String(t?.waveId ?? "").trim()) return "";
     const title =
       "no wave - no wave names this row, and it is filed exactly as it is. Press to see the candidate waves and initiatives for its project, ranked on the row's project, its files and its title words; nothing is applied until you pick one.";
@@ -461,6 +464,16 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const alerts = Array.isArray(kit.alerts) ? kit.alerts : [];
     const mark = queueMark(t.state);
     const state = queueStateName(t.state);
+    // THE STORED WORD AND THE PANE'S KEY FOR IT (queue row 1780). A known state's key IS its word, so every `is-` class
+    // a known row wears is byte for byte the one it wore before. A word outside the door's six gets the key `unknown`,
+    // a token a stylesheet and a selector can hold, while `state` carries the NAME the chip prints - `unknown (<the
+    // word>)` - so the row quotes what the file actually holds instead of being filed under a state nobody wrote.
+    const stateKey = queueStateKey(t.state);
+    const storedState = String(t.state ?? "");
+    // AN ABANDONED ROW IS CLOSED BY A PERSON, AND THAT IS ITS WORD (queue row 1780). It outranks `capped` and `stale`:
+    // both describe a run, and the run is no longer what the row is about. The note under the head prints the required
+    // reason, so the word here and the sentence there cannot disagree about what happened to the work.
+    const abandonedRow = storedState === "abandoned";
     // A stale row IS a running row nothing is running any more: the WORD says so where the state is read, instead
     // of a blue marker contradicting the amber sentence underneath it.
     //
@@ -469,11 +482,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // flag the filing wrote says what the close WAS, so a closed notice reads `notice` and the chip is drawn in the
     // quiet style rather than the done green. A notice that is still OPEN keeps its real state (queued), because that
     // is what a reader acts on; the facts line below says what the row is either way.
-    const stateWord = t.capped ? "capped" : t.stale ? "stale" : t.notice && t.state === "done" ? "notice" : state;
+    const stateWord = abandonedRow ? "abandoned" : t.capped ? "capped" : t.stale ? "stale" : t.notice && t.state === "done" ? "notice" : state;
     // A CAPPED ROW WEARS THE PARKED CHIP'S OWN FACE (queue row 1625): amber, because the row is stopped and waiting on
     // one press. Its WORD is its own ("capped"), because "parked" is a decision somebody made and this is a budget that
-    // ran out; the class only picks the colour, and a chip rule of its own would be a sheet edit for one word.
-    const stateChip = t.capped ? "parked" : t.notice ? "notice" : stateWord;
+    // ran out; the class only picks the colour, and a chip rule of its own would be a sheet edit for one word. An
+    // abandoned row draws its OWN class (`is-abandoned`) and a word the pane cannot place draws `is-unknown`: neither
+    // borrows a state's face, because a chip coloured as another state is the defect this row is about, one layer down.
+    const stateChip = abandonedRow ? "abandoned" : t.capped ? "parked" : t.notice ? "notice" : stateWord === "stale" ? "stale" : stateKey;
     // `threads` is the record's whole history and `thread` its legacy field, which names the attempt the row is on
     // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is what a click on
     // the body (rather than on a sub-row) opens, and `cardRunThread` is that decision: the newest link, unless the
@@ -503,7 +518,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       ? `<span class="as-qrefresh" data-as-qnew="1" title="this row's id was handed out after this list was last painted - it arrived while you were reading, and its own counts line above has already moved">new</span>`
       : "";
     const headHtml = (chips) => `<div class="as-task-head">
-              <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
+              <span class="as-task-mark is-${esc(stateKey)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
               <span class="as-task-state is-${esc(stateChip)}" title="${esc(queueStateTitle(t, compact))}">${esc(stateWord)}</span>
               ${titleHtml}
@@ -524,7 +539,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       const when = t.at
         ? `<span class="as-task-when" title="last activity ${esc(String(t.at))}">${esc(relTime(t.at))} ago</span>`
         : `<span class="as-task-when" title="the queue row carries no timestamp">no time recorded</span>`;
-      return `<div class="as-task is-compact${t.state === "done" ? " is-done" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}" data-init-task-card="${esc(String(t.id))}" data-init-task-own="${esc(id)}" data-init-act role="button" tabindex="0" title="open #${esc(String(t.id))} in its own queue - the assistant opens, the row is centred and flashed">
+      return `<div class="as-task is-compact${t.state === "done" ? " is-done" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(storedState)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}" data-init-task-card="${esc(String(t.id))}" data-init-task-own="${esc(id)}" data-init-act role="button" tabindex="0" title="open #${esc(String(t.id))} in its own queue - the assistant opens, the row is centred and flashed">
         <div class="as-task-main">
           <div class="as-task-body">
             ${headHtml("")}
@@ -554,6 +569,26 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // warning (SKIPPED, OVERLAP ALLOWED) is a control or a refusal and keeps its own line; so does a parked row's
     // `parked -` sentence, because that is the state's own explanation. Only the plain queued reason moves.
     const queuedReason = !t.stale && !t.conflict && !t.laneAllowed && t.state === "queued" && t.reason ? String(t.reason) : "";
+    // THE ONE SENTENCE AN ABANDONED ROW OWES (queue row 1780), read from the marker the door writes ({reason, at, by})
+    // with the row's own `reason` behind it, which every abandonment write stamps in the same call. A row that carries
+    // the state and NO reason has bypassed the door - a hand-written queue file can - and it says that in words instead
+    // of drawing a dash with nothing after it: an empty reason would read as "nothing to say", and the reason is the
+    // only record such a row has.
+    const abandonMarker = t.abandoned && typeof t.abandoned === "object" ? t.abandoned : {};
+    const abandonReason = String(abandonMarker.reason || t.reason || "").trim();
+    const abandonWho = [
+      String(abandonMarker.by || "").trim() ? `by ${String(abandonMarker.by).trim()}` : "",
+      String(abandonMarker.at || "").trim() ? `on ${String(abandonMarker.at).trim().slice(0, 10)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const abandonSaid = `abandoned - ${abandonReason || "the row records no reason, which the door requires"}`;
+    const abandonWhy =
+      `ABANDONED - a person dropped this work: nothing landed and nothing will. ${
+        abandonReason
+          ? `The reason recorded with the decision: "${abandonReason}".`
+          : "The row carries no reason, and an abandonment without one is a status word rather than a decision - the door refuses to write one, so this row's file bypassed it."
+      }${abandonWho ? ` The decision was recorded ${abandonWho}.` : " The row records no author and no date for the decision."} The row is closed and counted apart from done, it is left out of the open-row nudges, and the Queue press puts it back in play.`;
     if (t.worktree) {
       // A TREE THE DISK NO LONGER HAS IS DRAWN AS GONE, never as the path the work is in. `worktreeGone` is the
       // server's own read of the folder (lib/assistant/queue-read.js `decorateTasks treeExists`); this file does not
@@ -580,7 +615,26 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // glyph does not say it repairs anything; the one press that does the job is drawn here, beside the sentence that
     // explains why it is needed. The title is the server's own `does` when the row carries one, so the button and the
     // digest describe the same write. It stops the click: the body under it is the console opener.
-    const note = t.capped
+    // THE STATE'S OWN SENTENCE, AND EACH ONE STATES A FACT WITH THE REASON IT HAPPENED. Two words come FIRST, because
+    // neither may be answered by another state's sentence (queue row 1780):
+    //
+    //   unknown    a row whose word this pane cannot place says so in full, quotes the word, and draws nothing else: the
+    //              flags under a state nobody can read are not facts this pane can vouch for.
+    //   abandoned  the reason the door REQUIRED, on the line, in the red the pane already uses for a refusal. `parked`
+    //              prints its reason on this same note line, and abandoned prints its own the same way - with the whole
+    //              sentence in title= because the note is one line (public/queue.css). A card that said abandoned
+    //              without saying why would be as useless as the one that said queued.
+    const note = stateKey === "unknown"
+      ? `<div class="as-task-note is-bad" data-as-qunknown="${esc(storedState)}" title="${esc(
+          `UNKNOWN STATE - this row's state reads ${storedState ? `"${storedState}"` : "nothing"}, and the queue's door knows six: ${QUEUE_STATES.join(
+            ", ",
+          )}. This pane draws a word it does not know as UNKNOWN rather than guessing, so nothing here claims the work is waiting, running or closed. Fix the row's state through the queue door and the card draws it.`,
+        )}">UNKNOWN STATE - this row reads ${storedState ? `"${esc(storedState)}"` : "no state"}, which this pane does not know: nothing here can say whether the work is waiting, running or closed</div>`
+      : abandonedRow
+      ? `<div class="as-task-note is-bad" data-as-qabandoned="${esc(abandonReason ? "reason" : "no-reason")}" title="${esc(abandonWhy)}">${esc(abandonSaid)}${
+          abandonWho ? ` <span class="as-task-abandoned-by">(${esc(abandonWho)})</span>` : ""
+        }</div>`
+      : t.capped
       ? `<div class="as-task-note is-stale" data-as-capped="1" title="${esc(`CAPPED - ${t.capped.why || "its run ended at its tool-call cap"}`)}">CAPPED${t.capped.spent ? ` - ${esc(t.capped.spent)}` : ""}${t.capped.todos ? `, ${Number(t.capped.todos.open) || 0} TODO item${Number(t.capped.todos.open) === 1 ? "" : "s"} unfinished` : ""}<button type="button" class="as-qrepair" data-as-qact="continue" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(t.capRepair?.does || "cuts a new session in this row's own tree, briefed with the row, the tree, the branch, the last commit, the dirty files and the leftover TODO list, and re-takes the lane")}">${esc(t.capRepair?.label || "Continue in this tree")}</button></div>`
       : t.stale
       ? `<div class="as-task-note is-stale" title="${esc(`STALE - ${t.staleWhy || "its thread has no live run"}`)}">STALE - ${esc(t.staleWhy || "its thread has no live run")}<button type="button" class="as-qrepair" data-as-qact="requeue" data-as-qid="${esc(String(t.id))}" data-as-qown="${esc(id)}" title="${esc(t.staleRepair?.does || "clears the dead run and its STALE label, marks this row queued and starts nothing - press Start or SPAWN it when you want it to run again")}">${esc(t.staleRepair?.label || "Requeue")}</button></div>`
@@ -683,7 +737,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     }<span class="as-task-chips">${queueBudgetChip(t)}${queueNoWaveChip(t, id)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);
-    return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(state)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
+    return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(storedState)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
             ${headHtml(freshChip)}
@@ -935,8 +989,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // THE COUNTER SAYS BOTH KINDS (queue row 1387): work that landed, and notices that were answered. The notices
     // segment is absent when the queue files none, so an ordinary pane's line is unchanged.
     const noticesClosed = counts.notice ? ` · ${counts.notice} notice${counts.notice === 1 ? "" : "s"} closed` : "";
+    // AND THE SIXTH CLOSE, SAID BY NAME (queue row 1780): a row a person ABANDONED is counted apart from done in the
+    // store (lib/assistant/queue-read.js queueCounts), so a pane that drew the dropped row and counted only the landed
+    // ones left its reader with a card the counts could not account for. Absent when the queue files none, exactly like
+    // the notices segment, so an ordinary pane's line is unchanged.
+    const abandonedClosed = counts.abandoned ? ` · ${counts.abandoned} abandoned` : "";
     const head = view
-      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""}${counts.capped ? `, ${counts.capped} capped` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done${noticesClosed}`
+      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""}${counts.capped ? `, ${counts.capped} capped` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done${abandonedClosed}${noticesClosed}`
       : cached?.loading
         ? "loading…"
         : "not loaded yet";

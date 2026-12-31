@@ -529,13 +529,70 @@ window.WMApp.queueRow = function queueRow(deps) {
     return revealAndLand(Boolean(queueRowIn(own, id)));
   }
 
-  const queueMark = (state) => (state === "done" ? "✓" : state === "ready" ? "◎" : state === "parked" ? "⏸" : state === "running" ? "●" : "○");
-  const queueStateName = (state) => (state === "running" ? "running" : state === "ready" ? "ready" : state === "parked" ? "parked" : state === "done" ? "done" : "queued");
+  // ---- THE PANE'S SIX STATE WORDS, AND WHAT A WORD IT DOES NOT KNOW DRAWS (queue row 1780) -----------
+  //
+  // THE DEFECT THIS BLOCK CLOSES. The store learned `abandoned` (queue row 1779: a CLOSED row a person dropped, with a
+  // reason the door refuses by name without one), and the counts, the digest and the open-row nudges were taught it -
+  // but not this pane. Both helpers below ended in a fall-through, so an abandoned row drew the `queued` word, the
+  // `queued` mark and the queued hover, and public/board/queue-detail.js drew the queued card: dropped work read as
+  // work waiting its turn. A word outside the vocabulary did the same thing, which is worse - a status pane that
+  // answers a question it cannot answer with the one word that promises a run is a pane that lies by default.
+  //
+  // SO THE VOCABULARY IS NAMED ONCE, and it is the door's own (`lib/assistant/queue.js` TASK_STATES): queued, running,
+  // ready, parked, done, abandoned. The page cannot import that module, so this is the pane's own copy;
+  // test/assistant-queue-ui.test.js reads QUEUE_STATES back, so a seventh state added to the door without a word and a
+  // mark here is a RED rather than a card that quietly says queued.
+  //
+  // A WORD OUTSIDE THE SIX DRAWS UNKNOWN: `?` as the mark and `unknown (<the word>)` as the name, quoting the word the
+  // file actually holds. Nothing here guesses, and nothing here files an unknown row under a state a reader acts on.
+  const QUEUE_STATES = Object.freeze(["queued", "running", "ready", "parked", "done", "abandoned"]);
+  // The SERVER's own marks (lib/assistant/queue-read.js `markerOf`, and the legend over TASK_STATES in
+  // lib/assistant/queue.js): ○ queued, ● running, ◎ ready, ⏸ parked, ✓ done, ✕ abandoned. Shared rather than invented,
+  // so a card and the queue's digest cannot describe one row two ways.
+  const QUEUE_STATE_MARKS = Object.freeze({ queued: "○", running: "●", ready: "◎", parked: "⏸", done: "✓", abandoned: "✕" });
+  // The unknown mark is NOT a state's glyph: no state draws it, so it cannot be mistaken for one of the six.
+  const QUEUE_UNKNOWN_MARK = "?";
+  // The state word the row actually holds, trimmed: "" for a row that carries none.
+  const queueStateWord = (state) => String(state ?? "").trim();
+  // The class-safe key of a state: a known state's own word, else `unknown`. Every `is-` class a card wears comes from
+  // this, because `unknown (bogus)` is a NAME, not a token a stylesheet or a selector can hold.
+  const queueStateKey = (state) => (QUEUE_STATES.includes(queueStateWord(state)) ? queueStateWord(state) : "unknown");
+  const queueMark = (state) => QUEUE_STATE_MARKS[queueStateWord(state)] || QUEUE_UNKNOWN_MARK;
+  const queueStateName = (state) => {
+    const word = queueStateWord(state);
+    return QUEUE_STATES.includes(word) ? word : `unknown (${word || "no state"})`;
+  };
   // The word in the head is a STATUS, and hover is where it explains itself: a reader who does not know what "parked"
   // means here gets the rule without a paragraph under every row. The compact card passes `compact`, because the one
   // affordance it does not have is the drag: a tooltip promising one would be a control the card never draws.
-  const queueStateTitle = (t, compact = false) =>
-    t.capped
+  // TWO WORDS ARE ANSWERED BEFORE EVERY DERIVED FLAG (queue row 1780):
+  //
+  //   abandoned  a person's decision, and it OUTRANKS `capped` and `stale`: those describe a run that is no longer the
+  //              row's business, while `abandoned` says there is no landing behind the row and there never will be. The
+  //              hover quotes the reason the door required, because that reason IS the record of the decision - a card
+  //              that says abandoned and stops is as useless as one that said queued.
+  //   unknown    a word outside the door's six says so plainly and names itself, instead of borrowing the queued
+  //              sentence: a hover explaining a state the row is not in is the same lie as the word itself.
+  const queueStateTitle = (t, compact = false) => {
+    const word = queueStateWord(t?.state);
+    if (word === "abandoned") {
+      const marker = t?.abandoned && typeof t.abandoned === "object" ? t.abandoned : {};
+      const reason = String(marker.reason || t?.reason || "").trim();
+      const by = String(marker.by || "").trim();
+      const at = String(marker.at || "").trim();
+      const who = [by ? `by ${by}` : "", at ? `at ${at}` : ""].filter(Boolean).join(" ");
+      return `abandoned - a person dropped this work, so nothing landed and nothing will: ${
+        reason
+          ? `"${reason}"`
+          : "the row records no reason, and an abandonment without one is a status word rather than a decision - the door refuses to write one"
+      }${who ? ` (recorded ${who})` : ""}. It is closed, counted apart from done and left out of the open-row nudges; Queue puts it back in play`;
+    }
+    if (!QUEUE_STATES.includes(word)) {
+      return `this row's state reads ${word ? `"${word}"` : "nothing"}, which is not one of the queue's six (${QUEUE_STATES.join(
+        ", ",
+      )}): this pane draws it as UNKNOWN rather than guessing, so nothing here claims the work is waiting, running or closed`;
+    }
+    return t.capped
       ? `capped - its run ended at its tool-call budget, not because its work was done: ${String(t.capped.why || "its work is in the tree").replace(/^its run/, "that run")}. Continue starts a new session in the same tree`
       : t.stale
       ? `stale — the file still says running, but ${String(t.staleWhy || "its thread has no live run").replace(/^that thread/, "its thread")}`
@@ -560,6 +617,7 @@ window.WMApp.queueRow = function queueRow(deps) {
               : compact
                 ? "queued - not started; its queue is where it is started, parked or put in order"
                 : "queued - not started; drag the card to change its place, and a card held by another row cannot go above it";
+  };
   // What a row is waiting on, on the row's meta line: the LIVE peer it shares a file with. `waitingOn` and `lane` are
   // DERIVED by the store (lib/assistant/queue.js's laneInfo) - this draws the fact the digest already carries, in three
   // words, with the file the pair collide on in title= so the row stays one line.
@@ -596,11 +654,15 @@ window.WMApp.queueRow = function queueRow(deps) {
 
   // ---- the reader's order, and the hold that can block it ---------------------------------------------------------
   //
-  // The pane groups by STATE first - running, queued, ready, parked, done - and that grouping is not the drag's to change:
-  // a running row is being worked on, a parked one is waiting for somebody, and a done one is the record. Inside a
+  // The pane groups by STATE first - running, queued, ready, parked, done, abandoned - and that grouping is not the drag's to
+  // change: a running row is being worked on, a parked one is waiting for somebody, and a done one is the record. Inside a
   // group the rows are sorted by `order` (the place a card was dragged to, written by the reorder action) and then by
   // id, which is the order every queue file written before the drag already drew.
-  const QUEUE_BUCKET = { running: 0, queued: 1, ready: 2, parked: 3, done: 4 };
+  //
+  // ABANDONED IS THE SIXTH BUCKET, and its number is the store's (lib/assistant/queue-hold.js TASK_BUCKET: abandoned 5):
+  // dropped work is closed, so it sits with the closed rows rather than among the work in play. A word this map does not
+  // name still sorts last (`?? 9`), which is where a row the pane cannot place belongs.
+  const QUEUE_BUCKET = { running: 0, queued: 1, ready: 2, parked: 3, done: 4, abandoned: 5 };
   const queueOrderOf = (t) => {
     const n = Number(t?.order);
     return Number.isFinite(n) && n > 0 ? n : Number(t?.id) || 0;
@@ -1275,7 +1337,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     // what the last paint drew, and the signature a backstop read is compared against
     QUEUE_HEAD_DONE, QUEUE_HEAD_PAGE, QUEUE_MOVED_GUARD_MS, queueDoneWindow, queueIsHead, queueSeen, queueNewSincePaint, queueMarkSeen, queueViewSig,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
-    queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
+    queueMark, queueStateName, queueStateKey, QUEUE_STATES, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
     queueProjectName, queueAgentHtml, queueGatewayChip, queueTaskTally, queueSpentSessions, queueSpentRowsHtml,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,
