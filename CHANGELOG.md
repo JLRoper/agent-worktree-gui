@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.87.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.88.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1588 releases from v0.1.0 (2026-10-20) to v3.87.0 (2026-12-31), 4490 commits listed between the tags. The landing's own version bump
+1589 releases from v0.1.0 (2026-10-20) to v3.88.0 (2026-12-31), 4495 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.88.0 — 2026-12-31 · 5 commits
+
+[`0fa0209`](https://github.com/JLRoper/agent-worktree-gui/commit/0fa0209402e6d5bd20f43e313388eed60397347f) · [compare v3.87.0...v3.88.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.87.0...v3.88.0)
+
+### Added
+
+- feat: a hold's stack is read from a rotating CPU profile (row 1758) ([`0c534a9`](https://github.com/JLRoper/agent-worktree-gui/commit/0c534a91439f83f01adaa43da42f38844c2c132c))
+
+### Docs & tests
+
+- docs: render the changelog - 1588 releases ([`f7ade50`](https://github.com/JLRoper/agent-worktree-gui/commit/f7ade5009d9c06179e033481de56c370ca0f949a))
+- docs: the report names 3.87.1, the release that carries it ([`9f583ca`](https://github.com/JLRoper/agent-worktree-gui/commit/9f583ca4d5f9b8e5b9482c642cb0cf6b46cc043a))
+- test: the stack fixtures name a server path, not this machine's drive ([`d7e82c2`](https://github.com/JLRoper/agent-worktree-gui/commit/d7e82c2f860007be3761f547c2836d104b03ab7a))
+- docs: the report names 3.88.0, the release the landing judges ([`6d75913`](https://github.com/JLRoper/agent-worktree-gui/commit/6d75913a00ba9eb5a1972a8dba0459d03e43c928))
 
 ## v3.87.0 — 2026-12-31 · 2 commits
 
