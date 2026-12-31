@@ -36,7 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, shapesGate, staleSourcePinsGate, versionTagsGate } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, reportVersionsGate, sessionCostGate, shapesGate, staleSourcePinsGate, versionTagsGate } from "../tools/landing-gates.mjs";
 import { measureSheetSet, pinText } from "../tools/verify-css-split.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
@@ -100,6 +100,28 @@ test("this repository's tree passes all seven gates - the wiring is not a red on
   assert.match(gates.timing, /^landing gates: [\d.]+ s for seven checks, eight readings, on this tree - /, gates.timing);
   assert.match(gates.timing, /\bdocs-shapes \d+\.\d\d\b/, `the shapes gate's own seconds are named\n${gates.timing}`);
   assert.equal(typeof gates.shapes.elapsed, "number", "every check is timed");
+
+  // A GREEN RUN SAYS WHAT IT SAW (row 1721). Every reading gets one line carrying its own name and its verdict, and the
+  // run always states the inherited census - "nothing inherited" or the findings that belong elsewhere - so a green run
+  // is never silence a brief can quote as clean.
+  for (const gate of [gates.absolutePaths, gates.cssPin, gates.cssOrigin, gates.versionTags, gates.sessionCost, gates.stalePins, gates.reportVersions, gates.shapes]) {
+    assert.ok(gates.lines.includes(gate.summary), `every gate's own line is printed\n${gates.lines.join("\n")}`);
+    assert.match(
+      gate.summary,
+      /^(absolute-paths|css-split pin|css-split origin|version-tags|session-cost|stale-pins|report-versions|docs-shapes): (clean|green|PASS|SKIPPED|REFUSED) - /,
+      `a gate's line names the gate AND its verdict\n${gate.summary}`,
+    );
+  }
+  assert.equal(gates.readings, 8, "eight readings are composed");
+  assert.equal(gates.ran + gates.skipped + gates.refused, gates.readings, "every reading is green, skipped or refused, and none is uncounted");
+  const inheritedLine = gates.lines.find((line) => line.startsWith("inherited: "));
+  assert.ok(inheritedLine, `the run says whether anything is inherited\n${gates.lines.join("\n")}`);
+  assert.match(inheritedLine, /^inherited: (nothing inherited - |\d+ findings? belongs? to another change - named here)/, inheritedLine);
+  assert.equal(
+    gates.inheritedCount === 0,
+    /^inherited: nothing inherited/.test(inheritedLine),
+    "the sentence and the count agree: a count with no line, or a line with no count, is the defect itself",
+  );
 });
 
 test("an absolute path with no ALLOW entry is refused, naming the file, the line and the exact entry to add", async (t) => {
@@ -316,6 +338,15 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /\[tool, \.\.\.targets, "--check", "--quiet", "--json", jsonPath\]/, "the delta is the tool's own --check, not a second detector");
   assert.match(source, /takeFrom\(poolOf\(hit\.file\), key\)/, "and a hit the base already carried is taken out of the delta before it can refuse");
   assert.match(source, /lines\.push\(timing\)/, "the set's timing line is printed with the gates");
+
+  // THE INHERITED BLOCK IS THE SET'S OWN LINE, ON EVERY RUN (row 1721). It is composed from the entries each gate
+  // hands back and printed before the timing line, so a later edit cannot delete the one line that says whether a
+  // green run inherited anything - and the report gate's split findings are what it reads.
+  assert.match(source, /const inheritedEntries = gates\.flatMap\(\(gate, at\) => \(gate\.inheritedLines \|\| \[\]\)/, "the set takes every gate's inherited entries");
+  assert.match(source, /const inheritedCount = gates\.reduce\(\(sum, gate\) => sum \+ \(gate\.inherited \|\| 0\), 0\)/, "and counts them across the set");
+  assert.match(source, /inherited: nothing inherited - \$\{gates\.length\} readings on this tree/, "a run with nothing inherited says so in as many words");
+  assert.match(source, /const inheritedFindings = read\.inherited \|\| \[\]/, "the report gate reads the split the check already makes");
+  assert.match(source, /inherited: inheritedFindings\.length, inheritedLines/, "and hands the inherited ones back instead of dropping them on a pass");
 });
 
 test("the stale-pin gate refuses a pin whose subject names no binding, and never reads it as green", () => {
@@ -368,6 +399,11 @@ test("the command line answers both ways, so a reader can run the gate on its ow
   const clean = spawnSync(process.execPath, [path.join(ROOT, "tools", "landing-gates.mjs")], { cwd: repo, encoding: "utf8", windowsHide: true });
   assert.equal(clean.status, 0, `${clean.stdout}${clean.stderr}`);
   assert.match(clean.stdout, /landing gates: PASS/, clean.stdout);
+  // THE GREEN RUN IS READABLE (row 1721): it names the readings that ran and the readings that skipped, and it says in
+  // one sentence that nothing was inherited. A tree with no tools is a run of skips, and the line now says so instead
+  // of claiming every check ran.
+  assert.match(clean.stdout, /^inherited: nothing inherited - 8 readings on this tree/m, clean.stdout);
+  assert.match(clean.stdout, /landing gates: PASS - 1 of 8 readings ran and passed, 7 SKIPPED with the reason on its own line, 0 refused, nothing inherited;/, clean.stdout);
 
   await writeFile(path.join(repo, "docs.md"), `the shots are in ${FIXTURE}\n`, "utf8");
   git(repo, "add", "-A");
@@ -376,6 +412,10 @@ test("the command line answers both ways, so a reader can run the gate on its ow
   assert.equal(refused.status, 1, `${refused.stdout}${refused.stderr}`);
   assert.match(`${refused.stdout}${refused.stderr}`, /landing gates: REFUSED/, "the refusal is named on the command line too");
   assert.match(`${refused.stdout}${refused.stderr}`, /docs\.md:1\b/, "and it names the file and line");
+  // THE REFUSED RUN STILL SAYS WHAT IT INHERITED (row 1721): the block is not skipped because a gate refused, and the
+  // refusal's own wording and exit code are the ones it always printed.
+  assert.match(refused.stdout, /^inherited: nothing inherited - 8 readings on this tree/m, refused.stdout);
+  assert.match(refused.stdout, /^landing gates: REFUSED - record the change above in the commit that makes it, then run this again$/m, refused.stdout);
 });
 
 // ---------- the anchor gate: a pin may never pass a landing by recording a defect ----------
@@ -587,8 +627,11 @@ test("a change that adds no shape hit is green, and the hits it inherited are co
   const gate = shapesGate({ root: repo, base: "HEAD~1" });
   assert.equal(gate.ok, true, gate.lines.join("\n"));
   assert.match(gate.summary, /^docs-shapes: green - 1 page judged of 1 path in this change, 0 new hits, 1 inherited \(1 carried by HEAD~1\)$/, gate.summary);
-  const text = gate.lines.join("\n");
-  assert.match(text, /inherited: 1 hit in the change's pages were on the base before this change/, `the inherited count gets a line of its own\n${text}`);
+  // A GREEN GATE HANDS ITS STANDING HITS BACK, IT DOES NOT SWALLOW THEM (row 1721): the entry names the page, the line
+  // and where the hit came from, and `lines` is empty because the set prints these in its inherited block.
+  const inheritedText = gate.inheritedLines.map((entry) => entry.message).join("\n");
+  assert.match(inheritedText, /^docs\/notes\/record\.html:2 col \d+  digit-run  carried by HEAD~1$/m, `the inherited hit gets a line of its own\n${inheritedText}`);
+  assert.deepEqual(gate.lines, [], "a green gate prints no refusal block; the set carries the inherited entries");
   assert.equal(gate.fresh, 0);
   assert.equal(gate.inherited, 1);
 });
@@ -613,7 +656,9 @@ test("a change that adds one hit is refused, naming that page, that line and the
   assert.match(text, /\[masked\]/, "the masked line is the text named, so the hit never travels");
   assert.ok(!text.includes(DIGIT_RUN), "the gate must not print the hit it refuses");
   // The inherited one is said to be inherited, in its own block - nobody should read it as this branch's.
-  assert.match(text, /^ {2}inherited {2}docs\/notes\/record\.html:2 col \d+ {2}digit-run {2}carried by HEAD~1$/m, text);
+  const inheritedText = gate.inheritedLines.map((entry) => entry.message).join("\n");
+  assert.match(inheritedText, /^docs\/notes\/record\.html:2 col \d+  digit-run  carried by HEAD~1$/m, `the inherited hit is named as inherited\n${inheritedText}`);
+  assert.ok(!text.includes("inherited  docs/notes/record.html"), "and it is not inside the refusal block, where a count reads as the branch's");
 });
 
 test("a page renamed by the change keeps the hits it carried: the path is new, the shape is not", async (t) => {
@@ -634,7 +679,7 @@ test("a page renamed by the change keeps the hits it carried: the path is new, t
   await commit(repo, { "docs/notes/added.html": `<p>a receipt id of ${DIGIT_RUN} landed in a new page</p>\n` });
   const red = shapesGate({ root: repo, base: "HEAD~2" });
   assert.equal(red.ok, false, red.lines.join("\n"));
-  const text = red.lines.join("\n");
+  const text = red.inheritedLines.map((entry) => entry.message).join("\n");
   assert.match(text, /carried by HEAD~2 at docs\/notes\/old\.html, renamed here/, text);
   assert.equal(red.fresh, 1, "the added page's hit is the one this change adds");
 });
@@ -654,4 +699,106 @@ test("a tree with no scanner, and a tree with no diff to read, both says SKIPPED
   const noBase = shapesGate({ root: bare, base: "no-such-ref" });
   assert.equal(noBase.ok, true);
   assert.match(noBase.summary, /^docs-shapes: SKIPPED - this tree has no readable diff against no-such-ref/);
+});
+
+// ---------- what a green run says (row 1721): the inherited block ----------
+
+// A LANDING SHAPED LIKE THIS REPO'S, with the real page check in it: the number's tag on main, a page main carries
+// whose stamp no release backs, and a branch that touches no page. The check's files are copied from this repo - a
+// fixture that re-implemented the check would prove nothing about the split the gate now reads.
+async function reportVersionFixture(t) {
+  const repo = await fixture(t);
+  const files = {};
+  for (const rel of [
+    "tools/report-landing-version.mjs",
+    "tools/land-version.mjs",
+    "tools/changelog.mjs",
+    "tools/changelog-scope.mjs",
+    "tools/release-history.mjs",
+    "tools/version-number.mjs",
+    "lib/landing-receipt.js",
+  ]) {
+    files[rel] = await readFile(path.join(ROOT, rel), "utf8");
+  }
+  const page = (version) =>
+    `<!doctype html>\n<html lang="en"><head>\n<meta charset="utf-8">\n<meta name="landing-version" content="${version}">\n<title>t</title>\n</head><body>\n<p>a page</p>\n</body></html>\n`;
+
+  const pkg = (version) => `${JSON.stringify({ name: "fixture", version }, null, 2)}\n`;
+  await commit(repo, { ...files, "package.json": pkg("3.47.0"), "README.md": "the base\n", "docs/reports/agrees.html": page("3.47.0") });
+  git(repo, "tag", "-a", "v3.47.0", "-m", "v3.47.0");
+  // another row's page, stamped with a number no release backs, and the release that carries it on top
+  await commit(repo, { "docs/reports/stale.html": page("3.44.0") });
+  await commit(repo, { "package.json": pkg("3.48.0") });
+  git(repo, "tag", "-a", "v3.48.0", "-m", "v3.48.0");
+  git(repo, "checkout", "-q", "-b", "work");
+  await commit(repo, { "README.md": "the branch's own edit, and no page is touched\n" });
+  return repo;
+}
+
+test("a green run names the inherited report stamp instead of counting it away", async (t) => {
+  const repo = await reportVersionFixture(t);
+  const gate = reportVersionsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, true, `an inherited stamp never refuses this landing\n${gate.lines.join("\n")}`);
+  assert.match(
+    gate.summary,
+    /^report-versions: green - 2 landing-time reports under docs\/reports, 1 naming the release that carries them, 1 inherited from main and named below$/,
+    gate.summary,
+  );
+  assert.equal(gate.inherited, 1, "the inherited stamp is counted as inherited, not as a finding of this change");
+  assert.deepEqual(gate.lines, [], "a green gate prints no refusal block");
+  const text = gate.inheritedLines.map((entry) => entry.message).join("\n");
+  assert.match(
+    text,
+    /^docs\/reports\/stale\.html claims 3\.44\.0, but the release that carries it is 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\) - inherited: .*this change does not touch the page/m,
+    `the inherited stamp is NAMED, with the release that carries it\n${text}`,
+  );
+
+  // AND THE SET PRINTS IT, WHICH IS THE ROW: a green set now carries an inherited block naming the page, instead of a
+  // count with no subject behind it.
+  const set = landingGates({ root: repo, base: "main" });
+  assert.equal(set.ok, true, set.lines.join("\n"));
+  assert.equal(set.inheritedCount, 1, set.lines.join("\n"));
+  const blockAt = set.lines.findIndex((line) => /^inherited: 1 finding belongs to another change - named here, and it is not counted as this landing's refusal:$/.test(line));
+  assert.ok(blockAt >= 0, `the inherited heading is printed\n${set.lines.join("\n")}`);
+  assert.match(
+    set.lines[blockAt + 1],
+    /^ {2}inherited {2}report-versions +docs\/reports\/stale\.html claims 3\.44\.0, but the release that carries it is 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\) - inherited: /,
+    `the entry names the gate that found it and the page that owns it\n${set.lines[blockAt + 1]}`,
+  );
+  assert.ok(set.lines[blockAt].length > 0 && set.timing === set.lines[set.lines.length - 1], "the block sits above the timing line");
+});
+
+test("a run with its own red keeps its refusal and still names what it inherited", async (t) => {
+  const repo = await reportVersionFixture(t);
+  // the branch's own page, stamped with a number this landing will not write: the refusal the report gate must keep
+  await commit(repo, {
+    "package.json": `${JSON.stringify({ name: "fixture", version: "3.49.0" }, null, 2)}\n`,
+    "docs/reports/mine.html":
+      `<!doctype html>\n<html lang="en"><head>\n<meta charset="utf-8">\n<meta name="landing-version" content="3.47.0">\n<title>t</title>\n</head><body>\n<p>the branch's own page</p>\n</body></html>\n`,
+  });
+  const set = landingGates({ root: repo, base: "main" });
+  assert.equal(set.ok, false, "a page this change adds with the wrong number still refuses the landing");
+  assert.equal(set.refused, 1, "one reading refused, and the count is this change's - not the inherited page's");
+  assert.equal(set.inheritedCount, 1, set.lines.join("\n"));
+  const text = set.lines.join("\n");
+  assert.match(text, /^report-versions: REFUSED - /m, text);
+  assert.match(text, /^ {2}mismatch +docs\/reports\/mine\.html claims 3\.47\.0, but this landing will write 3\.49\.0 - this change adds the page$/m, text);
+  assert.match(text, /^inherited: 1 finding belongs to another change/m, "the inherited block is printed on a red run too");
+  assert.match(text, /^ {2}inherited {2}report-versions +docs\/reports\/stale\.html /m, text);
+});
+
+test("the shapes gate's standing hits reach the block, so a green run on a page change names them", async (t) => {
+  const page = "docs/notes/record.html";
+  const repo = await shapesRepo(t, { [page]: `<p>the record was written at ${DIGIT_RUN}</p>\n` });
+  // a paragraph lands above the standing hit: the path is the change's, the hit is the base's
+  await commit(repo, { [page]: `<!-- a paragraph landed above the record -->\n<p>the record was written at ${DIGIT_RUN}</p>\n` });
+
+  const set = landingGates({ root: repo, base: "HEAD~1" });
+  assert.equal(set.ok, true, set.lines.join("\n"));
+  assert.equal(set.shapes.ok, true);
+  assert.equal(set.inheritedCount, 1, set.lines.join("\n"));
+  const entry = set.lines.find((line) => /^ {2}inherited {2}docs-shapes +docs\/notes\/record\.html/.test(line));
+  assert.ok(entry, `the set names the page and the gate that inherited it\n${set.lines.join("\n")}`);
+  assert.match(entry, /carried by HEAD~1$/, entry);
+  assert.ok(!set.lines.join("\n").includes(DIGIT_RUN), "and the hit itself still never travels");
 });

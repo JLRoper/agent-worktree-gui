@@ -550,7 +550,11 @@ test("the landing and the pre-landing gate both call the check", async () => {
   assert.match(land, /from "\.\/report-landing-version\.mjs"/);
   assert.match(land, /const claims = checkReportVersions\(\{ root, base: baseRef, landingVersion: carriedNumber \}\)/, "the page gate is judged against the number this landing writes (row 1582)");
   assert.match(land, /landingReportRefusal\(\{/, "a refusal names the half that is wrong and the command that fixes it");
-  assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef, only: pagePaths \}\)/, "the moved number rewrites the field, in the pages the landing carries");
+  // ROW 1720 MOVED THE CALL, AND THIS PIN HAS TO FOLLOW IT: the landing rewrites the pages it carries in the tree it
+  // re-aligned (`root: at`), which is the same rewrite with the tree the merge is made in. The pin sat on `root` and
+  // went red on main for every row that runs this file - which is every row that touches tools/landing-gates.mjs,
+  // since this test names it. Not row 1721's file; named in that landing's close.
+  assert.match(land, /writeLandingVersions\(\{ root: at, version, base: baseRef, only: pagePaths \}\)/, "the moved number rewrites the field, in the pages the landing carries");
   assert.match(land, /moveBranchBump\(\{[\s\S]{0,200}align:/, "the rewrite rides inside the bump commit");
 
   const gates = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
@@ -572,7 +576,7 @@ test("the landing and the pre-landing gate both call the check", async () => {
   // were stamped with the number the landing carried. The takeover names the pages the PR ADDS, and the align sweep
   // passes that list through.
   assert.match(version, /pages: landingPages\(root, baseRef, tipRef\)/, "the takeover names the pages the PR adds");
-  assert.match(land, /writeLandingVersions\(\{ root, version, base: baseRef, only: pagePaths \}\)/, "the align sweep passes the landing's own pages");
+  assert.match(land, /writeLandingVersions\(\{ root: at, version, base: baseRef, only: pagePaths \}\)/, "the align sweep passes the landing's own pages");
   assert.doesNotMatch(land, /writeLandingVersions\(\{ root, version, base: baseRef \}\)/, "no call site lets the write read the folder");
   const tool = await readFile(path.join(ROOT, "tools", "report-landing-version.mjs"), "utf8");
   assert.match(tool, /export function landingPages\(root, baseRef, ref = "HEAD"\)/, "the candidate set is one function, and it is git's");
