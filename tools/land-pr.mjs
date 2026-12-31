@@ -151,6 +151,15 @@
 // `refs/heads/<branch>` is pushed to the remote by lease (`openRefAlignTree`). A refusal that cannot be avoided ends
 // on the next move - the tree and the command that finish it (`realignNextMove`) - because a refusal with no way
 // forward is what cost the board an hour of sleep-polling.
+//
+// A CONFLICTING ANSWER JUST AFTER THIS RUN'S OWN PUSH IS NOT A CONFLICT (queue row 1737). GitHub recomputes
+// mergeability asynchronously and serves the old answer until it does, so a read taken seconds after a force-push can
+// name the head that push replaced and call it CONFLICTING - measured on PR #1817, quoted in full at `SETTLE_WAITS_MS`
+// below. The read is what was wrong, so the read is what changed: an answer counts only when it describes the commit
+// this run pushed and its field is a verdict, and anything else is re-read on a named, bounded backoff (2 s, 4 s, 8 s;
+// 14 s in all) before it can refuse anything. The wait is reported by name - polls, answers, the head sha each
+// described, elapsed - in the success line and in the refusal, and a refusal that never waited says so, so a stale
+// CONFLICTING can never be read as a real one. This is the defect row 1720 named in its own close and did not fix.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -401,7 +410,7 @@ export function prHeadRefusal({ pr = null, branch = null, headIsAncestor = false
 // and 1632). A checkout's dirty files, its staged index and the branch it happens to be on are facts about that
 // checkout; the landing renders and stages in a scratch clone of its own (`openLandingTree`), so none of them can
 // decide whether a pull request may land. `primaryStanding` is what reports them, in a line that is not a refusal.
-export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false }) {
+export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false, settle = null }) {
   // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
   // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
   // rebase route replays it, which is what GitHub's own rebase would produce).
@@ -434,7 +443,9 @@ export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsA
       return {
         action: "refuse",
         code: "unknown",
-        why: `GitHub has not finished computing whether PR #${pr.number} can merge (mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}) - that is not a no and not a yes, so this command will not guess; re-read it in a moment`,
+        why:
+          `GitHub has not finished computing whether PR #${pr.number} can merge (mergeable ${read.mergeable}, mergeStateStatus ${read.mergeStateStatus}) - that is not a no and not a yes, so this command will not guess; re-read it in a moment` +
+          ` - ${settleSentence(settle)}`,
       };
     }
     if (blocked) {
@@ -442,9 +453,10 @@ export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsA
         action: "refuse",
         code: blocked.value === "CONFLICTING" ? "conflicting" : "dirty",
         why:
-          blocked.value === "CONFLICTING"
+          (blocked.value === "CONFLICTING"
             ? `PR #${pr.number} is CONFLICTING against ${base} (mergeable CONFLICTING) - GitHub cannot merge it until the branch carries ${base}: ${clearConflict}`
-            : `PR #${pr.number} is DIRTY against ${base} (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts: ${clearConflict}`,
+            : `PR #${pr.number} is DIRTY against ${base} (mergeStateStatus DIRTY) - GitHub reads the branch as carrying conflicts: ${clearConflict}`) +
+          ` - ${settleSentence(settle)}`,
       };
     }
   }
@@ -2270,13 +2282,127 @@ const sleepSync = (ms) => {
   }
 };
 
-export function rereadMergeable({ gh, pr, tries = 6, waitMs = 5000, sleep = sleepSync }) {
-  let view = ghView(gh, String(pr.number));
-  for (let i = 1; i < tries && mergeRead(view).mergeable === "UNKNOWN"; i += 1) {
-    sleep(waitMs);
-    view = ghView(gh, String(pr.number));
+// ---------- a CONFLICTING answer just after this run's own push is not a conflict (queue row 1737) ----------
+//
+// GITHUB RECOMPUTES MERGEABILITY ASYNCHRONOUSLY, AND SERVES THE OLD ANSWER UNTIL IT DOES. Measured on PR #1817 (this
+// repository, 2026-12-31): a head force-pushed by ref from a conflicting head onto a clean one, read through the
+// same GraphQL fields `gh pr view --json mergeable,mergeStateStatus,headRefOid` returns -
+//
+//   settled before the push: mergeable=CONFLICTING mergeStateStatus=DIRTY       headRefOid=e3ddbc9
+//   pushed by ref: e3ddbc9 -> e4ad666 in 3570 ms
+//   t+  276 ms  mergeable=CONFLICTING mergeStateStatus=DIRTY       headRefOid=e3ddbc9 (THE PRE-PUSH HEAD)
+//   t+  672 ms  mergeable=CONFLICTING mergeStateStatus=DIRTY       headRefOid=e3ddbc9 (THE PRE-PUSH HEAD)
+//   t+ 1179 ms  mergeable=UNKNOWN     mergeStateStatus=UNKNOWN     headRefOid=e3ddbc9
+//   t+ 1666 ms  mergeable=UNKNOWN     mergeStateStatus=UNKNOWN     headRefOid=e4ad666 (the pushed head)
+//   t+ 2711 ms  mergeable=MERGEABLE   mergeStateStatus=BLOCKED     headRefOid=e4ad666 (the pushed head)
+//
+// The branch was clean from the instant of the push (`git merge-tree` of origin/main and e4ad666 is empty), and the
+// field said CONFLICTING for a commit the push had already replaced. The old read (`rereadMergeable`) only ever
+// re-read an UNKNOWN answer, so a CONFLICTING one was returned to the plan immediately and the plan refused - which
+// is what cost PR #1736 and PR #1772 their runs: "the re-align path refuses on GitHub's CONFLICTING field read
+// seconds after its own force-push".
+//
+// SO THE READ IS FIXED, NOT THE PUSH. An answer is only worth acting on when it describes the head THIS RUN wrote
+// and its field is a verdict: a read naming another commit is the state before the push, and a CONFLICTING or DIRTY
+// read naming the pushed commit may be the pre-push answer served from the cache. Both are re-read on a NAMED,
+// BOUNDED backoff (2 s, 4 s, 8 s - 14 s in all), and only what is still there when the budget is spent is the
+// settled answer. What the wait did is printed either way: the polls, the answer and the head sha each described,
+// and the elapsed time, in the success line and in the refusal - a silent wait would be the same defect as a silent
+// refusal. A refusal that never polls says it did not wait (`settleSentence`), so nobody reads it as a conflict.
+export const SETTLE_WAITS_MS = Object.freeze([2000, 4000, 8000]);
+
+// Is this answer the one the landing may act on? `headSha` is the commit this run pushed; null means this run wrote
+// no head, and then the read is what it is - there is nothing to compare it against and nothing to wait for.
+export function mergeAnswerFinal(view, headSha = null) {
+  if (!headSha) return true;
+  const read = mergeRead(view);
+  const sha = view && view.headCommit ? String(view.headCommit) : null;
+  // An answer that names another commit is not about the push this run made - it is the state before it.
+  if (sha !== String(headSha)) return false;
+  // UNKNOWN is not an answer, whichever commit it names: GitHub has not computed it yet.
+  if (read.mergeable === "UNKNOWN" || read.mergeStateStatus === "UNKNOWN") return false;
+  // A conflict read seconds after this run's own write may still be the answer for the head it replaced.
+  if (read.mergeable === "CONFLICTING" || read.mergeStateStatus === "DIRTY") return false;
+  return true;
+}
+
+// Read the pull request back after this run pushed `headSha`, and re-read it on the named backoff until the answer is
+// about that commit and is a verdict. Returns the poll record with the view, because the sentence that reports the
+// wait (and the refusal that ends on it) is built from exactly these reads.
+export function settleMergeRead({ gh, pr, headSha = null, waits = SETTLE_WAITS_MS, sleep = sleepSync, now = () => Date.now() } = {}) {
+  const started = now();
+  const polls = [];
+  const read = () => {
+    const view = ghView(gh, String(pr.number));
+    const { mergeable, mergeStateStatus } = mergeRead(view);
+    polls.push({ at: now() - started, mergeable, mergeStateStatus, sha: view.headCommit || null });
+    return view;
+  };
+  let view = read();
+  let used = 0;
+  while (headSha && used < waits.length && !mergeAnswerFinal(view, headSha)) {
+    sleep(waits[used]);
+    used += 1;
+    view = read();
   }
-  return view;
+  return {
+    pr: view,
+    polls,
+    waitsMs: waits,
+    waitedMs: now() - started,
+    waited: used > 0,
+    wroteHead: Boolean(headSha),
+    headSha: headSha || null,
+    // `final` is "this run may act on the answer"; `settled` is "the wait is over", which is true either because the
+    // answer became actable or because the named budget was spent. A refusal is built on a settled answer, never on a
+    // read that merely ran out of turn.
+    final: mergeAnswerFinal(view, headSha),
+    settled: !headSha || used === waits.length || mergeAnswerFinal(view, headSha),
+  };
+}
+
+// EVERY POLL, as one line: the elapsed time, the answer, and the head sha it described. Shared by the refusal's
+// sentence and the success line, so both say the same thing about the same reads.
+export function pollTrail(polls = []) {
+  const seconds = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)}s`;
+  return (Array.isArray(polls) ? polls : [])
+    .map(
+      (p) =>
+        `${seconds(p.at)} ${p.mergeable}${p.mergeStateStatus && p.mergeStateStatus !== p.mergeable ? ` (mergeStateStatus ${p.mergeStateStatus})` : ""} ` +
+        `for head ${p.sha ? String(p.sha).slice(0, 7) : "the host named none"}`,
+    )
+    .join(", ");
+}
+
+// WHAT THE WAIT DID, in one sentence, for the refusal and for the success line. Every poll's answer, the head sha it
+// described and the elapsed time: the brief of a wait nobody can read is the same defect as a refusal nobody can act
+// on. A read that never waited says so by name, so a single CONFLICTING answer is never mistaken for a conflict the
+// field settled on.
+export function settleSentence(settle = null) {
+  const seconds = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)}s`;
+  const polls = Array.isArray(settle && settle.polls) ? settle.polls : [];
+  if (!settle || !settle.wroteHead) {
+    return "that answer was read once, with no waiting: this run pushed no head, so a CONFLICTING answer served before GitHub recomputed cannot be told from a real conflict";
+  }
+  const backoff = (Array.isArray(settle.waitsMs) ? settle.waitsMs : SETTLE_WAITS_MS).map((w) => `${Number(w) / 1000}s`).join(", ");
+  return (
+    `after this run pushed ${String(settle.headSha || "").slice(0, 7)} it re-read GitHub's mergeable field ` +
+    `${polls.length} ${polls.length === 1 ? "time" : "times"} over ${seconds(settle.waitedMs)} (backoff ${backoff}): ${pollTrail(polls)}`
+  );
+}
+
+// THE SUCCESS SIDE OF THE SAME RECORD, printed only when this run really waited AND the answer it settled on permits
+// the merge: a first read that already agreed is not news, and a settled CONFLICTING is reported by the refusal that
+// carries the same polls - one sentence for one fact, whichever side of the merge it lands on.
+export function settleLine(settle = null) {
+  const polls = Array.isArray(settle && settle.polls) ? settle.polls : [];
+  if (!settle || !settle.waited || !polls.length) return null;
+  const last = polls[polls.length - 1];
+  if (last.mergeable !== "MERGEABLE" || last.mergeStateStatus === "DIRTY" || last.mergeStateStatus === "UNKNOWN") return null;
+  return (
+    `land-pr: GitHub's mergeable settled to ${last.mergeable} for head ${String(last.sha || "").slice(0, 7)} on re-read ${polls.length} ` +
+    `of ${polls.length} after ${(Number(settle.waitedMs || 0) / 1000).toFixed(1)}s: ${pollTrail(polls)}`
+  );
 }
 
 // The merge this process has already made, or null. Set the moment the PR reads MERGED, and read by the CLI's
@@ -2901,8 +3027,12 @@ function main(argv) {
           `(${takeover.targetVersion}), across ${first.moved.commits} of its own commits; every other byte of its tip is unchanged ` +
           `(${short(first.moved.before)} -> ${short(first.moved.sha)} pushed to ${pr.head}, by the ${first.where.route} route)`,
       );
+      let settle = null;
       try {
-        pr = rereadMergeable({ gh, pr });
+        settle = settleMergeRead({ gh, pr, headSha: first.moved.sha });
+        pr = settle.pr;
+        const line = settleLine(settle);
+        if (line) console.log(line);
       } catch (e) {
         console.error(
           `land-pr: the branch was aligned and pushed, but gh could not read the pull request back - ` +
@@ -2912,7 +3042,7 @@ function main(argv) {
       }
       tipCommit = first.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle });
       if (plan.action === "refuse") {
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -2939,10 +3069,19 @@ function main(argv) {
         tipCommit = redo.moved.sha;
         tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
         takeover = { ...takeover, targetVersion: now, targetText: nowText };
+        // THE SECOND PUSH IS A HEAD WRITE TOO, so its read waits on the same named backoff (queue row 1737): a
+        // CONFLICTING answer here can be the one GitHub computed for the head this alignment replaced.
         try {
-          pr = rereadMergeable({ gh, pr });
-        } catch {
-          /* the aligner read the remote itself; the merge below is what would fail, and it names its own reason */
+          settle = settleMergeRead({ gh, pr, headSha: redo.moved.sha });
+          pr = settle.pr;
+          const line = settleLine(settle);
+          if (line) console.log(line);
+        } catch (e) {
+          console.error(
+            `land-pr: the branch was aligned a second time and pushed, but gh could not read the pull request back - ` +
+              `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
+          );
+          return 1;
         }
       }
       const finalTarget = readVersionAt(root, baseRef);
@@ -3126,12 +3265,25 @@ function main(argv) {
       console.log(
         `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.moved.sha)}, pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
       );
+      // THE READ BACK OF THE HEAD THIS RE-ALIGNMENT JUST PUSHED (queue row 1737). It used to be a single read that only
+      // waited on an UNKNOWN answer, so a CONFLICTING one - served for the head this force-push replaced - refused a
+      // branch that was clean. The read now settles on the named backoff and says what it waited; a gh that cannot
+      // answer at all is a refusal that says so, never a plan built on the view from before the push.
+      let settle = null;
       try {
-        pr = rereadMergeable({ gh, pr });
-      } catch {
-        /* the merge below names its own reason */
+        settle = settleMergeRead({ gh, pr, headSha: redo.moved.sha });
+        pr = settle.pr;
+        const line = settleLine(settle);
+        if (line) console.log(line);
+      } catch (e) {
+        return {
+          ok: false,
+          error:
+            `the branch was re-aligned and pushed, but gh could not read the pull request back - ` +
+            `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
+        };
       }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle });
       // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
       // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
       // merge of the new base and the re-aligned branch was clean.
