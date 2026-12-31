@@ -17,11 +17,11 @@
 //   5. the job record stamps the queue row a SPAWN named.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { openProvingBox } from "../tools/landing-scratch-owner.mjs";
 import { planCut } from "../lib/branch-kind.js";
 import { Jobs } from "../lib/jobs.js";
 import { ParentBook } from "../lib/parents.js";
@@ -32,8 +32,13 @@ const FIXED_AT = new Date("2026-11-26T18:00:00");
 
 // A real repository on main, with one commit: the cut reads the checkout's own branch, so every cut below is a real
 // `git worktree add` rather than a comparison of strings.
+//
+// THE BOX IS STAMPED AND RETIRED (queue row 1698). `openProvingBox` is the one call: the box names this test's pid,
+// host and kit, and the `t` retires it when the test ends however the assertions went. A run killed outright writes no
+// stamp-less box for the next sweep to shrug at - it leaves one the sweep can prove dead.
+const KIT = "landing-cut.test.js";
 function repo(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), "wag-landing-cut-"));
+  const dir = openProvingBox("wag-landing-cut-", { kit: KIT, t });
   const git = (...args) =>
     execFileSync("git", ["-C", dir, "-c", "user.name=Landing Fixture", "-c", `user.email=${EMAIL}`, "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], {
       encoding: "utf8",
@@ -48,7 +53,6 @@ function repo(t) {
   writeFileSync(path.join(dir, "docs", "seed.txt"), "the base's own work\n");
   git("add", "-A");
   git("commit", "-qm", "the base's own work");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   return { dir, git };
 }
 

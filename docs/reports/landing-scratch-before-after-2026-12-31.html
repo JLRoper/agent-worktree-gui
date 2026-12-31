@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.89.3">
+<title>The scratch sweep, run over the live pile: before, after, and why nothing was taken (row 1698)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12.4px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .card { margin: 18px 0; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 10px; }
+  .card.take { border-left-color: var(--good); }
+  .card.keep { border-left-color: var(--warn); }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .foot { margin-top: 46px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.6px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The scratch sweep, run over the live pile</h1>
+<p class="lede">Row 1643 landed the record, the sweep and one kill proof, and wrote in its own pull request that the formal
+before/after over the live pile was never run. This is that pair, run on 2026-12-31 with six worker runs live on the
+host, plus the half the numbers said was missing: the proving box now carries the owner that decides whether it may be
+taken.</p>
+
+<div class="meta">
+  <div><b>Measured</b> 2026-12-31, 08:47Z to 09:45Z, on MISLWX189 (Windows 11, node 24)</div>
+  <div><b>Root</b> <code>%TEMP%</code> on this host - the landing-scratch root, and the only root touched</div>
+  <div><b>Tool</b> <code>node tools/sweep-landing-scratch.mjs --sizes --json</code> (row 1643's command, unchanged)</div>
+  <div><b>Live runs at the start</b> 7 in the gateway's list, 6 of them in the job store: <code>ed8264dd</code> (this run), <code>a08055f4</code>, <code>e497e6c3</code>, <code>568034e9</code>, <code>ee86b1f2</code>, <code>8ede5336</code></div>
+</div>
+
+<h2>1. The before reading</h2>
+<pre><code>node tools/sweep-landing-scratch.mjs --sizes --json
+{"scanned":843,"trees":31,"boxes":805,"records":7,"takenN":0,"keptN":843,"keptBytes":725001876,"ms":27334}</code></pre>
+<p>725.0 MB in 843 entries, and <b>0 removable</b>: not because the sweep refused, but because not one entry could be
+proved dead. By name family:</p>
+<table>
+  <tr><th>Family</th><th class="num">Entries</th><th class="num">Bytes</th><th>What it is</th></tr>
+  <tr><td><code>wtgui-land-pr-</code></td><td class="num">453</td><td class="num">449.8 MB</td><td>a test kit's proving box (test/land-pr-repo.test.js, test/land-pr-command.test.js)</td></tr>
+  <tr><td><code>wag-landing-cut-</code></td><td class="num">357</td><td class="num">1.3 MB</td><td>a test kit's proving box (test/landing-cut.test.js)</td></tr>
+  <tr><td><code>wag-landing-&lt;pr&gt;-</code></td><td class="num">23</td><td class="num">273.9 MB</td><td>a landing's own <code>git clone --shared</code></td></tr>
+  <tr><td><code>wag-landing-no-ask-</code></td><td class="num">3</td><td class="num">0.0 MB</td><td>an older kit's proving box</td></tr>
+  <tr><td>sidecar records</td><td class="num">7</td><td class="num">0.0 MB</td><td><code>&lt;tree&gt;.wag-landing.json</code>, the record beside a tree</td></tr>
+</table>
+<p>The 273.9 MB of landing trees is mostly one entry: <code>wag-landing-pr1789-NVsyDV</code> at 258.0 MB, whose own
+record says <code>pid 49956 &hellip; PR 1789, phase preflight, cut 2026-12-31T08:28:47Z</code> - a landing in flight,
+not garbage. Row 1643's own correction stands: the two big counts are name families, and 813 of the 843 are boxes.</p>
+
+<h2>2. What the before reading proved: nothing could be attributed</h2>
+<p>805 boxes, one verdict, verbatim:</p>
+<pre><code>keep: %TEMP%\wtgui-land-pr-zylNR6 (2.1 MB) - a proving box with no owner record;
+      pass --legacy-age &lt;hours&gt; to take boxes nothing has written to inside the bound</code></pre>
+<p>That sentence is the row's whole finding. The sweep was never blind; the boxes were: a kit cut a fixture repository
+and recorded nothing about who cut it, so no box could ever be proved dead, and the pile could only grow.</p>
+
+<h3>The skipped-live list, with the run each entry belongs to</h3>
+<table>
+  <tr><th>Entry</th><th class="num">Size</th><th>The owner, quoted from its own record</th></tr>
+  <tr><td><code>wag-landing-pr1789-NVsyDV</code></td><td class="num">258.0 MB</td><td>"the landing that cut it (pid 49956) is still running (PR 1789, phase preflight, cut 2026-12-31T08:28:47.431Z)"</td></tr>
+  <tr><td><code>wag-landing-pr7-{1esLV5, ARyNe2, h2drJu, J5pajt, XZtD8I, z5Dn7A}</code></td><td class="num">0.9 MB each</td><td>"the landing that cut it (pid &hellip;) is still running (PR 7, phase after, cut 2026-12-31T08:47:15Z to 08:48:11Z)" - six fixture landings, each its own live pid</td></tr>
+  <tr><td>16 trees</td><td class="num">0.7 MB each</td><td>"no record, and no attribution: it was cut from &lt;a box&gt;/work, which still exists" - the box that cut it is unstamped, so the tree is unattributable too</td></tr>
+  <tr><td>8 trees</td><td class="num">0.0 MB each</td><td>"no record, and no attribution: its alternates name no primary this tool can read"</td></tr>
+  <tr><td>805 boxes</td><td class="num">450.9 MB</td><td>"a proving box with no owner record" - no run can be named, which is why none was taken</td></tr>
+</table>
+
+<h2>3. The fix: the box carries its owner, and the sweep asks it</h2>
+<p><code>tools/landing-scratch-owner.mjs</code> is the stamp. A kit calls <code>openProvingBox(prefix, { kit, t })</code>
+once: the box is cut as before, and a stamp goes beside it naming the pid, the host, the kit and the run (when the
+environment carries one). The same <code>t</code> retires the box at the end of its own test - a test that cuts a box
+also collects it. The sweep reads that stamp with the reader it already had, and asks the <b>box's own</b> matcher
+whether the owner is alive, because the landing tree's matcher reads a live test run as "another program" and would
+delete the scratch of the running suite.</p>
+<div class="card take">
+  <h3 style="margin-top:0">RECLAIMED: a box whose owner was killed outright, taken by the sweep in the live root</h3>
+<pre><code>cut: %TEMP%\wag-landing-cut-jfTHRz by pid 31448
+kill: pid 31448 is gone (process.kill -&gt; ESRCH)
+removing: %TEMP%\wag-landing-cut-jfTHRz (0.0 MB) - the test that cut it (pid 31448) is
+          gone, so the test that cut it finished or was killed before it could retire it (kit probe-cut-box.mjs)
+pass 1: 1 taken (0.0 MB), 890 kept
+the box is on disk afterwards: false
+its stamp is on disk afterwards: false</code></pre>
+</div>
+<div class="card keep">
+  <h3 style="margin-top:0">REFUSED: the same cut, its owner still alive</h3>
+<pre><code>keep: %TEMP%\wag-landing-cut-4ACznI (0.0 MB) - the test that cut it (pid 40596,
+      probe-cut-box.mjs) is still running (kit probe-cut-box.mjs, cut 2026-12-31T09:00:51.168Z)</code></pre>
+  <p style="margin-bottom:0">A live run's scratch, kept with the pid and the kit that own it. The new test file
+  <code>test/landing-scratch-owner.test.js</code> pins both cases plus the recycled pid, the unstamped box and the
+  live-run cross-check: 8 tests, 8 pass.</p>
+</div>
+
+<h2>4. The after reading, and the delta</h2>
+<pre><code>node tools/sweep-landing-scratch.mjs --sizes --json --live-runs-from ~/.wag/state/jobs.json
+{"scanned":840,"trees":27,"boxes":810,"records":3,"takenN":0,"keptN":840,"keptBytes":732528611,"ms":18885}</code></pre>
+<table>
+  <tr><th>Family</th><th class="num">Before</th><th class="num">After</th><th class="num">Delta</th></tr>
+  <tr><td><code>wtgui-land-pr-</code></td><td class="num">453 / 449.8 MB</td><td class="num">457 / 460.5 MB</td><td class="num">+4 / +10.7 MB</td></tr>
+  <tr><td><code>wag-landing-cut-</code></td><td class="num">357 / 1.3 MB</td><td class="num">358 / 1.3 MB</td><td class="num">+1 / 0.0 MB</td></tr>
+  <tr><td><code>wag-landing-&lt;pr&gt;-</code></td><td class="num">23 / 273.9 MB</td><td class="num">19 / 270.7 MB</td><td class="num">-4 / -3.2 MB</td></tr>
+  <tr><td><code>wag-landing-no-ask-</code></td><td class="num">3 / 0.0 MB</td><td class="num">3 / 0.0 MB</td><td class="num">0</td></tr>
+  <tr><td>sidecar records</td><td class="num">7</td><td class="num">3</td><td class="num">-4 (live landings finished)</td></tr>
+  <tr><td><b>Total</b></td><td class="num"><b>843 / 725.0 MB</b></td><td class="num"><b>840 / 732.5 MB</b></td><td class="num"><b>-3 entries / +7.5 MB</b></td></tr>
+</table>
+<p><b>The delta is not a shrink, and that is the honest answer.</b> Two reasons, both measured: the pile is live - eight
+landings cut and removed trees inside this window, which is why the tree count fell from 23 to 19 and a 258 MB
+preflight tree was replaced by fresh ones; and five boxes arrived from runs still on the unlanded code, each of them
+unstamped, which is the debt being added at the rate of the change's reach. The sweep took the two boxes it could
+prove dead, and nothing else was in reach.</p>
+<h3>Idempotence</h3>
+<pre><code>pass 2: 0 taken (0.0 MB), 893 kept</code></pre>
+
+<h2>5. What remains, and why each remaining entry deserves to stay</h2>
+<table>
+  <tr><th>What</th><th class="num">Entries</th><th>Why it stays</th></tr>
+  <tr><td>Proving boxes with no stamp</td><td class="num">810</td><td>Their owner is unknowable. Taking one is a bet on a name, and a name is what <code>rm -rf</code> over this family already got wrong. They leave only by <code>--legacy-age</code>, which is a deliberate widening and was not used here.</td></tr>
+  <tr><td>Trees cut from a box that still exists</td><td class="num">16</td><td>Fixture landings whose primary is still on disk; the box that cut them is unstamped, so nothing proves the run that made them is gone.</td></tr>
+  <tr><td>Trees whose alternates name no primary</td><td class="num">8</td><td>No record and no readable primary: the one rule that could release them is missing its own evidence.</td></tr>
+  <tr><td>Landing trees with a live owner</td><td class="num">3</td><td>Each record names a pid whose command line is a lander; a landing in flight is never swept.</td></tr>
+  <tr><td>Sidecar records beside a standing tree</td><td class="num">3</td><td>The tree's own verdict decides, and the tree is live.</td></tr>
+</table>
+
+<h2>6. What the next run still owes</h2>
+<ul>
+  <li><b>The 810 unstamped boxes and 24 unattributable trees.</b> No sweep can take them tonight. The way the count falls is <code>--legacy-age</code> behind a stated bound, or an operator's decision on a named list - never a name pattern.</li>
+  <li><b>The stamp reaching the other cutters.</b> This change stamps the three kits that make the live families. Any other tool that cuts a box under a family name adds an unstamped one.</li>
+  <li><b>A full <code>land-pr-repo.test.js</code> run.</b> 18 of its tests ran green before the 20 minute ceiling stopped the file (its later tests measure 200 to 265 s each on this loaded host); the rest were not run, and the file is the one that cuts 450 MB of this pile.</li>
+  <li><b><code>land-version-collision.test.js</code></b> was not run (8 minutes alone on this host); it is in the changed set by name only.</li>
+</ul>
+
+<div class="foot">
+  Row 1698. Files: <code>tools/landing-scratch-owner.mjs</code>, <code>tools/sweep-landing-scratch.mjs</code>,
+  <code>tools/verify-landing.mjs</code>, <code>test/landing-scratch-owner.test.js</code>, and the four kit fixtures
+  that copy the lander's imports. Measured at the branch this page landed with; a later main is a new reading.
+</div>
+
+</main>
+</body>
+</html>

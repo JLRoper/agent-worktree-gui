@@ -41,6 +41,9 @@ const TOOLS = [
   "version.mjs",
   "report-landing-version.mjs",
   "verify-landing.mjs",
+  // The box stamp verify-landing.mjs imports for the sweep's box judgment (queue row 1698): a fixture without it
+  // dies at module resolution before the landing can refuse anything.
+  "landing-scratch-owner.mjs",
   "land-version.mjs",
 ];
 const BUILD_TIMEOUT_MS = 60_000;
@@ -150,6 +153,9 @@ function copyTools(dest) {
   mkdirSync(path.join(dest, "lib"), { recursive: true });
   for (const f of TOOLS) writeFileSync(path.join(dest, "tools", f), readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join("\n"), "utf8");
   writeFileSync(path.join(dest, "lib", "landing-receipt.js"), readFileSync(path.join(ROOT, "lib", "landing-receipt.js"), "utf8").split(CR + LF).join("\n"), "utf8");
+  // THE FOURTH IMPORT (row 1720, found red here on 2026-12-31): land-pr.mjs imports `lib/spawn-target.js` to find the
+  // tree that owns a branch, and this fixture copied only the receipt.
+  writeFileSync(path.join(dest, "lib", "spawn-target.js"), readFileSync(path.join(ROOT, "lib", "spawn-target.js"), "utf8").split(CR + LF).join("\n"), "utf8");
 }
 
 const PKG = (version) => `{\n  "name": "sandbox",\n  "version": "${version}",\n  "private": true,\n  "scripts": {\n    "land:pr": "node tools/land-pr-command.mjs"\n  }\n}\n`;
