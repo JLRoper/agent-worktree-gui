@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The panel's numbers as a series (queue row 1690)</title>
+<style>
+ :root { color-scheme: dark; }
+ body { background:#11151a; color:#d6dde6; font:15px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 80px; max-width:1080px; }
+ h1 { font-size:26px; line-height:1.25; margin:0 0 6px; color:#f2f6fa; }
+ h2 { font-size:19px; margin:34px 0 10px; color:#eaf1f8; border-bottom:1px solid #253040; padding-bottom:6px; }
+ h3 { font-size:15px; margin:22px 0 8px; color:#cfd9e4; }
+ p, li { margin:8px 0; }
+ .sub { color:#8fa0b3; margin:0 0 18px; }
+ table { border-collapse:collapse; width:100%; margin:12px 0 6px; font-size:13.5px; }
+ th, td { border:1px solid #253040; padding:6px 9px; text-align:left; vertical-align:top; }
+ th { background:#182231; color:#c9d5e2; font-weight:600; }
+ td.n { text-align:right; font-variant-numeric:tabular-nums; }
+ code { background:#182231; padding:1px 5px; border-radius:3px; font-size:12.5px; color:#bcd0e4; }
+ .k { color:#8fd0a0; font-weight:600; }
+ .r { color:#e6a2a2; font-weight:600; }
+ .box { background:#151d27; border:1px solid #253040; border-left:3px solid #3d7fb8; padding:10px 14px; margin:14px 0; }
+ pre { background:#0d1218; border:1px solid #253040; padding:12px 14px; overflow-x:auto; font-size:12.5px; color:#c7d5e3; }
+ .muted { color:#8fa0b3; font-size:13px; }
+</style>  <meta name="landing-version" content="3.85.9">
+</head>
+<body>
+<h1>The panel's numbers as a series, not a dozen pages</h1>
+<p class=sub>Queue row 1690 &middot; measured on <b>agent-worktree-gui 3.85.9, commit 090d0932</b>, the tree these numbers come from; this page ships in the release the landing writes, and the landing-version field is the number that release declares &middot; the arm ran 2026-12-31 between 06:57 and 07:06 UTC on this host (16 cpus, 49 to 74% whole-host CPU busy, so every line this run wrote says <code>shared</code>).</p>
+
+<div class=box>
+<p><b>The short answer.</b> The panel's measurements now have a series file the repository keeps: <code>docs/metrics/panel-series.jsonl</code>, one JSON object per line, one line per metric per landing. A tiny reader, <code>tools/metric-series.mjs</code>, prints one metric oldest to newest with its last five values and the release and commit each came from. Fourteen lines are backfilled from the pages tonight's numbers already lived in, each marked reconstructed and naming its page; one arm of this tree appended four measured lines. The writer refuses a line it cannot defend: no commit, no version, no unit, a host that is neither quiet nor shared, and - the one this row is about - no sample count unless the line says why it cannot state one.</p>
+</div>
+
+<h2>1. Where the series lives, and why there</h2>
+<p><code>docs/metrics/panel-series.jsonl</code>, beside <code>docs/reports/</code>:</p>
+<ul>
+<li><b>Versioned with the code.</b> A clone carries the history; the panel's own state folders do not travel, and the whole problem was that a measurement lived in one machine's page.</li>
+<li><b>One directory from its sources.</b> Every reconstructed line names the page under <code>docs/reports/</code> it was transcribed from, so the path from a number to the measurement that produced it is one link.</li>
+<li><b>One object per line.</b> An append is one write, a merge conflict is one line, and a truncated tail costs the last line rather than the document.</li>
+<li><b>Not under <code>docs/reports/</code>.</b> This host's gitignore hides <code>reports/</code> (the global ignore, line 13). A file created there does not appear in <code>git status</code> and would have to be forced into every commit; a data file that can silently miss the commit is the wrong home for a record.</li>
+</ul>
+
+<h2>2. The line</h2>
+<p>One line, thirteen fields at most, canonical key order so a diff is one line and a grep is one pattern:</p>
+<table><thead><tr><th>field</th><th>why it is there</th></tr></thead><tbody>
+<tr><td><code>at</code></td><td>ISO 8601 UTC. When the measurement ran, not when it was written down.</td></tr>
+<tr><td><code>commit</code></td><td>The commit measured, 7 to 40 hex. A number with no commit cannot be reproduced.</td></tr>
+<tr><td><code>version</code></td><td>The release that carried the commit, so a line answers "which landing".</td></tr>
+<tr><td><code>metric</code></td><td>Dotted lower-case name: <code>snapshot.build.p50</code>, <code>state.read.p95</code>, <code>spawn.start.git-children</code>.</td></tr>
+<tr><td><code>value</code>, <code>unit</code></td><td>A finite number and what it is in: <code>ms</code>, <code>bytes</code>, <code>MiB</code>, <code>count</code>. A string value is refused, because this file exists to compare.</td></tr>
+<tr><td><code>samples</code></td><td>A whole number &gt;= 1, or <code>null</code> with <code>samplesWhy</code>. A metrics line without a sample count is a rumour with a timestamp.</td></tr>
+<tr><td><code>samplesWhy</code></td><td>The why-not. Refused on a line that does have a count, where it would describe nothing.</td></tr>
+<tr><td><code>host</code></td><td><code>quiet</code> or <code>shared</code>. 928 ms under load and 928 ms on an idle box are different claims.</td></tr>
+<tr><td><code>tool</code></td><td>The command and arguments that produced the value, or the instrument the page names when the line is reconstructed.</td></tr>
+<tr><td><code>note</code></td><td>What it was measured on: the arm's shape, the board's size, the payload. The fixture is the half a number cannot carry by itself.</td></tr>
+<tr><td><code>reconstructed</code>, <code>source</code></td><td><code>true</code> and the <code>.html</code> page a hand-entered line came from. A reconstructed line without a page is refused; a measured line with a page is refused too.</td></tr>
+</tbody></table>
+<p>The writer refuses before it writes, names every problem in one answer, and writes nothing when there is one:</p>
+<pre>metric-series: refused, nothing written to &lt;scratch&gt;\refusal.jsonl
+  samples: missing - a metrics line without a sample count is a rumour with a timestamp; write the count, or samples:null with samplesWhy saying why it cannot be stated</pre>
+
+<h2>3. The reader</h2>
+<pre>node tools/metric-series.mjs --metric snapshot.build.p50
+node tools/metric-series.mjs --list
+node tools/metric-series.mjs --append '&lt;json&gt;'      # a person transcribing a page</pre>
+<p>It prints the series oldest to newest with the release and commit of each line, then the last five on their own, then the why for any line with no count, then what each line was measured on, then the page each reconstructed line came from. A metric nobody has written says so rather than printing an empty table:</p>
+<pre>metric "snapshot.core.p95" has no lines in &lt;scratch&gt;\proof-1.jsonl - nothing has been recorded for it yet</pre>
+<p>An unreadable line is not skipped: the read refuses and names the line number, because a file with a broken line makes every good line beside it suspect. Two units under one metric name are refused for the same reason - a series cannot be compared across units.</p>
+
+<h2>4. The proofs</h2>
+<h3>4.1 One run, three lines, one metric, read back oldest to newest</h3>
+<p>Three timed reads of the live panel's <code>/api/state</code> (read-only) through the writer's own door, then the reader. The paths the tool resolves are shown as <code>&lt;tree&gt;</code> and <code>&lt;scratch&gt;</code>; the tool prints them in full.</p>
+<pre>metric probe.state.read.ms (ms) - 3 lines, oldest first, from &lt;scratch&gt;\proof-1.jsonl
+
+  when                           value  unit       n  host     version   commit     from
+  2026-12-31T07:01:25.221Z        22.1  ms         1  shared   3.85.9    090d0932   measured
+  2026-12-31T07:01:27.602Z        38.6  ms         1  shared   3.85.9    090d0932   measured
+  2026-12-31T07:01:30.006Z        76.3  ms         1  shared   3.85.9    090d0932   measured
+
+last 3 (oldest first)
+  2026-12-31T07:01:25.221Z       22.1 ms  n=1     shared   3.85.9    090d0932  measured
+  2026-12-31T07:01:27.602Z       38.6 ms  n=1     shared   3.85.9    090d0932  measured
+  2026-12-31T07:01:30.006Z       76.3 ms  n=1     shared   3.85.9    090d0932  measured
+
+what each line was measured on:
+  2026-12-31T07:01:25.221Z  3.85.9    one timed read of the live panel on 7331, read-only; a writer-and-reader probe, not a benchmark
+  2026-12-31T07:01:27.602Z  3.85.9    one timed read of the live panel on 7331, read-only; a writer-and-reader probe, not a benchmark
+  2026-12-31T07:01:30.006Z  3.85.9    one timed read of the live panel on 7331, read-only; a writer-and-reader probe, not a benchmark</pre>
+
+<h3>4.2 A line from a real measurement of this tree</h3>
+<p>A sandbox panel started from this worktree on a spare port (1 project, 62 trees, a fresh job store, an empty session home), measured with the harness the reports use: four read workers, one real whole-board write every 1,200 ms, 45 s. The line it appended, verbatim:</p>
+<pre>{
+ "at": "2026-12-31T07:05:18.186Z",
+ "commit": "090d09322c61ebbc980490fe075e731a20b9890f",
+ "version": "3.85.9",
+ "metric": "state.read.p95",
+ "value": 11.7,
+ "unit": "ms",
+ "samples": 341,
+ "host": "shared",
+ "tool": "node tools/measure-snapshot-phases.mjs --base http://127.0.0.1:7396 --seconds 45 --series docs/metrics/panel-series.jsonl --host shared --note sandbox panel started from this worktree: 1 project, 62 trees, fresh job store, empty session home",
+ "reconstructed": false,
+ "note": "http://127.0.0.1:7396, 45 s, 4 read worker(s), one real write every 1200 ms, cold /api/state 124006 B; sandbox panel started from this worktree: 1 project, 62 trees, fresh job store, empty session home"
+}</pre>
+<p>Its sample count is the arm's own: the <code>/api/state</code> reads for the p95, the builds in the panel's build series for the build p50 and p95, the writes for the write's p50. The host read 49 to 74% CPU busy during the arm, so the line says <code>shared</code> - and the writer defaults to <code>shared</code> for exactly that reason.</p>
+
+<h3>4.3 One of tonight's metrics, after the backfill</h3>
+<p>Every line below is transcribed from a page, marked reconstructed, and carries the release tag commit of the landing that shipped it, read from <code>git</code> (<code>v3.77.1</code> is 2f9c8557, <code>v3.77.5</code> is d705def9). The timestamps are the day the page names at 00:00Z, because the pages date their arms and do not clock them; the source sentence on each line says so, and file order carries the sequence within a day.</p>
+<pre>metric snapshot.build.p50 (ms) - 3 lines, oldest first, from &lt;tree&gt;\docs\metrics\panel-series.jsonl
+
+  when                           value  unit       n  host     version   commit     from
+  2026-12-30T00:00:00.000Z         687  ms        46  quiet    3.77.1    2f9c8557   reconstructed
+  2026-12-30T00:00:00.000Z          56  ms        50  quiet    3.77.5    d705def9   reconstructed
+  2026-12-31T07:05:18.186Z           3  ms        39  shared   3.85.9    090d0932   measured
+
+last 3 (oldest first)
+  2026-12-30T00:00:00.000Z        687 ms  n=46    quiet    3.77.1    2f9c8557  reconstructed
+  2026-12-30T00:00:00.000Z         56 ms  n=50    quiet    3.77.5    d705def9  reconstructed
+  2026-12-31T07:05:18.186Z          3 ms  n=39    shared   3.85.9    090d0932  measured
+
+what each line was measured on:
+  2026-12-30T00:00:00.000Z  3.77.1    sandbox over the fleet's own tree cache: 137 projects, 635 rows, 635 todo lists of 10 items, no SSE tab, empty scan root
+  2026-12-30T00:00:00.000Z  3.77.5    sandbox over the fleet's own tree cache: 137 projects, 635 rows, 635 todo lists of 10 items, no SSE tab, empty scan root
+  2026-12-31T07:05:18.186Z  3.85.9    http://127.0.0.1:7396, 45 s, 4 read worker(s), one real write every 1200 ms, cold /api/state 124006 B; sandbox panel started from this worktree: 1 project, 62 trees, fresh job store, empty session home
+
+reconstructed from:
+  2026-12-30T00:00:00.000Z  3.77.1    docs/reports/todos-pass-yields-3.77.5-2026-12-30.html - the base arm (origin/main 3.77.1) of the two 60 s arms, over the cache's 46-sample build series; quiet host, empty scan root
+  2026-12-30T00:00:00.000Z  3.77.5    docs/reports/todos-pass-yields-3.77.5-2026-12-30.html - the branch arm (3.77.5), over the cache's 50-sample build series; quiet host, empty scan root</pre>
+<p>The same read for the number the row names first, where the page prints the arm's p50/p95/max and not how many requests it made - so those two lines carry no count and say why:</p>
+<pre>metric state.read.p95 (ms) - 3 lines, oldest first, from &lt;tree&gt;\docs\metrics\panel-series.jsonl
+
+  when                           value  unit       n  host     version   commit     from
+  2026-12-30T00:00:00.000Z       928.4  ms         -  quiet    3.77.1    2f9c8557   reconstructed
+  2026-12-30T00:00:00.000Z       185.6  ms         -  quiet    3.77.5    d705def9   reconstructed
+  2026-12-31T07:05:18.186Z        11.7  ms       341  shared   3.85.9    090d0932   measured
+
+last 3 (oldest first)
+  2026-12-30T00:00:00.000Z      928.4 ms  n=-     quiet    3.77.1    2f9c8557  reconstructed
+  2026-12-30T00:00:00.000Z      185.6 ms  n=-     quiet    3.77.5    d705def9  reconstructed
+  2026-12-31T07:05:18.186Z       11.7 ms  n=341   shared   3.85.9    090d0932  measured
+
+no sample count, and the why each line gives:
+  2026-12-30T00:00:00.000Z  3.77.1    the page prints the load arm's p50/p95/max for /api/state and not how many requests it made over the 60 s arm, so a count written here would be a guess
+  2026-12-30T00:00:00.000Z  3.77.5    the page prints the load arm's p50/p95/max for /api/state and not how many requests it made over the 60 s arm, so a count written here would be a guess
+
+what each line was measured on:
+  2026-12-30T00:00:00.000Z  3.77.1    sandbox over the fleet's own tree cache: 137 projects, 635 rows, 635 todo lists of 10 items, no SSE tab, empty scan root
+  2026-12-30T00:00:00.000Z  3.77.5    sandbox over the fleet's own tree cache: 137 projects, 635 rows, 635 todo lists of 10 items, no SSE tab, empty scan root
+  2026-12-31T07:05:18.186Z  3.85.9    http://127.0.0.1:7396, 45 s, 4 read worker(s), one real write every 1200 ms, cold /api/state 124006 B; sandbox panel started from this worktree: 1 project, 62 trees, fresh job store, empty session home
+
+reconstructed from:
+  2026-12-30T00:00:00.000Z  3.77.1    docs/reports/todos-pass-yields-3.77.5-2026-12-30.html - the base arm (origin/main 3.77.1), /api/state under load 36.2 / 928.4 / 1,135 ms; quiet board
+  2026-12-30T00:00:00.000Z  3.77.5    docs/reports/todos-pass-yields-3.77.5-2026-12-30.html - the branch arm (3.77.5), /api/state under load 22.5 / 185.6 / 700.9 ms; quiet board</pre>
+<div class=box>
+<p><b>Read the note before comparing.</b> The 3.85.9 point is a 62-tree sandbox whose <code>/api/state</code> is about 124 KB (the line's own note carries the exact byte count); the 3.77.x points are a 137-project, 635-row sandbox whose <code>/api/state</code> the page measures at 1.5 MB and 4.5 MB on its two arms; the loop line is the reader's live panel. The series makes that visible instead of hiding it, but the numbers are only a trend within one fixture. The convention the lines enforce: measure the same fixture each landing, and the note says which one it was.</p>
+</div>
+
+<h2>5. The backfill: fourteen lines, four pages, five landings</h2>
+<table><thead><tr><th>metric</th><th class=n>value</th><th class=n>samples</th><th>landing</th><th>page</th></tr></thead><tbody>
+<tr><td><code>loop.max</code></td><td class=n>4,216 ms</td><td class=n>1</td><td>3.77.0 (fff16272)</td><td>loop-holds-named-2026-12-30.html</td></tr>
+<tr><td><code>snapshot.build.p50</code></td><td class=n>687 &rarr; 56 ms</td><td class=n>46 &rarr; 50</td><td>3.77.1 (2f9c8557) &rarr; 3.77.5 (d705def9)</td><td>todos-pass-yields-3.77.5-2026-12-30.html</td></tr>
+<tr><td><code>snapshot.build.p95</code></td><td class=n>782 &rarr; 131 ms</td><td class=n>46 &rarr; 50</td><td>3.77.1 &rarr; 3.77.5</td><td>todos-pass-yields-3.77.5-2026-12-30.html</td></tr>
+<tr><td><code>snapshot.todos.p50</code></td><td class=n>246 &rarr; 2 ms</td><td class=n>39 &rarr; 34</td><td>3.77.1 &rarr; 3.77.5</td><td>todos-pass-yields-3.77.5-2026-12-30.html</td></tr>
+<tr><td><code>snapshot.todos.p95</code></td><td class=n>654 &rarr; 12 ms</td><td class=n>39 &rarr; 34</td><td>3.77.1 &rarr; 3.77.5</td><td>todos-pass-yields-3.77.5-2026-12-30.html</td></tr>
+<tr><td><code>state.read.p95</code></td><td class=n>928.4 &rarr; 185.6 ms</td><td class=n>why</td><td>3.77.1 &rarr; 3.77.5</td><td>todos-pass-yields-3.77.5-2026-12-30.html</td></tr>
+<tr><td><code>spawn.start.git-children</code></td><td class=n>8</td><td class=n>5</td><td>3.77.3 (4f13ae7d)</td><td>spawn-cost-row-1642.html</td></tr>
+<tr><td><code>spawn.start.ms</code></td><td class=n>1,225 ms</td><td class=n>5</td><td>3.77.3 (4f13ae7d)</td><td>spawn-cost-row-1642.html</td></tr>
+<tr><td><code>retained.maps.total</code></td><td class=n>6.2 MiB</td><td class=n>1</td><td>3.78.0 (933d1f22)</td><td>retained-maps-3.78.0-2026-12-30.html</td></tr>
+</tbody></table>
+<p class=muted>The before-and-after pairs are two lines each, the base arm on the landing it was cut from and the after arm on the landing that shipped the change. The spawn page gives its before arm on an unnamed base, so only the after value is recorded rather than credited to a release the page does not name. Nothing is invented: a line whose page states the number is transcribed; a line whose page does not state its sample count carries <code>samplesWhy</code> instead of a number.</p>
+
+<h2>6. What is owed, and what this does not do</h2>
+<ul>
+<li><b>One entry point is owed.</b> <code>package.json</code> belongs to a live run tonight, so the reader has no npm script. What I would add: <code>"metrics": "node tools/metric-series.mjs"</code> beside the other <code>node tools/...</code> scripts, so <code>npm run metrics -- --metric snapshot.build.p50</code> is the one-line read. Until then the command is the <code>node</code> line above.</li>
+<li><b>Nothing writes a line by itself yet.</b> The harness appends only when it is given <code>--series</code>; a landing does not call it. Making the landing write lines would mean deciding its fixture and its arm, which is a measurement decision, not a landing step.</li>
+<li><b>The series is not a gate.</b> No threshold refuses a landing. A regression is visible in the table; whether it blocks is a policy nobody has stated.</li>
+<li><b>The warm-head byte figures are not in a page I could find.</b> The row names <code>277,592 to 30,114 bytes</code> for warm-head writes, and no page under <code>docs/reports/</code> on this tree carries those two numbers (the warm-head audit page carries bytes and warm ms, not these), so no line was backfilled for them. The rule the row set - do not invent numbers - is why they are missing rather than guessed.</li>
+</ul>
+
+<h2>7. How a line gets added</h2>
+<pre># a measurement, through the harness that produced it:
+node tools/measure-snapshot-phases.mjs --base http://127.0.0.1:&lt;port&gt; --seconds 45 \
+  --series docs/metrics/panel-series.jsonl --host shared \
+  --note "sandbox from this worktree: 1 project, 62 trees, fresh job store"
+
+# a number transcribed from a page, through the same door:
+node tools/metric-series.mjs --append '{"at":"...","commit":"...","version":"...", ... }'</pre>
+<p class=muted>Both doors enforce the same format. The reader's tests are <code>test/metric-series.test.js</code>, including one that reads the committed series back and refuses a line that has neither a count nor a why.</p>
+</body></html>
