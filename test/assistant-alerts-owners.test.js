@@ -167,6 +167,20 @@ test("the spawn badge's numbers are per assistant, not one panel-wide total", as
 
 const page = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
 const REGION = sliceBetween(page, "// ---- what arrives from the server", "// ---- the watchlist lives in public/assistant/watches.js", "public/assistant.js");
+
+// THE PARKED CARD'S MODULE, loaded from its shipped bytes (public/assistant/parked-offer.js). The pane's alertHtml
+// asks it whether an alert is one of those cards and, when it is, for the block that draws the card's own answers.
+// None of this file's fixtures is such a card, so the module answers "no" here through the shipped predicate rather
+// than a stand-in; the card that IS one is driven in test/parked-card-press.test.js.
+const parkedOfferModule = new Function(
+  "window",
+  `${readFileSync(new URL("../public/assistant/parked-offer.js", import.meta.url), "utf8")}
+return window.WMApp.parkedOffer({
+  esc: (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
+  apiFetch: () => Promise.reject(new Error("this file draws cards and presses nothing")),
+  asPost: () => Promise.reject(new Error("this file draws cards and presses nothing")),
+});`,
+)({ WMApp: {} });
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const el = () => ({ innerHTML: "", textContent: "", hidden: false, title: "", className: "", dataset: {}, classList: { toggle() {} }, querySelectorAll: () => [] });
 const sessionById = (id) => THREE.find((a) => a.id === String(id || "")) || null;
@@ -207,6 +221,13 @@ function alertsPane({ alerts, who = "assistant-1", watches = [], serverCards = n
     "hostFor",
     "paneIdFor",
     "frameSessionId",
+    "isParkedOffer",
+    "parkedOfferActions",
+    // THE PAGE'S STATE ACCESSOR (bug #23). The region reads the reader's state through `assistantStateHome()`, which
+    // the panel keeps as a function; this harness answers the pane's own `state` object, so the region reads exactly
+    // what the page would hand it. It was missing here when the region was moved onto the accessor, and every
+    // renderer below failed with `assistantStateHome is not defined` while the page itself was correct.
+    "assistantStateHome",
     `${REGION}
 return {
   renderAssistantAlerts,
@@ -237,6 +258,11 @@ return {
     (id, sub) => hosts.get(paneIdFor(id, sub)) || null,
     paneIdFor,
     () => state.assistantView.assistant,
+    // The parked card's two names, from the real module loaded at its own page path: a card this file's fixtures
+    // never draw an answer for still goes through the shipped predicate.
+    parkedOfferModule.isParkedOffer,
+    parkedOfferModule.parkedOfferActions,
+    () => state,
   );
   return {
     api,

@@ -53,6 +53,7 @@ const SHELL = [
   "../public/core/transport.js",
   "../public/core/header-buttons.js",
   "../public/assistant/watches.js",
+  "../public/assistant/parked-offer.js",
   "../public/queue-cards.js",
   "../public/assistant/task-pipeline-window.js",
   "../public/core/theme-hue.js",
