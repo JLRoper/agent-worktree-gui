@@ -4,18 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.13 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.14 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1624 releases from v0.1.0 (2026-10-20) to v3.92.13 (2026-12-31), 4588 commits listed between the tags. The landing's own version bump
+1625 releases from v0.1.0 (2026-10-20) to v3.92.14 (2026-12-31), 4592 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.14 — 2026-12-31 · 4 commits
+
+[`fcc5c1b`](https://github.com/JLRoper/agent-worktree-gui/commit/fcc5c1b944122d5640f5925e9073920546820da6) · [compare v3.92.13...v3.92.14](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.13...v3.92.14)
+
+### Fixed
+
+- fix: the tier book is written through a temp file, so a reader never catches it half written (row 1773) ([`be178e4`](https://github.com/JLRoper/agent-worktree-gui/commit/be178e4583a06b9d1527575b1c4d29c6ae3be34c))
+
+### Docs & tests
+
+- docs: render the changelog - 1624 releases ([`d4a84a6`](https://github.com/JLRoper/agent-worktree-gui/commit/d4a84a61159404b9eda3fb1cb01ec5b65dc1bea9))
+- docs: none of row 1773's three writes is a hold, measured against 336 live holds (row 1773) ([`0f921da`](https://github.com/JLRoper/agent-worktree-gui/commit/0f921da58c53eb77653188f77ae6e7f52058037c))
+
+### Other
+
+- chore: 3.92.14 - the version this landing carries ([`342a077`](https://github.com/JLRoper/agent-worktree-gui/commit/342a077b7073afdd938abed0aa5d2396a91cc448))
 
 ## v3.92.13 — 2026-12-31 · 2 commits
 
