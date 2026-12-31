@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { linkTaskRun, pickTask, settleTasks } from "../lib/assistant/queue.js";
-import { TASK_TREES_MAX, normTrees, noteLanding } from "../lib/row-trees.js";
+import { TASK_TREES_MAX, normTrees, noteLanding, rowRanWithoutTree, rowTreeOf } from "../lib/row-trees.js";
 import { reuseDecision, REUSE_RULES } from "../lib/spawn-reuse.js";
 
 const A = "wtgui-first-cut-aaaaaa";
@@ -154,4 +154,42 @@ test("a second run of the same landing appends nothing", () => {
   assert.equal(twice.length, 1, "one write per new fact");
   const moved = noteLanding(twice, { path: TREE_A, sha: "3333333", reason: "PR reads MERGED", at: new Date(AT) });
   assert.equal(moved.length, 2, "a landing at a new sha is a new fact");
+});
+
+// WHICH TREE A ROW RAN IN, when the CURRENT binding no longer answers (queue row 1789). Eight landed rows had their
+// `worktree` cleared by the prune the moment their directories were removed, and every reader that asked only that
+// field read them as rows that named no tree: the wave holding them could never name its lanes again, and every wave
+// behind it waited on a wave that could not close. The record names the tree four other ways, so the answer is a read
+// of the record, in a stated order, and never a guess.
+test("the tree a row names is read from its binding, or from the history its record keeps", () => {
+  const at = (iso) => ({ at: iso });
+  // 1. the current binding wins while it is there, and carries the cut's branch
+  assert.deepEqual(rowTreeOf({ worktree: TREE_A, cut: { tree: TREE_B, branch: "b" } }), { path: TREE_A, branch: "b", from: "worktree" });
+  // 2. the cut, when the binding is gone
+  assert.deepEqual(rowTreeOf({ worktree: null, cut: { tree: TREE_B, branch: "b-cut" } }), { path: TREE_B, branch: "b-cut", from: "cut" });
+  // 3. the newest attempt, by its own clock - the same answer for a raw row (oldest first) and a decorated one (newest
+  //    first, lib/row-attempts.js presentAttempts), which is why the order in the list is never trusted
+  const raw = [
+    { thread: A, tree: TREE_A, ...at("2026-12-30T01:00:00.000Z") },
+    { thread: B, tree: TREE_B, ...at("2026-12-31T05:00:00.000Z") },
+  ];
+  const decorated = [...raw].reverse();
+  assert.equal(rowTreeOf({ runAttempts: raw }).path, TREE_B);
+  assert.deepEqual(rowTreeOf({ runAttempts: raw }), rowTreeOf({ runAttempts: decorated }), "one answer, two presentation orders");
+  assert.equal(rowTreeOf({ runAttempts: raw }).from, "runAttempts");
+  // 4. the walk, when no attempt names one
+  assert.equal(rowTreeOf({ trees: [{ path: TREE_A, at: AT }, { path: TREE_B, at: "2026-12-05T00:00:00.000Z" }] }).path, TREE_B);
+  assert.equal(rowTreeOf({ trees: [{ path: TREE_A, at: AT }] }).from, "trees");
+  // 5. the older per-agent map, asked about the row's OWN thread first
+  const threadTrees = { [A]: { path: TREE_A }, [B]: { path: TREE_B } };
+  assert.equal(rowTreeOf({ threads: [B], thread: B, threadTrees }).path, TREE_B);
+  assert.equal(rowTreeOf({ threads: [A], thread: B, threadTrees }).path, TREE_A, "the row's own agent is asked first");
+  assert.equal(rowTreeOf({ threadTrees }).from, "threadTrees");
+  // 6. a row that names nothing answers null, never a path built from something else
+  assert.equal(rowTreeOf({}), null);
+  assert.equal(rowTreeOf({ worktree: "   ", cut: null, trees: [] }), null);
+  // and the question the card asks is this one: a row that RAN and names nothing is a gap; one that never started is not
+  assert.equal(rowRanWithoutTree({ state: "done", trees: [{ path: TREE_A }] }), false);
+  assert.equal(rowRanWithoutTree({ state: "done" }), true);
+  assert.equal(rowRanWithoutTree({ state: "queued" }), false);
 });

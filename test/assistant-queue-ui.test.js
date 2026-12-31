@@ -861,3 +861,31 @@ test("a tree the disk no longer has is drawn as gone, and a live one is not", ()
   const unread = queueTaskHtml("assistant-1", row, new Map());
   assert.ok(!unread.includes("as-gone-chip"), "a row the server did not read draws no claim either way");
 });
+
+// A FINISHED ROW SAYS WHICH TREE IT RAN IN, OR THAT IT HAS NONE (queue row 1789). The binding is cleared when the
+// directory is removed, so a card that drew nothing could not be told from a row that ran in no tree at all - and the
+// second is the keyless cut that jammed the wave ladder: a wave holding such a row cannot pin its lane to what it
+// produced. The server derives both facts (lib/assistant/queue-read.js `treeRecorded` / `treeGap`) and the card draws
+// what it was handed, so the two states are never one silence.
+test("a finished row draws the tree it ran in, or says it has none", () => {
+  const { queueTaskHtml } = build();
+  const base = { id: 1789, title: "a row that landed", state: "done", files: [] };
+  // THE RECORD KEEPS THE TREE: a quiet chip naming which field answered, with the path on the hover.
+  const recorded = queueTaskHtml("assistant-1", {
+    ...base,
+    treeRecorded: { path: "agent-worktree-gui/.worktrees/20261229_0648_ASSISTANT-3_bootLsRemote", from: "trees" },
+  });
+  assert.match(recorded, /class="as-task-init as-task-treegap is-recorded" data-as-qtreegap="recorded" data-as-qtreefrom="trees"/);
+  assert.match(recorded, />tree recorded</);
+  assert.match(recorded, /this row's own record still names it \(its trees\)/);
+  // NOTHING NAMES A TREE: the loud chip, because this is the defect and not a style.
+  const missing = queueTaskHtml("assistant-1", { ...base, treeGap: true });
+  assert.match(missing, /class="as-task-init as-task-treegap is-missing" data-as-qtreegap="missing"/);
+  assert.match(missing, />ran with no tree</);
+  assert.match(missing, /a wave that holds this row cannot pin its lane to what it produced/);
+  // An OPEN row draws neither: a row that has not run owes nothing, and its own tree line is where a live binding reads.
+  assert.ok(!queueTaskHtml("assistant-1", { ...base, state: "queued", treeGap: true }).includes("as-task-treegap"), "a queued row keeps no tree chip");
+  assert.ok(!queueTaskHtml("assistant-1", { ...base, state: "abandoned", treeRecorded: { path: "/w", from: "cut" } }).includes("as-task-treegap"), "nor does a row that was dropped");
+  // And a row that binds a tree the disk still has draws no chip either: the tree line already says where it is.
+  assert.ok(!queueTaskHtml("assistant-1", { ...base, worktree: "/w/live" }).includes("as-task-treegap"));
+});

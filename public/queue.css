@@ -246,6 +246,13 @@
    can find it without matching on the words. It is a LINK, not a scold: the muted style is the same one the muted
    "no initiative" chip wears, and its title carries the press. */
 .as-qpane .as-task-nowave { font-style: normal; letter-spacing: 0.02em; }
+/* THE TREE A FINISHED ROW RAN IN (queue row 1789). The binding is cleared when the directory is removed, so the card
+   says which of the two facts it has: a quiet "tree recorded" while the row's own record still names the tree it ran in
+   (its cut, an attempt, its walk or its per-agent map), and the loud "ran with no tree" when nothing on the record names
+   one - the keyless cut a wave cannot pin a lane to. Neither is a press, so neither takes the chip's pointer. */
+.as-qpane .as-task-treegap { cursor: default; font-style: normal; letter-spacing: 0.02em; }
+.as-qpane .as-task-treegap.is-recorded { border-color: var(--line); background: transparent; color: var(--dimmer); }
+.as-qpane .as-task-treegap.is-missing { border-color: var(--red); background: var(--red-bg); color: #ffb4ac; }
 /* THE OFFER THE CHIP AND THE ADD FORM OPEN: one block under the pane header, not a popover, so a reader who presses
    the chip on a card near the foot of a long queue sees the candidates where the pane's own controls already are. */
 .as-qpane .as-qwave-suggest {

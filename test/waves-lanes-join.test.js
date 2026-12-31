@@ -296,7 +296,8 @@ test("a wave whose lane reads cannot be made answers cannot tell, and does not c
   assert.equal(drawn.laneCount, 2);
   assert.equal(drawn.laneJoinOwed, true);
   assert.equal(drawn.state, "unknown", "a lane that cannot be named is cannot tell, never done");
-  assert.match(drawn.stateWhy, /#2 has run but names no tree/);
+  assert.match(drawn.stateWhy, /#2 has run and names no tree/);
+  assert.match(drawn.stateWhy, /in any field of its record/, "the sentence says the read looked at every field a row names a tree in, not one");
   assert.match(drawn.stateWhy, /cannot close/);
   assert.equal(drawn.lanes[1].read.ok, false);
   assert.equal(drawn.lanes[0].read.ok, true, "the lane that CAN be named is not punished for its sibling");
@@ -309,6 +310,40 @@ test("a wave whose lane reads cannot be made answers cannot tell, and does not c
   // A lane that never ran owes the join nothing: a queued member with no tree does not make its lane blind.
   const queued = readWaveLane({ label: "lib/c.js", members: [member({ id: 6, state: "queued", worktree: "" })] });
   assert.equal(queued.ok, true, "a member that never got a tree has nothing the join has to name");
+});
+
+// ROW 1789: THE ROW THAT RAN IN A TREE ITS CURRENT BINDING NO LONGER NAMES. The prune clears `worktree` the moment the
+// directory is gone (lib/queue-prune.js), so a landed row read as one that "names no tree" and the wave holding it read
+// `unknown` for ever. The record still names the tree four other ways; the lane read asks the record.
+test("a member whose binding was cleared is pinned to the tree its own record names", () => {
+  const cleared = member({ id: 7, lane: "lib/a.js", state: "done", worktree: null, trees: [{ path: "/w/seven", branch: "b-seven", kind: "turnover", reason: "the cut", at: "2026-12-31T01:00:00.000Z" }] });
+  const cutOnly = member({ id: 8, lane: "lib/b.js", state: "done", worktree: null, cut: { tree: "/w/eight", branch: "b-eight", runId: "run_8" } });
+  const attemptOnly = member({
+    id: 9,
+    lane: "lib/c.js",
+    state: "done",
+    worktree: null,
+    runAttempts: [
+      { thread: "t-old", tree: "/w/nine-old", at: "2026-12-30T01:00:00.000Z" },
+      { thread: "t-new", tree: "/w/nine-new", at: "2026-12-31T02:00:00.000Z" },
+    ],
+  });
+  for (const [memberRow, tree] of [[cleared, "/w/seven"], [cutOnly, "/w/eight"], [attemptOnly, "/w/nine-new"]]) {
+    const lane = readWaveLane({ label: "lib/x.js", members: [memberRow] });
+    assert.equal(lane.ok, true, `#${memberRow.id} ran and its record names ${tree}, so its lane can be pinned`);
+    assert.deepEqual(lane.trees, [tree], `#${memberRow.id} names the tree its record keeps, newest first`);
+    assert.deepEqual(lane.blind, []);
+  }
+  // The same row, folded into a wave: the wave closes on that lane set rather than reading cannot tell.
+  const readGate = () => ({ check: "pr-merged", state: "met", met: true, closed: true, cannotTell: false, why: "#7 merged" });
+  const wave = { id: "wave_02", initiativeId: "init_a", position: 1, title: "W", exitGate: { check: "pr-merged" }, entryGate: null, template: null, auto: false };
+  const drawn = waveView({ wave, members: [cleared, cutOnly], readGate, evidenceFor: () => null });
+  assert.equal(drawn.state, "done", "a wave whose members name recorded trees is not stuck at cannot tell");
+  assert.equal(drawn.lanes.every((lane) => lane.read.ok), true);
+  // And a row that names nothing, anywhere, is still blind: the rule accepts a recorded tree, never a guess.
+  const keyless = readWaveLane({ label: "lib/x.js", members: [member({ id: 10, state: "done", worktree: null, trees: [] })] });
+  assert.equal(keyless.ok, false);
+  assert.match(keyless.why, /#10 has run and names no tree in any field of its record/);
 });
 
 test("two lanes that share a tree are refused as a lane set, and the wave answers blocked", () => {
@@ -440,4 +475,30 @@ test("the lane's markup draws lanes only for two or more, and says a lane it can
   assert.match(refused, /wave-lanes-bad/);
   assert.match(refused, /role="alert"/);
   assert.match(refused, /cannot be isolated/);
+});
+
+// THE JOIN READS THE TREE THE RECORD NAMES, AND STILL REFUSES ONE THAT IS GONE (queue row 1789). The open read and the
+// join ask the same question - where did this member run - so they read the same field: the binding, else the tree its
+// record keeps. What the join does NOT do is invent a pin: a recorded path whose directory has been removed pins
+// nothing, and the refusal says that rather than "it names no tree".
+test("the join pins a member by the tree its record names, and refuses a recorded tree that is gone", (t) => {
+  const fx = fixture(t);
+  const dir = cut(fx, "lane-a", "lane/a");
+  fx.write(dir, "lib/a.js", "export const a = 1;\n");
+  fx.git(dir, "add", "-A");
+  fx.git(dir, "commit", "-qm", "a");
+  const head = fx.git(dir, "rev-parse", "HEAD");
+  // The binding is cleared, exactly as the prune leaves a landed row; `treePath` is what the record still says.
+  const cleared = member({ id: 21, lane: "lib/a.js", worktree: null, treePath: dir, files: ["lib/a.js"] });
+  const read = readWaveLanePins({ lane: { key: "lib/a.js", label: "lib/a.js", members: [cleared] } });
+  assert.equal(read.ok, true, "the pin reads at the recorded tree");
+  assert.equal(read.members[0].commit, head);
+  assert.equal(read.members[0].files[0].blob?.length > 0, true, "and names the blob of the file it claims");
+  // The SAME record, at a path that is not there: the lane is unpinnable, and the sentence names the tree rather than
+  // claiming the member names none.
+  const gone = member({ id: 22, lane: "lib/a.js", worktree: null, treePath: fx.at("removed-tree"), files: [] });
+  const blind = readWaveLanePins({ lane: { key: "lib/a.js", label: "lib/a.js", members: [gone] } });
+  assert.equal(blind.ok, false);
+  assert.match(blind.why, /is not a git tree/);
+  assert.doesNotMatch(blind.why, /names no tree/, "the record names one; the directory is what is missing");
 });

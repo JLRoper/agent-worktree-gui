@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import { PRUNE_REASON_MAX, liveJobForTask, pruneDeadTreeBindings, pruneQueueFile, pruneReasonFor, treeDirectoryExists } from "../lib/queue-prune.js";
 import { TASK_REASON_MAX, readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
+import { rowTreeOf } from "../lib/row-trees.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, "fixtures", "queue-gone-tree.json");
@@ -121,4 +122,28 @@ test("each assistant's queue file is swept, and only the file that changed is wr
   const again = pruneQueueFile(first, opts);
   assert.deepEqual(again.dropped, [], "a swept queue is a quiet pass");
   assert.equal(again.written, false, "and nothing is rewritten");
+});
+
+// THE PATH THE PRUNE CLEARS GOES INTO THE ROW'S WALK (queue row 1789). The sentence in `reason` keeps the record for a
+// reader; the walk keeps it for a READER OF THE RECORD - the wave lane that has to pin the row to the tree it ran in.
+// A row cut before `trees[]` existed had an empty walk, so the prune was the last thing that knew the path and it threw
+// it away; eight landed rows then read as rows that named no tree and jammed their wave.
+test("a pruned row keeps the path in its walk, and a second sweep appends nothing", () => {
+  const gone = (id, extra = {}) => ({ id, title: `row ${id}`, state: "done", worktree: "gone-tree", files: [], threads: [], ...extra });
+  // A row with no walk at all gains one entry: the path, the branch its cut recorded, and the reason this write exists.
+  const first = pruneDeadTreeBindings([gone(1, { cut: { tree: "gone-tree", branch: "wtgui/gone" } })], { treeExists, isLive, jobs: LIVE_JOBS, at: new Date("2026-12-04T12:00:00Z") });
+  assert.equal(first.tasks[0].worktree, null, "the binding is still cleared: a dead path is not the tree the row is IN");
+  assert.equal(first.tasks[0].trees.length, 1, "and the tree it RAN in is still named");
+  assert.equal(first.tasks[0].trees[0].path, "gone-tree");
+  assert.equal(first.tasks[0].trees[0].branch, "wtgui/gone", "the cut's branch travels with the path");
+  assert.match(first.tasks[0].trees[0].reason, /the directory is gone; the path is kept in the row's walk/);
+  // A row whose walk ALREADY names it gains nothing: the sweep is idempotent, which is what keeps it one write.
+  const walked = pruneDeadTreeBindings(
+    [gone(2, { trees: [{ path: "gone-tree", branch: "wtgui/gone", kind: "turnover", reason: "the cut", at: "2026-12-01T00:00:00.000Z" }] })],
+    { treeExists, isLive, jobs: LIVE_JOBS, at: new Date("2026-12-04T12:00:00Z") },
+  );
+  assert.deepEqual(walked.tasks[0].trees, [{ path: "gone-tree", branch: "wtgui/gone", kind: "turnover", reason: "the cut", at: "2026-12-01T00:00:00.000Z" }], "one entry, not a second passage");
+  // And the row it clears answers the lane read with the tree it ran in, which is the whole point of keeping it.
+  assert.equal(rowTreeOf(walked.tasks[0]).path, "gone-tree");
+  assert.equal(rowTreeOf(walked.tasks[0]).from, "trees");
 });
