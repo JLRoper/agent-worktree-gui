@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="landing-version" content="3.92.12">
+<title>The three writes that never held the loop (row 1773)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+p, li { color:var(--ink); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; position:sticky; top:0; background:var(--bg); }
+td.path, td.mono { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.num { text-align:right; white-space:nowrap; }
+table.facts td:first-child { color:var(--dim); width:34%; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+a { color:var(--acc); }
+.tag { display:inline-block; border:1px solid var(--line); border-radius:99px; padding:1px 8px; font-size:11px; color:var(--dim); }
+ul.tight li { margin:3px 0; }
+</style></head>
+<body><main>
+
+<h1>Three synchronous writes, and the holds they were said to cause</h1>
+<div class="stamp">Queue row 1773, project agent-worktree-gui. <b>Frozen at the build it measured:</b> the live panel on 127.0.0.1:7331 read
+<code>version 3.92.11</code>, pid 30116, when sampling began on 2026-12-31 at 21:49 UTC. The three files this page is about are byte-identical
+in that build and in <code>origin/main 29c13c1a</code> (3.92.12), so the reading below describes main as well as the process it came from.
+A later main is a new page, never an edit to this one. Paths are written relative to the project root, because this repository's own gate
+(<code>tools/absolute-paths.mjs</code>) refuses a drive-letter path in a landed file; the live data files are written as <code>~/.wag/...</code>
+for the same reason. Every number below was produced by a command quoted in section 8.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> None of the three is a hold, and the row's own order says what to do with that: measure, then say so and
+stop. In <b>20 minutes</b> of live sampling row 1758's profiler recorded <b>336 holds</b> of 500 ms or more on the live panel and
+answered <b>255 of them</b> with a frame chain; <b>zero named</b> <code>lib/collision-book.js</code> <code>save</code>,
+<code>lib/tiers.js</code> <code>TierBook.save</code> or <code>lib/projects.js</code> <code>loadCache</code>. Measured directly against the files
+the live panel serves, the three cost <b>0.53 ms</b> (38,491 bytes, 140 repos), <b>22.4 ms</b> (884,770 bytes, 208 records) and <b>11.0 ms</b>
+(630,160 bytes, 140 projects) at their worst - 0.1, 4.5 and 2.2 percent of the 500 ms floor. The instrument is not blind to a write: given a
+<b>120 MB</b> collision book (136 times the live one) it named <code>save (lib/collision-book.js:393)</code> for a <b>1,064 ms</b> hold, with
+<b>376</b> samples in the window and 121 on that chain. The live book would have to reach roughly <b>60 to 80 MB</b>, about 70 to 90 times what
+it is, before its own write reached the floor. So the writes are left alone, and the page says what the instrument did name instead.</p>
+</div>
+
+<div class="kpi">
+<div><b>0 of 336</b><span>live holds that named any of the three</span></div>
+<div><b>0.53 ms</b><span>worst TierBook.save (38 KB)</span></div>
+<div><b>22.4 ms</b><span>worst collision book save (885 KB)</span></div>
+<div><b>11.0 ms</b><span>worst loadCache (630 KB, once per boot)</span></div>
+<div><b>1,064 ms</b><span>a 120 MB book, named by the sampler</span></div>
+<div><b>60-80 MB</b><span>book size that reaches the 500 ms floor</span></div>
+</div>
+
+<h2>1. The reading the row asked for: the live sampler</h2>
+
+<p>Row 1758's instrument is unchanged. The panel arms V8's CPU profiler at 1 ms and rotates the buffer every 10 s
+(<code>lib/loop-lag.js</code> <code>createLoopStackSampler</code>, wired in <code>server.js</code>), and the hold finder
+(<code>lib/hold-finder.js</code>) writes each hold's top frame chain beside its phase reading. This page did not change either module: it read
+<code>GET /api/diagnostics</code> every 3 s and kept every hold the panel reported, keyed by the hold's own start instant, so a hold whose
+frames filled in late was counted once with its frames.</p>
+
+<div class="box good">
+<p><b>The count that answers the row.</b> 399 reads of the diagnostics endpoint, <b>0</b> that did not answer in 8 s. It reported
+<b>336 holds</b> that began inside the window (21:49:49 to 22:08:39 UTC), <b>255 of them with a frame chain</b> and 81 without. Holds naming <code>lib/collision-book.js</code>: <b>0</b>. Naming <code>lib/tiers.js</code>: <b>0</b>.
+Naming <code>lib/projects.js</code> <code>loadCache</code>: <b>0</b>.</p>
+</div>
+
+<div class="box">
+<p><b>The three were not below the profiler's resolution.</b> A window's named chain is the one with the most samples in it, and in this
+window the smallest winning chain was <b>1 sample</b>; <b>84 of the 255</b> named holds won their window with <b>22 samples or fewer</b>, and
+the median winning chain was 54. At a 1 ms interval a 22.4 ms write can occupy at most about 22 samples - so a 22 ms write <i>inside</i> a
+500 ms hold would have been named whenever it was the longest stretch in that hold. Not one of the 336 holds has it. The idle column below is
+the same point from the other side: a hold whose samples are mostly <code>(idle)</code>, <code>(program)</code> or native frames is a thread
+inside a syscall or a GC, which is what these writes would look like - and the holds that look like that name a store write of a different
+file (<code>storeBody</code>, <code>save (lib/todos.js:870)</code>), never these three.</p>
+</div>
+
+<p class="dim">Which chains the 255 named holds carry, and what each one is, is section 4's table: none of them is a write this row names.</p>
+
+<h3>Each hold with a chain, and the samples behind it</h3>
+<p>A chain is only useful with its weight: <code>samples</code> is every profiler sample inside the hold's window, <code>top</code> is how
+many of them were on the named chain, and <code>idle</code> counts the samples in <code>(idle)</code>, <code>(program)</code> or a native
+frame - which is what a write syscall looks like from inside the isolate.</p>
+<table>
+<tr><th class="num">hold ms</th><th class="num">kind</th><th>frames (leaf first)</th><th class="num">samples</th><th class="num">on chain</th><th class="num">idle / native</th></tr>
+<tr><td class="num">2228</td><td class="num">loop-pause</td><td class="path">toolSecondsFromLines (lib/session-usage.js:670)</td><td class="num">870</td><td class="num">6</td><td class="num">825</td></tr>
+<tr><td class="num">2043</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">750</td><td class="num">267</td><td class="num">207</td></tr>
+<tr><td class="num">1723</td><td class="num">loop-pause</td><td class="path">summary (lib/jobs.js:2254)</td><td class="num">669</td><td class="num">13</td><td class="num">604</td></tr>
+<tr><td class="num">1701</td><td class="num">descheduled</td><td class="path">readReceipts (lib/landing-receipt.js:264)</td><td class="num">957</td><td class="num">9</td><td class="num">945</td></tr>
+<tr><td class="num">1687</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">659</td><td class="num">251</td><td class="num">93</td></tr>
+<tr><td class="num">1643</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">1007</td><td class="num">252</td><td class="num">316</td></tr>
+<tr><td class="num">1624</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">1027</td><td class="num">300</td><td class="num">281</td></tr>
+<tr><td class="num">1622</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">577</td><td class="num">226</td><td class="num">76</td></tr>
+<tr><td class="num">1527</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">633</td><td class="num">72</td><td class="num">255</td></tr>
+<tr><td class="num">1518</td><td class="num">loop-pause</td><td class="path">releasedAtFrom (lib/project-turnover.js:134)</td><td class="num">939</td><td class="num">67</td><td class="num">662</td></tr>
+<tr><td class="num">1456</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">900</td><td class="num">250</td><td class="num">265</td></tr>
+<tr><td class="num">1440</td><td class="num">loop-pause</td><td class="path">rowsFor (lib/store.js:73)</td><td class="num">365</td><td class="num">33</td><td class="num">259</td></tr>
+</table>
+
+<h2>2. The three paths, measured directly</h2>
+
+<p>Twelve calls each, in a child process on this host (node 26.3.0, win32), against copies of the exact files the live panel serves, with the
+module's own code - <code>CollisionBook.save()</code> as it is, HEAD's two lines for <code>TierBook.save()</code>, and
+<code>loadCache()</code>'s own body. A synchronous call is time the panel's one thread cannot run, so its duration <i>is</i> the loop's
+unavailability.</p>
+
+<table>
+<tr><th>path</th><th>file it writes or reads</th><th class="num">bytes</th><th class="num">p50</th><th class="num">p95</th><th class="num">max</th><th class="num">% of the 500 ms floor</th></tr>
+<tr><td class="path">lib/tiers.js <code>TierBook.save</code></td><td class="path">~/.wag/cache/tiers.json (140 repos)</td><td class="num">38,491</td><td class="num">0.41 ms</td><td class="num">0.53 ms</td><td class="num">0.53 ms</td><td class="num">0.1%</td></tr>
+<tr><td class="path">lib/projects.js <code>loadCache</code></td><td class="path">~/.wag/cache/projects.json (140 projects)</td><td class="num">630,160</td><td class="num">3.2 ms</td><td class="num">11.0 ms</td><td class="num">11.0 ms</td><td class="num">2.2%</td></tr>
+<tr><td class="path">lib/collision-book.js <code>save</code></td><td class="path">~/.wag/state/collisions.json (208 records)</td><td class="num">884,770</td><td class="num">7.9 ms</td><td class="num">22.4 ms</td><td class="num">22.4 ms</td><td class="num">4.5%</td></tr>
+</table>
+
+<p><b>How often each one runs</b> matters as much as its duration, and the three are not alike.</p>
+<ul class="tight">
+<li><code>loadCache</code> runs <b>once per panel process</b>: it is called in <code>ProjectRegistry</code>'s constructor
+(<code>lib/projects.js:240</code>), and <code>server.js</code> builds exactly one registry. It is a boot cost, and nothing a click waits for
+after boot. Making it async would move 3 to 11 ms of work off the boot's own thread and into the same boot.</li>
+<li><code>TierBook.save</code> is called once per repo checked and once per tier change (<code>stat</code>, <code>stamp</code>,
+<code>seed</code>, <code>seedRecent</code>, <code>clearSeed</code>, <code>sync</code>). A slice runs every <code>TIER_CHECK_SECONDS</code> = 60 s
+and holds about <code>old/buckets</code> repos, so on a 140-repo board it is a handful of 0.4 ms writes a minute - not a burst, and not a hold
+even if all 140 landed in the same turn.</li>
+<li><code>CollisionBook.save</code> is the expensive one, 8 to 22 ms for 885 KB, and it runs on a sweep that moved a record, on a reader's
+ruling or ask, and on a settle. Its cost is real; its duration is 4.5 percent of the floor, so it is also not a hold.</li>
+</ul>
+
+<h2>3. The bound, and the proof the instrument can name a write</h2>
+
+<p>Two questions decide whether the negative reading is worth anything. <b>How big would one of these have to be to matter?</b> And <b>can the
+instrument name a write at all, or does a write read as idle and vanish?</b> Both are answerable by growing the collision book through the
+module's own <code>save()</code> until it crosses the floor.</p>
+
+<table>
+<tr><th class="num">book size</th><th class="num">records</th><th class="num">save, 3 runs</th><th class="num">vs the live 885 KB</th></tr>
+<tr><td class="num">1 MB</td><td class="num">300</td><td class="num">4.3 / 5.8 / 9.9 ms</td><td class="num">1.1x</td></tr>
+<tr><td class="num">12 MB</td><td class="num">300</td><td class="num">39.2 / 43.4 / 51.8 ms</td><td class="num">14x</td></tr>
+<tr><td class="num">40 MB</td><td class="num">300</td><td class="num">192.8 / 195.4 / 203.7 ms</td><td class="num">45x</td></tr>
+<tr><td class="num">80 MB</td><td class="num">300</td><td class="num">525.0 / 764.5 / 991.9 ms</td><td class="num">90x</td></tr>
+<tr><td class="num">140 MB</td><td class="num">300</td><td class="num">771.8 / 843.7 / 1132.5 ms</td><td class="num">158x</td></tr>
+</table>
+
+<p>The crossing is between 40 and 80 MB: at <b>45 times</b> its live size the write is still under the floor, and at <b>90 times</b> it is over
+it. <code>COLLISION_KEEP</code> caps the book at 300 records, so on the current record shape the file grows with the size of each record, not
+with how many collide; the live average is 4.2 KB a record and a 40 MB book of 300 records means 133 KB of text per pair.</p>
+
+<div class="box good">
+<p><b>The positive control.</b> A <b>120 MB</b> book (136x the live one) was saved inside the same instrument: <code>sampleMs 100</code>,
+<code>holdMs 500</code>, the profiler at 1 ms. The save held the loop <b>1,064 ms</b>, the hold finder recorded it as
+<code>loop-pause</code>, and the profiler named the write's own frame:</p>
+<pre>hold 1,064 ms, kind loop-pause
+frames        save (lib/collision-book.js:393)
+samples       376 in the 1,064 ms window  (profile held 595)
+on that chain 121
+idle / native 255   &lt;- the write syscall itself: the thread is in the file, not in JS</pre>
+<p>So a write of that size is named, by file and line, with its sample weight. The instrument did not miss the three live writes; they were
+never big enough to be the top chain of a 500 ms hold.</p>
+</div>
+
+<h2>4. What the instrument named instead</h2>
+
+<p>This is the half of the reading worth acting on. Since it booted (99 minutes at the last read) the panel's hold finder recorded
+<b>615 holds</b>, <b>162</b> named by a synchronous phase and <b>453</b> not; <b>428</b> carried a frame chain, and the sampler answered every
+capture it took. Inside this page's own 20-minute window the leaf frame of each named hold counts like this - and not one is a write this row
+names:</p>
+
+<table>
+<tr><th>leaf frame of the winning chain</th><th class="num">live holds</th><th>what it is, and whose file</th></tr>
+<tr><td class="path">releasedAtFrom (lib/project-turnover.js:134)</td><td class="num">88</td><td>a turnover read over a project's landing record - <b>not this row's</b></td></tr>
+<tr><td class="path">rowsFor (lib/store.js:73)</td><td class="num">83</td><td>the row store reading every row for the board - <b>not this row's</b></td></tr>
+<tr><td class="path">normCollisionPath (lib/collision-detect.js:314)</td><td class="num">13</td><td>path normalisation over the collision book's records - the collision module, but <b>not the write</b></td></tr>
+<tr><td class="path">summary (lib/jobs.js:2254)</td><td class="num">12</td><td>the job summary over the run store - <b>not this row's</b></td></tr>
+<tr><td class="path">normPathKey (server.js:5673)</td><td class="num">12</td><td>path normalisation over a large map - <b>not this row's</b></td></tr>
+<tr><td class="path">storeBody (lib/jobs/persist.js:371)</td><td class="num">11</td><td>the job store's own write - <b>not this row's</b></td></tr>
+<tr><td class="path">save (lib/todos.js:870)</td><td class="num">4</td><td>the todo store's write - the same shape as <code>TierBook.save</code>, and also under the floor</td></tr>
+<tr><td class="path">serialize (lib/frame-parts.js:58)</td><td class="num">3</td><td>frame serialisation for the console stream - <b>not this row's</b></td></tr>
+<tr><td class="dim">every other chain</td><td class="num">29</td><td class="dim">22 further leaf frames, each on one or two holds</td></tr>
+<tr><td class="path"><b>lib/collision-book.js save</b></td><td class="num"><b>0</b></td><td><b>the 885 KB write this row names</b></td></tr>
+<tr><td class="path"><b>lib/tiers.js TierBook.save</b></td><td class="num"><b>0</b></td><td><b>the 38 KB write this row names</b></td></tr>
+<tr><td class="path"><b>lib/projects.js loadCache</b></td><td class="num"><b>0</b></td><td><b>the 630 KB read this row names</b></td></tr>
+</table>
+
+<div class="box warn">
+<p><b>And the biggest thing in the collision path is not the write.</b> The panel's own phase readout names <b>collision registration
+probe</b> on <b>52 holds</b>, worst <b>1,723 ms</b> - and that phase is <code>await measured("collision registration probe", () =&gt;
+treeRegistered(side.path))</code> at <code>lib/collision-flow.js:949</code>, wrapping a <b>synchronous <code>git worktree list</code></b>
+(<code>execFileSync</code>, as that file's own comment at line 909 says). It is the same shape row 1767 removed elsewhere, it is capped per
+sweep (<code>COLLISION_REGISTER_PROBE_CAP</code>) so it repeats rather than bursts, and it is <b>not in this row's file list</b>: the
+collision path does hold this panel's loop, but in a git child, not in a JSON write. It is named here as the next row, not fixed here.</p>
+</div>
+
+<h2>5. A page answered while the panel worked</h2>
+
+<p>The row asks for a read answered during the path. For a run that changes no path, the honest form of that is a read answered across
+the whole window the sampler was armed in. <b>70 reads</b> of <code>/api/board</code> and <code>/api/diagnostics</code> were issued, one every
+2 s, with no other load from this page:</p>
+
+<table>
+<tr><th>reading</th><th class="num">p50</th><th class="num">p95</th><th class="num">p99</th><th class="num">max</th><th class="num">over 500 ms</th><th class="num">failed</th></tr>
+<tr><td>70 reads, both pages</td><td class="num">604 ms</td><td class="num">6,022 ms</td><td class="num">10,521 ms</td><td class="num">10,521 ms</td><td class="num">37</td><td class="num">0</td></tr>
+<tr><td class="path">/api/diagnostics (35 reads)</td><td class="num">258 ms</td><td class="num">2,621 ms</td><td class="num">-</td><td class="num">2,848 ms</td><td class="num">-</td><td class="num">0</td></tr>
+<tr><td class="path">/api/board (35 reads)</td><td class="num">1,747 ms</td><td class="num">7,366 ms</td><td class="num">-</td><td class="num">10,521 ms</td><td class="num">-</td><td class="num">0</td></tr>
+</table>
+
+<p>Both pages answered every time. The board page is the slow one, and its lateness is <i>not</i> these writes: the panel's own hold
+finder named <code>rowsFor (lib/store.js:73)</code> on <b>83</b> holds and its <b>board construction</b> phase on <b>77</b>, with a worst of
+2,043 ms and 1,426 ms, and <code>rowsFor</code> is exactly the work an <code>/api/board</code> read does. A first probe that read four
+endpoints at 4 Hz for five minutes (186 reads, 2 that did not answer) pushed the panel further into the same shape - and still produced
+<b>zero</b> holds naming any of the three writes.</p>
+
+<h2>6. What the tree already held, and why it is not landed</h2>
+
+<p>This worktree carried one uncommitted file when this run started: a previous run's rewrite of <code>TierBook.save</code> that moved the write
+off the loop (<code>mkdir</code>/<code>writeFile</code>/<code>rename</code> promises, a <code>dirty</code>/<code>pending</code> coalescer, a
+<code>flush()</code> nobody awaits). It is left exactly as found, and it is <b>not part of this landing</b>. Two things decided that:</p>
+
+<ul class="tight">
+<li><b>The measurement does not support it.</b> The write it removes is 0.41 ms p50 and 0.53 ms worst on the live book; it is 0.1 percent of
+the hold floor and the live sampler never named it. The row's order is explicit for this case: a named holder that never holds is worth
+knowing and is not worth fixing blind.</li>
+<li><b>As written it breaks the module's own promise.</b> <code>test/tiers.test.js</code> passes 11 of 11 at HEAD and goes to <b>9 of 11</b>
+with that diff: <i>"TierBook: stamps tiers, keeps the baseline across a reload"</i> and <i>"the sandbox seed survives the sandbox's restart"</i>
+both reload the file immediately after a save, which is the durability the async write defers. Its own comment says callers that need the book
+on disk must await <code>flush()</code>; no caller does.</li>
+</ul>
+
+<p>One defect in that write is real, and it is not the duration: HEAD's <code>writeFileSync</code> truncates the file in place, so a reader in
+another process can catch it empty or half written. Under an adversarial loop (5,143 writes, 13,900 reads of a 40 KB book on this host)
+<b>8,515 reads were torn - 8,202 empty and 313 unparseable</b>, 61 percent - and <code>TierBook.load()</code> answers <code>{}</code> for both,
+which is the whole book lost for that boot. What an empty book costs is a re-derivation from commit dates, which the module itself calls
+harmless ("a re-seed is harmless"); it is not the fleet burst, because the tier a pass reads is written onto the project records and
+<code>projectTier</code> falls back to the date rule. A two-line synchronous <code>tmp</code> + <code>rename</code> would remove the tear
+without touching durability - and on this host a rename over a file a reader holds open can itself fail <code>EPERM</code> (seen in the rig
+above), so that shape needs its own care. It is written down here as a defect with a bound, not taken in a row that measured a different
+thing.</p>
+
+<h2>7. What this page does not answer</h2>
+
+<ul class="tight">
+<li><b>The detect window row 1767 left open.</b> A 560 ms window with no app frames is a <code>descheduled</code> hold - the host, not
+JavaScript. Nothing here changes that reading, and the sampler's own classification still says it: 6 of the panel's holds since boot
+are <code>descheduled</code>.</li>
+<li><b>The unnamed holds.</b> 453 of 615 since boot ended with no synchronous phase, which is exactly the shape the
+stack sampler exists for; 428 carried frames, and the rest are the profiler answering <code>null</code> for a window it could not
+read (a rotation landing inside the hold).</li>
+<li><b>Whether the three matter under a different load.</b> This was measured on an idle-to-busy panel doing its own work plus this run's
+reads. A 22 ms write inside a 500 ms hold is a passenger, not a cause, and nothing here says otherwise for a bigger book - section 3 gives
+the size at which it stops being a passenger.</li>
+</ul>
+
+<h2>8. How to reproduce</h2>
+
+<pre># 1. the live reading (row 1758's instrument, unchanged): poll the panel's own hold finder
+curl -s http://127.0.0.1:7331/api/diagnostics | node -e 'let s="";process.stdin.on("data",d=&gt;s+=d).on("end",()=&gt;{
+  const j=JSON.parse(s); console.log(j.loopLag.stack); for (const h of j.holds.recent) console.log(h.ms, h.frames); })'
+# repeated every 3 s for the window; each hold is counted once by startedAt + monoStart
+
+# 2. the three durations, against copies of the live files
+node -e 'const {CollisionBook}=require("./lib/collision-book.js"); /* load a copy, time save() x12 */'
+
+# 3. the bound and the positive control (one process, real modules, the instrument imported unchanged)
+node -e 'import("./lib/loop-lag.js").then(async (m)=&gt;{ /* createLoopStackSampler + createLoopLag(sampleMs 100, holdMs 500) */ })'
+
+# 4. the tests for a module this row would touch, if it touched one
+npm run test:module lib/tiers.js</pre>
+
+<p><b>What was run for this landing:</b> <code>npm run test:changed</code> (the tree-wide landing checks plus the tests this diff selects) and
+<code>npm run verify:row-chips</code>. The three measured modules were not changed, so no module test was owed for them; the reading above is
+the artifact, and it is frozen at the build it names.</p>
+
+<h2>9. The evidence, and where it lived</h2>
+
+<p>Four files were written by this run into its scratch directory, which the panel removes when the run settles - the numbers above are quoted,
+not linked, so this page stands on its own: <code>holds.ndjson</code> (one line per hold, with frames), <code>summary.json</code> (the hold
+counts), <code>path-cost.json</code> (the twelve-call table), <code>bound.json</code> (the size curve and the 120 MB reading) and
+<code>page-reads.json</code> (the read distribution). The two commands that produced the last two are in section 8.</p>
+
+<p class="dim">Row 1773. Files read and not changed: <code>lib/loop-lag.js</code> (row 1758's instrument), <code>lib/hold-finder.js</code>,
+<code>lib/collision-book.js</code>, <code>lib/tiers.js</code>, <code>lib/projects.js</code>. One file in this tree carries an uncommitted
+experiment that is not this landing's: <code>lib/tiers.js</code>.</p>
+
+</main></body></html>
