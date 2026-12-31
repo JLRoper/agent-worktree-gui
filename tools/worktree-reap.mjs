@@ -89,6 +89,10 @@ import { isTurnoverName } from "../lib/cleanup-plan.js";
 import { jobTreePath } from "../lib/job-trees.js";
 import { resolveLayout } from "../lib/paths.js";
 import { backupFile } from "../lib/state-backup.js";
+// The three ends a command can have, and the one line that says which, are lib/worktree-prune.js's (queue row 1706).
+// Imported rather than restated: the reaper and the prune read git the same way, and a second copy of the wording is
+// how one of them drifts back into calling a command that never started a failed one. Queue row 1734.
+import { RUN_STATE, runLine } from "../lib/worktree-prune.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -119,7 +123,22 @@ export function isInsidePath(parent, child) {
   return c === p || c.startsWith(`${p}/`);
 }
 
-/** One git (or gh, or tar) call with its exit code kept, its raw stdout, and no shell. */
+/**
+ * One git (or gh, or tar) call with its exit code kept, its raw stdout, and no shell.
+ *
+ * THE THREE ENDS (queue row 1734, the shape row 1706 landed for the prune runner). `state` says which end this call
+ * had; `code` is a NUMBER only when a process exited; `spawnError` carries the spawn failure's own code (`ENOENT`,
+ * `EACCES`) when nothing started, and `signal` names a child that was killed and therefore has no exit code either.
+ * `ok` stays the cheap "exited 0" flag every caller already reads. The discriminator is `typeof error.code ===
+ * "number"`: a missing binary and a permission refusal arrive as a STRING, and reading that as exit 1 reported a
+ * command that NEVER STARTED as a FAILED command with a fabricated status. In this tool the misreading was invisible
+ * in the record and printed as "git worktree remove failed" for a git that was not run at all - the export then
+ * looked like a failed diff of a real repository, and the tree was kept for a reason nobody could act on.
+ *
+ * The runner is NOT imported from lib/worktree-prune.js even though `makeRunner` lives there: this one buffers 256MB
+ * (an exported tree's whole `git diff main`), the prune's buffers 64MB, and makeRunner takes no cap. One runner for
+ * both needs a `maxBuffer` option on the prune's - owed, named in queue row 1734's close.
+ */
 export function makeRunner({ env = process.env, spawn = execFile } = {}) {
   return function run(cwd, args, { timeout = 120_000, command = "git" } = {}) {
     return new Promise((resolve) => {
@@ -138,8 +157,19 @@ export function makeRunner({ env = process.env, spawn = execFile } = {}) {
         (error, stdout, stderr) => {
           const raw = String(stdout ?? "");
           const err = clean(stderr || (error && error.message) || "");
-          if (error) resolve({ ok: false, code: typeof error.code === "number" ? error.code : 1, out: clean(raw), raw, err });
-          else resolve({ ok: true, code: 0, out: clean(raw), raw, err });
+          const exited = error ? (typeof error.code === "number" ? error.code : null) : 0;
+          const state = !error ? RUN_STATE.PASSED : exited === null ? RUN_STATE.COULD_NOT_RUN : RUN_STATE.FAILED;
+          resolve({
+            ok: state === RUN_STATE.PASSED,
+            code: exited,
+            out: clean(raw),
+            raw,
+            err,
+            state,
+            spawnError: state === RUN_STATE.COULD_NOT_RUN && typeof error.code === "string" ? error.code : null,
+            signal: error && typeof error.signal === "string" ? error.signal : null,
+            label: command === "git" ? `git ${args.join(" ")}` : `${path.basename(String(command))} ${args.join(" ")}`.trim(),
+          });
         },
       );
     });
@@ -198,7 +228,7 @@ export function githubCoordsFromRemote(url) {
  */
 export async function readMergedPrs({ repo, run, timeout = 180_000 } = {}) {
   const remote = await run(repo, ["remote", "get-url", "origin"]);
-  if (!remote.ok) return { ok: false, total: 0, byName: new Map(), bySha: new Map(), error: `no origin remote: ${remote.err}` };
+  if (!remote.ok) return { ok: false, total: 0, byName: new Map(), bySha: new Map(), error: runLine(remote, { label: "git remote get-url origin" }) };
   const coords = githubCoordsFromRemote(remote.out);
   if (!coords) return { ok: false, total: 0, byName: new Map(), bySha: new Map(), error: `origin is not a GitHub URL: ${remote.out}` };
   const query = `repos/${coords.owner}/${coords.repo}/pulls?state=closed&per_page=100&sort=updated&direction=desc`;
@@ -206,7 +236,7 @@ export async function readMergedPrs({ repo, run, timeout = 180_000 } = {}) {
     command: "gh",
     timeout,
   });
-  if (!read.ok) return { ok: false, total: 0, byName: new Map(), bySha: new Map(), error: `gh api failed: ${read.err}` };
+  if (!read.ok) return { ok: false, total: 0, byName: new Map(), bySha: new Map(), error: runLine(read, { label: "gh api (the merged pull requests)" }) };
   const byName = new Map();
   const bySha = new Map();
   let total = 0;
@@ -239,7 +269,7 @@ export async function tipDate({ repo, sha, branch, run } = {}) {
 export async function workingCopy({ tree, run } = {}) {
   if (!existsSync(tree)) return { ok: false, dirty: null, untracked: [], error: "the tree directory is missing" };
   const status = await run(tree, ["status", "--porcelain"]);
-  if (!status.ok) return { ok: false, dirty: null, untracked: [], error: status.err || "git status failed" };
+  if (!status.ok) return { ok: false, dirty: null, untracked: [], error: runLine(status, { label: "git status --porcelain" }) };
   const lines = status.raw.split(/\r?\n/).filter((l) => l.trim());
   const dirty = lines.length;
   const untracked = lines.filter((l) => l.startsWith("?? ")).map((l) => l.slice(3));
@@ -279,7 +309,7 @@ export function verdictFor(row = {}, ctx = {}) {
  */
 export async function measureAll({ repo, run, primary, defaultBranch = "main", merged = null, jobs = [], ownPaths = [], olderThanDays = DEFAULT_OLDER_THAN_DAYS, now = new Date() } = {}) {
   const listed = await run(repo, ["worktree", "list", "--porcelain"]);
-  if (!listed.ok) return { ok: false, error: listed.err || "git worktree list failed", rows: [] };
+  if (!listed.ok) return { ok: false, error: runLine(listed, { label: "git worktree list --porcelain" }), rows: [] };
   const trees = parseWorktreeList(listed.raw);
   const liveByTree = new Map();
   for (const job of jobs || []) {
@@ -400,7 +430,9 @@ export async function exportTree({ tree, exportRoot, mainRef = "origin/main", ru
 
   const diff = await run(tree.path, ["diff", mainRef, "--"]);
   if (!diff.ok) {
-    result.error = `git diff ${mainRef} failed in the tree: ${diff.err}`;
+    // A diff that never ran is not a diff that failed: the difference decides whether this tree is kept, so the
+    // sentence says which end it had (queue row 1734).
+    result.error = runLine(diff, { label: `git diff ${mainRef} in the tree` });
     return result;
   }
   const numstat = await run(tree.path, ["diff", "--numstat", mainRef, "--"]);
@@ -416,7 +448,7 @@ export async function exportTree({ tree, exportRoot, mainRef = "origin/main", ru
 
   const untracked = await run(tree.path, ["ls-files", "--others", "--exclude-standard", "-z"]);
   if (!untracked.ok) {
-    result.error = `git ls-files --others failed in the tree: ${untracked.err}`;
+    result.error = runLine(untracked, { label: "git ls-files --others in the tree" });
     return result;
   }
   const names = untracked.raw.split("\u0000").filter(Boolean);
@@ -439,7 +471,7 @@ export async function exportTree({ tree, exportRoot, mainRef = "origin/main", ru
   }
   const tar = await run(dir, ["-cf", "untracked.tar", "-C", tree.path, "--null", "--files-from", "untracked.list"], { command: "tar" });
   if (!tar.ok) {
-    result.error = `tar of the untracked files failed: ${tar.err}`;
+    result.error = `tar of the untracked files: ${runLine(tar, { label: "tar of the untracked files" })}`;
     return result;
   }
   try {
@@ -500,7 +532,7 @@ export async function removeTree({ repo, tree, run, sleep = sleepMs, delays = [0
     last = removed;
     if (!HELD_RE.test(`${removed.err} ${removed.out}`)) break;
   }
-  if (last) return { ok: false, stage: "worktree", error: last.err || last.out || "git worktree remove failed" };
+  if (last) return { ok: false, stage: "worktree", error: runLine(last, { label: "git worktree remove --force" }) };
 
   const listed = await run(repo, ["worktree", "list", "--porcelain"]);
   const still = listed.ok ? parseWorktreeList(listed.raw).some((t) => pathKey(t.path) === pathKey(tree.path)) : false;
@@ -509,7 +541,7 @@ export async function removeTree({ repo, tree, run, sleep = sleepMs, delays = [0
   }
 
   const deleted = await run(repo, ["branch", "-D", "--", tree.branch]);
-  if (!deleted.ok) return { ok: false, stage: "branch", error: deleted.err || deleted.out || `git branch -D ${tree.branch} failed` };
+  if (!deleted.ok) return { ok: false, stage: "branch", error: runLine(deleted, { label: `git branch -D ${tree.branch}` }) };
   const check = await run(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${tree.branch}`]);
   if (check.ok) return { ok: false, stage: "branch", error: `branch ${tree.branch} still resolves after -D` };
   return { ok: true, stage: null, error: null };
@@ -522,7 +554,7 @@ export async function removeTree({ repo, tree, run, sleep = sleepMs, delays = [0
  */
 export async function guardedPrune({ repo, run, protectedPaths = [] } = {}) {
   const listed = await run(repo, ["worktree", "list", "--porcelain"]);
-  if (!listed.ok) return { ok: false, pruned: false, error: listed.err || "git worktree list failed" };
+  if (!listed.ok) return { ok: false, pruned: false, error: runLine(listed, { label: "git worktree list --porcelain" }) };
   const missing = parseWorktreeList(listed.raw).filter((t) => !existsSync(t.path));
   const guarded = missing.filter((t) => protectedPaths.some((p) => pathKey(p) === pathKey(t.path)));
   if (guarded.length) {
@@ -534,7 +566,7 @@ export async function guardedPrune({ repo, run, protectedPaths = [] } = {}) {
     };
   }
   const pruned = await run(repo, ["worktree", "prune"]);
-  if (!pruned.ok) return { ok: false, pruned: false, error: pruned.err || "git worktree prune failed" };
+  if (!pruned.ok) return { ok: false, pruned: false, error: runLine(pruned, { label: "git worktree prune" }) };
   const after = await run(repo, ["worktree", "list", "--porcelain"]);
   const count = after.ok ? parseWorktreeList(after.raw).length : null;
   return { ok: true, pruned: true, error: null, cleared: missing.length, remaining: count };
@@ -855,7 +887,7 @@ export async function sweepHusks({
   const listed = await run(repo, ["worktree", "list", "--porcelain"]);
   if (!listed.ok) {
     out.ok = false;
-    out.error = `git worktree list failed (${listed.err || "no answer"}): nothing can be collected without the registered list`;
+    out.error = `${runLine(listed, { label: "git worktree list --porcelain" })}: nothing can be collected without the registered list`;
     return out;
   }
   const registered = registeredPaths(listed.raw);

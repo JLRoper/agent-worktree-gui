@@ -19,11 +19,14 @@
 // The fixture is a real repository, and the sweeps run through the panel's own remover (`deleteWorktreeRow`), so a
 // guard that lives there is proved here rather than restated.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 
 import { orphanSweepLine, sweepOrphanWorktrees } from "../lib/cleanup-run.js";
 import { deleteWorktreeRow, readLeftovers } from "../lib/worktree-remove.js";
@@ -195,4 +198,92 @@ test("the route runs the same pass without a bounce: a dry run names, an apply r
   assert.equal(existsSync(late), false, "the route removed the leftover without a bounce");
   assert.equal(existsSync(f.live), true, "and the registered worktree is still on disk");
   assert.match(git(f.repo, ["worktree", "list", "--porcelain"]), /wt-live/, "still registered with git");
+});
+
+// ---- a spawn failure is not git's own "not an ancestor" (queue row 1734) ---------------------------------------------
+//
+// The defect, in this sweep: the module's git read resolved `code: 1` for any error that was not a number, so a
+// `git merge-base --is-ancestor` that NEVER STARTED answered "1" - which is git's own published "the branch is not an
+// ancestor". The directory was kept (a read that proves nothing removes nothing) but the reason printed was a
+// verdict git had never given: "the branch orphan-unmerged is not merged into main". A reader could not tell a branch
+// nobody had landed from a git that was missing, and the true reason for keeping the folder was lost.
+
+/** The module's git read, restated for the injected seam: a real execFile with the three ends of queue row 1706. */
+const pexec = promisify(execFile);
+async function realGit(cwd, args) {
+  try {
+    const { stdout } = await pexec("git", ["-C", cwd, ...args], { encoding: "utf8", windowsHide: true, maxBuffer: 48 * 1024 * 1024 });
+    return { ok: true, code: 0, out: String(stdout || "").replace(/\r/g, "").trim(), err: "", state: "passed", spawnError: null, signal: null };
+  } catch (e) {
+    const code = typeof e.code === "number" ? e.code : null;
+    return {
+      ok: false,
+      code,
+      out: String(e.stdout || "").trim(),
+      err: String(e.stderr || e.message || "").trim(),
+      state: code === null ? "could-not-run" : "failed",
+      spawnError: code === null && typeof e.code === "string" ? e.code : null,
+      signal: typeof e.signal === "string" ? e.signal : null,
+    };
+  }
+}
+
+/** The real git everywhere except `merge-base`, which answers what the test plants. */
+const plantMergeBase = (answer) => async (cwd, args) => (args.includes("merge-base") ? answer : realGit(cwd, args));
+
+/** Every file under a directory, by relative name and sha256: the "byte-identical before and after" reading. */
+function dirHashes(dir) {
+  const lines = [];
+  const walk = (at) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      if (entry.name === ".git") continue;
+      const full = path.join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else lines.push(`${slash(path.relative(dir, full))}:${createHash("sha256").update(readFileSync(full)).digest("hex")}`);
+    }
+  };
+  walk(dir);
+  return lines.sort().join("\n");
+}
+
+test("a merge-base that never ran is COULD NOT RUN with no exit code, and the folder is not called unmerged", async () => {
+  const f = await fixture();
+  const orphan = path.join(f.base, "orphan-unmerged");
+  const out = await sweep(f, {
+    dryRun: true,
+    runGit: plantMergeBase({ ok: false, code: null, state: "could-not-run", spawnError: "ENOENT", signal: null, err: "spawn git ENOENT", out: "" }),
+  });
+  const stand = out.standing.find((s) => slash(s.path) === slash(orphan));
+  assert.ok(stand, "the directory is still kept: a read that proves nothing removes nothing");
+  assert.match(stand.why, /COULD NOT RUN/, stand.why);
+  assert.match(stand.why, /spawn ENOENT/);
+  assert.doesNotMatch(stand.why, /exit \d/, "no exit code may be claimed for a command that never started");
+  assert.doesNotMatch(stand.why, /is not merged into main/, "git was never asked, so it gave no verdict");
+  assert.equal(existsSync(orphan), true);
+});
+
+test("a real git failure keeps its real exit code: 3 and 128 are RAN AND FAILED, and neither is a merge verdict", async () => {
+  const f = await fixture();
+  const orphan = path.join(f.base, "orphan-unmerged");
+  for (const code of [3, 128]) {
+    const out = await sweep(f, {
+      dryRun: true,
+      runGit: plantMergeBase({ ok: false, code, state: "failed", spawnError: null, signal: null, err: `git broke (${code})`, out: "" }),
+    });
+    const stand = out.standing.find((s) => slash(s.path) === slash(orphan));
+    assert.ok(stand);
+    assert.match(stand.why, new RegExp(`RAN AND FAILED \\(exit ${code}\\)`), stand.why);
+    assert.doesNotMatch(stand.why, /is not merged into main/, "only exit 1 is git's own not-an-ancestor answer");
+  }
+});
+
+test("a passing fixture is byte-identical before and after, and the real exit 1 is still the not-merged verdict", async () => {
+  const f = await fixture();
+  const orphan = path.join(f.base, "orphan-unmerged");
+  const before = dirHashes(f.base);
+  const out = await sweep(f, { dryRun: true, runGit: realGit });
+  const stand = out.standing.find((s) => slash(s.path) === slash(orphan));
+  assert.ok(stand);
+  assert.match(stand.why, /is not merged into main/, "with a working git, exit 1 really is the not-merged answer");
+  assert.equal(dirHashes(f.base), before, "a passing dry run writes nothing into the fixture");
 });
