@@ -1,7 +1,7 @@
 // The pre-flight a SPAWN gets BEFORE its line is written: would the cut refuse it, and what would fix it.
 //
-//   GET /api/assistant/spawn-check?task=<id>&project=<name>&tree=<path>&assistantId=<id>
-//     -> { ok, reason, remedy, checks: [{check, code, reason, remedy}], task, project, tree, resolved, treeState }
+//   GET /api/assistant/spawn-check?task=<id>&project=<name>&tree=<path>&branch=<head branch>&assistantId=<id>
+//     -> { ok, reason, remedy, checks: [{check, code, reason, remedy}], task, project, tree, resolved, treeState, headTree }
 //
 //   GET  /api/assistant/spawn-check?line=<a raw SPAWN line>&assistantId=<id>
 //   POST /api/assistant/spawn-check   { line, assistantId? }
@@ -45,7 +45,27 @@
 // A tree is resolved by the cut's own resolver (`lib/spawn-target.js`), so a path, a worktree directory name and a
 // branch all mean here what they mean in a `SPAWN IN` line. A tree the resolver cannot find is answered as a
 // refusal, because that is what the cut would do.
-import { resolveExistingTarget, TREE_RESOLVE_REMEDY } from "../lib/spawn-target.js";
+//
+// THE HEAD TREE IS ASKED HERE, NOT FIFTEEN MINUTES LATER (queue row 1738). When a landing is started, the question
+// that decides whether it can finish cheaply is "who holds the branch it is going to land, and is that tree free".
+// The lander answers it after its pre-flight, which is ten to fifteen minutes in and reads as a stuck run. This route
+// answers it first: `headTreeStep` below finds the tree that holds the head branch (through `treeOnBranch`, the same
+// resolver the lander uses) and judges it with `headTreeBusy`. The board's own per-tree record of a run is a HINT
+// there, never the decision: the job store is re-read and the tree's lock is read at the moment of the answer, and a
+// record that the store has outlived becomes a NOTE carrying its age. A record that CANNOT be re-checked keeps its
+// refusal and prints its age, because that is the sentence a reader can act on. The re-check costs one fs read and
+// one pass over the job store the panel already holds - no git child, no remote call, no runs-API round trip.
+import { liveJobsInTree } from "../lib/jobs.js";
+import {
+  headTreeBusy,
+  recordedBusyOf,
+  resolveExistingTarget,
+  treeLockOf,
+  treeOnBranch,
+  treeRowFor,
+  TREE_RESOLVE_REMEDY,
+  worktreeRowsOf,
+} from "../lib/spawn-target.js";
 import { SPAWN_LINE_SHAPE } from "../lib/spawn-line.js";
 
 export const SPAWN_CHECK_PATH = "/api/assistant/spawn-check";
@@ -54,7 +74,110 @@ export const SPAWN_CHECK_PATH = "/api/assistant/spawn-check";
 // the line's dry run print one fix rather than two paraphrases of it.
 const RESOLVE_REMEDY = TREE_RESOLVE_REMEDY;
 
-export function createSpawnCheckRoutes({ assistant, getProjects = null, config = {}, sendJson, readBody = null, authorised } = {}) {
+const sameKey = (a) => String(a ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+const ownsPath = (project, at) => {
+  const root = sameKey(project?.path);
+  const key = sameKey(at);
+  return Boolean(root && key && (key === root || key.startsWith(`${root}/`)));
+};
+
+/**
+ * THE HEAD TREE, JUDGED AT THE CUT (queue row 1738).
+ *
+ * One project's worktree list names every checkout and its branch, so `treeOnBranch` answers "which OTHER tree is on
+ * the branch this cut is about" without a git child (the resolver already pays for that read) and without asking the
+ * remote. The tree it names is then judged by `headTreeBusy`: the job store at this moment, the tree's own lock file,
+ * and the board's per-tree record as a hint whose age travels with it.
+ *
+ * `reads` is the test seam and nothing else - the route uses the panel's own reads (`worktreeRowsOf`, `treeLockOf`,
+ * `assistant.jobs.list()`, `assistant.getRows()`), so the pre-flight and the panel cannot answer from two sources.
+ * @returns {Promise<{branch:string, tree:object, check:object|null, answer:object}|null>} null when no tree holds it
+ */
+async function headTreeStep({ assistant, project = null, tree = null, branch = null, reads = null, now = Date.now() } = {}) {
+  const asked = String(tree || "").trim();
+  if (!asked || !project?.path) return null;
+  const listRows = typeof reads?.worktreeRows === "function" ? reads.worktreeRows : worktreeRowsOf;
+  // A read that throws is "nobody could tell", never an empty list: the two answers a refusal must not merge.
+  const rows = await Promise.resolve()
+    .then(() => listRows(project))
+    .catch(() => null);
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const mine = treeRowFor(rows, asked);
+  const want = String(branch || mine?.branch || "").trim();
+  if (!want) return null;
+  const head = treeOnBranch({ rows, branch: want, exclude: asked });
+  if (!head) return null;
+  let live = [];
+  let liveRead = "ok";
+  try {
+    const list = typeof reads?.liveJobs === "function" ? reads.liveJobs() : assistant.jobs.list();
+    live = liveJobsInTree(list || [], head.path);
+  } catch {
+    liveRead = "unreadable";
+  }
+  let lock = null;
+  try {
+    const lockOf = typeof reads?.lock === "function" ? reads.lock : treeLockOf;
+    lock = await Promise.resolve(lockOf(head.path));
+  } catch {
+    lock = null;
+  }
+  let recorded = null;
+  try {
+    const boardRows = typeof reads?.rows === "function" ? reads.rows() : assistant.getRows();
+    recorded = recordedBusyOf(treeRowFor(boardRows || [], head.path));
+  } catch {
+    recorded = null;
+  }
+  const check = headTreeBusy({ branch: want, tree: head, live, lock, recorded, liveRead, now });
+  const one = Array.isArray(live) ? live[0] : null;
+  return {
+    branch: want,
+    tree: head,
+    check,
+    answer: {
+      branch: want,
+      path: head.path,
+      code: check?.code || null,
+      judgedBy: check?.judgedBy || null,
+      locked: Boolean(lock?.locked),
+      live: one ? { id: one.id || null, runId: one.runId || null, thread: one.thread || null, status: one.status || null } : null,
+      recorded: recorded
+        ? { at: recorded.at || null, minutes: ageOf(recorded.at, now), why: recorded.why || null }
+        : null,
+    },
+  };
+}
+
+// The age of a record in whole minutes, for the machine-readable answer (the sentence uses lib/spawn-target.js's own).
+const ageOf = (at, now) => {
+  const then = Date.parse(String(at ?? ""));
+  return Number.isFinite(then) ? Math.max(0, Math.round((Number(now) - then) / 60_000)) : null;
+};
+
+/**
+ * The cut's answer with the head-tree check folded in. A refusal from the head tree stops the line the same way the
+ * row, lane and tree checks do; a NOTE (a record the job store has outlived) leaves `ok` alone and rides in
+ * reason/remedy, exactly as every other `allowed: true` check in this panel does.
+ */
+function withHeadTree(out, head) {
+  if (!out || !head?.check) return head ? { ...out, headTree: head.answer } : out;
+  const checks = [...(Array.isArray(out.checks) ? out.checks : []), head.check];
+  if (head.check.allowed === true) {
+    return {
+      ...out,
+      checks,
+      reason: out.reason || head.check.reason,
+      remedy: out.remedy || head.check.remedy,
+      headTree: head.answer,
+    };
+  }
+  const first = out.ok === false && out.reason ? { reason: out.reason, remedy: out.remedy } : { reason: head.check.reason, remedy: head.check.remedy };
+  return { ...out, ok: false, reason: first.reason, remedy: first.remedy, checks, headTree: head.answer };
+}
+
+
+export function createSpawnCheckRoutes({ assistant, getProjects = null, config = {}, sendJson, readBody = null, authorised, headTreeReads = null } = {}) {
   if (!assistant) throw new Error("createSpawnCheckRoutes needs the Assistant instance");
   if (typeof sendJson !== "function" || typeof authorised !== "function") {
     throw new Error("createSpawnCheckRoutes needs sendJson and authorised from the server's transport");
@@ -93,7 +216,19 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
     const askingId = String((req.method === "POST" ? payload.assistantId : url.searchParams.get("assistantId")) || "").trim();
     if (rawLine !== undefined && rawLine !== null && String(rawLine).trim()) {
       const out = await assistant.spawnLineCheck({ line: String(rawLine), assistantId: askingId || null });
-      sendJson(res, 200, { ...out, assistantId: askingId || null });
+      // THE HEAD TREE, for a line that names one: `spawnLineCheck` measured the tree it resolved, so the branch and
+      // the path are already on the answer and nothing here re-resolves them.
+      const at = String(out?.treeState?.path || "").trim();
+      const head = at
+        ? await headTreeStep({
+            assistant,
+            project: projectsOf().find((p) => ownsPath(p, at)) || null,
+            tree: at,
+            branch: String(out?.treeState?.branch || "").trim() || null,
+            reads: headTreeReads,
+          })
+        : null;
+      sendJson(res, 200, { ...withHeadTree(out, head), assistantId: askingId || null });
       return true;
     }
     if (req.method === "POST") {
@@ -167,8 +302,21 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       project: project || resolved?.project || null,
       tree: resolved?.path || null,
     });
+    // THE HEAD TREE: which OTHER tree is on the branch this cut is about, and is it busy at this moment. `branch=`
+    // names the head branch when it is not the named tree's own (a landing started here for a PR whose head a
+    // different tree holds); with no branch named, the tree's own branch is the question, and a tree that owns the
+    // branch it is on has no other holder, so the answer is "nobody" and the line is unchanged.
+    const headAt = resolved?.path || tree || null;
+    const head = await headTreeStep({
+      assistant,
+      project: named || projects.find((p) => ownsPath(p, headAt)) || null,
+      tree: headAt,
+      branch: String(url.searchParams.get("branch") || "").trim() || null,
+      reads: headTreeReads,
+    });
+    const answered = withHeadTree(out, head);
     sendJson(res, 200, {
-      ...out,
+      ...answered,
       task: task || null,
       project: project || resolved?.project || null,
       tree: resolved?.path || null,
