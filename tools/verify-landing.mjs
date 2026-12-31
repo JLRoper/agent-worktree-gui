@@ -124,6 +124,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANDING_OWNED_PATHS, RECEIPT_SCHEMA, landingOwnedWhy, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
+import { BOX_RECORD_KIND, boxOwnerStatus } from "./landing-scratch-owner.mjs";
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
 
 const SHORT = (sha) => String(sha || "").slice(0, 7);
@@ -1621,8 +1622,13 @@ export const LANDING_TREE_FAMILY = "wag-landing-";
 // kit that makes them, not by the lander: `wtgui-land-pr-` (test/land-pr-repo.test.js, test/land-pr-command.test.js)
 // and `wag-landing-cut-` (test/landing-cut.test.js) are the two live families, and `wag-landing-no-ask-` is an older
 // generator's name that three directories still carry. They hold a whole fixture repository each (`origin.git`,
-// `work/`, `linked/`, `gh.json`, `gh.log`), they cost 289 MB here, and their owner stamp belongs in the kit that
-// makes them - outside this tool's remit, which is why they are only ever taken behind `--legacy-age`.
+// `work/`, `linked/`, `gh.json`, `gh.log`) and they were 450.9 MB of this host's temp root on 2026-12-31.
+//
+// A BOX THAT CARRIES A STAMP IS JUDGED BY IT (queue row 1698). `tools/landing-scratch-owner.mjs` is the stamp's
+// writer, and `openProvingBox` is the one call a kit makes: the box then names its pid, host, kit and run, and the
+// record branch below takes it when that owner is dead - the same rule a landing tree's record already had. A box
+// with NO stamp is still unknown rather than garbage: the 805 unstamped boxes this rule found on 2026-12-31 are the
+// row's own count of the debt, and they are only ever taken behind `--legacy-age`.
 export const PROVING_BOX_FAMILIES = ["wtgui-land-pr-", "wag-landing-cut-", "wag-landing-no-ask-"];
 
 // The record: inside the tree's `.git` (removed with the tree, invisible to `git status`), and beside it (covers the
@@ -1869,6 +1875,9 @@ const hours = (ms) => `${(ms / 3600000).toFixed(1)}h`;
  *              those entries as a deliberate widening, and every line it takes says `legacy`.
  * `sizes`      measure the KEPT entries too; the dry run always measures what it would take.
  * `table`      the process table, injected by a fixture; undefined reads this host's.
+ * `liveRuns`   the panel's running job ids as a Set (or any container `has`/`includes` answers for). A stamped box
+ *              whose run is still in it is kept whatever its pid says - the second proof, and the one that speaks for
+ *              a run whose earlier shell has already exited. Undefined is "no cross-check", not "nothing is running".
  * `onTake`     called with a candidate BEFORE it is removed, so a caller prints what it is about to do.
  */
 export function sweepLandingScratch({
@@ -1879,6 +1888,7 @@ export function sweepLandingScratch({
   now = Date.now(),
   table,
   commandLine = true,
+  liveRuns = null,
   liveBoundMs = LIVE_BOUND_MS,
   onTake = null,
 } = {}) {
@@ -1973,16 +1983,30 @@ export function sweepLandingScratch({
 
     const record = readLandingRecord(at);
     if (record) {
-      // No `table` here: `ownerStatus` reads the command line only when the pid is still alive, which is the one case
-      // that needs it, and the read is cached for the whole sweep.
-      const owner = ownerStatus(record.doc, { table, readCommandLine: commandLine });
-      const said = record.doc.pr ? `PR ${record.doc.pr}` : "no PR recorded";
+      // TWO OWNERS, TWO MATCHERS (queue row 1698). A landing tree's record names the lander, and nothing but a lander
+      // may hold that clone. A PROVING BOX's stamp names the test kit that cut it, and a live test run must never be
+      // read as "another program" - `boxOwnerStatus` is the box's own rule, and it is the reason this branch has a
+      // fork in it at all. No `table` is passed in: both judges read the command line only when the pid is still
+      // alive, which is the one case that needs it, and each read is cached for the whole sweep.
+      const isBox = record.doc.kind === BOX_RECORD_KIND;
+      const owner = isBox
+        ? boxOwnerStatus(record.doc, { table, readCommandLine: commandLine, liveRuns })
+        : ownerStatus(record.doc, { table, readCommandLine: commandLine });
+      const said = isBox
+        ? record.doc.kit
+          ? `kit ${record.doc.kit}`
+          : "a proving box with no kit named"
+        : record.doc.pr
+          ? `PR ${record.doc.pr}`
+          : "no PR recorded";
       const phase = record.doc.phase ? `, phase ${record.doc.phase}` : "";
       if (owner.state === "alive") return { verdict: "keep", why: `${owner.why} (${said}${phase}, cut ${record.doc.at || "at an unrecorded time"})` };
       if (owner.state === "unknown") return { verdict: "keep", why: `${owner.why} (${said}${phase})` };
       return {
         verdict: "take",
-        why: `${owner.why}, so its landing finished or was killed before it could remove it (${said}${phase})`,
+        why: isBox
+          ? `${owner.why}, so the test that cut it finished or was killed before it could retire it (${said}${phase})`
+          : `${owner.why}, so its landing finished or was killed before it could remove it (${said}${phase})`,
         by: `record ${record.from}`,
       };
     }

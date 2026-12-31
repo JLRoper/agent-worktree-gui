@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { openProvingBox, retireProvingBox } from "../tools/landing-scratch-owner.mjs";
 import { invokedAsScript, lineWatcher, npmRouteVerdict, CARRY_LINE, MERGED_LINE } from "../tools/land-pr-command.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -157,7 +158,8 @@ test("the entry-point test answers identity, not spelling", () => {
 // The stand-in RE-EXPORTS the real tool (the route imports its argument grammar and its reader from it, and a
 // stand-in that dropped them would only test a copy of the route), then does the lost run: nothing printed, 0.
 function routeBox(toolBody, view) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-route-"));
+  // STAMPED AND RETIRED (queue row 1698): the route box names the kit that cut it, and each test removes its own.
+  const dir = openProvingBox("wtgui-land-pr-route-", { kit: "land-pr-command.test.js" });
   mkdirSync(path.join(dir, "tools"), { recursive: true });
   copyFileSync(COMMAND, path.join(dir, "tools", "land-pr-command.mjs"));
   writeFileSync(
@@ -212,7 +214,7 @@ test("the route refuses the silent no-op: exit 0 from the tool, PR still OPEN, e
     assert.match(r.text, /PR #7 reads OPEN, not MERGED/);
     assert.match(r.text, /nothing was landed/);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    retireProvingBox(dir, { force: true });
   }
 });
 
@@ -253,6 +255,6 @@ test("the route refuses a MERGED the tool never proved: a merge announcement wit
     assert.match(r.text, /the tool announced a merge, but its output carries no lineage proof - PR #1741 reads MERGED at c7fceba/);
     assert.doesNotMatch(r.text, /the npm route landed/);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    retireProvingBox(dir, { force: true });
   }
 });
