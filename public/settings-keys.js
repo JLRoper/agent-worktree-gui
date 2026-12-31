@@ -93,7 +93,7 @@
       mods: ["ctrlKey"],
       does: "Put the caret in the float's search box with the filter it holds selected, so the next word typed replaces it",
       where: "anywhere in the open float, a field included",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -102,7 +102,7 @@
       mods: ["ctrlKey", "shiftKey"],
       does: "Open the Hot Agent search: the newest turns you wrote to worker agents. Opens the float first when it is shut",
       where: "anywhere in the panel, a composer included",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -111,7 +111,7 @@
       mods: ["ctrlKey", "shiftKey"],
       does: "Open Settings on its Skills tab and put the caret in that tab's search bar",
       where: "anywhere in the panel except inside a text field, where a capital S belongs to what you are writing",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -120,7 +120,7 @@
       mods: ["ctrlKey", "shiftKey"],
       does: "Open or close this float",
       where: "anywhere in the panel",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -129,7 +129,7 @@
       mods: ["altKey", "shiftKey"],
       does: "Throw the aggressive switch: the fast settings the panel holds while it is on",
       where: "anywhere in the panel",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -138,7 +138,7 @@
       mods: [],
       does: "Open or close this float with one bare letter",
       where: "the board and the float, with no modifier held and the caret outside every field",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -147,7 +147,7 @@
       mods: [],
       does: "Close the float, the same press its own close control makes",
       where: "the float, with the caret inside it - a press on the board that happens to hit Esc leaves it open",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -156,7 +156,7 @@
       mods: [],
       does: "Open the agent turn of the queue sub-row under the caret",
       where: "the float's Queue tab",
-      sources: ["public/assistant.js:10641"],
+      sources: ["public/assistant.js:10658"],
     },
     {
       group: "assistant",
@@ -165,7 +165,7 @@
       mods: [],
       does: "Fold or unfold the worktrees group card under the caret",
       where: "the float's Worktrees tab",
-      sources: ["public/assistant.js:10654"],
+      sources: ["public/assistant.js:10671"],
     },
     {
       group: "assistant",
@@ -174,7 +174,7 @@
       mods: [],
       does: "Open the initiative task card under the caret",
       where: "the float's Initiatives tab",
-      sources: ["public/assistant.js:8105"],
+      sources: ["public/assistant.js:8122"],
     },
     {
       group: "assistant",
@@ -183,7 +183,7 @@
       mods: [],
       does: "Clear the Initiatives search box, and stop there so the float stays open behind it",
       where: "the Initiatives tab's own search box",
-      sources: ["public/assistant.js:8117"],
+      sources: ["public/assistant.js:8134"],
     },
     {
       group: "assistant",
@@ -192,7 +192,7 @@
       mods: [],
       does: "Close the Links tab's add or edit form and drop its draft",
       where: "the float's Links tab",
-      sources: ["public/assistant.js:9472"],
+      sources: ["public/assistant.js:9489"],
     },
     {
       group: "assistant",
@@ -201,7 +201,7 @@
       mods: [],
       does: "Close the queue-move picker",
       where: "the float's Queue tab, while a picker is open",
-      sources: ["public/assistant.js:10629"],
+      sources: ["public/assistant.js:10646"],
     },
     {
       group: "assistant",
@@ -264,7 +264,7 @@
       mods: ["ctrlKey"],
       does: "Walk one step back through the recent input boxes: the box you last typed in, then the one before it, wrapping at the end",
       where: "the whole panel - it puts the caret in the box and selects what it holds",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "assistant",
@@ -273,7 +273,7 @@
       mods: ["ctrlKey", "shiftKey"],
       does: "Walk one step forward again, toward the box the walk started from",
       where: "the whole panel, once a walk of Ctrl+P has begun",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
 
     // ---- the board -----------------------------------------------------------------------------------------
@@ -312,7 +312,7 @@
       does: "Put the caret in the Initiatives search box, with the last search selected so the next word replaces it",
       where:
         "the page - a single-line field (text, search, number, password, url or email), a select, the float's own search box and a cold press; refused in a textarea or a contenteditable, where the words are the reader's draft",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "board",
@@ -322,7 +322,7 @@
       does: "Open the Bugs page with the caret in its filter box, so one word narrows every project's list",
       where:
         "the page - a single-line field, a select and a cold press; refused in a textarea or a contenteditable, where the words are the reader's draft",
-      sources: ["public/assistant.js:12488"],
+      sources: ["public/assistant.js:12528"],
     },
     {
       group: "board",
@@ -1077,7 +1077,7 @@
   // the pin's reverse direction exact - every other key a handler tests must appear in the table.
   const TEST_ONLY_CHORDS = [
     {
-      source: "public/assistant.js:6341",
+      source: "public/assistant.js:6358",
       tokens: ["Tab", "Enter", "Space"],
       why: "the keyboard-modality probe: it records that the last press came from the keyboard so a repaint keeps the focus ring on the control the caret was in. It binds no chord of its own",
     },
