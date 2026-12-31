@@ -79,6 +79,32 @@ An overlap is a decision, never an assumption. An explicit overlap record stores
 which holder and which file, and that record turns the refusal into a note. One exception covers
 one holder and one file: it is not a blanket waiver.
 
+## The tree a row names, and the lane that needs it
+
+A wave that holds two or more lanes closes by joining them in ONE commit, so every lane has to be
+pinnable to what its members produced - and a member that ran and names no tree blocks that close.
+The tree is read from the row's own RECORD, in a stated order, never from one field:
+
+| field | what it is |
+|---|---|
+| `worktree` | the tree the row is IN now. A prune clears it the moment the directory is gone (`lib/queue-prune.js`), so it is the one field that is expected to disappear |
+| `cut.tree` | the tree the row's newest run was cut into, with its branch and its run id |
+| `runAttempts[].tree` | every run the row was linked to, newest by its own `at` |
+| `trees[].path` | the row's walk: every tree it passed through, newest last |
+| `threadTrees[thread].path` | the older per-agent map the walk replaced |
+
+`rowTreeOf` (`lib/row-trees.js`) answers that read and says which field answered, and both readers
+that need it ask it: the lane read that decides whether a wave can be named (`lib/wave-lanes.js`)
+and the pin the join merges from (`lib/wave-evidence.js`). A cleared binding is therefore NOT a
+keyless row, and a row whose record names nothing in any of the five is still blind - the rule
+accepts a recorded tree and never guesses one. The prune keeps the path it clears in the row's walk
+for the same reason: prose in `reason` is for a reader, and the walk is for a reader of the record.
+
+The card says which of the two facts it has: a quiet `tree recorded` chip while the record still
+names the tree, and `ran with no tree` when nothing on the record does. A wave that cannot open
+prints the read's own sentence - the ids it names - on its row, above the body, folded or not; a
+blocking fact is never only a tooltip and never only the body of a 409.
+
 ## The budget, and the suite ceiling
 
 A row may state `budget`, the run's wall clock budget in whole seconds. It travels to the run at

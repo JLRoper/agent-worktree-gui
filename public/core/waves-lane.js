@@ -461,6 +461,27 @@
   }
 
   /**
+   * WHY A WAVE THAT CANNOT OPEN SAYS WHY, IN THE ROW AND NOT ONLY IN A TOOLTIP.
+   *
+   * The state chip carries the fold's own sentence in its `title`, which is enough for a reader who hovers and useless
+   * for one who does not: a wave reading `unknown` or `blocked` was drawn as two words and its blocking rows - the ids
+   * the read named - existed only in the 409 body POST /api/waves/open answers (queue row 1789). The sentence the fold
+   * already wrote is drawn here, verbatim, above the body: a blocking fact is never behind a press, which is the same
+   * rule `laneRefusalHtml` follows.
+   *
+   * Only the two states that REFUSE something draw it. A `ready` wave owes a press, a `done` one owes nothing, and a
+   * `running` one is not blocked - drawing this for them would be a warning about work going right.
+   */
+  function waveCannotOpenHtml(wave, esc = defaultEsc) {
+    const state = wave && wave.state ? String(wave.state) : "";
+    if (state !== "unknown" && state !== "blocked") return "";
+    const why = wave && wave.stateWhy ? String(wave.stateWhy) : "";
+    if (!why) return "";
+    const lead = state === "unknown" ? "This wave cannot open: its state cannot be read." : "This wave cannot open: it is blocked.";
+    return `<div class="as-ask is-bad wave-blocked" role="alert" data-wave-blocked="${esc(state)}"><b>${esc(lead)}</b> ${esc(why)}</div>`;
+  }
+
+  /**
    * A wave's lanes, and the sentence when two of them hold one tree. Empty for one lane: a wave with no lane of its
    * own holds the one implicit lane and is drawn as it always was.
    *
@@ -970,6 +991,7 @@
         ${templateLine}
       </div>
       ${laneCount >= 2 ? laneRefusalHtml(wave, esc) : ""}
+      ${laneRefused ? "" : waveCannotOpenHtml(wave, esc)}
       ${bodyRow}
     </div>`;
   }

@@ -69,7 +69,7 @@ const quiet = (ms = QUIET_MS, step = QUIET_STEP) =>
   });
 
 // One sandbox per scenario: a wave store on disk, one assistant with two queues' worth of rows, and a stub start.
-function scenario(name, { tasks = null, start = null, live = () => null } = {}) {
+function scenario(name, { tasks = null, start = null, live = () => null, evidence = null } = {}) {
   const file = path.join(sandbox, `${name}.json`);
   writeFileSync(file, `${JSON.stringify({ version: 1, byInitiative: { [INITIATIVE]: [record("wave_01", 1), record("wave_02", 2)] } }, null, 2)}\n`, "utf8");
   const waves = new Waves({ file, log: () => {} });
@@ -106,7 +106,7 @@ function scenario(name, { tasks = null, start = null, live = () => null } = {}) 
     store: null,
     sendJson,
     templateExists: () => null,
-    waveEvidence: null,
+    waveEvidence: evidence,
     initiatives: { initiativeById: (id) => (id === INITIATIVE ? { id: INITIATIVE, title: "The waves of work" } : null) },
     getConfig: () => ({}),
     readBody,
@@ -258,5 +258,98 @@ test("a tree a live run holds is refused before anything is spawned, and a refus
     assert.equal(throwing.journals.length, 0, "a failed start writes no journal line of a start that did not happen");
   } finally {
     await throwing.close();
+  }
+});
+
+
+// ROW 1789, AT THE ROUTE: the wave ladder moves off a wave whose members' bindings were cleared.
+//
+// Two waves, one lane each, every member done, and wave 1's exit gate MET - the shape the live 409 was refused on
+// ("W3 reads unknown: the exit gate reads met, but #1590, #1591, #1681 have run but name no tree"). Wave 1's two members
+// had their `worktree` cleared when their directories were removed (lib/queue-prune.js) and their records still name the
+// trees they ran in - so wave 1 closes, wave 2 reads ready, and the press opens wave 2. The same fixture with those
+// records REMOVED is the defect itself: wave 1 reads unknown naming the rows, wave 2 never opens, and everything behind
+// them waits. Both halves are asserted here because the point is the difference, not either answer alone.
+test("a wave whose members' bindings were cleared still closes when their records name the trees", async () => {
+  // The artefact gate the two waves close on, read through a stub evidence map: one path, present for every member, so
+  // the gate is MET without a host read. `checks`/`paths` are what the route asks for; this answers the map it folds.
+  const evidence = ({ tasks, paths }) => {
+    const map = new Map();
+    for (const task of tasks) {
+      const files = {};
+      for (const rel of Array.isArray(paths) ? paths : []) files[rel] = { state: "present", why: `${rel} is present` };
+      map.set(`${Number(task.id)}@${String(task.worktree || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase()}`, {
+        member: task.id,
+        key: null,
+        files,
+        landing: null,
+        why: "",
+      });
+    }
+    return map;
+  };
+  const cleared = [
+    { id: 1, title: "landed, cleaned up", state: "done", waveId: "wave_01", project: "proj", worktree: null, lane: "lib/a.js", files: ["lib/a.js"], attempts: 0, trees: [{ path: "/work/proj/.worktrees/t1", branch: "b-one", kind: "turnover", reason: "the cut", at: "2026-12-29T00:00:00.000Z" }] },
+    { id: 2, title: "landed, cleaned up", state: "done", waveId: "wave_01", project: "proj", worktree: null, lane: "lib/b.js", files: ["lib/b.js"], attempts: 0, cut: { tree: TREE_3, branch: "b-two", runId: "run-2", thread: "thread-2" } },
+    { id: 3, title: "wave two's first card", state: "queued", waveId: "wave_02", project: "proj", worktree: TREE_2, attempts: 0 },
+  ];
+  // The gate goes on disk before the store is read, exactly as the wave edit door would write it.
+  const gateTheFirstWave = (s) => {
+    const doc = JSON.parse(readFileSync(s.file, "utf8"));
+    doc.byInitiative[INITIATIVE][0].exitGate = { check: "file-exists", path: "docs/plan.html" };
+    writeFileSync(s.file, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+    return new Waves({ file: s.file, log: () => {} });
+  };
+  const s = scenario("recorded-trees", { tasks: cleared, evidence });
+  s.waves = gateTheFirstWave(s);
+  const base = await s.listen();
+  try {
+    // THE LADDER'S OWN ANSWER, before any press: wave 1 closes on the gate and the lanes it can name, wave 2 ready.
+    const lane = await (await fetch(`${base}/api/waves?initiative=${INITIATIVE}`)).json();
+    const waves = lane.waves || [];
+    const one = waves.find((w) => w.id === "wave_01");
+    const two = waves.find((w) => w.id === "wave_02");
+    assert.ok(one, JSON.stringify(lane).slice(0, 400));
+    assert.equal(one.gates.exit.met, true, "the exit gate reads met, as the live 409 said it did");
+    assert.equal(one.state, "done", "so the wave closes: the lane set can be named");
+    assert.match(one.stateWhy, /its 2 lanes can each be named, so the close is one join/);
+    assert.equal(one.lanes.every((l) => l.read.ok), true, "both lanes name the tree their member's record keeps");
+    assert.equal(two.state, "ready", "and the wave behind it reads ready, not unknown");
+    // A PRESS ON THE CLOSED WAVE NAMES THE TRUTH: done, not unreadable, and no row accused of naming no tree.
+    const refused = await post(base, "/api/waves/open", { initiativeId: INITIATIVE, id: "wave_01" });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, "no-surface");
+    assert.doesNotMatch(refused.body.error, /name no tree|reads unknown/, "the rows DO name a tree and the wave reads done");
+    // AND THE NEXT WAVE OPENS: one press, one start, its first queued card.
+    const opened = await post(base, "/api/waves/open", { initiativeId: INITIATIVE, id: "wave_02" });
+    assert.equal(opened.status, 200, JSON.stringify(opened.body));
+    assert.equal(opened.body.opened, true);
+    assert.equal(opened.body.taskId, 3);
+    assert.equal(s.calls.length, 1, "the ladder moved: one press started the next wave's card");
+  } finally {
+    await s.close();
+  }
+  // THE SAME FIXTURE, ONE FACT GONE: drop what the records kept and the wave is unreadable again - the 409 this row
+  // started from. The rule accepts a recorded tree; it never guesses one.
+  const keyless = cleared.slice(0, 2).map((t) => ({ ...t, trees: undefined, cut: undefined }));
+  const defect = scenario("keyless", { tasks: [...keyless, cleared[2]], evidence });
+  defect.waves = gateTheFirstWave(defect);
+  const defectBase = await defect.listen();
+  try {
+    // THE PARKING LOT, MEASURED: wave 1 reads unknown and names the two rows the live 409 named, and the wave behind it
+    // is owed no press at all - which is why everything after it waits.
+    const stuck = await (await fetch(`${defectBase}/api/waves?initiative=${INITIATIVE}`)).json();
+    const one = (stuck.waves || []).find((w) => w.id === "wave_01");
+    const two = (stuck.waves || []).find((w) => w.id === "wave_02");
+    assert.equal(one.state, "unknown", JSON.stringify(one).slice(0, 400));
+    assert.match(one.stateWhy, /the exit gate reads met, but #1 has run and names no tree in any field of its record, so lane lib\/a\.js cannot be pinned/);
+    assert.match(one.stateWhy, /#2 has run and names no tree in any field of its record, so lane lib\/b\.js cannot be pinned/);
+    assert.equal(two.autoOpen.surface, null, "nothing is owed a press while the wave before it cannot be read");
+    const answer = await post(defectBase, "/api/waves/open", { initiativeId: INITIATIVE, id: "wave_02" });
+    assert.equal(answer.status, 409, JSON.stringify(answer.body).slice(0, 400));
+    assert.equal(answer.body.code, "no-surface");
+    assert.equal(defect.calls.length, 0, "nothing behind an unreadable wave opens");
+  } finally {
+    await defect.close();
   }
 });

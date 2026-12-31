@@ -114,3 +114,29 @@ test("a checker knows what it read, and answers no question it never looked at",
   assert.equal(checker.known("/trees/never"), undefined);
   assert.equal(checker.counts().stats, 2);
 });
+
+// A FINISHED ROW AND THE TREE IT RAN IN (queue row 1789). The binding is cleared when the directory is removed, and the
+// card could not then tell "this landed in a tree that is gone" from "this ran in no tree at all": both drew nothing.
+// The read stamps the two facts apart, from the row's own record, so the card draws a field and never stats a path.
+test("a finished row is stamped with the tree its record names, or with the gap when nothing names one", () => {
+  const tasks = [
+    // the binding is gone, the walk still names the tree
+    { id: 1, title: "landed, cleaned up", state: "done", worktree: null, files: [], threads: [], trees: [{ path: "/trees/one", branch: "b", at: "2026-12-31T01:00:00.000Z" }] },
+    // the keyless cut: nothing on the record names a tree
+    { id: 2, title: "ran nowhere", state: "done", worktree: null, files: [], threads: [] },
+    // an open row is not asked: it has not run, so it owes nothing
+    { id: 3, title: "not started", state: "queued", worktree: null, files: [], threads: [] },
+    // a live binding is not restamped: the card's tree line already reads it
+    { id: 4, title: "still in its tree", state: "done", worktree: "/trees/four", files: [], threads: [] },
+  ];
+  const out = decorateTasks(tasks, { treeExists: () => true });
+  const byId = new Map(out.map((t) => [t.id, t]));
+  assert.deepEqual(byId.get(1).treeRecorded, { path: "/trees/one", from: "trees" });
+  assert.equal(byId.get(1).treeGap, undefined, "a recorded tree is not a gap");
+  assert.equal(byId.get(2).treeGap, true, "the row that names nothing anywhere is the gap the wave cannot pin");
+  assert.equal(byId.get(2).treeRecorded, undefined);
+  assert.equal(byId.get(3).treeRecorded, undefined, "a queued row is not stamped");
+  assert.equal(byId.get(3).treeGap, undefined);
+  assert.equal(byId.get(4).treeRecorded, undefined, "a row that binds a live tree keeps its own line");
+  assert.equal(byId.get(4).treeGap, undefined);
+});

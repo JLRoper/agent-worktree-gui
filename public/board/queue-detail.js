@@ -247,6 +247,32 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   }
 
 
+  // A ROW THAT RAN, AND WHERE ITS TREE IS (queue row 1789). A finished row's binding is cleared when its directory is
+  // removed (lib/queue-prune.js), so a card that drew nothing left the reader with no way to tell "this landed in a tree
+  // that is gone" from "this ran in no tree at all" - and the second is the defect the wave read was stuck on. The
+  // server derives both facts once, in lib/assistant/queue-read.js (`treeRecorded` / `treeGap`), so this file draws what
+  // it was handed and stats nothing.
+  //
+  //   tree recorded  - a quiet chip: the row's own record still names the tree it ran in (its cut, an attempt, its walk
+  //                    or its per-agent map), and the title says which field, so nobody reads a dead path as a live one
+  //   ran with no tree - the loud one: the row ran and NOTHING on its record names a tree, which is the keyless cut
+  //                    itself, and a wave holding it cannot pin its lane
+  function queueTreeGapChip(t) {
+    if (!t || (t.state !== "done" && t.state !== "parked")) return "";
+    if (t.treeGap) {
+      const title =
+        "this row ran and its record names no tree anywhere - no binding, no cut, no run attempt, no tree walk and no per-agent tree. The panel cannot say where the work happened, and a wave that holds this row cannot pin its lane to what it produced. It is a keyless cut, recorded rather than guessed.";
+      return `<span class="as-task-init as-task-treegap is-missing" data-as-qtreegap="missing" title="${esc(title)}">ran with no tree</span>`;
+    }
+    const recorded = t.treeRecorded && typeof t.treeRecorded === "object" ? t.treeRecorded : null;
+    if (!recorded || !String(recorded.path || "").trim()) return "";
+    const where = String(recorded.path);
+    const from = String(recorded.from || "record");
+    const title = `the binding was cleared when ${where} was removed from disk, and this row's own record still names it (its ${from}). The tree is history: the row is not IN it, and a wave reads it to know where the work happened.`;
+    return `<span class="as-task-init as-task-treegap is-recorded" data-as-qtreegap="recorded" data-as-qtreefrom="${esc(from)}" title="${esc(title)}">tree recorded</span>`;
+  }
+
+
   // ---- the stopped chip's press: re-attach this assistant, then say what happened --------------------------------
   //
   // A card can read EXITED for a run the gateway never finished settling: the session's admission is still `unknown`,
@@ -734,7 +760,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // facts, not between them.
     const metaLine = `<div class="as-task-meta-line">${tally}${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
       metaText && !anyWhere ? `<span class="as-task-meta" data-as-qtree title="${esc(metaText)}">${esc(metaText)}</span>` : ""
-    }<span class="as-task-chips">${queueBudgetChip(t)}${queueNoWaveChip(t, id)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
+    }<span class="as-task-chips">${queueBudgetChip(t)}${queueTreeGapChip(t)}${queueNoWaveChip(t, id)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
     const filedBy = queueFiledBy(t, id);
     return `<div class="as-task${t.state === "done" ? " is-done" : ""}${t.state === "queued" ? " is-draggable" : ""}" data-as-qrow="${esc(String(t.id))}" data-as-qstate="${esc(storedState)}" data-as-qown="${esc(id)}" data-as-qthread="${esc(current)}">
@@ -1671,7 +1697,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     qmoveOpen, closeQueueMove, toggleQueueMove, taskCardHtml,
     loadQueueCatalogue, fillQueueStages,
     openQueueWaveSuggest, showQueueWaveSuggest, closeQueueWaveSuggest,
-    queueWaveSuggestHtml, queueNoWaveChip,
+    queueWaveSuggestHtml, queueNoWaveChip, queueTreeGapChip,
     // THE WARM HEAD (queue row 1615): the read of one row a head's fold asks for, the three things that drive the read,
     // and the anchor that keeps the reader's place across a repaint. Exported so a test drives them by name rather than
     // through a page's timers.

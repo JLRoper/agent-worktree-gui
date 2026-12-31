@@ -919,3 +919,46 @@ test("a member whose row names no owner keeps its title as text and grows no chi
   assert.doesNotMatch(html, /data-wave-owner=/);
   assert.match(html, /<span class="wave-member-title">/);
 });
+
+// WHY A WAVE THAT CANNOT OPEN SAYS WHY ON ITS OWN ROW (queue row 1789). The state chip carried the fold's sentence in
+// its `title` only, so a wave reading `unknown` drew two words and the blocking rows it named - #1590, #1591, #1681 and
+// the rest - existed only inside the 409 body POST /api/waves/open answers. A blocking fact is not a hover: the row
+// prints it, above the body, folded or not - the same rule the refused lane set already follows.
+test("a wave that cannot open prints its blocking rows on the row, not only in a tooltip", () => {
+  const unknown = lane.waveHtml(
+    wave({ state: "unknown", stateWord: "unknown", stateWhy: "the exit gate reads met, but #1590, #1591 have run and name no tree" }),
+    null,
+  );
+  const said = /<div class="as-ask is-bad wave-blocked" role="alert" data-wave-blocked="unknown">([\s\S]*?)<\/div>/.exec(unknown);
+  assert.ok(said, "the sentence is drawn as its own alert, outside the body");
+  assert.match(said[1], /This wave cannot open: its state cannot be read\./);
+  assert.match(said[1], /#1590, #1591 have run and name no tree/, "the rows it names are on the line, where a reader can see them");
+  // A blocked wave says blocked, not "cannot be read": the two states are different facts.
+  const blocked = lane.waveHtml(wave({ state: "blocked", stateWord: "blocked", stateWhy: "#7 is parked" }), null);
+  assert.match(blocked, /data-wave-blocked="blocked"/);
+  assert.match(blocked, /This wave cannot open: it is blocked\./);
+  assert.match(blocked, /#7 is parked/);
+  // A wave that can open draws none of it: a warning about work going right is noise.
+  assert.doesNotMatch(lane.waveHtml(wave({ state: "ready", stateWord: "ready", stateWhy: "the entry gate reads met: clean" }), null), /wave-blocked/);
+  assert.doesNotMatch(lane.waveHtml(wave({ state: "done", stateWord: "done", stateWhy: "the exit gate reads met: #1 merged" }), null), /wave-blocked/);
+  assert.doesNotMatch(lane.waveHtml(wave({ state: "running", stateWord: "running", stateWhy: "#1 is running" }), null), /wave-blocked/);
+  // And a refused lane set keeps its one sentence: the fold's why is that same refusal, and saying it twice is not twice
+  // the fact. A refusal is a two-lane fact, so the fixture carries the lanes it needs to reach the drawing.
+  const refused = lane.waveHtml(
+    wave({
+      state: "blocked",
+      stateWord: "blocked",
+      stateWhy: "lane a and lane b share the tree /w",
+      laneRefused: "lane a and lane b share the tree /w",
+      laneCount: 2,
+      laneJoinOwed: true,
+      lanes: [
+        { key: "a", label: "a", state: "done", members: [], trees: ["/w"], read: { ok: true, why: "lane a names 1 tree" } },
+        { key: "b", label: "b", state: "done", members: [], trees: ["/w"], read: { ok: true, why: "lane b names 1 tree" } },
+      ],
+    }),
+    null,
+  );
+  assert.match(refused, /wave-lanes-bad/);
+  assert.doesNotMatch(refused, /wave-blocked/);
+});
