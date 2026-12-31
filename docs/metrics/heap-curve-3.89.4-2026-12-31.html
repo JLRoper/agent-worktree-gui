@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The panel's heap from its own log - 13 boots, 3.76.0 to 3.89.4</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 32px 70px; background: #14161a; color: #d9dde3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1180px; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .2px; }
+  h2 { font-size: 16px; margin: 32px 0 8px; color: #f0c674; border-bottom: 1px solid #2a2f37; padding-bottom: 5px; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: #cfd8e3; }
+  .sub { color: #93a1b0; font-size: 13px; margin-bottom: 18px; }
+  table { border-collapse: collapse; margin: 10px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 12px 4px 0; text-align: left; border-bottom: 1px solid #232830; font-size: 13.5px; vertical-align: top; }
+  th { color: #93a1b0; font-weight: 600; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; color: #9fd2ff; }
+  .series { font-family: Consolas, monospace; font-size: 12.3px; color: #b7c6d6; background: #191d23; border-left: 3px solid #2f6f9f; padding: 7px 10px; margin: 6px 0 14px; white-space: pre-wrap; }
+  .ok { color: #79c879; } .bad { color: #ff7b72; } .warn { color: #f0c674; }
+  .box { background: #191d23; border: 1px solid #262c35; border-left: 3px solid #f0c674; padding: 10px 14px; margin: 12px 0; }
+  .box.answer { border-left-color: #79c879; }
+  ul { margin: 6px 0 12px 22px; padding: 0; } li { margin: 3px 0; }
+  .small { font-size: 12.5px; color: #93a1b0; }
+  svg { background: #191d23; border: 1px solid #262c35; border-radius: 4px; margin: 8px 0 4px; }
+  .legend span { display: inline-block; margin-right: 18px; font-size: 12.5px; color: #93a1b0; }
+  .swatch { display: inline-block; width: 11px; height: 3px; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body>
+
+<h1>The panel's heap, read from the log it writes itself</h1>
+<div class="sub">
+  Frozen at the panel that was measured: build <span class="mono">3.89.4</span>, pid 48460, booted
+  <span class="mono">2026-12-31T10:17:34Z</span>, read at <span class="mono">2026-12-31T11:08Z</span>.
+  The curve behind it spans <span class="mono">13</span> boots running <span class="mono">3.76.0</span> to
+  <span class="mono">3.89.4</span> over 15.7 hours. A later main is a new page, never an edit to this one.
+  Host state: <span class="mono">shared</span> - the reader's own panel serving a board of 687 rows, 99 job cards and 6 live runs,
+  with this measurement's worktree on the same box. Nothing was quiesced.
+</div>
+
+<div class="box answer">
+  <b>The row's question, answered from recorded state.</b> No retained map grows without bound. Nine of the ten structures
+  the panel measures are held to a cap, a timeout or a sweep written in the code (section 5), and the tenth, the job store,
+  is bounded only per card and by a restart - but it holds 1.6 to 1.8 MiB, and every structure together holds
+  <b>7.4 to 7.6 MiB against a 233 to 264 MiB heap</b>, so none of them can be what moves the heap. On the longest single boot
+  (<b>177 samples</b>, 184 minutes) the heap reads
+  <b>+1.8 &plusmn; 12.0 MiB/h</b> and rss reads
+  <b>-9.1 &plusmn; 15.0 MiB/h</b>, with a floor that does not
+  climb and peaks that return. The +0.9 MB/min the row carried was a 51-minute window inside that boot; the same window
+  reads +85.9 &plusmn; 30.7 MiB/h, and the boot it sits in
+  reads -9.1 &plusmn; 15.0.
+  <span class="small">What a longer run would add: the fit's interval tightens as the window to the power 1.5, so one
+  uninterrupted boot of 12 hours would exclude a climb above about 2 MiB/h. That is a watch, not a soak, and it is
+  section 7's second line.</span>
+</div>
+
+<h2>1. The instrument, and why the synthetic soak is obsolete</h2>
+<p>
+  <span class="mono">lib/memory-watch.js</span> writes one plain sentence every 60 seconds, from
+  <span class="mono">line()</span> (lib/memory-watch.js:157) on the timer in <span class="mono">startMemoryWatch()</span>
+  (server.js:1538): rss, heapUsed, heapTotal, external, arrayBuffers and the largest V8 heap space. The server logs it as
+  an info line, so the panel's own log <em>is</em> the soak - for the build the reader actually runs, at one line a
+  minute, with no process to start and no tree to cut.
+</p>
+<p>
+  This page reads every one of those lines the log set still holds: <b>852 samples</b> over
+  <b>13 boots</b>, 2026-12-30T19:13:41Z to 2026-12-31T10:58:31Z. The tool counts 23 more
+  memory lines that sit before the first boot marker the retained files still hold - their boot marker rotated away an
+  hour earlier - and those belong to no boot's curve, so they are reported and not fitted. A boot is the panel's own
+  serving line (<span class="mono">agent-worktree-gui on http://127.0.0.1:7331</span>), and a sample belongs to the last
+  boot before it: <b>a curve stitched across a restart is not a curve</b>, because rss starts high again at every boot and
+  the seam would read as a fall that no process ever had.
+</p>
+<p>
+  The two-hour soak of 3.77.5 would have answered a question about a build nobody serves, on a tree that no longer
+  exists, for a phenomenon the running panel already records. It was not run, and nothing here depends on it.
+</p>
+
+<h2>2. The recorded curve</h2>
+<p>
+  The longest single boot in the log set: booted <span class="mono">2026-12-31T04:57:47Z</span> (build
+  <span class="mono">3.85.3</span>, whose bump landed nine
+  seconds earlier at <span class="mono">04:57:38Z</span>), <b>177 samples</b>, 2026-12-31T04:58:47Z to
+  2026-12-31T08:03:07Z, span 184.3 minutes, cadence 63 s.
+  It ends at 08:03:07Z and the next boot starts at 08:03:14Z.
+</p>
+<div class="legend">
+  <span><i class="swatch" style="background:#9fd2ff"></i>rss</span>
+  <span><i class="swatch" style="background:#f0c674"></i>heapUsed</span>
+  <span class="small">y: MiB, x: minutes from the first sample. 177 points, one per minute.</span>
+</div>
+<svg id="chart" width="1120" height="300" viewBox="0 0 1120 300" role="img" aria-label="rss and heapUsed against time on the longest boot"></svg>
+<p class="small">
+  The shape is a sawtooth, not a ramp: rss runs from a trough near 660 MB to peaks above 1.3 GB and back, and heapUsed
+  from 189 MB to 767 MB. The peak of both series is the same minute, <span class="mono">2026-12-31T07:02:52Z</span>:
+  <span class="mono">rss 1.3 GB heapUsed 767 MB heapTotal 882 MB external 33.8 MB arrayBuffers 21.7 MB largest space
+  old_space 420 MB</span>.
+</p>
+
+<h3>The thirteen boots, with their builds</h3>
+<table><tr><th>boot (UTC)</th><th>build</th><th>samples</th><th>span</th><th>rss MB/h (95% CI)</th><th>heapUsed MB/h (95% CI)</th><th>rss peak</th></tr>
+<tr><td class="mono">2026-12-30T19:12:40Z</td><td class="mono">3.76.0</td><td>23</td><td>22 min</td><td><span class="mono">+308.6 &plusmn; 682.5</span></td><td><span class="mono">+126.5 &plusmn; 576.8</span></td><td>1331 MB</td></tr>
+<tr><td class="mono">2026-12-30T19:36:32Z</td><td class="mono">3.77.0</td><td>60</td><td>70 min</td><td><span class="mono">-63.3 &plusmn; 57.3</span></td><td><span class="mono">-38.8 &plusmn; 51.2</span></td><td>1126 MB</td></tr>
+<tr><td class="mono">2026-12-30T20:48:19Z</td><td class="mono">3.78.1</td><td>48</td><td>60 min</td><td><span class="mono">-135.3 &plusmn; 60.4</span></td><td><span class="mono">-65.4 &plusmn; 60.2</span></td><td>1024 MB</td></tr>
+<tr><td class="mono">2026-12-30T21:49:42Z</td><td class="mono">3.79.4</td><td>4</td><td>3 min</td><td><span class="small">too short to fit</span></td><td><span class="small">too short to fit</span></td><td>927 MB</td></tr>
+<tr><td class="mono">2026-12-30T21:54:21Z</td><td class="mono">3.79.4</td><td>72</td><td>77 min</td><td><span class="mono">-87.7 &plusmn; 33.5</span></td><td><span class="mono">-7.4 &plusmn; 32.4</span></td><td>1024 MB</td></tr>
+<tr><td class="mono">2026-12-30T23:12:59Z</td><td class="mono">3.82.1</td><td>51</td><td>63 min</td><td><span class="mono">-90.0 &plusmn; 84.6</span></td><td><span class="mono">-58.5 &plusmn; 79.8</span></td><td>1126 MB</td></tr>
+<tr><td class="mono">2026-12-31T00:17:43Z</td><td class="mono">3.82.6</td><td>23</td><td>22 min</td><td><span class="mono">+296.8 &plusmn; 327.3</span></td><td><span class="mono">+175.2 &plusmn; 325.5</span></td><td>1126 MB</td></tr>
+<tr><td class="mono">2026-12-31T00:41:04Z</td><td class="mono">3.83.0</td><td>142</td><td>169 min</td><td><span class="mono">-2.1 &plusmn; 16.7</span></td><td><span class="mono">-9.7 &plusmn; 13.6</span></td><td>1126 MB</td></tr>
+<tr><td class="mono">2026-12-31T03:31:20Z</td><td class="mono">3.84.2</td><td>86</td><td>85 min</td><td><span class="mono">-52.2 &plusmn; 32.1</span></td><td><span class="mono">-20.6 &plusmn; 29.4</span></td><td>1229 MB</td></tr>
+<tr><td class="mono">2026-12-31T04:57:47Z</td><td class="mono">3.85.3</td><td>177</td><td>184 min</td><td><span class="mono">-9.1 &plusmn; 15.0</span></td><td><span class="mono">+1.8 &plusmn; 12.0</span></td><td>1331 MB</td></tr>
+<tr><td class="mono">2026-12-31T08:03:14Z</td><td class="mono">3.86.1</td><td>57</td><td>59 min</td><td><span class="mono">-104.1 &plusmn; 135.2</span></td><td><span class="mono">-56.6 &plusmn; 117.1</span></td><td>1331 MB</td></tr>
+<tr><td class="mono">2026-12-31T09:03:44Z</td><td class="mono">3.88.0</td><td>71</td><td>72 min</td><td><span class="mono">+391.1 &plusmn; 105.4</span></td><td><span class="mono">+414.6 &plusmn; 101.1</span></td><td>1741 MB</td></tr>
+<tr><td class="mono">2026-12-31T10:17:34Z</td><td class="mono">3.89.4</td><td>38</td><td>40 min</td><td><span class="mono">-145.5 &plusmn; 274.6</span></td><td><span class="mono">-341.5 &plusmn; 278.9</span></td><td>1434 MB</td></tr>
+</table>
+<p class="small">
+  Every slope above is a least-squares fit over that boot's own samples, with its 95% half-width beside it: a slope
+  smaller than the half-width is not distinguishable from flat by that window. The build named for each boot is the
+  version bump on <span class="mono">main</span> that preceded its boot line; the live boot's
+  <span class="mono">3.89.4</span> is confirmed by the panel's own <span class="mono">/api/diagnostics</span>, which reads
+  the same number. Three boots are shorter than 30 minutes; one of them holds four samples and is too short to fit at all, and the other two are fitted but carry a wide interval, which the table shows.
+</p>
+
+<h3>First and last five samples, verbatim</h3>
+<div class="series">
+2026-12-31T04:58:47Z  rss 831 MB  heapUsed 343 MB  heapTotal 417 MB  external 13.1 MB  arrayBuffers 1.5 MB  largest space old_space 195 MB
+2026-12-31T04:59:47Z  rss 690 MB  heapUsed 200 MB  heapTotal 270 MB  external 8.3 MB  arrayBuffers 0.6 MB  largest space old_space 119 MB
+2026-12-31T05:05:44Z  rss 754 MB  heapUsed 196 MB  heapTotal 280 MB  external 9.6 MB  arrayBuffers 0.7 MB  largest space old_space 128 MB
+2026-12-31T05:06:44Z  rss 772 MB  heapUsed 324 MB  heapTotal 380 MB  external 12.8 MB  arrayBuffers 5.0 MB  largest space old_space 171 MB
+2026-12-31T05:07:44Z  rss 877 MB  heapUsed 227 MB  heapTotal 316 MB  external 11.7 MB  arrayBuffers 3.8 MB  largest space old_space 149 MB
+  ...
+2026-12-31T07:58:06Z  rss 726 MB  heapUsed 223 MB  heapTotal 311 MB  external 7.4 MB  arrayBuffers 0.4 MB  largest space old_space 142 MB
+2026-12-31T07:59:06Z  rss 816 MB  heapUsed 334 MB  heapTotal 400 MB  external 13.3 MB  arrayBuffers 5.3 MB  largest space old_space 169 MB
+2026-12-31T08:01:06Z  rss 790 MB  heapUsed 291 MB  heapTotal 369 MB  external 12.0 MB  arrayBuffers 5.0 MB  largest space old_space 146 MB
+2026-12-31T08:02:06Z  rss 786 MB  heapUsed 286 MB  heapTotal 371 MB  external 9.3 MB  arrayBuffers 2.3 MB  largest space old_space 146 MB
+2026-12-31T08:03:07Z  rss 721 MB  heapUsed 298 MB  heapTotal 377 MB  external 16.6 MB  arrayBuffers 4.9 MB  largest space old_space 151 MB
+</div>
+
+<h2>3. Leak or plateau: the floor is the instrument</h2>
+<p>
+  A sawtooth's peaks say what the build allocated in its busiest minute. Its <em>troughs</em> say what survived the
+  collector, and a leak raises every trough: the floor climbs. Peaks can climb without a leak - a busier hour, a bigger
+  board, one landing's tool run - so the floor is the series that answers this question. Read down the
+  <span class="mono">heapUsed min</span> column: it does not climb.
+</p>
+<table><tr><th>longest boot, 30-sample blocks</th><th>n</th><th>rss min</th><th>rss mean</th><th>heapUsed min</th><th>heapUsed mean</th></tr>
+<tr><td class="mono">2026-12-31T04:58:47Z to 2026-12-31T05:32:48Z</td><td>30</td><td>690 MB</td><td>838 MB</td><td>189 MB</td><td>287 MB</td></tr>
+<tr><td class="mono">2026-12-31T05:33:48Z to 2026-12-31T06:03:50Z</td><td>30</td><td>661 MB</td><td>735 MB</td><td>232 MB</td><td>263 MB</td></tr>
+<tr><td class="mono">2026-12-31T06:04:50Z to 2026-12-31T06:33:54Z</td><td>30</td><td>687 MB</td><td>739 MB</td><td>225 MB</td><td>263 MB</td></tr>
+<tr><td class="mono">2026-12-31T06:34:54Z to 2026-12-31T07:04:52Z</td><td>30</td><td>733 MB</td><td>814 MB</td><td>222 MB</td><td>301 MB</td></tr>
+<tr><td class="mono">2026-12-31T07:05:52Z to 2026-12-31T07:34:58Z</td><td>30</td><td>735 MB</td><td>817 MB</td><td>213 MB</td><td>288 MB</td></tr>
+<tr><td class="mono">2026-12-31T07:35:59Z to 2026-12-31T08:03:07Z</td><td>27</td><td>672 MB</td><td>734 MB</td><td>223 MB</td><td>268 MB</td></tr>
+</table>
+<table><tr><th>second-longest boot, 30-sample blocks</th><th>n</th><th>rss min</th><th>rss mean</th><th>heapUsed min</th><th>heapUsed mean</th></tr>
+<tr><td class="mono">2026-12-31T00:42:04Z to 2026-12-31T01:34:18Z</td><td>30</td><td>656 MB</td><td>753 MB</td><td>213 MB</td><td>271 MB</td></tr>
+<tr><td class="mono">2026-12-31T01:35:18Z to 2026-12-31T02:07:18Z</td><td>30</td><td>676 MB</td><td>742 MB</td><td>188 MB</td><td>258 MB</td></tr>
+<tr><td class="mono">2026-12-31T02:08:18Z to 2026-12-31T02:37:19Z</td><td>30</td><td>703 MB</td><td>807 MB</td><td>209 MB</td><td>275 MB</td></tr>
+<tr><td class="mono">2026-12-31T02:38:19Z to 2026-12-31T03:09:08Z</td><td>30</td><td>662 MB</td><td>735 MB</td><td>201 MB</td><td>263 MB</td></tr>
+<tr><td class="mono">2026-12-31T03:10:08Z to 2026-12-31T03:31:10Z</td><td>22</td><td>706 MB</td><td>765 MB</td><td>211 MB</td><td>244 MB</td></tr>
+</table>
+<p>
+  Two independent boots, 184 and 169 minutes, two different builds:
+  <b>heapUsed troughs 189 to 232 MB</b>
+  on the first and <b>188 to 213 MB</b>
+  on the second, with no trend across the blocks. rss troughs move inside
+  661 to 735 MB on the first
+  and 656 to 706 MB on the
+  second - a wide, wavy floor, which is what a collector returning memory to an allocator looks like, and not a staircase.
+</p>
+
+<h2>4. Why a 30-minute window cannot answer it, and the row's own number</h2>
+<p>
+  The row carried a reading of +0.9 MB/min on rss, taken over 52 samples from 06:00:49 to 06:51:55 on this same boot.
+  The retained files hold 51 of those samples, from 06:01:50 - the rotated file that carried the 06:00 minute lost its
+  first lines - and the window still reproduces: the last five samples' mean is
+  <b>794.8 MB</b>, the row's own figure to the decimal, and the first five's mean is
+  <b>747.4 MB</b> against the row's <span class="mono">749.2 MB</span>. The number is real. What it is not is a trend of the process: it is
+  one rising phase of a sawtooth whose amplitude is larger than the whole drift it was read as.
+</p>
+<table><tr><th>window</th><th>samples</th><th>rss MB/h (95% CI)</th><th>heapUsed MB/h (95% CI)</th></tr>
+<tr><td>the row's own window, 51 samples on the longest boot</td><td>51</td><td class="mono">+85.9 &plusmn; 30.7</td><td class="mono">+11.8 &plusmn; 29.3</td></tr>
+<tr><td>the longest boot's last 30 minutes, 29 samples</td><td>29</td><td class="mono">+134.9 &plusmn; 96.1</td><td class="mono">+59.5 &plusmn; 69.7</td></tr>
+<tr><td>the longest boot, all 177 samples</td><td>177</td><td class="mono">-9.1 &plusmn; 15.0</td><td class="mono">+1.8 &plusmn; 12.0</td></tr>
+<tr><td>the live boot, 40 minutes and counting</td><td>38</td><td class="mono">-145.5 &plusmn; 274.6</td><td class="mono">-341.5 &plusmn; 278.9</td></tr>
+</table>
+<p>
+  The same boot answers two opposite things depending on where the window starts: <b>+85.9 &plusmn; 30.7 MiB/h</b>
+  for the row's 51 minutes, <b>+134.9 &plusmn; 96.1 MiB/h</b>
+  for its last 30, and <b>-9.1 &plusmn; 15.0 MiB/h</b> for all
+  177. The live boot, 40 minutes old, reads <b>-145.5 &plusmn; 274.6 MiB/h</b>
+  on rss and <b>-341.5 &plusmn; 278.9 MiB/h</b> on
+  heapUsed, because it started hot (557 MB heapUsed at its first sample) and fell. A window short enough to fit inside one
+  phase reports that phase.
+</p>
+<div class="box">
+  <b>Plainly:</b> 30 minutes cannot distinguish a leak from this plateau. The half-width of its interval
+  (96 MiB/h on rss) is larger than any drift this row would act on, and its sign disagrees
+  with the three-hour window on the same boot. The three-hour window is the shortest one here that says anything
+  trustworthy, and it says flat.
+</div>
+
+<h2>5. The retained maps, and what bounds each today</h2>
+<p>
+  <span class="mono">retainedSizes()</span> (server.js:1508) measures ten structures for
+  <span class="mono">/api/diagnostics</span> and for the one high-water warning. The bounds below are the ones each
+  structure is already held to in the code - a cap with an eviction, a timeout that drops the entry, a sweep over what is
+  still live, or nothing at all. The live figures are the first of the four reads below, all taken on the running panel
+  with <span class="mono">node tools/measure-heap-curve.mjs --diagnostics</span>.
+</p>
+<table>
+  <tr><th>structure</th><th>live bytes</th><th>live count / cap</th><th>what bounds it</th><th>where</th></tr>
+  <tr><td class="mono">activity.memo</td><td>147,408</td><td>615 / 1,382</td><td>cap derived from the rows served, evicted on overflow and on a dead row</td><td class="mono">lib/activity.js:94, :55, :171</td></tr>
+  <tr><td class="mono">activity.touched</td><td>61,624</td><td>11 / 300 sessions</td><td>session and call caps plus a 10 s TTL</td><td class="mono">lib/activity.js:146, :148, :607</td></tr>
+  <tr><td class="mono">jobs.store</td><td>1,688,200</td><td>99 cards, no cap</td><td><b class="bad">nothing in memory</b>: 600 lines per card, 80 cards on disk, a card leaves only on a clear or a restart</td><td class="mono">server.js:1504, lib/jobs.js:197, lib/jobs/persist.js:119</td></tr>
+  <tr><td class="mono">checkedAnswers</td><td>0</td><td>-</td><td>cap 4,000 and a sweep of ids no longer live</td><td class="mono">server.js:12475, :12485</td></tr>
+  <tr><td class="mono">pendingChecked</td><td>0</td><td>-</td><td>the same cap and the same sweep</td><td class="mono">server.js:12475, :12487</td></tr>
+  <tr><td class="mono">jobStatusSeen</td><td>4,304</td><td>- / 2,000</td><td>cap, oldest key evicted on insert</td><td class="mono">server.js:1714, :1718</td></tr>
+  <tr><td class="mono">jobTreeMisses</td><td>622</td><td>- / 2,000</td><td>cap plus a 12 s miss TTL, and the entry is deleted when the resolve succeeds</td><td class="mono">server.js:2701, :2747, :2762</td></tr>
+  <tr><td class="mono">heldFailureLogged</td><td>0</td><td>- / 1,000</td><td>cap, plus a delete whenever the held head changes</td><td class="mono">server.js:6050, :6080</td></tr>
+  <tr><td class="mono">collisionRegisteredCache</td><td>286</td><td>- / 256</td><td>cap plus a 30 s TTL</td><td class="mono">server.js:6472, :6478, :6488</td></tr>
+  <tr><td class="mono">clientRowPrints</td><td>5,853,730</td><td>687 / 688</td><td>the store's own rows: one print per row served, and a frame rebases the map wholesale</td><td class="mono">server.js:1526, :2257, :2265</td></tr>
+  <tr><td><b>total</b></td><td><b>7,756,174</b></td><td></td><td><b>7.4 MiB against a 233 MiB heapUsed</b></td><td></td></tr>
+</table>
+<p>
+<h3>Four reads, eight minutes apart: what moves and what does not</h3>
+<table>
+  <tr><th>read (UTC)</th><th>heapUsed</th><th>rss</th><th>activity.memo</th><th>activity.touched</th><th>jobs.store</th><th>clientRowPrints</th><th>total</th></tr>
+  <tr><td class="mono">10:59:39Z</td><td>233 MB</td><td>873 MB</td><td>615 / 1,382</td><td>11</td><td>1,688,200</td><td>687 / 688</td><td>7.4 MiB</td></tr>
+  <tr><td class="mono">11:02:12Z</td><td>233 MB</td><td>1,000 MB</td><td>615 / 1,382</td><td>10</td><td>1,751,752</td><td>687 / 688</td><td>7.5 MiB</td></tr>
+  <tr><td class="mono">11:04:27Z</td><td>229 MB</td><td>848 MB</td><td>615 / 1,382</td><td>10</td><td>1,794,886</td><td>687 / 688</td><td>7.5 MiB</td></tr>
+  <tr><td class="mono">11:07:40Z</td><td>264 MB</td><td>875 MB</td><td>615 / 1,382</td><td>10</td><td>1,836,686</td><td>688 / 688</td><td>7.6 MiB</td></tr>
+</table>
+<p>
+  The two maps that could plausibly grow do not grow with the clock. <span class="mono">activity.memo</span> is identical
+  in all four reads and sits at 615 of its 1,382-entry bound - a bound that follows the rows served, not time.
+  <span class="mono">clientRowPrints</span> moves by exactly one entry across the eight minutes (687 to 688), because the
+  board gained a row; it is pinned to the row count and rebased wholesale on every frame that changes it. rss moves by
+  150 MB between two reads three minutes apart with the heap flat, which is the same sawtooth section 2 charts, seen at
+  four points. The one structure whose bytes move is <span class="mono">jobs.store</span>: +148 KB in eight minutes,
+  which is six live runs writing console lines into their cards. That is the unbounded one, and the ceiling it runs at is
+  the card count times the 600-line cap (99 cards today), reset by a restart or a clear - tens of megabytes at worst, not
+  the hundreds a heap event carries.
+</p>
+<p>
+  Two things this table settles. <span class="mono">clientRowPrints</span> is the largest map and it is <em>pinned</em>:
+  687 entries against a 688-row bound, because its size is the board's size and not the clock's. And
+  <span class="mono">jobs.store</span> is the one with no in-memory bound - the finding the row anticipated - but it is
+  1.6 to 1.8 MiB over 99 cards, its cards are capped at 600 console lines each, and the file it persists keeps 80. A map of that
+  size, growing by card rather than by time, cannot produce a 500 MB heap event; a landing's own tool run can.
+</p>
+
+<h2>6. What the heap does instead: external, arrayBuffers, and the largest space</h2>
+<p>
+  The row asked whether the growth sits outside the JS heap. On the longest boot it does not:
+  <span class="mono">external</span> reads <b>-0.03 &plusmn; 0.78 MiB/h</b>
+  (median 9.4 MB) and
+  <span class="mono">arrayBuffers</span> reads <b>+0.29 &plusmn; 0.57 MiB/h</b>
+  (median 2.6 MB). Both return to a few MB between peaks, so
+  neither is accumulating. The largest-space field names <span class="mono">old_space</span> in
+  <b>170 of 177</b> samples; the <span class="mono">large_object_space</span> samples
+  (7) are the peaks, where big strings and typed arrays are being built and then
+  collected. The biggest minute on this boot is 1.3 GB of rss with 420 MB of <span class="mono">old_space</span> in it,
+  and the largest <span class="mono">large_object_space</span> figure in the whole set - 934 MB - appears in the boot that
+  followed it, which is the box below.
+</p>
+<div class="box">
+  <b>The one event this page cannot explain, named rather than smoothed.</b> The boot at
+  <span class="mono">2026-12-31T09:03:44Z</span> (build 3.88.0) climbs for its last 20 minutes:
+  heapUsed min/mean/max 507 / 772 / 1,126 MB in its final block, rss to 1,741 MB, largest space
+  <span class="mono">large_object_space</span> 934 MB. That boot was not killed by memory: it exited 0 at 10:17:22Z on a
+  queued restart to serve 3.89.4, and the panel came back at 10:17:34Z. So the climb is real and its cause is not the
+  retained maps - they hold 7.4 MiB - and it is not this row's question. It is a candidate for its own row, with the
+  numbers above as its size.
+</div>
+
+<h2>7. The two lines the row has to close with</h2>
+<div class="box answer">
+  <b>Answered.</b> The retained maps do not grow without bound: nine are held to a cap, a timeout or a sweep in the code,
+  the tenth is bounded per card and by a restart and holds 1.6 to 1.8 MiB, and all ten together are 7.4 to 7.6 MiB against
+  a 233 to 264 MiB heap. The heap itself is a sawtooth with a flat floor over the longest boot the log holds (177 samples, 184 minutes,
+  heapUsed +1.8 &plusmn; 12.0 MiB/h, rss -9.1 &plusmn; 15.0 MiB/h), and the +0.9 MB/min reading was one rising phase of it.
+</div>
+<p>
+  <b>What a run of what length would answer more.</b> This page excludes a linear climb faster than about
+  15 MiB/h on rss and 12 MiB/h on heapUsed, at 95%, over
+  three hours. A regression's interval shrinks as the window to the power 1.5, so <b>one uninterrupted boot of 12 hours</b>
+  would put the bound near 2 MiB/h (about 24 MB/day), and 24 hours near 0.7 MiB/h - provided the panel is not restarted
+  inside the window. Because the panel restarts on every landing - all thirteen boots here landed between 9 seconds and 12 minutes after a
+  version bump on <span class="mono">main</span> - a 12-hour single boot needs a quiet day, not a synthetic soak. Until then the honest statement is:
+  no climb is visible above 15 MiB/h over three hours, and the floor does not move.
+</p>
+
+<h2>8. Reproducing this page</h2>
+<p>
+  The reading is a committed tool and the samples are a committed series, so every number above can be re-derived without
+  this transcript:
+</p>
+<div class="series">node tools/measure-heap-curve.mjs --logs &lt;the panel's log directory&gt; --boot 2026-12-31T04:57:47Z
+node tools/measure-heap-curve.mjs --diagnostics http://127.0.0.1:7331</div>
+<ul>
+  <li><span class="mono">tools/measure-heap-curve.mjs</span> - the reading: boot splitting, the fits with their
+    intervals, the floor blocks, and the series appends.</li>
+  <li><span class="mono">docs/metrics/heap-samples-2026-12-31.jsonl</span> - every sample this page used, one line each,
+    with its boot and its boot's sample count.</li>
+  <li><span class="mono">docs/metrics/panel-series.jsonl</span> - the summary lines this measurement appended: the two
+    slopes, the two peaks, and the retained total.</li>
+</ul>
+<p class="small">
+  The build this page is frozen at is 3.89.4 (commit 8df610b1), the process that wrote the live samples. The curve it
+  reads belongs to the thirteen boots named in section 2, which is why every slope is quoted with its boot and its sample
+  count.
+</p>
+
+<script>
+const DATA = [[0.0, 831.0, 343.0], [1.0, 690.0, 200.0], [7.0, 754.0, 196.0], [8.0, 772.0, 324.0], [8.9, 877.0, 227.0], [9.9, 808.0, 277.0], [10.9, 1024.0, 503.0], [12.0, 740.0, 224.0], [13.0, 889.0, 339.0], [14.0, 972.0, 415.0], [15.0, 999.0, 427.0], [16.0, 843.0, 189.0], [17.0, 937.0, 388.0], [18.0, 856.0, 226.0], [19.0, 810.0, 268.0], [20.0, 908.0, 397.0], [21.0, 787.0, 222.0], [22.0, 816.0, 265.0], [23.0, 841.0, 289.0], [24.0, 815.0, 280.0], [25.0, 786.0, 264.0], [26.0, 827.0, 291.0], [27.0, 781.0, 228.0], [28.0, 819.0, 262.0], [29.0, 829.0, 254.0], [30.0, 812.0, 247.0], [31.0, 857.0, 307.0], [32.0, 840.0, 288.0], [33.0, 817.0, 249.0], [34.0, 818.0, 224.0], [35.0, 829.0, 277.0], [36.0, 834.0, 244.0], [37.0, 769.0, 264.0], [38.0, 750.0, 256.0], [39.0, 770.0, 266.0], [40.0, 759.0, 260.0], [41.0, 758.0, 281.0], [42.0, 743.0, 249.0], [43.0, 732.0, 264.0], [44.0, 716.0, 254.0], [45.0, 719.0, 232.0], [46.0, 742.0, 283.0], [47.0, 692.0, 246.0], [48.0, 697.0, 238.0], [49.0, 725.0, 261.0], [50.0, 739.0, 311.0], [51.0, 729.0, 288.0], [52.0, 695.0, 273.0], [53.0, 661.0, 233.0], [54.0, 689.0, 268.0], [55.0, 682.0, 266.0], [56.0, 685.0, 253.0], [57.0, 699.0, 296.0], [58.0, 741.0, 245.0], [59.0, 772.0, 255.0], [60.0, 760.0, 263.0], [61.0, 726.0, 239.0], [63.0, 736.0, 260.0], [64.0, 782.0, 320.0], [65.0, 728.0, 236.0], [66.0, 769.0, 248.0], [67.0, 722.0, 262.0], [68.0, 709.0, 265.0], [69.1, 744.0, 273.0], [70.1, 728.0, 308.0], [71.1, 687.0, 249.0], [72.1, 689.0, 262.0], [73.1, 698.0, 231.0], [74.1, 750.0, 283.0], [75.1, 709.0, 225.0], [76.1, 711.0, 231.0], [77.1, 775.0, 261.0], [78.1, 732.0, 256.0], [79.1, 741.0, 280.0], [80.1, 737.0, 242.0], [81.1, 736.0, 295.0], [82.1, 742.0, 254.0], [83.1, 746.0, 267.0], [84.1, 748.0, 272.0], [85.1, 763.0, 294.0], [86.1, 716.0, 259.0], [87.1, 743.0, 275.0], [88.1, 703.0, 256.0], [89.1, 751.0, 258.0], [90.1, 793.0, 315.0], [91.1, 782.0, 301.0], [92.1, 778.0, 250.0], [93.1, 803.0, 256.0], [94.1, 725.0, 236.0], [95.1, 741.0, 236.0], [96.1, 757.0, 254.0], [97.1, 735.0, 251.0], [98.1, 785.0, 302.0], [99.1, 781.0, 275.0], [100.1, 762.0, 273.0], [101.1, 771.0, 283.0], [102.1, 748.0, 226.0], [103.1, 823.0, 306.0], [104.1, 759.0, 259.0], [105.1, 769.0, 274.0], [106.1, 817.0, 338.0], [107.1, 733.0, 227.0], [108.1, 807.0, 276.0], [109.1, 789.0, 271.0], [110.1, 771.0, 245.0], [111.1, 819.0, 287.0], [112.1, 802.0, 280.0], [113.1, 793.0, 264.0], [114.2, 764.0, 268.0], [115.2, 811.0, 249.0], [116.2, 779.0, 276.0], [117.2, 784.0, 283.0], [118.2, 820.0, 358.0], [119.2, 771.0, 289.0], [120.2, 771.0, 230.0], [121.2, 764.0, 281.0], [123.1, 751.0, 246.0], [124.1, 1331.2, 767.0], [125.1, 1228.8, 680.0], [126.1, 838.0, 222.0], [127.1, 1126.4, 555.0], [128.1, 822.0, 220.0], [129.1, 841.0, 308.0], [130.1, 942.0, 400.0], [131.1, 1126.4, 553.0], [132.1, 801.0, 273.0], [133.1, 763.0, 235.0], [134.1, 751.0, 228.0], [135.1, 762.0, 238.0], [136.1, 787.0, 262.0], [137.1, 774.0, 235.0], [138.1, 810.0, 293.0], [139.1, 838.0, 290.0], [140.1, 859.0, 311.0], [141.1, 802.0, 268.0], [142.1, 822.0, 283.0], [143.1, 781.0, 261.0], [144.1, 800.0, 271.0], [145.2, 780.0, 249.0], [146.2, 775.0, 213.0], [147.2, 783.0, 289.0], [148.2, 776.0, 234.0], [149.2, 806.0, 243.0], [150.2, 811.0, 271.0], [151.2, 773.0, 244.0], [152.2, 744.0, 278.0], [153.2, 735.0, 269.0], [154.2, 778.0, 303.0], [155.2, 770.0, 289.0], [156.2, 774.0, 262.0], [157.2, 672.0, 225.0], [158.2, 707.0, 223.0], [159.2, 698.0, 252.0], [160.2, 705.0, 236.0], [161.2, 693.0, 260.0], [162.2, 707.0, 298.0], [163.2, 725.0, 297.0], [164.2, 702.0, 273.0], [165.3, 733.0, 291.0], [166.3, 694.0, 261.0], [167.3, 682.0, 247.0], [168.3, 677.0, 250.0], [169.3, 696.0, 252.0], [170.3, 773.0, 295.0], [171.3, 776.0, 288.0], [172.3, 796.0, 290.0], [173.3, 757.0, 258.0], [174.3, 779.0, 274.0], [175.3, 754.0, 239.0], [176.3, 747.0, 260.0], [177.3, 763.0, 291.0], [178.3, 731.0, 253.0], [179.3, 726.0, 223.0], [180.3, 816.0, 334.0], [182.3, 790.0, 291.0], [183.3, 786.0, 286.0], [184.3, 721.0, 298.0]];
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("chart");
+const W = 1120, H = 300, L = 56, R = 16, T = 14, B = 34;
+const xs = DATA.map(d => d[0]);
+const x0 = Math.min(...xs), x1 = Math.max(...xs);
+const y0 = 0, y1 = 1450;
+const px = v => L + (v - x0) / (x1 - x0) * (W - L - R);
+const py = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+function line(key, color) {
+  const pts = DATA.map(d => `${px(d[0]).toFixed(1)},${py(d[key]).toFixed(1)}`).join(" ");
+  const el = document.createElementNS(NS, "polyline");
+  el.setAttribute("points", pts);
+  el.setAttribute("fill", "none");
+  el.setAttribute("stroke", color);
+  el.setAttribute("stroke-width", "1.4");
+  el.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(el);
+}
+// grid + axes
+for (let mb = 0; mb <= 1400; mb += 200) {
+  const g = document.createElementNS(NS, "line");
+  g.setAttribute("x1", L); g.setAttribute("x2", W - R);
+  g.setAttribute("y1", py(mb)); g.setAttribute("y2", py(mb));
+  g.setAttribute("stroke", "#232830"); g.setAttribute("stroke-width", "1");
+  svg.appendChild(g);
+  const t = document.createElementNS(NS, "text");
+  t.setAttribute("x", L - 8); t.setAttribute("y", py(mb) + 4);
+  t.setAttribute("text-anchor", "end"); t.setAttribute("fill", "#6f7d8c"); t.setAttribute("font-size", "11");
+  t.textContent = mb;
+  svg.appendChild(t);
+}
+for (let m = 0; m <= x1; m += 30) {
+  const t = document.createElementNS(NS, "text");
+  t.setAttribute("x", px(m)); t.setAttribute("y", H - 12);
+  t.setAttribute("text-anchor", "middle"); t.setAttribute("fill", "#6f7d8c"); t.setAttribute("font-size", "11");
+  t.textContent = m + "m";
+  svg.appendChild(t);
+}
+line(1, "#9fd2ff");
+line(2, "#f0c674");
+</script>
+</body>
+</html>
