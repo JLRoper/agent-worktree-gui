@@ -517,6 +517,17 @@ with the recorded one marked and `none` always a choice. **Save** writes `fast`,
 policy to the project's config.json row. Nothing in the chip or the bar runs a command: it only records what the prompt
 composer says.
 
+**The sweep chip** (`sweep...`) sits beside the `N turnover branches with no tree` count on the same line, and it is
+the one control that retires those branches from the page rather than from a terminal. Its first press is a **dry run**
+of `npm run sweep:branches`: the same functions, the same proof per branch and the same lines, drawn in the bar beneath
+the line. Nothing is removed until you press the bar's `remove N branches` control, and that press re-measures every row
+before it removes one. The dry run is a read of every local head of the checkout - 27 to 50 seconds on a 120-branch
+repo - so the chip answers the press at once: it becomes a spinner with a ticking clock (`sweep 0:12`), it cannot be
+pressed again while the read is out, and the bar's own line ticks beside its sentence and is scrolled into view when it
+would otherwise open below the fold. The cheap half of the read lands in about a second with the numbers the plan ends
+on (`123 local heads, 64 worktrees, 60 with no tree`), and the plan follows in the same read; the bar then reads
+`<project>: 123 local heads read, 4 removable now (pile 1), ... - nothing has been removed`.
+
 **The cleanup chip** (`cleanup`) is the last pill of that line. Its first press is a **dry run**: it reads every
 worktree of the project (a `git status`, a `rev-list` and a `git cherry` per tree), writes the plan to
 `docs/reports/worktree-cleanup-<date>-<hhmm>.html` in that repo, and opens it. The chip says `cleanup: reading` while

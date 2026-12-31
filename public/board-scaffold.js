@@ -1363,23 +1363,88 @@ function closeTurnoverBar(name) {
 // live run holds, or whose tree has uncommitted changes; it never touches backup/, salvage/ or keep/; it never pushes,
 // never deletes a remote ref and never removes a worktree. The bar's list is the proof per branch, and its kept lines
 // are the refusals shown verbatim.
+//
+// THE PRESS HAS TO ANSWER BEFORE THE READ DOES (queue row 1742). The dry run is a read of every local head of the
+// checkout: correct as designed, and 27 to 50 seconds on this project's own 120-branch checkout. A reader pressed this
+// chip, saw nothing move and reported the control as inert - and he was right to, because the only feedback was a line
+// inside a bar that opens BELOW the strip he was looking at. Three things now answer the press AT the press, and none
+// of them changes what the read does or what the second press can remove:
+//
+//   1. THE CHIP IS THE BUSY STATE. `state.sweepBar.busy` is drawn on the chip itself (`is-busy`, `disabled`,
+//      `aria-busy="true"`, spinner, clock), so the control says "a read is in flight" on the frame it is pressed. A
+//      second press cannot be mistaken for a no-op because the chip is not squeezable - and a press that reaches the
+//      handler anyway (a stale node, a keyboard, a test) is REFUSED rather than toggling the bar shut. The toggle it
+//      used to be threw away the read already in flight: measured on the old build, the second press closed the bar, the
+//      answer was discarded by its own `state.sweepBar?.project !== name` guard, and the counts took a second 52.3 s
+//      read to come back.
+//   2. THE WAIT IS LEGIBLE. `sweepClockText` ticks once a second, in place (no repaint, no re-render: two text nodes),
+//      on the chip and on the bar's own line - so 27 seconds reads as work rather than as silence.
+//   3. THE ANSWER LANDS WHERE THE READER IS LOOKING. A bar that opens off screen is scrolled into view when it opens,
+//      through `programmaticScroll` so the board's follow logic does not read it as the reader scrolling - and NOT
+//      scrolled when it is already in view, so a press from a card in the middle of the window never jumps the board.
+//
+// AND THE READ ANSWERS TWICE. `?stage=heads` is three git reads (the base, the heads, the worktrees) and lands in well
+// under a second with the numbers the slow half ends on; the plan then arrives in the same request this chip always
+// made. A first answer inside a second with the rest following is worth more than any spinner, and the spinner is
+// there too.
+function sweepBarOf(name) {
+  return state.sweepBar && state.sweepBar.project === name ? state.sweepBar : null;
+}
+
 function sweepBarOpen(name) {
   return barsOf(name).includes("sweep");
 }
 
-/** The press in the chip strip, drawn under the container count: one control, and its sentence is what it will and will
- *  not do. A project with no container rows draws nothing - the chip this press answers is not on the line. */
-function sweepPressHtml(name) {
-  const open = sweepBarOpen(name);
-  const title =
-    `sweep the local branches of ${name} that have no tree and whose work has landed: this opens the DRY RUN, every branch it measured with the fact that decided it, in the words npm run sweep:branches prints - and NOTHING is removed until you press the bar's remove control. It refuses a branch a worktree stands on, one a live run holds, and one whose tree has uncommitted changes; it never touches backup/, salvage/ or keep/, never pushes, never deletes a remote ref and never removes a worktree.`;
-  return `<button type="button" class="btn-sweep${open ? " is-open" : ""}" data-sweep-project="${esc(name)}" aria-expanded="${open ? "true" : "false"}" aria-controls="sweep-bar-${esc(name)}" title="${esc(title)}">sweep...</button>`;
+/** Is a read in flight for this project? The router asks this before it toggles, so a press during the wait is refused
+ *  instead of closing the bar (the answer would be discarded with it). */
+function sweepBusy(name) {
+  return Boolean(sweepBarOf(name)?.busy);
 }
 
-/** The bar's one sentence: what the plan measured and whether anything has been removed. */
+/** The one clock format the chip and the bar share: `0:07`. Minutes are not padded - a read that runs past an hour is
+ *  a stopped read, not a formatting case. */
+function sweepClockText(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** How long the current read has been running, read from `startedAt` - the press, not the render, so a repaint never
+ *  restarts the clock. */
+function sweepElapsedText(bar) {
+  const from = Number(bar?.startedAt) || 0;
+  return sweepClockText(from ? Date.now() - from : 0);
+}
+
+/** The press in the chip strip, drawn beside the container count: one control, and its sentence is what it will and will
+ *  not do. While a read is in flight the SAME control is the busy state - spinner, clock and no second press - so the
+ *  chip answers before the bar does. A project with no container rows draws nothing: the count this press answers is
+ *  not on the line. */
+function sweepPressHtml(name) {
+  const bar = sweepBarOf(name);
+  const open = sweepBarOpen(name);
+  const busy = Boolean(bar?.busy);
+  const title = busy
+    ? `the dry run is measuring ${name}'s checkout right now - ${sweepElapsedText(bar)} elapsed. The press is refused until it answers: nothing has been removed, and pressing again or closing the bar cannot cancel the read.`
+    : `sweep the local branches of ${name} that have no tree and whose work has landed: this opens the DRY RUN, every branch it measured with the fact that decided it, in the words npm run sweep:branches prints - and NOTHING is removed until you press the bar's remove control. It refuses a branch a worktree stands on, one a live run holds, and one whose tree has uncommitted changes; it never touches backup/, salvage/ or keep/, never pushes, never deletes a remote ref and never removes a worktree.`;
+  const label = busy
+    ? `<span class="sweep-spin" aria-hidden="true"></span>sweep <span class="sweep-clock" data-sweep-elapsed="${esc(name)}">${esc(sweepElapsedText(bar))}</span>`
+    : "sweep...";
+  return `<button type="button" class="btn-sweep${open ? " is-open" : ""}${busy ? " is-busy" : ""}" data-sweep-project="${esc(name)}" aria-expanded="${open ? "true" : "false"}" aria-busy="${busy ? "true" : "false"}" aria-controls="sweep-bar-${esc(name)}" title="${esc(title)}"${busy ? " disabled" : ""}>${label}</button>`;
+}
+
+/** The bar's one sentence: what the plan measured and whether anything has been removed. While a read is in flight the
+ *  sentence says WHICH half is running and, once the cheap stage has answered, how much there is to measure - the
+ *  clock beside it is the part that moves. */
 function sweepBarLine(name, bar) {
   if (!bar) return `${name}: the dry run has not run`;
-  if (bar.busy && !bar.lines?.length) return `${name}: measuring every local head of the checkout...`;
+  if (bar.busy) {
+    if (bar.stage === "apply") return `${name}: re-measuring every row the plan named and removing the ones that still match...`;
+    if (bar.stage === "plan" && Number.isFinite(Number(bar.heads))) {
+      const at = bar.baseSha ? ` at ${String(bar.baseSha).slice(0, 12)}` : "";
+      return `${name}: base ${bar.base || "the project's main"}${at}; ${Number(bar.heads)} local heads, ${Number(bar.trees) || 0} worktrees, ${Number(bar.treeless) || 0} with no tree - testing each treeless branch's files against the base, which is the slow half...`;
+    }
+    return `${name}: reading the checkout's local heads and worktrees - the plan follows...`;
+  }
   const counts = bar.counts || null;
   if (!counts) return String(bar.line || "").trim();
   const removed = Number.isFinite(Number(bar.result?.removed)) ? Number(bar.result.removed) : null;
@@ -1390,7 +1455,7 @@ function sweepBarLine(name, bar) {
 
 /** The bar: the plan as the command prints it, the counts, and the one control that can remove anything. */
 function sweepBarHtml(name) {
-  const bar = state.sweepBar && state.sweepBar.project === name ? state.sweepBar : null;
+  const bar = sweepBarOf(name);
   const busy = bar?.busy ? " disabled" : "";
   const plan = bar?.plan && Array.isArray(bar.plan.rows) ? bar.plan : null;
   const pressable = plan ? plan.rows.filter((r) => r.deletable === "sweep") : [];
@@ -1406,25 +1471,112 @@ function sweepBarHtml(name) {
   const title = pressable.length
     ? `remove the ${pressable.length} pile-1 branch${pressable.length === 1 ? "" : "es"} the dry run above named: each one is re-measured first, and a branch whose tip moved, or whose files no longer match the base, is refused by name. LOCAL refs only - it never pushes, never deletes a remote ref and never removes a worktree.`
     : "the dry run named no branch this press would remove - nothing is lost by leaving it unpressed";
+  // THE CLOCK RIDES THE LINE, and its node is what the ticker rewrites once a second: the sentence stays the sentence.
+  const clock = bar?.busy
+    ? ` <span class="sweep-clock" data-sweep-elapsed="${esc(name)}" title="how long this read has been running - a dry run of a 120-branch checkout is a 27 to 50 second read, not a hang">${esc(sweepElapsedText(bar))}</span>`
+    : "";
   return `<div class="host-form sweep-form" id="sweep-bar-${esc(name)}" data-sweep-bar="${esc(name)}">
-      <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-sweep-status>${esc(sweepBarLine(name, bar))}</span>
+      <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-sweep-status>${esc(sweepBarLine(name, bar))}${clock}</span>
       <pre class="sweep-plan" data-sweep-plan>${esc(planText)}</pre>
       <span class="sweep-actions">
         <button type="button" class="sweep-remove" data-sweep-apply="${esc(name)}" title="${esc(title)}"${busy}${pressable.length ? "" : " disabled"}>${esc(removeLabel)}</button>
-        <button type="button" data-sweep-close="${esc(name)}" title="close the sweep - nothing is removed by closing it">close</button>
+        <button type="button" data-sweep-close="${esc(name)}" title="${esc(bar?.busy ? "the dry run is still reading - the bar cannot be dismissed until it answers (closing it never removed anything, and the read has nowhere to land without it)" : "close the sweep - nothing is removed by closing it")}"${busy}>close</button>
         <span class="sweep-hint dimmer" data-sweep-hint>opening this bar removed nothing; the press on the left re-measures every row before it removes one, and the base and the audit are the command's own.</span>
       </span>
     </div>`;
 }
 
+// ONE INTERVAL, ONLY WHILE A SWEEP IS MEASURING. It writes the clock's text node in place - never a repaint - and it
+// stops itself the moment nothing is busy, so a quiet board carries no sweep timer at all. The read it is timing holds
+// `startedAt`; this only draws it.
+let sweepClockTimer = null;
+function paintSweepClocks() {
+  const bar = state.sweepBar;
+  if (!bar || !bar.busy) {
+    stopSweepClock();
+    return;
+  }
+  const text = sweepElapsedText(bar);
+  for (const el of document.querySelectorAll("[data-sweep-elapsed]")) {
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
+function startSweepClock() {
+  if (sweepClockTimer) return;
+  sweepClockTimer = setInterval(paintSweepClocks, 1000);
+  paintSweepClocks();
+}
+function stopSweepClock() {
+  if (!sweepClockTimer) return;
+  clearInterval(sweepClockTimer);
+  sweepClockTimer = null;
+}
+
+/** THE PRESS IS ANSWERED WHERE IT IS. `refreshChips` redraws the strip from `state`, which is where `busy` came from,
+ *  so the chip is busy on the next frame whatever else repaints it; the fallback paints the one node for a page whose
+ *  strip builder is not loaded. */
+function paintSweepChip(name) {
+  if (typeof refreshChips === "function") {
+    refreshChips(name);
+    return;
+  }
+  const el = document.querySelector(`[data-sweep-project="${CSS.escape(name)}"]`);
+  if (el) el.outerHTML = sweepPressHtml(name);
+}
+
+/** THE ANSWER LANDS IN VIEW. A bar that opens below the fold is scrolled to, once, when it opens - through
+ *  `programmaticScroll` so the board's follow does not read it as the reader leaving. A bar already fully in the window
+ *  is left exactly where it is: a press must never move the board under a reader who can already see the answer. */
+function revealSweepBar(name) {
+  const bar = document.querySelector(`section.project[data-project="${CSS.escape(name)}"] [data-sweep-bar]`);
+  if (!bar) return false;
+  const box = bar.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight) return false;
+  if (typeof programmaticScroll === "function") programmaticScroll();
+  bar.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+/** A press that arrived while the read is in flight: refused, and said so on the control that was pressed. Nothing in
+ *  `state` moves - the bar, the plan and the pending read stay exactly where they are. */
+function refuseSweepPress(name) {
+  const el = document.querySelector(`[data-sweep-project="${CSS.escape(name)}"]`);
+  if (!el) return false;
+  el.classList.add("is-refused");
+  setTimeout(() => el.classList.remove("is-refused"), 520);
+  return false;
+}
+
 async function toggleSweepBar(name) {
+  const current = sweepBarOf(name);
+  // A READ IN FLIGHT IS NOT A TOGGLE. Closing the bar here would discard the answer the read is about to produce (its
+  // own guard drops a reply for a bar that is gone), which is exactly the 27 seconds a second press used to cost.
+  if (current?.busy) return refuseSweepPress(name);
   if (sweepBarOpen(name)) {
     closeSweepBar(name);
     return;
   }
-  state.sweepBar = { project: name, busy: true, error: false, line: "", lines: [], plan: null, counts: null, result: null };
+  state.sweepBar = { project: name, busy: true, stage: "heads", startedAt: Date.now(), base: "", baseSha: "", heads: null, trees: null, treeless: null, error: false, line: "", lines: [], plan: null, counts: null, result: null };
   openBar(name, "sweep");
   repaintBars(name);
+  paintSweepChip(name);
+  startSweepClock();
+  revealSweepBar(name);
+  // THE CHEAP HALF FIRST: three git reads on the server, and the bar can say how much there is to measure. A refusal
+  // here is not the read failing - the full request below is the answer that matters, and it says so on its own line.
+  try {
+    const quick = await apiFetch(`/api/sweep/branches?project=${encodeURIComponent(name)}&stage=heads`, {}, { timeoutMs: 20000 });
+    const heads = await quick.json().catch(() => ({}));
+    if (state.sweepBar?.project !== name || !state.sweepBar.busy) return;
+    if (quick.ok && heads.ok !== false && heads.stage === "heads") {
+      state.sweepBar = { ...state.sweepBar, stage: "plan", base: heads.base || "", baseSha: heads.baseSha || "", heads: Number(heads.heads) || 0, trees: Number(heads.trees) || 0, treeless: Number(heads.treeless) || 0 };
+      repaintBar(name, "sweep");
+      paintSweepChip(name);
+      startSweepClock();
+    }
+  } catch {
+    // The first answer is a convenience; the plan below is the read.
+  }
   try {
     const res = await apiFetch(`/api/sweep/branches?project=${encodeURIComponent(name)}`, {}, { timeoutMs: 120000 });
     const out = await res.json().catch(() => ({}));
@@ -1438,6 +1590,7 @@ async function toggleSweepBar(name) {
         lines: Array.isArray(out.lines) ? out.lines : [],
       };
       repaintBar(name, "sweep");
+      paintSweepChip(name);
       return;
     }
     state.sweepBar = {
@@ -1451,27 +1604,41 @@ async function toggleSweepBar(name) {
       result: null,
     };
     repaintBar(name, "sweep");
+    paintSweepChip(name);
+    revealSweepBar(name);
   } catch (e) {
     if (state.sweepBar?.project !== name) return;
     state.sweepBar = { ...state.sweepBar, busy: false, error: true, line: `the dry run could not be read: ${e.message}` };
     repaintBar(name, "sweep");
+    paintSweepChip(name);
+  } finally {
+    if (!state.sweepBar?.busy) stopSweepClock();
   }
 }
 
 function closeSweepBar(name) {
+  if (sweepBusy(name)) return refuseSweepPress(name);
   if (state.sweepBar?.project === name) state.sweepBar = null;
   closeBar(name, "sweep");
   repaintBars(name);
+  // The chip's own `is-open` reads `state.bars`, so the strip is redrawn rather than waiting for the next scan: a press
+  // that closed the bar must leave the chip looking closed on the frame it was pressed.
+  paintSweepChip(name);
+  stopSweepClock();
 }
 
 /** THE SECOND PRESS. The plan the dry run answered with goes back verbatim; the route re-measures every row, and the
  *  answer's own lines replace the plan's so the reader reads what happened rather than what was proposed. */
 async function pressSweepBranches(name) {
-  const bar = state.sweepBar && state.sweepBar.project === name ? state.sweepBar : null;
+  const bar = sweepBarOf(name);
   if (!bar || !bar.plan || bar.busy) return false;
   const plan = bar.plan;
-  state.sweepBar = { ...bar, busy: true, error: false };
+  // The apply is a second wait, not a third: its own clock starts now, so the chip and the line say how long THIS press
+  // has been out rather than carrying the dry run's total.
+  state.sweepBar = { ...bar, busy: true, stage: "apply", startedAt: Date.now(), error: false };
   repaintBar(name, "sweep");
+  paintSweepChip(name);
+  startSweepClock();
   try {
     const res = await apiFetch(
       "/api/sweep/branches",
@@ -1494,6 +1661,7 @@ async function pressSweepBranches(name) {
       plan: null,
     };
     repaintBar(name, "sweep");
+    paintSweepChip(name);
     if (typeof showBanner === "function") {
       showBanner(`${name}: sweep removed ${Number(out.removed) || 0} branches, refused ${Number(out.refused) || 0} - the lines above are each row's own.`);
     }
@@ -1504,9 +1672,14 @@ async function pressSweepBranches(name) {
     if (state.sweepBar?.project !== name) return false;
     state.sweepBar = { ...state.sweepBar, busy: false, error: true, line: `the press answered: ${e.message}` };
     repaintBar(name, "sweep");
+    paintSweepChip(name);
     return false;
+  } finally {
+    if (!state.sweepBar?.busy) stopSweepClock();
   }
 }
+
+// ---- end the sweep's press
 
 // ONE save. Every row is read BEFORE the repaint that shows "saving" (a paint rebuilds the rows from state, so reading
 // them afterwards would save the stored names, not the typed ones). The body is the LIST with each row's key, which is

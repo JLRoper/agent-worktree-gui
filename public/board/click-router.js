@@ -531,11 +531,21 @@ async function onBoardClick(e) {
   // THE SWEEP'S PRESS (queue row 1719), on the chip strip beside "N turnover branches with no tree". The first press
   // opens the bar and nothing else: the dry run it draws is a READ of the checkout. The bar's own two controls are
   // answered here - the second press, which posts the plan the dry run named, and close, which touches nothing.
+  //
+  // A PRESS WHILE THE READ IS IN FLIGHT IS REFUSED, NOT A TOGGLE (queue row 1742). The chip is drawn `disabled` and
+  // `aria-busy` in that state, so a pointer cannot reach this branch; a stale node or a synthetic press can, and it must
+  // not close the bar - the answer already in flight would be discarded with it (its own guard drops a reply for a bar
+  // that is gone), which is the 27 seconds a second press used to cost. `refuseSweepPress` says so on the control.
   const rsweep = e.target.closest("[data-sweep-project]");
   if (rsweep) {
     e.stopPropagation();
     e.preventDefault();
-    void toggleSweepBar(rsweep.dataset.sweepProject);
+    const project = rsweep.dataset.sweepProject;
+    if (typeof sweepBusy === "function" && sweepBusy(project)) {
+      if (typeof refuseSweepPress === "function") refuseSweepPress(project);
+      return;
+    }
+    void toggleSweepBar(project);
     return;
   }
   const rsweepGo = e.target.closest("[data-sweep-apply]");
