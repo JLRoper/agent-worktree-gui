@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.91.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.91.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1608 releases from v0.1.0 (2026-10-20) to v3.91.1 (2026-12-31), 4544 commits listed between the tags. The landing's own version bump
+1609 releases from v0.1.0 (2026-10-20) to v3.91.2 (2026-12-31), 4546 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.91.2 — 2026-12-31 · 2 commits
+
+[`a4cea5d`](https://github.com/JLRoper/agent-worktree-gui/commit/a4cea5d6fc1d04b2d40381d594c1b4b61b615558) · [compare v3.91.1...v3.91.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.91.1...v3.91.2)
+
+### Fixed
+
+- fix: a lane is pinned to the tree the row's record names, and a wave that cannot open says why (row 1789) ([`539ffe6`](https://github.com/JLRoper/agent-worktree-gui/commit/539ffe6ec51323514e0343d364bef07204427791))
+
+### Docs & tests
+
+- docs: render the changelog - 1608 releases ([`658895b`](https://github.com/JLRoper/agent-worktree-gui/commit/658895bb75f503b6c24c263f365412f06e7bc575))
 
 ## v3.91.1 — 2026-12-31 · 2 commits
 
