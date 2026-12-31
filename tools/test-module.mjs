@@ -49,6 +49,17 @@ import { clampLine, poolCapLine, poolLine, testLanes, testPoolCap } from "./test
 import { resolveTarget, selectTests } from "./test-select.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
+// A CLI, NOT A TEST FILE (row 1702). tools/verify-landing.mjs matches every `test-*` script in this repository by
+// name and runs it with `node --test`, which sets NODE_TEST_CONTEXT in the child. This command's body IS the run, so
+// under that runner it must do nothing: without this line `node --test tools/test-module.mjs` called main() with no
+// target, exited 2, and the landing receipt refused the landing with "tools/test-module.mjs FAILS (0 pass, 1 fail)".
+// The file's real tests are test/test-module.test.js, and they run; the three runners defuse the rule the same way.
+// The entry check matters: a test file IMPORTS this module inside a runner's child, and only the file the runner was
+// pointed at may stand down.
+const isEntryFile = () =>
+  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (process.env.NODE_TEST_CONTEXT && isEntryFile()) process.exit(0);
+
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // The whole argv a run costs - the executable, every flag and every path, one space between each. This is the number
