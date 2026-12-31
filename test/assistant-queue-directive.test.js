@@ -21,6 +21,8 @@ import path from "node:path";
 import test from "node:test";
 import { ASSISTANT_THREAD, Assistant } from "../lib/assistant.js";
 import { PRIMARY_ASSISTANT } from "../lib/assistants.js";
+import { writeQueueFile } from "../lib/assistant/queue.js";
+import { createQueueRoutes } from "../routes/assistant-queue.js";
 
 async function panel(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-directive-"));
@@ -177,4 +179,116 @@ test("a preamble built after a restart leads with the queue, and a live thread r
 
   assert.ok(text.includes("A restart re-attaches runs"), "the block names the restart case out loud");
   assert.ok(text.includes("/api/jobs"), "and names the route to check the threads against");
+});
+
+// ---- the one-row read, named in the directive (queue row 1749) -----------------------------------
+// Row 1735 built the door and proved it answers ONE row; this is the other half, the sentence that sends a turn
+// looking. The harm it ends is quoted in the row: a worker that guessed `/api/queue`, took the 404 for "no door", and
+// closed with "my understanding of the row comes from the brief and the commit message".
+//
+// What these tests pin, one proof per test:
+//   1. the assembled preamble carries the door in full - method, path, BOTH parameters, the fact that it answers one
+//      row, and a copyable example whose id is a real row - and that example, taken out of the preamble as text and
+//      driven through the real route, answers exactly that row;
+//   2. a second assistant's line names its OWN queue and its own row, never #1's;
+//   3. a queue with no row at all still reads a whole, followable line, with `<n>` where the id would be.
+const DOOR_RECIPE = "GET /api/assistant/queue?assistantId=<id>&row=<n>";
+const ONE_ROW_OPENER = "Read ONE row in full";
+/** The copyable line's URL, taken out of the assembled preamble the way a turn would take it: as text. */
+const copyUrlOf = (text) => (text.match(/curl -s '([^']+)'/) || [])[1] || null;
+
+/** The route over the real Assistant, driven the way a worker drives it: a URL in, an answer out. */
+function routeFor(assistant) {
+  const answers = [];
+  const route = createQueueRoutes({
+    assistant,
+    config: {},
+    sendJson: (_res, status, body) => answers.push({ status, body }),
+    readBody: async () => ({}),
+    authorised: () => true,
+  });
+  return async (url) => {
+    const { pathname, search } = new URL(url);
+    await route({ method: "GET", url: `${pathname}${search}` }, {}, pathname, new URL(url));
+    return answers[answers.length - 1];
+  };
+}
+
+test("the directive names the one-row door in full, and the line it gives reads a real row", async (t) => {
+  const { assistant } = await panel(t);
+  // A queue with an OPEN row and a NEWER done one: the example must be the open row, because a brief is written for
+  // work and not for a closed record.
+  const queueFile = assistant.queuePathOf(assistant.assistantRecord(PRIMARY_ASSISTANT));
+  writeQueueFile(
+    queueFile,
+    [
+      { id: 1749, title: "the brief still does not name the one-row read", detail: "ROW-1749-BODY: the door, in the directive.", state: "running", owner: PRIMARY_ASSISTANT, thread: "wtgui-the-brief-still", files: ["lib/assistant/briefing.js"], createdAt: "2026-12-31T06:01:00.000Z" },
+      { id: 1751, title: "a newer row that is already closed", detail: "done work", state: "done", owner: PRIMARY_ASSISTANT, createdAt: "2026-12-31T06:03:00.000Z", doneAt: "2026-12-31T06:09:00.000Z" },
+    ],
+    1752,
+  );
+
+  const text = assistant.preamble(PRIMARY_ASSISTANT);
+  assert.ok(text.includes(DOOR_RECIPE), "the directive names the method, the path and both parameters");
+  assert.ok(text.includes("takes BOTH parameters"), "and says both are required");
+  assert.ok(text.includes("answers that ONE row"), "and that one row comes back, not a queue");
+  assert.ok(text.includes("no assistant state"), "and that it is the row alone");
+  assert.equal(text.split(ONE_ROW_OPENER).length - 1, 1, "the line is said once, not twice");
+
+  // SHORT ENOUGH TO SURVIVE A LONG PREAMBLE: one line, no newline in it, and the line is a small fraction of what a
+  // model is asked to read. The whole directive is 8 bullets before this change; this adds one.
+  const line = text.split("\n").find((l) => l.includes(ONE_ROW_OPENER));
+  assert.ok(line && !line.includes("\r"), "the line is one paragraph");
+  assert.ok(line.length < 520, `the line stays short (${line.length} chars)`);
+
+  // THE COPYABLE EXAMPLE, AND IT IS THIS ASSISTANT'S ROW.
+  const url = copyUrlOf(line);
+  assert.ok(url, "the line carries a copyable curl");
+  const parsed = new URL(url);
+  assert.equal(parsed.origin, "http://127.0.0.1:7331", "the panel's own port is in the URL (the default, no port set)");
+  assert.equal(parsed.pathname, "/api/assistant/queue", "the path is the door's, in full");
+  assert.equal(parsed.searchParams.get("assistantId"), PRIMARY_ASSISTANT, "the queue is this assistant's own");
+  assert.equal(parsed.searchParams.get("row"), "1749", "the id is the newest OPEN row, not the newer closed one");
+
+  // THE READ, FROM THE LINE ITSELF, THROUGH THE REAL ROUTE: status, and the one row it named, in full.
+  const answer = await routeFor(assistant)(url);
+  assert.equal(answer.status, 200, "the line the directive gives answers 200");
+  assert.equal(answer.body.row, 1749, "and names the row that was asked for");
+  assert.equal(answer.body.queue.tasks.length, 1, "one row, not a page");
+  assert.equal(answer.body.queue.tasks[0].detail, "ROW-1749-BODY: the door, in the directive.", "the body a brief is too short to carry comes back whole");
+  assert.equal(answer.body.assistant, undefined, "and no assistant state rides with it");
+});
+
+test("a second assistant's line names its own queue and its own row, never #1's", async (t) => {
+  const { assistant } = await panel(t);
+  const second = assistant.createAssistant({ roleId: "assistant-agent-manager", name: "Reviewer" }).created.id;
+  for (const [id, row] of [[PRIMARY_ASSISTANT, 1749], [second, 1801]]) {
+    const rec = assistant.assistantRecord(id);
+    writeQueueFile(assistant.queuePathOf(rec), [{ id: row, title: `row ${row}`, detail: `the body of ${row}`, state: "queued", owner: id, createdAt: "2026-12-31T06:01:00.000Z" }], row + 1);
+  }
+  const url1 = copyUrlOf(assistant.preamble(PRIMARY_ASSISTANT));
+  const url2 = copyUrlOf(assistant.preamble(second));
+  assert.equal(new URL(url1).searchParams.get("assistantId"), PRIMARY_ASSISTANT);
+  assert.equal(new URL(url1).searchParams.get("row"), "1749");
+  assert.equal(new URL(url2).searchParams.get("assistantId"), second, "#2 is handed its own queue id");
+  assert.equal(new URL(url2).searchParams.get("row"), "1801", "and its own row");
+  assert.ok(!url2.includes("1749"), "#2 is never pointed at #1's row");
+});
+
+test("a queue with no row still gets a whole, followable line, with <n> where the id would be", async (t) => {
+  const { assistant } = await panel(t);
+  // No queue file at all: the first boot of an assistant the reader just created.
+  const empty = assistant.preamble(PRIMARY_ASSISTANT);
+  assert.ok(empty.includes(DOOR_RECIPE), "the recipe is still named in full");
+  assert.ok(empty.includes("answers that ONE row"), "and still says it answers one row");
+  assert.ok(empty.includes("Put the row's own id after row="), "and says what to substitute");
+  const url = copyUrlOf(empty);
+  assert.ok(url, "the line is still copyable, with a placeholder");
+  assert.equal(new URL(url).searchParams.get("row"), "<n>", "the row id is <n>, not an invented number");
+  assert.equal(new URL(url).searchParams.get("assistantId"), PRIMARY_ASSISTANT, "and the queue is still this assistant's");
+  // The line survives a queue that exists and is EMPTY, which is the shape after a sweep, not only the missing file.
+  writeQueueFile(assistant.queuePathOf(assistant.assistantRecord(PRIMARY_ASSISTANT)), [], 1);
+  const swept = assistant.preamble(PRIMARY_ASSISTANT);
+  assert.equal(new URL(copyUrlOf(swept)).searchParams.get("row"), "<n>", "an empty queue keeps the placeholder");
+  assert.ok(swept.includes(OPENER), "and the directive is otherwise unchanged");
 });
