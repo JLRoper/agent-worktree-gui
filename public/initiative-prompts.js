@@ -46,9 +46,10 @@
 // fill time, because the gate that matters is the one between a press and a composer.
 //
 // IT IS A CLASSIC PAGE SCRIPT, published as globalThis.wtInitiativePrompts and loaded before public/assistant.js,
-// which draws the button and hands this module the panel's own box lookup and send path. It touches no DOM until a
-// sheet or a toast is asked for, so test/initiative-prompts.test.js can import it under node and drive every rule
-// without a page.
+// which draws the button and hands this module the panel's own box lookup and send path. It writes ONE thing at load -
+// its own <style> element, because the card head's button is drawn before any press and must wear its 22px box from
+// the first paint - and no other DOM until a sheet or a toast is asked for, so test/initiative-prompts.test.js can
+// import it under node and drive every rule without a page.
 (function (root) {
   "use strict";
 
@@ -378,20 +379,27 @@
   // The colours are the panel's own variables, so Settings > Panel contrast moves this surface with the rest.
   const STYLE_ID = "wt-initiative-prompts-style";
   const CSS = `
-/* THE BUTTON ITSELF. It lives in the card head's own action group (#as-initiatives .init-acts), where an
-   .init-mini would be squeezed to the 22px symbol box and its word clipped - so it carries its own class and its
-   own rule here. The row family's tokens are the pane's own (--tab-* on #as-initiatives), so Settings > Panel
-   contrast and the pane's density move this button with every other control on the card. */
+/* THE BUTTON ITSELF. It lives in the card head's own action group (#as-initiatives .init-acts), beside the four
+   symbols the wave rows lend that group - and it is the FIFTH OF THEM, not a word-shaped stranger in the row: one memo
+   emoji on the wave row's own 22px box, the same width, the same height and the same centred picture as the pencil, the
+   two carets and the archive glyph, with the same hover and active colours (queue row 1756). A word face made it the
+   widest control in a row of pictures and it took the title's width to say what the aria-label already says. The 22px
+   is written here rather than borrowed from .init-mini because this button is NOT an .init-mini: it opens a dialog and
+   writes nothing, so it carries no disabled face and none of the form-button rules.
+   THE EMOJI FONTS COME FIRST for the reason public/base.css names: an interface stack has no emoji of its own, and
+   Chromium's fallback otherwise draws a small grey monochrome mark instead of the coloured memo. The row family's
+   tokens are the pane's own (--tab-* on #as-initiatives), so Settings > Panel contrast and the pane's density move
+   this button with every other control on the card. */
 #as-initiatives .init-acts .init-prompt {
-  display: inline-flex; align-items: center; flex: 0 0 auto;
-  height: 22px; padding: 0 8px; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 22px; min-width: 22px; height: 22px; min-height: var(--tab-control, 30px); padding: 0; margin: 0;
   border: 1px solid var(--tab-line, #232a36); border-radius: var(--tab-r2, 8px);
   background: transparent; color: var(--tab-ink-2, #aeb8c6);
-  font-family: var(--tab-font-ui, var(--ui, system-ui, sans-serif)); font-size: var(--tab-fs-meta, 11.5px);
-  line-height: 1; white-space: nowrap; cursor: pointer;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", var(--tab-font-ui, var(--ui, system-ui, sans-serif));
+  font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer;
 }
 #as-initiatives .init-acts .init-prompt:hover { background: var(--tab-raised, #1c2330); border-color: var(--tab-line-strong, #35404f); color: var(--tab-ink, #e9edf4); }
-#as-initiatives .init-acts .init-prompt:active { background: var(--tab-sunken, #10151c); color: var(--tab-ink, #e9edf4); }
+#as-initiatives .init-acts .init-prompt:active { transform: none; background: var(--tab-sunken, #10151c); color: var(--tab-ink, #e9edf4); }
 #wt-ip-pop {
   position: fixed; z-index: 80; width: min(460px, calc(100vw - 16px)); max-height: min(74vh, 660px);
   display: flex; flex-direction: column; overflow: hidden;
@@ -762,6 +770,17 @@
     const said = toastFor(result);
     const undo = said.undo && result && result.at != null ? () => runUndo(io, result.at) : null;
     return toast(said.text, { undo, tone: said.tone });
+  }
+
+  // THE BUTTON'S OWN RULE LANDS WITH THE PAGE, NOT WITH THE FIRST PRESS (row 1756). ensureStyle below used to run only
+  // when a sheet or a toast was drawn, so a card head drawn before any press wore the page's GENERIC button rule -
+  // 5px 10px of padding, a 12px face, the panel's chip background - and the .init-prompt box never applied at all. That
+  // is the defect the reader circled: a word-shaped chip standing in a row of four glyphs. Injected at load (the head
+  // is parsed by the time this script runs; DOMContentLoaded is the fallback), the 22px box is what the first paint
+  // draws, and ensureStyle stays idempotent for the sheet and the toast.
+  if (root.document) {
+    if (root.document.head) ensureStyle(root.document);
+    else root.document.addEventListener("DOMContentLoaded", () => ensureStyle(root.document), { once: true });
   }
 
   root.wtInitiativePrompts = {

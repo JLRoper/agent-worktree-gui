@@ -5490,8 +5490,12 @@
                initiative a reader wants to prompt. A press opens the sheet public/initiative-prompts.js reads from
                docs/initiative-prompts.json; WHO the prompt goes to is chosen by the chips inside that sheet, and it is
                never disabled by the membership tier - reading a prompt and sending a message is not a write on the
-               map. */ ""}
-          <button type="button" class="init-prompt" data-init-prompt="${esc(init.id)}" aria-haspopup="dialog" aria-label="${esc(`pre-written prompts about ${init.title}`)}" title="${esc(`pre-written prompts about ${init.title} - one press fills the chosen assistant's own box and submits it the way a typed message goes: queued behind a live turn, or a run of its own when that thread is idle`)}">prompts</button>
+               map. ITS FACE IS A PICTURE SINCE ROW 1756: the reader circled this one control standing in a row of four
+               glyphs and asked for the word to go. It is now the memo emoji alone, on the same 22px box as the pencil
+               and the carets (public/initiative-prompts.js holds the rule), and the aria-label and title below are
+               UNCHANGED and carry every word the face dropped - an icon-only control with no label is a control a
+               screen reader cannot name. */ ""}
+          <button type="button" class="init-prompt" data-init-prompt="${esc(init.id)}" aria-haspopup="dialog" aria-label="${esc(`pre-written prompts about ${init.title}`)}" title="${esc(`pre-written prompts about ${init.title} - one press fills the chosen assistant's own box and submits it the way a typed message goes: queued behind a live turn, or a run of its own when that thread is idle`)}">📝</button>
           <button type="button" class="init-mini init-act init-edit" data-init-edit="${esc(init.id)}"${blocked || editing ? " disabled" : ""} aria-label="edit the title and the description - the words are free to change, unlike who is behind the work" title="edit the title and the description - the words are free to change, unlike who is behind the work">${icon("WAVE_ICON_PENCIL")}</button>
           <button type="button" class="init-mini init-act init-up" data-init-up="${esc(init.id)}"${blocked || pinned || position <= 1 ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place up, or to the top with Ctrl`)}" title="${esc(upHint)}">${icon("WAVE_ICON_UP")}</button>
           <button type="button" class="init-mini init-act init-down" data-init-down="${esc(init.id)}"${blocked || pinned || position >= total ? " disabled" : ""} aria-label="${esc(`move ${init.title} one place down, or to the bottom with Ctrl`)}" title="${esc(downHint)}">${icon("WAVE_ICON_DOWN")}</button>

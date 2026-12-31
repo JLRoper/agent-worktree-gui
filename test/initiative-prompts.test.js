@@ -7,7 +7,9 @@
 //   1. THE BUTTON IS ON THE CARD, NOT ON A ROW (the reader's second design, row 1618). The Assistants fold lists only
 //      assistants that have FILED a task and starts collapsed, so a row button was missing on a fresh initiative. The
 //      placement is pinned from the shipped source: the attribute lives in the card head's group and NOT in the
-//      assistant row's markup - the browser gate proves the rest (a card with no assistants draws it).
+//      assistant row's markup - the browser gate proves the rest (a card with no assistants draws it). Its FACE is one
+//      memo emoji on the four glyphs' own 22px box since row 1756, and every word it used to show lives in its
+//      aria-label and title, so the picture is still a named control.
 //   2. THE FILL IS THE CARD'S OWN, AT PRESS TIME. The message must name the initiative whose button was pressed, its
 //      id, its wave count, its open-card count and the press's own stamp - and two cards must produce two different
 //      messages. A fill that read a "last opened" card or a cached title would send a reader's question about one
@@ -28,6 +30,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 
 import { boot, stopBootedPanels } from "../tools/panel-testkit.mjs";
+import { readStyleSheets } from "./style-sheets.js";
 import {
   PROMPT_PLACEHOLDERS,
   PROMPTS_FILE,
@@ -87,11 +90,58 @@ test("the prompts button is drawn by the card's head and NOT by an assistant row
   const head = assistantSource.slice(headStart, assistantSource.indexOf("`;", headStart));
   assert.ok(head.includes('data-init-prompt="${esc(init.id)}"'), "the head draws ONE prompts button, keyed by the initiative");
   assert.ok(head.includes("aria-haspopup=\"dialog\""), "the button says it opens a dialog");
+  // THE FACE AND THE NAME, TOGETHER (row 1756): the visible word is gone and one memo emoji stands in its place, while
+  // the aria-label - the string a screen reader announces - keeps saying prompts AND names the card it belongs to.
+  assert.ok(head.includes(">📝</button>"), "the button's face is ONE memo emoji");
+  assert.ok(!head.includes(">prompts</button>"), "and the visible word is gone");
+  assert.ok(
+    head.includes('aria-label="${esc(`pre-written prompts about ${init.title}`)}"'),
+    "the spoken name still says pre-written prompts about THIS card's title",
+  );
 
   const rowStart = assistantSource.indexOf("function initAssistantRowHtml(");
   assert.ok(rowStart > 0, "the assistant row's renderer is in public/assistant.js");
   const row = assistantSource.slice(rowStart, assistantSource.indexOf("\n  function ", rowStart + 10));
   assert.equal(row.includes("data-init-prompt"), false, "the assistant row no longer carries the button");
+});
+
+// ---- 1b. the box the face sits in ------------------------------------------------------------------------------
+// THE LOOK IS HALF THE JOB (row 1756). The button was styled for a word - 8px of side padding and no width - so an
+// emoji would have floated in a wide, mostly empty box. It is now the pencil's own 22px square, centred, with the
+// hover and active faces reading the same three --tab-* properties the .init-mini glyphs beside it read. This rule
+// lives in the module's own stylesheet, which no <link> in index.html carries, so it is pinned from the module's text
+// here and MEASURED in the browser by tools/verify-initiative-prompts.mjs at two pane widths.
+const promptModule = readFileSync(new URL("../public/initiative-prompts.js", import.meta.url), "utf8");
+const sheetText = readStyleSheets();
+const ruleOf = (sel, text) => text.match(new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{[^}]*\\}`))?.[0] || "";
+const PROMPT_RULE = "#as-initiatives .init-acts .init-prompt";
+const GLYPH_RULE = "#as-initiatives .init-acts .init-mini";
+
+test("the memo occupies the glyphs' own 22px box, with their hover and active faces", () => {
+  const box = ruleOf(PROMPT_RULE, promptModule);
+  const glyph = ruleOf(GLYPH_RULE, sheetText);
+  assert.ok(box, "the button's own rule is in public/initiative-prompts.js");
+  assert.ok(glyph, "and the glyphs' rule is in the pane's sheet");
+  // The same box the pencil, the two carets and the archive glyph draw: one width, one height, centred.
+  for (const decl of ["display: inline-flex", "align-items: center", "justify-content: center", "width: 22px", "min-width: 22px", "height: 22px", "padding: 0"]) {
+    assert.ok(box.includes(decl), `the memo's box declares ${decl}`);
+    assert.ok(glyph.includes(decl), `the pencil's box declares the same ${decl}`);
+  }
+  assert.ok(box.includes("flex: 0 0 auto"), "and it never shrinks, so the group keeps the title's loss fixed");
+  // THE HEIGHT IS THE PANE'S TOKEN, NOT A LITERAL. The glyphs' computed box is 22 wide and 30 tall: their height: 22px
+  // is a floor that the base .init-mini rule's min-height: var(--tab-control) raises, so the memo mirrors both - the
+  // same 22px width, the same token for the height - and a density change moves the two together.
+  assert.ok(box.includes("min-height: var(--tab-control, 30px)"), "the memo's height follows the pane's control token");
+  assert.ok(ruleOf("#as-initiatives .init-mini", sheetText).includes("min-height: var(--tab-control)"), "which is where the pencil gets its own height");
+  // A word box let a glyph float in the middle of it: the side padding and the word's own floor are what made it wide.
+  assert.ok(!box.includes("padding: 0 8px"), "the word-shaped side padding is gone");
+  assert.ok(!/white-space: normal/.test(box) && !/min-width: 2\d{2}px/.test(box), "and nothing reserves a word's width");
+  // THE COLOURS: the same three tokens, in the same order, on the same two faces as the glyphs beside it.
+  const tokens = (text) => [...text.matchAll(/var\((--tab-[a-z-]+)/g)].map((m) => m[1]);
+  assert.deepEqual(tokens(ruleOf(`${PROMPT_RULE}:hover`, promptModule)), tokens(ruleOf("#as-initiatives .init-mini:hover", sheetText)), "hover reads the glyphs' own background, border and ink");
+  assert.deepEqual(tokens(ruleOf(`${PROMPT_RULE}:active`, promptModule)), tokens(ruleOf("#as-initiatives .init-mini:active", sheetText)), "and so does the pressed face");
+  // The emoji fonts are named before the interface font, or Chromium falls back to a grey monochrome symbol.
+  assert.ok(/font-family: "Segoe UI Emoji"/.test(box), "the colour emoji font leads the stack");
 });
 
 // ---- 2. the file the reader edits ------------------------------------------------------------------------------

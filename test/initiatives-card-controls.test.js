@@ -6,10 +6,12 @@
 // (the rendered proof is tools/capture-initiatives-card-controls.mjs):
 //
 //   1. THE MARKUP: one group inside `.init-head`, after the title button, FIVE controls in the order prompts, edit, up,
-//      down, archive, drawn on every card open or folded, with no words on the four symbol faces and every data-* key
+//      down, archive, drawn on every card open or folded, with no words on ANY of the five faces and every data-* key
 //      intact. The prompts button (queue row 1618) is the group's fifth and first member: it is the card's own door to
-//      the pre-written prompts, it carries the word "prompts" rather than an icon because it is not one of the wave
-//      row's four symbols, and it is NEVER disabled - reading a prompt and sending a message is not a write on the map.
+//      the pre-written prompts, and since row 1756 its face is ONE memo emoji on the wave rows' own 22px box - the
+//      reader circled the word "prompts" standing in a row of four glyphs, so the word moved into the aria-label and
+//      the title, which is the only place a screen reader reads it from. It is NEVER disabled - reading a prompt and
+//      sending a message is not a write on the map.
 //   2. THE NAMES: each button keeps an aria-label AND a title carrying its sentence, so the symbol is never the only
 //      carrier of what the press does.
 //   3. THE RULES: up disabled at the first place, down at the last, both disabled while pinned, edit while the form is
@@ -63,8 +65,8 @@ test("all five are drawn on every card, open or folded", () => {
   assert.ok(!/\$\{open \?[^`]*headActsHtml/.test(card), "the group is not conditional on the card being open");
 });
 
-test("the four symbol faces carry no words, and the old word buttons and arrow pair are gone", () => {
-  for (const word of [">Edit<", ">Archive<", ">▲<", ">▼<", "init-order", "init-arrow"]) {
+test("the five faces carry no words, and the old word buttons and arrow pair are gone", () => {
+  for (const word of [">Edit<", ">Archive<", ">▲<", ">▼<", "init-order", "init-arrow", ">prompts<"]) {
     assert.ok(!card.includes(word), `${word} is not drawn by the card any more`);
   }
   // THE FOUR SYMBOLS: the markup is the whole content - one icon call between the tag and `</button>` and nothing else.
@@ -74,11 +76,15 @@ test("the four symbol faces carry no words, and the old word buttons and arrow p
     // The tag itself carries `>=` inside a ${...}, so the tail is the anchor, not a split.
     assert.match(button, />\$\{icon\("WAVE_ICON_[A-Z]+"\)\}<\/button>$/, `button content is an icon call, not words: ${button.slice(-70)}`);
   }
-  // THE FIFTH IS THE ONE WORD IN THE GROUP, and it is the prompts label the reader presses - not an editor or an
-  // arrow in disguise. It opens a popup and writes nothing, so the face says what the press does.
+  // THE FIFTH IS A PICTURE TOO (row 1756): one memo emoji says "pre-written prompts" in the same width a glyph takes,
+  // and every word the face dropped lives in the aria-label and the title below - which is what a screen reader reads
+  // and what a hover shows. A face-only control with neither would be a control nobody can name.
   const prompts = byKey["data-init-prompt"];
-  assert.match(prompts, />prompts<\/button>$/, `the prompts button's face is the word, not an icon: ${prompts.slice(-70)}`);
+  assert.match(prompts, />📝<\/button>$/, `the prompts button's face is the memo emoji, not a word: ${prompts.slice(-70)}`);
   assert.ok(!prompts.includes("WAVE_ICON_"), "and it borrows none of the wave rows' symbols");
+  const promptsName = prompts.match(/aria-label="([^"]*)"/)?.[1] || "";
+  assert.ok(promptsName.includes("pre-written prompts about ${init.title}"), `the spoken name still says prompts in words: ${promptsName}`);
+  assert.ok(prompts.match(/title="([^"]*)"/)?.[1].includes("pre-written prompts about ${init.title}"), "and so does the tooltip");
 });
 
 test("every button keeps its aria-label and its title", () => {
