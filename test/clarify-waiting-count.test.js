@@ -212,6 +212,35 @@ test("reconcile closes a card at its cap, reading expired with the moment the wi
   }
 });
 
+test("a closed row stays closed through the head read, even while its run is still parked on it", async () => {
+  // THE TWO READS MUST AGREE. `?cards=1` collapses only the groups that hold an OPEN entry, so a closed row never
+  // reaches its resolver; `?cards=1&head=N` derives over the WHOLE store, and that pass used to read the still-live
+  // parked run as "waiting on the reader" and put an expired card back in the list the chip counts. Measured on a
+  // real panel: the chip read 1 for a project whose only card had expired ten minutes earlier, and the popup drew it
+  // "unanswered". A closed row is closed however live its run is.
+  const dir = mkdtempSync(path.join(tmpdir(), "clarify-cap-"));
+  try {
+    const store = new ClarifyHistory({ file: path.join(dir, "clarify-history.json"), now: () => NOW });
+    store.ask({ key: "clarify:j:r1", jobId: "j", requestId: "r1", question: "q", project: "n8n-workflow", askedAt: iso(ASKED_MS), deadline: CAP_MS, timeoutSeconds: 300 });
+    const parked = { id: "j", status: "running", question: { key: "clarify:j:r1", requestId: "r1" } };
+    assert.equal(store.reconcile([parked]), 1, "the cap closed it while the run lives");
+    const view = store.view({ count: 50, jobOf: () => parked, settled: () => false, at: NOW });
+    assert.equal(view.cardsOpen.length, 0, "the chip's array holds no expired card");
+    assert.equal(view.open.length, 0, "and neither does the page read's open list");
+    assert.equal(view.late.length, 0, "it is not a late card either: the store closed it");
+    const head = (view.head || []).find((r) => r.key === "clarify:j:r1");
+    assert.equal(head.state, "closed", "the head draws it closed");
+    assert.equal(head.closedWhy, "expired");
+    assert.notEqual(head.waiting, true, "nothing about it is waiting");
+    assert.ok(!head.answerable, "an expired question is not offered again");
+    const row = (store.items({ jobOf: () => parked, settled: () => false, at: NOW }).items || []).find((r) => r.key === "clarify:j:r1");
+    assert.equal(row.state, "closed", "and the page read says the same word");
+    assert.equal(row.closedWhy, "expired");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a card inside its cap whose run is parked is still counted, and stays answerable", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "clarify-cap-"));
   try {
