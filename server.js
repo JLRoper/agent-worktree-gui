@@ -93,7 +93,7 @@ import { ReviewInbox } from "./lib/review-inbox.js";
 // the three conditions; routes/collisions.js is the read, the ask and the ruling.
 import { CollisionBook, filingKey, owningTaskFor, taskOpen } from "./lib/collisions.js";
 import { filingKeyFor, rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
-import { probeLanded, probePairMerge, probeSharedFiles, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
+import { probeLanded, probePairMerge, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
 // What each TREE is waiting on: the reviewer's re-check or the stage's own run, in the durable wait book. A pipeline
@@ -6646,8 +6646,9 @@ async function sweepCollisionsNow() {
       // THE TWO FACTS A REPORT OWES ITS READER, measured here because only the panel can ask git: the files both
       // branches changed against their merge base, and whether a side's tip has already been carried into main by a
       // landing LATER than the report. Neither is a claim the worker makes; both are git's answer, stamped with the
-      // tips they were read at.
-      probeShared: (pair) => probeSharedFiles(pair),
+      // tips they were read at. The evidence probe is the ASYNC twin (queue row 1691): it was the last synchronous git
+      // call inside the sweep's hold, and the sweep awaits it like any other promise.
+      probeShared: (pair) => probeSharedFilesAsync(pair),
       probeLanded: (side, opts) => probeLanded(side, opts),
       mainFor: (name) => collisionMainBranch(name),
 
