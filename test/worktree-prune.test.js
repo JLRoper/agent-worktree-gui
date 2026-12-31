@@ -34,6 +34,7 @@ import {
   VERDICT,
 } from "../lib/worktree-prune.js";
 import { prune } from "../tools/worktree-prune.mjs";
+import { allowVerdict, mintAllow } from "../lib/prune-allow.js";
 
 const slash = (p) => String(p).replace(/\\/g, "/");
 const NOW = new Date("2026-12-30T18:00:00.000Z");
@@ -130,6 +131,15 @@ function fixture() {
 }
 
 const run = makeRunner();
+
+// THE READER'S GRANT (queue row 1729). An apply acts only on one, so every fixture apply below carries a real minted
+// document rather than a boolean flag. The refusals (no grant, a grant an assistant minted, an expired one, a spent one,
+// a grant that does not name the path) are proved in test/worktree-prune-allow.test.js.
+function grantFor(paths = [], keys = [], at = NOW) {
+  const minted = mintAllow({ paths, keys, now: at, ttlMs: 30 * 60 * 1000 });
+  assert.ok(minted.ok, minted.why);
+  return allowVerdict({ allow: { ok: true, doc: minted.doc, file: "fixture-grant" }, due: paths.map((p) => ({ path: p })), ledgerDue: keys.map((k) => ({ key: k })), now: at });
+}
 
 // ---- the pure decisions -------------------------------------------------------------------------------------------
 
@@ -284,7 +294,7 @@ test("the dry run names what it would reap; the apply reaps only that; live and 
   assert.equal(existsSync(f.trees.open), true);
   assert.equal(existsSync(f.trees.live), true);
 
-  const applied = await pruneTrees({ repo: f.repo, stateDir: f.state, projects: [{ name: f.project, path: f.repo }], rows: readQueues(f.state), jobs: [{ id: "job-live-1", status: "running", cwd: f.trees.live }], panel: null, book: [], ownPaths: [scratch("own")], apply: true, now: NOW, run, log: () => {} });
+  const applied = await pruneTrees({ repo: f.repo, stateDir: f.state, projects: [{ name: f.project, path: f.repo }], rows: readQueues(f.state), jobs: [{ id: "job-live-1", status: "running", cwd: f.trees.live }], panel: null, book: [], ownPaths: [scratch("own")], apply: true, allow: grantFor([f.trees.reap]), now: NOW, run, log: () => {} });
   assert.equal(applied.removed.length, 1);
   assert.equal(slash(applied.removed[0].path), slash(f.trees.reap));
   assert.equal(existsSync(f.trees.reap), false, "the due directory is gone");
@@ -310,7 +320,7 @@ test("the dry run names what it would reap; the apply reaps only that; live and 
 
 test("the whole tool drops only unsupported ledger entries, keeps every named one, and is idempotent", async () => {
   const f = fixture();
-  const first = await prune({ repo: f.repo, stateDir: f.state, trees: true, ledger: true, apply: true, panel: false, roots: [], freshHours: 24, now: NOW, ownPaths: [scratch("own")], run, log: () => {} });
+  const first = await prune({ repo: f.repo, stateDir: f.state, trees: true, ledger: true, apply: true, allow: grantFor([f.trees.reap], [`${f.project}::9f9f9f`, `${f.project}::path:${slash(path.join(os.tmpdir(), "wag-verify-landing-abc123"))}`]), panel: false, roots: [], freshHours: 24, now: NOW, ownPaths: [scratch("own")], run, log: () => {} });
   assert.equal(first.trees.removed.length, 1);
   assert.equal(first.ledger.due.length, 2, "two entries are unsupported: a missing directory with no branch, and a landing-box leftover");
   assert.deepEqual(first.ledger.due.map((d) => d.key).sort(), [`${f.project}::9f9f9f`, `${f.project}::path:${slash(path.join(os.tmpdir(), "wag-verify-landing-abc123"))}`].sort());
@@ -419,7 +429,7 @@ test("the prune keeps every tree when a read never ran, and still reaps the same
   const jobs = [{ id: "job-live-1", status: "running", cwd: f.trees.live }];
   const base = { repo: f.repo, stateDir: f.state, projects: [{ name: f.project, path: f.repo }], rows, jobs, panel: null, book: [], ownPaths: [scratch("own")], now: NOW, log: () => {} };
 
-  const planted = await pruneTrees({ ...base, run: plantedRunner({ subcommand: "merge-base" }), apply: true, sleep: null });
+  const planted = await pruneTrees({ ...base, run: plantedRunner({ subcommand: "merge-base" }), apply: true, allow: grantFor([f.trees.reap]), sleep: null });
   assert.equal(planted.due.length, 0, "a read that never ran makes nothing due");
   assert.equal(planted.removed.length, 0, "nothing is removed because of a failure");
   const why = new Map(planted.kept.map((k) => [slash(k.path), k.why])).get(slash(f.trees.reap));

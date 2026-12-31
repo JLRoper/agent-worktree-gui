@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The worktree sweep, what went, and the gate it now has (row 1729)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+h3 .count { color:var(--dim); font-weight:400; }
+p, li { color:var(--ink); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; position:sticky; top:0; background:var(--bg); }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.mono { font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+td.num { text-align:right; white-space:nowrap; }
+td.why { color:#c9d4de; }
+table.facts td:first-child { color:var(--dim); width:34%; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+a { color:var(--acc); }
+.tag { display:inline-block; border:1px solid var(--line); border-radius:99px; padding:1px 8px; font-size:11px; color:var(--dim); }
+ul.tight li { margin:3px 0; }
+</style></head>
+<body><main>
+
+<h1>The sweep that ran without a gate: what went, what can come back, and the gate it now has</h1>
+<div class="stamp">Queue row 1729, project agent-worktree-gui. Frozen at <code>origin/main caae9a9a</code> (package.json 3.92.10), read 2026-12-31.
+A later main is a new page, never an edit to this one. Every number below is from a record named beside it, and the two things no record
+can answer are in their own section rather than glossed. <b>Paths are written relative to their project root</b> (<code>&lt;project-root&gt;</code>)
+because this repository's own gate, <code>tools/absolute-paths.mjs</code>, refuses a drive-letter path in a landed file; the drive prefix is
+elided in the quoted refusal for the same reason, and nothing else in a quote is changed.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> On 2026-12-30 at 19:01, 19:10 and 19:22 UTC the row-1646 worker ran
+<code>node tools/worktree-prune.mjs --apply</code> three times in its own tree. The tool worked as designed; what was missing was any
+gate on the act, so the run took <b>114 worktree directories</b> and dropped <b>3,083 tree-name ledger records</b> with no reader
+anywhere in the loop - no card, no grant, no yes. Each of the 114 is now named from the run's own apply records, and each had its
+content on a remote main before the directory went (88 proved as an ancestor of <code>origin/main</code>, 26 by a pull request the
+panel read MERGED, all 26 re-read MERGED on GitHub for this page). So <b>no content was lost</b>: what was lost is 114 working
+copies and, for the one remote this host can still read, <b>30 branch names</b> - every one of the 30 agent-worktree-gui branches is
+gone from GitHub, while 24 of them survive as local refs and 6 survive nowhere. The other 93 branches sit on git.sefl.com, which does
+not answer this host, so their remote state is a fact this row could not read. The gate is now in the tool: an apply refuses unless a
+document the reader granted names the exact paths and ledger keys, it expires in 30 minutes, it is spent once, and a document that
+names an assistant as grantor is refused by name. The refusal was proved on this host today: <b>81 directories and 107 ledger records
+were due, and the run refused and touched nothing.</b></p>
+</div>
+
+<div class="kpi">
+<div><b>114</b><span>directories reaped, 3 applies</span></div>
+<div><b>3,083</b><span>ledger records dropped</span></div>
+<div><b>88 / 26</b><span>merged by ancestor / merged PR</span></div>
+<div><b>0 of 30</b><span>agent-worktree-gui branches still on GitHub</span></div>
+<div><b>108 / 6</b><span>branch ref here / no ref anywhere</span></div>
+<div><b>0</b><span>clarify cards in the run</span></div>
+</div>
+
+<h2>1. What went, from the records</h2>
+
+<p>Four records bear on this, and they are not equal. The one that decides is the sweep's own apply output, which the run wrote to
+three files in its scratch directory and which is still on disk:</p>
+
+<pre>~/.wag/state/backups/tree-names.json.20261230-1901   2,837,064 bytes   the ledger before the first apply
+~/.wag/state/backups/tree-names.json.20261230-1910     681,446 bytes   after apply 1 dropped 3,080 records and the panel re-seeded
+~/.wag/state/backups/tree-names.json.20261230-1922     682,906 bytes   after apply 2 dropped 1 and apply 3 dropped 2
+&lt;the run's scratch&gt;/apply-1.txt   29 reaped | 100 refused | ledger dropped 3,080 (2,837,064 -&gt; 521,265)
+&lt;the run's scratch&gt;/apply-2.txt   84 reaped |  17 refused | ledger dropped 1 (681,446 -&gt; 520,528)
+&lt;the run's scratch&gt;/apply-3.txt    1 reaped |   1 refused | ledger dropped 2 (682,906 -&gt; 681,584)</pre>
+
+<p>The three apply files carry one <code>reaped &lt;path&gt; | &lt;branch&gt; | &lt;proof&gt;</code> line per directory, which is why the list below can
+be exact rather than inferred: <b>29 + 84 + 1 = 114</b>. The three backup stamps are minute-stamps and they match the three apply
+calls' own timestamps (19:01:08Z, 19:10:52Z, 19:22:52Z, read out of the run's transcript in the Hermes session store), so the
+ledger pair and the apply log are one act seen from two sides.</p>
+
+<div class="box warn"><b>Three of the records the brief points at do not hold what their names suggest, and that is worth saying plainly.</b>
+<br><b>worktree-removals.json</b> is not a record of removals: it is the ledger of trees a removal LEFT STANDING (server.js:3811, lib/worktree-remove.js:110),
+and it holds exactly two entries today, both <code>EBUSY</code> failures from the panel's own release path on 2026-12-31
+(<code>20261230_1843_ASSISTANT-3_clarifyBuild</code> and <code>20261230_2242_ASSISTANT-3_couldNotRun</code>) - neither of them one of the 114.
+<br><b>The panel's jobs store</b> keeps about three hours of run cards, so the sweep's console copy is gone; what survives is the Hermes
+session transcript (session <code>wtgui-684-worktree-directories-acr-81bf6b</code>, 242 messages) and the run's scratch files.
+<br><b>git's own worktree registry</b> deletes a removed tree's admin entry, so today's <code>git worktree list</code> (78 registered in this
+repo) is a record of what is left, not of what went.</div>
+
+<p>What each directory <i>was</i> is answered from the panel's own per-tree description record
+(<code>~/.wag/state/descriptions.json</code>, 113 of the 114 found), the queue row the dry run named for it (113 of 114), and the
+pull request where there is one. The one tree with no row and no description is named in the "cannot be established" section.</p>
+
+<h3>agent-worktree-gui <span class="count">30 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261222_2108_KEY-741984_thoughtSideMargin</td><td class=num>1461</td><td>PR #1543 MERGED</td><td class=mono>2f24d3f</td><td>no ref anywhere</td><td class=why>row 1461: </td><td class=num><a href='#vR3'>R3</a></td></tr>
+<tr><td class=path>20261222_2324_KEY-741984_changelogPurge</td><td class=num>1476</td><td>PR #1552 MERGED</td><td class=mono>508f814</td><td>no ref anywhere</td><td class=why>the published CHANGELOG.md still carries the landing version-bump chatter below 3.43.85 - 198 lines still match a chore version line on main - so run the deliberate full render that tool changelog now filters, and land the resulti ...</td><td class=num><a href='#vR3'>R3</a></td></tr>
+<tr><td class=path>20261223_0836_KEY-741984_childRowScroll</td><td class=num>1484</td><td>ancestor of main</td><td class=mono>b852f39</td><td>no ref anywhere</td><td class=why>the reader reports the chart sticking and bouncing on scroll whenever child worktree groups are on screen, and asks whether children break the row window&#x27;s load-in/load-out maths.</td><td class=num><a href='#vR3'>R3</a></td></tr>
+<tr><td class=path>20261223_0901_KEY-741984_childRowScrollC</td><td class=num>1485</td><td>PR #1561 MERGED</td><td class=mono>5b88d5a</td><td>local branch here</td><td class=why>the reader reports the chart sticking and bouncing on scroll whenever child worktree groups are on screen, and asks whether children break the row window&#x27;s load-in/load-out maths.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1142_KEY-741984_railStaleHeight</td><td class=num>1487</td><td>PR #1565 MERGED</td><td class=mono>28a56d5</td><td>local branch here</td><td class=why>row 1486 landed the wide-width child-row scroll fix and left two measured residues.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_2230_KEY-741984_appJsCut7</td><td class=num>1499</td><td>PR #1577 MERGED</td><td class=mono>b8bff38</td><td>local branch here</td><td class=why>row 1361: js split, ONE cut this turn, matching cuts 1, 3, 4, 5 and 6 that already landed.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261224_0308_KEY-741984_appJsVisRep14</td><td class=num>1519</td><td>PR #1595 MERGED</td><td class=mono>16ecab6</td><td>local branch here</td><td class=why>row 1361: THE SEAM IS CHOSEN: rank 9 of docs/reports/appjs-seams-2026-12-24.html, the VISIBILITY REPORTER, about 56 lines, the largest pure move left.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0152_ASSISTANT-3_landerPageGate</td><td class=num>1582</td><td>PR #1664 MERGED</td><td class=mono>18f62ef</td><td>local branch here</td><td class=why>THE LANDER&#x27;S PAGE GATE BLAMES THE PAGE WHEN THE BRANCH IS THE ONE THAT IS STALE - and the first ordinary feature to land through the new tooling hit it. This carries queue row 1582 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0422_ASSISTANT-2_landingReceiptFix</td><td class=num>1563</td><td>PR #1669 MERGED</td><td class=mono>407b846</td><td>local branch here</td><td class=why>Row 1563. Three measured defects in tools/verify-landing.mjs, in this order of priority, and the first one is holding real rows open right now.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0451_ASSISTANT-3_landerVersionWrite</td><td class=num>1593</td><td>PR #1671 MERGED</td><td class=mono>cbc17d0</td><td>local branch here</td><td class=why>THE LANDER&#x27;S VERSION STEP CAN ANNOUNCE A NUMBER IT NEVER WRITES. This carries queue row 1593 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0627_ASSISTANT-2_ritualBump</td><td class=num>1570</td><td>ancestor of main</td><td class=mono>ac0a0ca</td><td>local branch here</td><td class=why>Row 1570. PR 1669 landed through the admin bypass because the lander&#x27;s page gate could not resolve a page it carries, so the release ritual never ran: package.json still declares 3.59.0, CHANGELOG.md has no entry for that work, an ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0648_ASSISTANT-3_bootLsRemote</td><td class=num>1590</td><td>PR #1673 MERGED</td><td class=mono>852fee1</td><td>local branch here</td><td class=why>THE BOOT&#x27;S LS-REMOTE ANSWERS AND THE BASE-REF PROBE STILL SPAWN ON THE PANEL&#x27;S THREAD. This carries queue row 1590 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0736_ASSISTANT-2_receiptRenderFix</td><td class=num>1573</td><td>PR #1677 MERGED</td><td class=mono>4bddd47</td><td>local branch here</td><td class=why>Row 1573. The post-merge blob compare reddens a landed row whenever a file is rendered after the merge: PR 1669&#x27;s receipt (pr-1669-jlroper-agent-worktree-gui.json) reads ok false with exactly one red, CHANGELOG.md, tip blob 2e3913 ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1814_ASSISTANT-3_landerRedPreflight</td><td class=num>1601</td><td>PR #1688 MERGED</td><td class=mono>b1a511f</td><td>local branch here</td><td class=why>BUG 15: THE LANDER MERGES ON A RED PRE-FLIGHT WHOSE BRANCH NO LONGER REBASES CLEANLY, AND A RE-RUN REFUSES TO RE-ALIGN. This carries queue row 1601 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1820_ASSISTANT-3_searchCtrlQ</td><td class=num>1602</td><td>PR #1686 MERGED</td><td class=mono>ce4c0fc</td><td>local branch here</td><td class=why>CTRL+Q FROM ANY INPUT, AND THE MINE CHIP OFF BY DEFAULT. This carries queue row 1602 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_2003_ASSISTANT-3_searchWordInView</td><td class=num>1603</td><td>PR #1689 MERGED</td><td class=mono>73b8473</td><td>local branch here</td><td class=why>THE SEARCH WALK MUST PUT THE MATCHED WORD IN VIEW. This carries queue row 1603 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0005_ASSISTANT-3_clarifyWarmHead</td><td class=num>1608</td><td>PR #1694 MERGED</td><td class=mono>cf56f2e</td><td>local branch here</td><td class=why>THE CLARIFY POPUP OPENS INSTANTLY AND FREEZES WHILE OPEN. This carries queue row 1608 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0143_ASSISTANT-3_queueWarmHead</td><td class=num>1615</td><td>PR #1699 MERGED</td><td class=mono>be3c812</td><td>local branch here</td><td class=why>THE TASK QUEUE OPENS WARM. This carries queue row 1615 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0202_ASSISTANT-3_initiativePrompts</td><td class=num>1618</td><td>PR #1705 MERGED</td><td class=mono>bf07113</td><td>local branch here</td><td class=why>A PROMPT BUTTON ON EVERY ASSISTANT ROW IN AN INITIATIVE. This carries queue row 1618 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0256_ASSISTANT-3_turnHandle</td><td class=num>1621</td><td>PR #1704 MERGED</td><td class=mono>70c057f</td><td>local branch here</td><td class=why>REPLY TO AN OLDER TURN BY HANDLE. This carries queue row 1621 of assistant-3.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0421_ASSISTANT-3_focusHumanOnly</td><td class=num>1624</td><td>PR #1707 MERGED</td><td class=mono>6f201ee</td><td>local branch here</td><td class=why>THE Ctrl+P WALK ONLY VISITS BOXES A PERSON TYPED IN. This carries queue row 1624 of assistant-3; read it first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0443_ASSISTANT-3_landerIsolation</td><td class=num>1626</td><td>PR #1710 MERGED</td><td class=mono>325490f</td><td>local branch here</td><td class=why>FIX BUG 20 - A LANDING MUST NOT DEPEND ON THE PRIMARY CHECKOUT. Read row 1626 first, then rows 1632 and 1631, which sharpen it.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0755_ASSISTANT-3_searchReplyKey</td><td class=num>1633</td><td>PR #1714 MERGED</td><td class=mono>ebefe25</td><td>local branch here</td><td class=why>CTRL+ENTER IN THE THREAD SEARCH BOX PRESSES THE REPLY ARROW OF THE TURN THE WALK STANDS ON. Read row 1633 first - it is the reader&#x27;s own request: Enter and Shift+Enter already step the search results, so Ctrl+Enter must do what cl ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0814_ASSISTANT-3_bouncedRunCard</td><td class=num>1636</td><td>PR #1716 MERGED</td><td class=mono>a7a649e</td><td>local branch here</td><td class=why>AFTER A PANEL BOUNCE A RE-ATTACHED RUN KEEPS RUNNING BUT ITS CARD FREEZES. Read row 1636 first - it carries the measurement I made myself during the 3.72.1 to 3.72.4 bounce.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0836_ASSISTANT-3_attachmentSpawnRed</td><td class=num>1637</td><td>PR #1715 MERGED</td><td class=mono>7e1e53b</td><td>local branch here</td><td class=why>TEST/ASSISTANT-ATTACHMENT-SPAWN.TEST.JS IS RED AT THE 3.73.0 TIP ON THREE 30 S CHILD-START TIMEOUTS AND NO ROW OWNS IT. Read row 1637 first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0904_ASSISTANT-3_searchKeysFollowUps</td><td class=num>1638</td><td>ancestor of main</td><td class=mono>ae10bcb</td><td>local branch here</td><td class=why>CTRL+ENTER LANDED BUT THREE SMALL THINGS AROUND IT DID NOT. Read row 1638 first - they were found by row 1633&#x27;s worker as it closed PR #1714, and each one sits outside that row&#x27;s file list, so none is a defect in the landed chord.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0958_ASSISTANT-3_dockCornerSetting</td><td class=num>1640</td><td>PR #1719 MERGED</td><td class=mono>4d82b3f</td><td>local branch here</td><td class=why>THE PERMISSIONS DOCK COVERS THE REPLY BOX IT IS ASKING YOU TO TYPE IN. Read row 1640 first - it carries the reader&#x27;s screenshot report and the four options I offered him.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_1028_ASSISTANT-3_unattachedDebts</td><td class=num>1627</td><td>PR #1718 MERGED</td><td class=mono>7392041</td><td>no ref anywhere</td><td class=why>THE LANDED UNATTACHED CARD OWES THREE THINGS: a tag on 592dd341, the archived card&#x27;s turn, and whatever its verification tool now says. Read row 1627 first - it was filed when row 1620&#x27;s unattached-archive work landed as PR #1702  ...</td><td class=num><a href='#vR3'>R3</a></td></tr>
+<tr><td class=path>20261230_1052_ASSISTANT-3_latencyBaseline</td><td class=num>-</td><td>ancestor of main</td><td class=mono>-</td><td>no ref anywhere</td><td class=why>PANEL LATENCY BASELINE: MEASURE WHAT A CLICK, A KEYSTROKE AND A SEARCH ACTUALLY COST, AND LET THE NUMBERS SAY WHICH RESPONSIVENESS WAVES STILL MATTER. Read row 1648 first - the reader chose &#x27;measure first&#x27; over reconciling or star ...</td><td class=num><a href='#vR3'>R3</a></td></tr>
+<tr><td class=path>20261230_1059_ASSISTANT-3_queueDoneRead</td><td class=num>1649</td><td>PR #1720 MERGED</td><td class=mono>5bbd254</td><td>no ref anywhere</td><td class=why>THE QUEUE READ WITH done=&lt;n&gt; DROPS EVERY OPEN ROW - FIX THE BRANCH THAT LIES. Read row 1649 first; it carries the two URLs side by side.</td><td class=num><a href='#vR3'>R3</a></td></tr>
+</tbody></table>
+<h3>ai-pipeline-gui <span class="count">29 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261221_1120_ASSISTANT-2_stageOwnsWorkflow</td><td class=num>1458</td><td>ancestor of main</td><td class=mono>c2f3029</td><td>local branch here</td><td class=why>Row 1458. A workflow must be the implementation of a stage, not a sibling of the pipeline.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1308_ASSISTANT-2_runControlHonest</td><td class=num>1463</td><td>ancestor of main</td><td class=mono>c34c811</td><td>local branch here</td><td class=why>Row 1463. Row 1460 settled what S503 is: it legitimately has no webhook - its export starts on executeWorkflowTrigger plus a manual trigger, and the dispatcher&#x27;s Run stage-3 node calls it as a sub-workflow (pipeline.json:1072).</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1400_ASSISTANT-2_brokerEntryShapes</td><td class=num>1465</td><td>ancestor of main</td><td class=mono>f58d4ba</td><td>local branch here</td><td class=why>Row 1465. The GUI stopped asking the broker for a plan on a stage that cannot run (row 1463), but an API caller still meets the old answer: a plan request for S504 - a planned stage that declares no n8n workflow - returns NO-WEBHO ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1526_ASSISTANT-2_baseSideProofHonest</td><td class=num>1468</td><td>ancestor of main</td><td class=mono>0650607</td><td>local branch here</td><td class=why>Row 1468. Row 1465&#x27;s worker named this on the way out: tools/prove-run-entry.mjs (row 1463&#x27;s page proof) asserts the OLD broker sentence on its base side, so two or three of its base-area checks can no longer pass now that broker/ ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1600_ASSISTANT-2_proofBasePin</td><td class=num>1469</td><td>ancestor of main</td><td class=mono>2902fdc</td><td>local branch here</td><td class=why>Row 1469. Row 1468 fixed this in tools/prove-run-entry.mjs and named the same shape in six more harnesses: prove-broker-entry-shapes, prove-graph-above-fold, prove-drift-fit, prove-gui-text, prove-map-fit and prove-node-cards all  ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_0151_KEY-741984_pipelineGuiSweep</td><td class=num>1482</td><td>ancestor of main</td><td class=mono>2c2b826</td><td>local branch here</td><td class=why>Repo IA/ai-pipeline-gui on origin: 17 branches, 16 beyond main, all with empty diffs against main (the 12-18 to 12-21 work landed).</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_0915_ASSISTANT-2_pipelineOneHierarchy</td><td class=num>1489</td><td>ancestor of main</td><td class=mono>5548929</td><td>local branch here</td><td class=why>Collapse the Pipelines GUI to ONE picker and one hierarchy, on the reader&#x27;s 2026-12-22 decision. The two n8n workflows (poc-to-uat with 5 stages, screenshot-k8s with 1) must appear as pipeline entries beside the PDL pipelines, and ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_0935_ASSISTANT-2_pocToUatIaRetarget</td><td class=num>1490</td><td>ancestor of main</td><td class=mono>5b030d2</td><td>local branch here</td><td class=why>Retarget the four live POC to UAT stage workflows from CITDEV to IA on the DEV n8n instance.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_0955_ASSISTANT-2_pipelineHarnessRetarget</td><td class=num>1492</td><td>ancestor of main</td><td class=mono>0e26f6c</td><td>local branch here</td><td class=why>Retarget the four GUI harnesses whose assertions PR 51 retired, in ai-pipeline-gui. Read queue row 1492 first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_1046_ASSISTANT-2_pipelinePickerRegressions</td><td class=num>1496</td><td>ancestor of main</td><td class=mono>b7fa8ec</td><td>local branch here</td><td class=why>Fix the two one-picker regressions on main, found by the harness retarget. Read queue row 1496 first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_1404_ASSISTANT-2_automationAddressSettle</td><td class=num>1498</td><td>ancestor of main</td><td class=mono>643272a</td><td>local branch here</td><td class=why>Row 1498: a reload at an automation stage address loses the automation. Read queue row 1498 first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_1450_ASSISTANT-2_pipelinesGuiRoll</td><td class=num>1499</td><td>ancestor of main</td><td class=mono>2853e17</td><td>local branch here</td><td class=why>Row 1499: roll the Pipelines GUI image to DEV from main 4dc7438 and prove the served build.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_1920_ASSISTANT-2_pocStageTailGate</td><td class=num>1505</td><td>ancestor of main</td><td class=mono>eb0b798</td><td>local branch here</td><td class=why>Row 1505: gate each POC stage at its tail, the reader&#x27;s chosen direction. Read the row first.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_2005_ASSISTANT-2_pocTailGateBaselines</td><td class=num>1507</td><td>ancestor of main</td><td class=mono>71641a4</td><td>local branch here</td><td class=why>Row 1507: clear the two harness reds the tail gate left, and delete PR 60&#x27;s head branch. Re-baseline prove-graph-fit&#x27;s wide.unchanged group on measured node rects and panel top (the stage-2 document gained three nodes and ten edge ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0154_ASSISTANT-2_pocStageRepresent</td><td class=num>1519</td><td>ancestor of main</td><td class=mono>2dec2d4</td><td>local branch here</td><td class=why>Work row 1519 and read it first. Bind each POC-to-UAT stage that has a live workflow (dispatcher, stages 1-3) to its real document with the id and sha256 read from IA/n8n-workflow&#x27;s MANIFEST, leave stage-4 visibly unbound with the ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0228_ASSISTANT-2_s504Bind</td><td class=num>1521</td><td>ancestor of main</td><td class=mono>16d0c1c</td><td>local branch here</td><td class=why>Work row 1521 and read its detail for the full scope. Bind stage-4 in the poc-to-uat document to pNNod1AVp420mLMX using n8n-workflows/poc-stage-4&#x27;s MANIFEST entry, regenerate with the project&#x27;s tool, run the harness, land by PR wi ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0607_ASSISTANT-2_harnessRebaseline5</td><td class=num>1526</td><td>ancestor of main</td><td class=mono>4bc277d</td><td>local branch here</td><td class=why>Work row 1526 and read it: it carries the classification from row 1524&#x27;s sweep. Fix the five reds tonight&#x27;s binding deliberately caused, one at a time, each expectation change justified by what the binding changed, plus prove-grap ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0630_ASSISTANT-2_brokerLabelTruth</td><td class=num>1527</td><td>ancestor of main</td><td class=mono>dc6c2f0</td><td>local branch here</td><td class=why>Work row 1527 and read it. prove-run-broker-docker stamps its containers with another tree&#x27;s wag.worktree and wag.row instead of the tree running it; read them from the running tree and its row, sweep stale containers by tree labe ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0658_ASSISTANT-2_stageEntryOrder</td><td class=num>1529</td><td>ancestor of main</td><td class=mono>f078f26</td><td>local branch here</td><td class=why>Work row 1529 and read it. entryOf (app.js:2669-2675) tests the planned kind before the webhook kind, so a runnable stage reads &quot;declares no n8n workflow&quot; while the broker is ready.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261228_1443_ASSISTANT-2_pipelineBarIndex</td><td class=num>1554</td><td>ancestor of main</td><td class=mono>fd12786</td><td>local branch here</td><td class=why>Row 1554 from the reader on 2026-12-28, with a screenshot of the index page: remove the pipeline dropdown from the main Pipelines index page and keep it on the stage selection pages.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0120_ASSISTANT-2_dispatcherStage4</td><td class=num>1556</td><td>ancestor of main</td><td class=mono>8690ad5</td><td>local branch here</td><td class=why>Row 1556, the reader wants the whole POC chain runnable through n8n for a test on 2026-12-29. Tonight&#x27;s job is the wiring plus a proof that creates no repo, no project and no branch.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0145_ASSISTANT-2_s504Runnable</td><td class=num>1557</td><td>ancestor of main</td><td class=mono>b34de1a</td><td>local branch here</td><td class=why>Row 1557. Row 1556 wired the dispatcher to stage 4 and proved entry in DEV: parent execution 7187 fired the stage4 output and S504 execution 7188 entered &quot;From the dispatcher&quot; with repo_url, branch main, stage 4, then stopped at t ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0220_ASSISTANT-2_pdlPinRebaseline</td><td class=num>1559</td><td>ancestor of main</td><td class=mono>d66c13d</td><td>local branch here</td><td class=why>Row 1559. tools/prove-pdl-pin-poc-to-uat.mjs fails five checks on origin/main 45e6fea and failed them identically in the row 1557 tree, so this is a stale expectation rather than a product defect: the harness still expects the dis ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0244_ASSISTANT-2_nodeCardCount</td><td class=num>1560</td><td>ancestor of main</td><td class=mono>17abed6</td><td>local branch here</td><td class=why>Row 1560. tools/prove-node-cards.mjs asserts 68 stage-2 cards in two places (around lines 537 and 544) while app/data/exports stage-2 carries 71 at this pin - the expectation went stale when row 1505 spliced the stage-2 cards, not ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0247_ASSISTANT-2_s504RepoLedger</td><td class=num>1522</td><td>ancestor of main</td><td class=mono>07a07c4</td><td>local branch + origin tracking ref</td><td class=why>Row 1522, the reader&#x27;s decision of 2026-12-29 07:48Z: there is no refinement control-plane service. Re-point S504 (app/data/exports/stage-4/poc-stage-4.json, live id pNNod1AVp420mLMX) at what already exists, and delete the invente ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0340_ASSISTANT-2_s504SecretPurge</td><td class=num>1565</td><td>ancestor of main</td><td class=mono>a4d2f64</td><td>local branch here</td><td class=why>Row 1565, security, and it goes first. The landed stage-4 export (app/data/exports/stage-4/poc-stage-4.json at main 00c6171) carries a plain Bitbucket PAT value inside its README sticky note, on the line naming the &quot;Bitbucket Serv ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0627_ASSISTANT-2_devRollAtPin</td><td class=num>1568</td><td>ancestor of main</td><td class=mono>9cafdf8</td><td>local branch here</td><td class=why>Row 1568. DEV pipelines-gui still serves a build made at the retired pin, so S504&#x27;s contract page draws one exit check instead of four.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0703_ASSISTANT-2_stage1RetryNodes</td><td class=num>1564</td><td>ancestor of main</td><td class=mono>56a95a7</td><td>local branch here</td><td class=why>Row 1564. Stage 1&#x27;s DEV n8n workflow carries four commit-retry nodes that exist only in the live instance - no repo export has them - so the next import overwrites them and they are lost.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0732_ASSISTANT-2_stage1RetryArmed</td><td class=num>1574</td><td>ancestor of main</td><td class=mono>c5bc387</td><td>local branch here</td><td class=why>Row 1574.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>n8n-workflow <span class="count">20 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261223_0211_ASSISTANT-2_s504Stage4Import</td><td class=num>1520</td><td>ancestor of main</td><td class=mono>2b3c486</td><td>local branch here</td><td class=why>Deadline set by the reader at 02:03 EST on 2026-12-23: the S504 stage at https://appsdev.sefl.com/pipelines-gui/#graph/pipeline/poc-to-uat/S504 must be connected to a real stage-4 workflow by 06:00 EST (11:00Z).</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_0314_ASSISTANT-2_storeStage4Provenance</td><td class=num>1525</td><td>ancestor of main</td><td class=mono>725c39d</td><td>local branch here</td><td class=why>Work row 1525 and read it: it names both hashes and forbids re-normalising. Keep the imported CRLF bytes, make the MANIFEST entry name the authored source with sha256 91cbf111... and the imported copy with 00d0453... plus a line-e ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1541_KEY-741984_playwrightThroughN8n</td><td class=num>1536</td><td>ancestor of main</td><td class=mono>3fa8d6d</td><td>local branch here</td><td class=why>Work row 1536 and read it. Import this repo&#x27;s n8n-workflows/screenshot-k8s/workflow.json into DEV n8n, activate it, and drive it end to end so all three deployments take part: the n8n pod runs the workflow, the sandbox api creates ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1612_KEY-741984_screenshotUrlContract</td><td class=num>1538</td><td>ancestor of main</td><td class=mono>86176c3</td><td>local branch here</td><td class=why>Work row 1538 and read it. The screenshot workflow reads $input.first().json.query.url and silently falls back to https://example.com, so a caller who sends a JSON body with a url field gets 200 image/png of the wrong page.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1706_KEY-741984_n8nProbeCleanup</td><td class=num>1540</td><td>ancestor of main</td><td class=mono>51adeb4</td><td>local branch here</td><td class=why>Work row 1540 and read it. The DEV n8n store carries five inactive throwaway probes whose names say so: D9TeM8vwa4Bpks9u and Njg2dyUrfXUCP5la named ZZ tmp sandbox api probe (delete me), 6R3ltqwRGqpWlnTA named ZZ tmp sbx probe, rQ6 ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0627_ASSISTANT-2_stage4Mirror</td><td class=num>1562</td><td>ancestor of main</td><td class=mono>5823e22</td><td>local branch here</td><td class=why>Row 1562. Mirror the rebuilt stage-4 workflow into IA/n8n-workflow and start docs/workflow/stage-4.md as its iteration log.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1211_ASSISTANT-2_provisionerWorkspaceInstall</td><td class=num>1576</td><td>ancestor of main</td><td class=mono>2f94693</td><td>local branch here</td><td class=why>Row 1576, the only fix from row 1575&#x27;s report that lets the sales-territory gate run at all.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1433_ASSISTANT-2_workflowAgentsDoc</td><td class=num>1584</td><td>ancestor of main</td><td class=mono>3b41313</td><td>local branch here</td><td class=why>Row 1584. Write an AGENTS.md at the base of IA/n8n-workflow that states the repo&#x27;s conventions as facts an agent can act on, and nothing else - no history, no ticket numbers, no narration of how it was discovered.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0025_ASSISTANT-2_devStageImport</td><td class=num>1509</td><td>ancestor of main</td><td class=mono>19dcb81</td><td>local branch + origin tracking ref</td><td class=why>Row 1509, authorised by the reader on 2026-12-30: publish the new stage documents to the DEV k8s n8n at https://appsdev.sefl.com/n8n. Read AGENTS.md, MANIFEST.json and n8n-workflows/&lt;slug&gt;/ on main (ebcfd64) first - the documents  ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0033_ASSISTANT-2_dispatcherDocs</td><td class=num>1595</td><td>ancestor of main</td><td class=mono>fd7fc7f</td><td>local branch here</td><td class=why>Row 1595, reader-requested on 2026-12-30. Write the architecture documentation the repo has never had, as markdown only: a root README.md and one README.md inside each pipeline store folder.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0045_ASSISTANT-2_n8nCanvasCapture</td><td class=num>1597</td><td>ancestor of main</td><td class=mono>98a1f14</td><td>local branch + origin tracking ref</td><td class=why>Row 1597, reader-requested on 2026-12-30. Use a real browser (Playwright) against the DEV n8n at https://appsdev.sefl.com/n8n/ and produce ONE self-contained HTML page, delivered as a file, that shows each workflow in the dispatch ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0123_ASSISTANT-2_devProvisionerQuiet</td><td class=num>1579</td><td>ancestor of main</td><td class=mono>84a3528</td><td>local branch here</td><td class=why>Row 1579, plus the reader&#x27;s 12-30 addition. Two jobs, one PR, in this order.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0252_ASSISTANT-2_standupAppRoot</td><td class=num>1608</td><td>ancestor of main</td><td class=mono>251f088</td><td>local branch here</td><td class=why>Row 1608. Stage 1&#x27;s standup picks the wrong root.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0347_ASSISTANT-2_stage1DummyService</td><td class=num>1592</td><td>ancestor of main</td><td class=mono>74b741a</td><td>local branch here</td><td class=why>Row 1592. Run the raw sales-territory Replit POC through stage 1 on DEV, stand the dummy node plus postgres service up, and fix what breaks.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0436_ASSISTANT-2_stage2Analysis</td><td class=num>1593</td><td>ancestor of main</td><td class=mono>7f9db3e</td><td>local branch here</td><td class=why>Row 1593. Run stage 2 on the same sales-territory run and fix what breaks.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0627_ASSISTANT-2_stage3Rebuild</td><td class=num>1617</td><td>ancestor of main</td><td class=mono>9108421</td><td>local branch here</td><td class=why>Row 1617. Run stage 3 on the same sales-territory run and fix what breaks.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0908_ASSISTANT-2_stageWalkthroughOverview</td><td class=num>1624</td><td>ancestor of main</td><td class=mono>9381204</td><td>local branch here</td><td class=why>Row 1624. Build one overview page for the overnight walkthrough: docs/reports/night-2026-12-30-stage-walkthrough.html.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_1053_ASSISTANT-2_dispatchKillSwitch</td><td class=num>1632</td><td>ancestor of main</td><td class=mono>6f42116</td><td>local branch here</td><td class=why>Row 1632. Stop-the-line, and do these five things in this order, reporting each before the next.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_1353_ASSISTANT-2_dispatcherDoc</td><td class=num>1596</td><td>ancestor of main</td><td class=mono>ad78ce9</td><td>local branch here</td><td class=why>Row 1596, and the urgent half is now a landmine, not housekeeping: read the store row 1h26UxacaImllMIl (the POC Dispatcher, currently inactive) and you will find it still carries the 35-node pre-1579 document - no dry_run gate, no ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>pocRunEndpoint-853d59</td><td class=num>1591</td><td>ancestor of main</td><td class=mono>6ac074b</td><td>local branch here</td><td class=why>Row 1591. You are cut from PR 18&#x27;s head (Forsythe/Ezekiel, 20261229_1446_sync-live-cluster, tip ae7faa7) and your work must land back on that branch so PR 18 becomes mergeable.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>n8n-kubernetes <span class="count">9 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261223_1143_ASSISTANT-2_n8nManifestParity</td><td class=num>1532</td><td>ancestor of main</td><td class=mono>73e1d26</td><td>local branch here</td><td class=why>Work row 1532 and read it.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1217_ASSISTANT-2_n8nCapDocs</td><td class=num>1534</td><td>ancestor of main</td><td class=mono>a97f05a</td><td>local branch here</td><td class=why>Work row 1534 and read it.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1231_ASSISTANT-2_n8nCapCite</td><td class=num>1535</td><td>ancestor of main</td><td class=mono>5ced030</td><td>local branch here</td><td class=why>Work row 1535 and read it. Main&#x27;s memory-cap documents cite the row 1531 probe page, which exists only on the research branch wtgui/sandboxResourceProbe-317460 at commit e544c2b (docs/reports/row-1531-sandbox-memory-field.html).</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261223_1550_KEY-741984_capDocsStaleNote</td><td class=num>1537</td><td>ancestor of main</td><td class=mono>91b9223</td><td>local branch here</td><td class=why>Work row 1537 and read it. Main&#x27;s two memory-cap documents still say the row 1531 page is not on main, which was true when they were written and is stale now that PR 21 merged at 185e99b.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0135_KEY-741984_sandboxMemoryReport</td><td class=num>1605</td><td>ancestor of main</td><td class=mono>914317d</td><td>local branch here</td><td class=why>Row 1575, landing the report.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0138_ASSISTANT-2_sandboxMemoryReport</td><td class=num>1604</td><td>ancestor of main</td><td class=mono>3579b8d</td><td>local branch here</td><td class=why>Row 1604. Land the sandbox-memory investigation report, which is finished and committed but never pushed.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0201_ASSISTANT-2_sandboxUploadLimit</td><td class=num>1606</td><td>ancestor of main</td><td class=mono>a02b66e</td><td>local branch here</td><td class=why>Row 1606. Every stage-1 run on DEV dies at Upload source, and this row fixes the cause.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0432_ASSISTANT-2_sandboxRunnerSizing</td><td class=num>1594</td><td>ancestor of main</td><td class=mono>c35bd16</td><td>local branch here</td><td class=why>Row 1594. Size the sandbox runner for a node plus postgres POC.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>sandboxMemoryInvestigation-47b132</td><td class=num>1575</td><td>ancestor of main</td><td class=mono>914317d</td><td>local branch here</td><td class=why>Row 1575. Investigate why the sales-territory POC&#x27;s own gate (check:pilot, chained from the UI package&#x27;s build via scripts/check-production.mjs) dies inside the n8n sandbox, and decide where the real cap is and who owns the fix.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>ruleset-multi <span class="count">8 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261220_1619_ASSISTANT-2_guiPublishStaging</td><td class=num>1461</td><td>ancestor of main</td><td class=mono>7828f6a</td><td>local branch here</td><td class=why>Row 1373. A version published from the GUI never stages a directory on the export root, so tools/export_finish.py fetches a directory that does not exist and can never finish it - every GUI publish lands in the export-watch alarm  ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1221_ASSISTANT-2_teardown1373</td><td class=num>1462</td><td>ancestor of main</td><td class=mono>bf93241</td><td>local branch here</td><td class=why>Row 1462. Row 1373 closed with three physical leftovers, all named by its own worker.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261222_0151_KEY-741984_rulesetMultiSweep</td><td class=num>1483</td><td>ancestor of main</td><td class=mono>7cd2018</td><td>local branch here</td><td class=why>Repo IA/ruleset-multi on origin: 9 branches, 8 beyond main, all already merged.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261224_0004_KEY-741984_verifyJobProof</td><td class=num>1542</td><td>ancestor of main</td><td class=mono>8c7ea31</td><td>local branch here</td><td class=why>Work row 1542 and read it, then read the docstring of tools/export_trigger.py before writing anything, because it already argues the three shapes.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261224_0856_KEY-741984_exportFireLog</td><td class=num>1543</td><td>ancestor of main</td><td class=mono>7e166d0</td><td>local branch here</td><td class=why>Make a failed ruleset export fire say so in its own log.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261224_1032_KEY-741984_exportFireException</td><td class=num>1545</td><td>ancestor of main</td><td class=mono>0777ac3</td><td>local branch here</td><td class=why>Close the exception door the row 1543 worker named and left open: an uncaught exception outside the export trigger&#x27;s store door still dies with only a console traceback and no fires.log line.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261224_1108_KEY-741984_exportFireStatus</td><td class=num>1546</td><td>ancestor of main</td><td class=mono>c042285</td><td>local branch here</td><td class=why>Settle whether a fire can write &quot;fire: ok exit=0&quot; while its exporter phase failed, and fix it if so, without touching any line shape already established.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261227_1516_ASSISTANT-2_exportHarnessStore</td><td class=num>1552</td><td>ancestor of main</td><td class=mono>248b29a</td><td>local branch here</td><td class=why>In docs/evidence/export-fire-status-1546/drivers/harness.py the FakeStore no longer satisfies tools/export_trigger.py: main() calls session.unlanded_candidates() at line 1695 and the fake has no such method, so the fire crashes ex ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>ai-development-factory <span class="count">5 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261221_0200_KEY-741984_pdlBoundaryPaths</td><td class=num>1090</td><td>ancestor of main</td><td class=mono>e53b4f9</td><td>local branch here</td><td class=why>no description record; the directory name says a tree cut at 2026-12-21 02:00 by KEY-741984</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261221_1115_ASSISTANT-2_citdevScopeFix</td><td class=num>1454</td><td>ancestor of main</td><td class=mono>b75d504</td><td>local branch here</td><td class=why>Row 1454. The reader corrected a rule this board has enforced since 18 December: CITDEV pull requests were declined as &#x27;superseded by the CITDEV to IA retarget, this repository is being archived&#x27;, and that reason is wrong for most ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_0421_ASSISTANT-2_pdlExitLedger</td><td class=num>1567</td><td>ancestor of main</td><td class=mono>34e31c8</td><td>local branch here</td><td class=why>Row 1567. pipeline.json&#x27;s S504 exit commands disagree with the ledger the stage-4 export actually writes, and I have confirmed it field by field: S504-EXIT-03 runs jq with `if .threshold_met then (.rounds[-1].confidence &gt;= .thresh ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>pocUatReport-27058f</td><td class=num>1550</td><td>ancestor of main</td><td class=mono>af7435c</td><td>local branch here</td><td class=why>Consolidate three finished investigations into ONE self-contained HTML report for the reader.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>pocUatStages-f4545b</td><td class=num>1547</td><td>ancestor of main</td><td class=mono>557244e</td><td>local branch here</td><td class=why>Read-only investigation of the five POC-to-UAT stage documents at the PDL pin - do not run the pipeline, do not touch DEV n8n, do not publish or push; the SEFL network is down on this host, so this is local reading only. Read docs ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>poc-guidelines <span class="count">5 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261230_0126_KEY-741984_packOneSource</td><td class=num>1600</td><td>ancestor of main</td><td class=mono>61f7e49</td><td>local branch here</td><td class=why>Row 1600, poc-guidelines, on the reader&#x27;s 12-30 decision: the drop-in bundles the rule TEXT, each POC README pins Poc-guidelines: poc-guidelines@&lt;version&gt;, and the ruleset REST service resolves that pin at review time only, never  ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0219_ASSISTANT-2_pocStackFamily</td><td class=num>1601</td><td>ancestor of main</td><td class=mono>08991a8</td><td>local branch here</td><td class=why>Row 1601.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0314_ASSISTANT-2_dropInFreshRepo</td><td class=num>1603</td><td>ancestor of main</td><td class=mono>638170d</td><td>local branch here</td><td class=why>Row 1603. Prove the drop-in in a fresh repo, and close the installer gap row 1601 named, in one turn.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_0413_ASSISTANT-2_packPinTag</td><td class=num>1602</td><td>ancestor of main</td><td class=mono>a80e6a4</td><td>local branch here</td><td class=why>Row 1602. On the reader&#x27;s decision of 12-30 the pack pin resolves to an immutable git tag in IA/poc-guidelines, not to the REST service: a POC on Replit cannot reach our network, but the review gate runs on our side and only needs ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261230_1304_ASSISTANT-2_templateCarrier</td><td class=num>1633</td><td>ancestor of main</td><td class=mono>54ee8e0</td><td>local branch here</td><td class=why>Row 1633. Read README.md&#x27;s &quot;What lands beside the entry file&quot; and drop-in sections, scripts/build-replit-drop-in.sh, scripts/install.sh, scripts/check-install.sh, tools/standards/emit.py and adapters/replit/replit.md before you ch ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>sales-territory-poc <span class="count">3 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261229_1211_ASSISTANT-2_territoryKeyAssertion</td><td class=num>1501</td><td>ancestor of main</td><td class=mono>7188797</td><td>local branch here</td><td class=why>Row 1501, the second of row 1575&#x27;s two required fixes and the one this repo owns. artifacts/territory-planner/src/lib/google-keys-view.test.ts line 17 hardcodes the string &quot;Saved - ends in 9Q7x&quot; while BROWSER is &quot;[REMOVED_GOOGLE_K ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1718_ASSISTANT-2_plannerKeyFixture</td><td class=num>1587</td><td>ancestor of main</td><td class=mono>f54609f</td><td>local branch here</td><td class=why>Row 1587. sales-territory-POC-stage-1/artifacts/territory-planner/src/lib/google-keys-view.test.ts:13 still uses [REMOVED_GOOGLE_KEY] as its fixture.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261229_1718_ASSISTANT-2_restoreSuiteDayMove</td><td class=num>1586</td><td>ancestor of main</td><td class=mono>a4eb53f</td><td>local branch here</td><td class=why>Row 1586. In a node:22-bookworm-slim container the restore suite runs 63 checks PASS, exit 0, with all five backup-cache checks included - but the day-move group fails at sales-territory-POC-stage-1/lib/db/scripts/day-move-checks. ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>ai-pipeline-factory <span class="count">2 directories</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261222_0151_KEY-741984_pipelineFactorySweep</td><td class=num>1480</td><td>ancestor of main</td><td class=mono>5f412ea</td><td>local branch here</td><td class=why>Repo IA/ai-pipeline-factory on origin: 23 branches, 22 beyond main, 4 with non-empty diffs (2026-12-01 to 12-02) and one of those diffs empty.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+<tr><td class=path>20261228_1256_ASSISTANT-2_pdlSchemaUrls</td><td class=num>1553</td><td>ancestor of main</td><td class=mono>c72ebb8</td><td>local branch here</td><td class=why>Row 1553, from the reader&#x27;s go-ahead on 2026-12-28.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>java-ruleset <span class="count">1 directory</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261222_0151_KEY-741984_javaRulesetSweep</td><td class=num>1477</td><td>ancestor of main</td><td class=mono>1df5b11</td><td>local branch here</td><td class=why>Repo IA/java-ruleset on origin: 2 branches, main plus 20261221_0009_ASSISTANT-2_consolidatedCounts which is already merged.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>n8n-pipelines <span class="count">1 directory</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261222_1922_ASSISTANT-2_n8nWorkflowMirror</td><td class=num>1506</td><td>ancestor of main</td><td class=mono>ae0994c</td><td>local branch here</td><td class=why>Row 1506: save a copy of each n8n workflow the Pipelines GUI shows.</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+<h3>python-ruleset <span class="count">1 directory</span></h3>
+<table class="items"><thead><tr><th>directory</th><th>row</th><th>merged</th><th>tip</th><th>ref now</th><th>what it was (the panel's own record)</th><th>verdict</th></tr></thead><tbody>
+<tr><td class=path>20261130_1257_pythonRulesetCleanup</td><td class=num>1479</td><td>ancestor of main</td><td class=mono>107efb0</td><td>local branch here</td><td class=why>Repo IA/python-ruleset on origin: 11 branches, 10 beyond main and every one carries a non-empty diff (1 to 25 files, dated 2026-11-25 to 11-30); several are cleanup/wtgui archive pairs describing the same work, so triage a pair as ...</td><td class=num><a href='#vR2'>R2</a></td></tr>
+</tbody></table>
+
+<h2>What cannot be established</h2>
+<ul class="tight">
+<li><b>The exact key list for all 3,083 dropped ledger records.</b> The 19:01 backup carries 3,793 records and the 19:10 one 917, so
+<b>2,876 keys can be named</b> as having vanished; the panel's boot backfill re-seeds a name for every standing tree, so about 200 of the
+3,080 dropped records came back under the same key within the same minutes and a dropped-and-reseeded key is now indistinguishable from
+one that was never dropped. The count 3,080 is the tool's own census, printed before the write; the count 3,083 is 3,080 + 1 + 2.</li>
+<li><b>The tip commit of one directory, <code>20261230_1052_ASSISTANT-3_latencyBaseline</code>.</b> Its apply line carries the word
+<code>ancestor</code> and no sha, and it is the only reaped tree with no dry-run line, so no record this row read names its tip. Its
+description record does name what it was: "Panel latency baseline: measure what a click, a keystroke and a search actually cost".</li>
+<li><b>Whether any of the 93 git.sefl.com branches still exists on its remote.</b> <code>git -C .../n8n-workflow ls-remote --heads origin</code>
+answers <code>fatal: Could not read from remote repository</code> from this host on 2026-12-31, and eleven of the twelve projects are on
+that host. Their branch state is recorded here from the local clone's own refs, which is a record of the last fetch, not a live read.</li>
+<li><b>What any directory held, file by file.</b> No record of a reaped tree's working files exists; what is recoverable is its
+<span class="tag">branch</span> or its <span class="tag">content in main</span>, which is what the verdicts below are about.</li>
+<li><b>That a person consented to any of it.</b> This is established as an absence, not a gap: the run called <code>clarify</code> zero
+times in 242 messages, and the panel's clarify history holds 13 cards answered on 2026-12-30 between 10:00Z and 19:59Z, none of them
+about a worktree sweep. The three applies were three terminal calls the worker made for itself.</li>
+</ul>
+
+<h2>2. Recoverability, per item</h2>
+
+<p>Every one of the 114 had its content on a remote main before the directory went: 88 proved as an ancestor of <code>origin/main</code>
+at apply time, 26 by a pull request the panel read MERGED whose head was that exact tip. For this page the 26 were read again over the
+GitHub API and <b>all 26 read MERGED</b>, with the head branch equal to the directory name. So the verdict classes are about the working
+copy and the branch name, never about whether the work survived:</p>
+
+<div class="box good"><b>R2 - 108 directories: recoverable here, from a branch ref that still exists on this host.</b>
+The <code>worktree add</code> below recreates the directory at the branch tip, with the branch name it had. For the 3 whose clone also
+carries an <code>origin/&lt;branch&gt;</code> tracking ref, that ref is a record that the branch was on the remote at the last fetch; it
+is not a live read. <b>None of the 30 agent-worktree-gui branches is on GitHub any more</b> (27 heads were read with
+<code>ls-remote</code>; the 30 names are not among them), so for those 24 surviving local refs this host holds the only copy of the name:
+<code>git push -u origin &lt;branch&gt;</code> before anything else if the name is worth keeping.
+<pre>git -C &lt;project-root&gt; worktree add "&lt;project-root&gt;/.worktrees/&lt;directory&gt;" &lt;branch&gt;</pre>
+</div>
+
+<div class="box warn"><b>R3 - 6 directories: no branch ref anywhere; the content is in main, the name is gone.</b>
+These six have no local branch and no tracking ref. Their content is on main (five proved as an ancestor, four of those with a tip sha
+recorded; two by a merged pull request), so what is lost is the branch name and the working copy, not the work. A directory can only be
+recreated at the commit, and one of the six has no recorded sha:
+<table class="items"><thead><tr><th>directory</th><th>tip</th><th>merged</th></tr></thead><tbody><tr><td class=path>20261222_2108_KEY-741984_thoughtSideMargin</td><td class=mono>2f24d3f</td><td>PR #1543 MERGED</td></tr>
+<tr><td class=path>20261222_2324_KEY-741984_changelogPurge</td><td class=mono>508f814</td><td>PR #1552 MERGED</td></tr>
+<tr><td class=path>20261223_0836_KEY-741984_childRowScroll</td><td class=mono>b852f39</td><td>ancestor of main</td></tr>
+<tr><td class=path>20261230_1028_ASSISTANT-3_unattachedDebts</td><td class=mono>7392041</td><td>PR #1718 MERGED</td></tr>
+<tr><td class=path>20261230_1052_ASSISTANT-3_latencyBaseline</td><td class=mono>not recorded</td><td>ancestor of main</td></tr>
+<tr><td class=path>20261230_1059_ASSISTANT-3_queueDoneRead</td><td class=mono>5bbd254</td><td>PR #1720 MERGED</td></tr></tbody></table>
+<pre>git -C &lt;project-root&gt; worktree add --detach "&lt;project-root&gt;/.worktrees/&lt;directory&gt;" &lt;tip&gt;</pre>
+</div>
+
+<p class="dim">Nothing on this list is "not recoverable" in content. A class R4 - a directory whose content was never pushed - does not
+exist here, and the sweep's own report claimed that as its safety property ("Nothing is unrecoverable: no branch was deleted"). The
+claim was true of its own act and has since been overtaken: the branch hygiene that clears a merged branch took 30 of them off GitHub
+after the sweep, and <b>the sweep's "branches left in place" is therefore not a standing recoverability guarantee</b> - it bought days,
+not years. All 114 verdicts above are stated against the remote as it reads today, not against the sweep's sentence.</p>
+
+<h2>The ledger: 3,083 records, and what a record was</h2>
+<p>A ledger record is one name the panel gave a tree: <code>project::tag</code> with <code>dir</code>, <code>branch</code>, <code>at</code>
+and a <code>by</code>/<code>how</code> provenance sentence. The census the tool printed before apply 1 was
+<span class="mono">3,792 entries; referenced by a live tree 498; by an open queue row 7; by a live job 0; by a wave 0; by an existing
+branch 110; by the in-flight bound 97; naming a directory that no longer exists 3,431; 3,080 due for drop</span>. The tool drops a record
+only when nothing names it (no live tree, row, job, wave or branch, past the 24 h bound), so the 3,080 were records of directories already
+gone before 2026-12-30 - the sweep emptied a backlog, and its own drop rule was not the defect. <b>The defect was that the act had no
+gate</b>: the same command that emptied a 2.8 MB backlog had no reader in it, and it was pointed at a fleet where 129 directories were due.</p>
+
+<h2>The two trees that are still standing</h2>
+<p>Both are row-1641's and row-1646's own trees. Both were left alone by this row, and both stand as they did:</p>
+<table class="facts">
+<tr><td><code>.worktrees/20261230_1008_ASSISTANT-3_snapshotCoalesce</code></td><td>row 1641's tree: clean, at the PR tip <code>e94f47ee</code>, remote branch gone, its PR #1722 MERGED.</td></tr>
+<tr><td><code>.worktrees/20261230_1344_ASSISTANT-3_worktreeReap</code></td><td>row 1646's tree: clean, at the tip its PR carried, remote branch gone, its PR #1730 MERGED.</td></tr>
+</table>
+<p><b>They should be released, and this row does not release them.</b> Nothing in either is unlanded and neither has a live run; the
+only argument for them is the one this page exists for - row 1646's tree is the tree the ungated sweep ran from, and it is also the
+tree that holds the three apply files this report is built on (its scratch directory, not its checkout). If a reader wants the run's own
+bytes kept, copy the run's scratch directory (<code>wag/64233c7d</code> under the panel's cache) first: it is a scratch directory under the panel's cache and
+it is pruned when idle. Today's dry run names both of them in the 81 due, so a future granted sweep would take them without being asked;
+that is the reader's decision, not this row's.</p>
+
+<h2>3. The gate every sweep now has</h2>
+
+<p>The defect was one line of argument: <code>--apply</code> is a flag, and the worker that reads the brief is the one who sets it. The
+gate replaces the flag with a grant. Four files changed, and the policy is untouched: which trees are due is still decided by
+<code>lib/worktree-prune.js</code> exactly as row 1646 landed it.</p>
+
+<table class="facts">
+<tr><td><code>lib/prune-allow.js</code> (new, 231 lines)</td><td>the rule: <code>by</code> must be <code>reader</code> (<code>:134</code> refuses another grantor by name), the grant expires (<code>ALLOW_TTL_MS</code>, 30 min), it is spent once, and it names paths and ledger keys (<code>allowVerdict</code>, <code>:95</code>).</td></tr>
+<tr><td><code>lib/worktree-prune.js:754</code></td><td>the act: with no valid grant the apply returns having touched nothing and refuses every due tree by name, with the dry run's own measurement still answered. <code>:788</code> refuses a due path the grant does not name.</td></tr>
+<tr><td><code>tools/worktree-prune.mjs:130</code> / <code>:420</code></td><td><code>--allow &lt;file&gt;</code>, default <code>&lt;state&gt;/prune-allow.json</code>; an apply measures first, judges the grant against that measurement, and prints <code>APPLY REFUSED:</code> and exits 3 before a byte is written. The ledger half is gated at <code>:323</code> by the keys the grant names.</td></tr>
+<tr><td><code>routes/prune-allow.js</code> (new)</td><td><code>GET/POST /api/prune/allow</code>: the reader's press mints the grant. <code>:78</code> refuses a caller that names an assistant, and nothing can be swept from this route.</td></tr>
+</table>
+
+<h3>The gate refusing, on this host, today</h3>
+<p>Run in this tree at 2026-12-31 with no grant on disk. It measured the live fleet, then refused and wrote nothing; both trees above are
+still standing, and <code>~/.wag/state/tree-names.json</code> was not touched (no new backup was written either). Quoted in full:</p>
+<pre>APPLY REFUSED: ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+nothing was removed and nothing was written: 81 directories are due and 107 ledger records are due on this run
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1008_ASSISTANT-3_snapshotCoalesce | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1341_ASSISTANT-3_rebaseVerify | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1344_ASSISTANT-3_worktreeReap | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1422_ASSISTANT-3_holdFinder | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1448_ASSISTANT-3_stagedIndex | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1615_ASSISTANT-3_landingScratch | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1818_ASSISTANT-3_waveEvaluator | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_1844_ASSISTANT-3_stampOwner | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_2056_ASSISTANT-3_lastReader | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_2056_ASSISTANT-3_pairProbe | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_2056_ASSISTANT-3_testCaps | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261230_2114_ASSISTANT-3_reaperStandDown | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0007_ASSISTANT-3_greenSilence | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0028_ASSISTANT-3_deadClarifyChip | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0100_ASSISTANT-3_oneRunner | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0259_ASSISTANT-3_holdStack | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0625_ASSISTANT-3_heapCurveLand | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0858_ASSISTANT-3_largeObjectLand | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_0943_ASSISTANT-3_idleQueueWatch | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+REFUSED &lt;project-root&gt;/agent-worktree-gui/.worktrees/20261231_1016_ASSISTANT-3_parkedCardPress | ~\.wag\state\prune-allow.json does not exist - nobody has granted this sweep
+... and 61 more directories refused for the same reason
+to grant it, the reader writes ~\.wag\state\prune-allow.json (POST /api/prune/allow from the board&#x27;s card mints one)
+</pre>
+<p class="dim">exit code 3. The same refusal is what the tool's own test asserts (<code>test/worktree-prune-allow.test.js:138</code>: no
+grant means <code>removed.length === 0</code>, both directories still on disk, <code>APPLY REFUSED</code> in the log).</p>
+
+<h3>How a reader grants one</h3>
+<pre>curl -s -X POST http://127.0.0.1:7331/api/prune/allow \
+  -H "x-panel-token: $PANEL_TOKEN" -H "content-type: application/json" \
+  -d '{"paths": ["&lt;project-root&gt;/.worktrees/20261230_1008_ASSISTANT-3_snapshotCoalesce"], "keys": [], "note": "the two standing trees"}'
+
+curl -s http://127.0.0.1:7331/api/prune/allow     # whose grant it is, when it expires, how many paths and keys it names, whether it was spent
+node tools/worktree-prune.mjs --apply             # reads &lt;state&gt;/prune-allow.json; a run that acts writes usedAt back</pre>
+<p>A grant is a list, never a mode: a due path it does not name is refused for that path and left standing, a name that is no longer due
+is reported and never acted on, and a grant with no ledger keys drops no records. The mint refuses a body that names an assistant as
+grantor, in these words: <span class="mono">a grant is the reader's: "assistant-2" cannot mint one - an assistant may run a sweep the
+reader allowed and may never be the reason one is allowed</span>.</p>
+
+<h3>What the gate does not prove</h3>
+<p>The panel, the tool and any worker on this host run as the same OS user, so a worker that deliberately edits
+<code>prune-allow.json</code> can still forge a grant. No file on a shared account prevents that, and this page will not imply otherwise.
+What the gate does is make the ordinary path impossible - a worker can no longer flip its own switch, and it cannot reuse last night's
+sweep - and make the deliberate path leave a document that says <code>reader</code>, names every path, and carries a clock. The
+distinction that matters operationally: <b>the flag said "I decided"; the grant says "a person decided, about these".</b> A reader who wants
+a stronger guarantee needs a different identity than the OS account, which is a decision about the host, not about this tool.</p>
+
+<h2>What was run, and what it answered</h2>
+<table class="facts">
+<tr><td><code>node --test test/worktree-prune-allow.test.js</code></td><td>11 tests, 11 pass, 0 fail (29.6 s). Covers: no grant refuses all; an assistant-minted grant is refused by name; expired and spent grants refused; a partial grant reaps only what it names; a grant with no keys drops no records; the tool leaves both directories standing with no grant; the route mints, refuses an assistant, refuses an empty list, refuses a bad token.</td></tr>
+<tr><td><code>node --test test/worktree-prune.test.js</code></td><td>20 tests, 20 pass, 0 fail (52.6 s). Row 1646's own suite still passes: the three fixture applies now carry a real minted grant.</td></tr>
+<tr><td><code>node tools/worktree-prune.mjs --apply</code></td><td>exit 3, <code>APPLY REFUSED</code>, 81 due directories and 107 due ledger records untouched (quoted above).</td></tr>
+<tr><td><code>gh pr view &lt;n&gt; --json state,mergedAt,headRefOid</code></td><td>26 of 26 reaped directories' pull requests read MERGED.</td></tr>
+<tr><td><code>git ls-remote --heads origin</code></td><td>agent-worktree-gui: 27 heads, none of the 30 reaped branch names among them. git.sefl.com: <code>Could not read from remote repository</code>.</td></tr>
+</table>
+
+<h2>Where this leaves row 1646's finding</h2>
+<p>Row 1631's watch said the sweep "landed with no gate reading at all" and asked for "a reader's acknowledgement, not a repair". This row
+adds the one thing that was missing and could be repaired: the gate on the act. What it cannot give is the acknowledgement - 114
+directories went and 3,083 names went with them, the content is on main, and the reader is the one who decides whether that stands. The
+page that decision needs is this one.</p>
+
+<p class="dim" style="margin-top:28px">Row 1729. Sources read for this page: the run's apply and dry-run files under
+<code>wag/64233c7d</code> in the run's scratch directory under the panel's cache; the three ledger backups under <code>~/.wag/state/backups/</code>;
+<code>~/.wag/state/tree-names.json</code>, <code>descriptions.json</code> and <code>worktree-removals.json</code>; the Hermes session store
+(<code>~/.hermes</code> state.db, session <code>wtgui-684-worktree-directories-acr-81bf6b</code>); <code>git worktree list</code> and
+<code>ls-remote</code> in each project; the GitHub API for 26 pull requests; and <code>origin/main</code> at <code>caae9a9a</code>. No queue
+row was edited, no tree was removed, no branch was deleted, and nothing was restored.</p>
+
+</main></body></html>
