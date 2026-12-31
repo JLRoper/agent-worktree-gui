@@ -42,9 +42,14 @@
 //      row under the caret, Escape closes.
 //   7. NO CLIPPING AT 768. At 768x900 the panel is inside the viewport on all four edges, the page has no horizontal
 //      scroll, and the list does not overflow sideways.
+//   7b. THE REPLIED ROW LANDS ON THE TURN THE READER WROTE. A row the panel recorded as answered in a reply opens the
+//      REPLY turn, unfolded and on screen, with the reader's own words on it - never the turn that ASKED (queue row
+//      1748: the row's attempts carry the same turn the item does).
 //   8. A RESTART DOES NOT EMPTY IT. The panel is stopped and booted again on the same state folder; the route still
 //      answers 60 rows and the answered one keeps its answer, because the list reads the stored record and never
-//      re-derives it from the live prompts.
+//      re-derives it from the live prompts. AND THE PARK SURVIVES THE RESTART: the job store keeps no live prompt, so
+//      the restored card re-adopts its clarify park from the run's own pending control and the open row still reads
+//      open - quoted from the job store on the check's own line.
 //
 // WHAT IS REAL HERE. The server is this checkout's server.js on its own port and its own state folder; the page is the
 // one it serves; the store is the same `clarify-history.json` the panel writes in life, read through
@@ -55,7 +60,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, freePort, startPanel, waitForState } from "./panel-testkit.mjs";
+import { ROOT, freePort, startPanel, waitFor, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
 import { captureDir } from "./capture-dir.mjs";
 
@@ -531,6 +536,17 @@ try {
     section("2. the rows: an unanswered pair, an answered row and a cancelled one");
     await page.click("#btn-clarify");
     await page.waitForSelector("#clarify-pop:not([hidden]) .ch-row", { timeout: 10_000 });
+    // THE POPUP PAINTS THE WARM HEAD FIRST AND THE PAGE READ RECONCILES IT (public/clarify-history.js
+    // `clarifyHistoryOpen`). The head carries no `attempts` - that is the whole point of the light projection - and its
+    // count says "reading…" while the page read is in flight, so a claim about the fold or the store's total has to be
+    // made after that read LANDS. Without this wait the two were read off the head's paint: measured here as
+    // ["reading…", null, null] on a boot where the local read took longer than the click, then correct a moment later.
+    // A wait, not a check: the claims below are about the read's own shape, and this only says when it is there to read.
+    const readLanded = await page
+      .waitForFunction(() => String(document.getElementById("ch-count")?.textContent || "").trim() !== "reading…", { timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!readLanded) console.log("      (the popup never stopped reading before the list was judged)");
     const rows = async () =>
       page.evaluate(() => {
         const pop = document.getElementById("clarify-pop");
@@ -1083,12 +1099,42 @@ try {
   section("8. a restart does not empty the history");
   await panel.stop();
   panel = await startPanel({ dir, keep: true, reuseConfig: true, config: { apiServer: API } });
+  // THE PARK SURVIVES THE RESTART, QUOTED FROM THE JOB STORE (queue row 1748). The store keeps `questionDone` and
+  // never the live prompt, so a panel that restarts while a run waits on a question comes back with a live card and no
+  // record of what it waits on - and the history row for that prompt read closed over a question the reader could
+  // still answer. The boot reconcile rebuilds the park from the run's own pending control; this waits for THAT record,
+  // so the read below is an assertion about a fact, not a race against a boot.
+  const adopted = await waitFor(
+    async () => {
+      const body = await (await fetch(`${panel.base}/api/jobs`)).json();
+      const job = (body.jobs || []).find((j) => String(j.id || "") === "t1") || null;
+      const q = job && job.question && typeof job.question === "object" ? job.question : null;
+      return q && String(q.key || "") === "clarify:t1:p1" ? { job, question: q } : false;
+    },
+    { timeoutMs: 30_000, what: "the restored card to re-adopt its clarify park" },
+  );
   const afterRestart = await (await fetch(`${panel.base}/api/clarify/history`)).json();
   is("the same sixty rows answer after a restart", afterRestart.total, 60);
   const keptAnswer = afterRestart.entries.find((e) => e.key === "clarify:t6:p2");
   ok("the answered row kept its answer, who and when", keptAnswer?.status === "answered" && keptAnswer.answer === "the tree, then main" && keptAnswer.answeredBy === "reader" && Boolean(keptAnswer.answeredAt), JSON.stringify(keptAnswer && { status: keptAnswer.status, answer: keptAnswer.answer, by: keptAnswer.answeredBy, at: keptAnswer.answeredAt }));
   const stillOpen = afterRestart.entries.find((e) => e.key === "clarify:t1:p1");
-  is("the question still parked on a live turn is still open", stillOpen?.status, "open");
+  // THE JOB STORE IS QUOTED IN THE DETAIL, because the row is open BECAUSE the restored card re-adopted the park from
+  // the run's own pending control (queue row 1748) - the read and the record are one proof, not two.
+  ok(
+    "the question still parked on a live turn is still open",
+    stillOpen?.status === "open",
+    `got ${JSON.stringify(stillOpen?.status)} want "open" - quoted from the job store: ${JSON.stringify(
+      adopted
+        ? {
+            id: adopted.job.id,
+            status: adopted.job.status,
+            key: adopted.question.key,
+            requestId: adopted.question.requestId,
+            adopted: adopted.question.adopted === true,
+          }
+        : null,
+    )}`,
+  );
 
   // ---- 9. the count clears when the last one is answered --------------------------------------------------------
   // The row's other half of the button: zero is quiet. The store is edited the way the panel writes it (the same file,
