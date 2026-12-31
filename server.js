@@ -290,6 +290,11 @@ import { branchesFromRefs, factsFromRepos } from "./lib/stale-store-scrub.js";
 // import and one row in the mount table: the module owns the routes and the wire shape, the Assistant owns the file
 // path and the read-modify-write, and this composition root only hands both of them the transport helpers.
 import { QUEUE_PATH, createQueueRoutes } from "./routes/assistant-queue.js";
+// THE PATH A BRIEF'S ROW READ IS GUESSED AS (queue row 1735). `/api/queue` has never been a door - the queue is
+// mounted once, at QUEUE_PATH - but it is the path a worker reaches for when its brief says "read row N first" and
+// names nowhere to read it, and a bare 404 from it was reported as "the panel has no door". The block beside the mount
+// loop answers that guess with the door's name; this constant is the one place the guess is spelled.
+const QUEUE_GUESS_PATH = "/api/queue";
 // The delete control's one write: a dry run that names what would go, and the real press that archives the
 // assistant and takes it out of the roster. The module owns the refusals and the archive; this file only mounts it.
 import { DELETE_PATH, createDeleteRoutes } from "./routes/assistant-delete.js";
@@ -8439,6 +8444,23 @@ const server = createServer(async (req, res) => {
     for (const mount of PREFIX_MOUNTS) {
       if (!route.startsWith(mount.prefix)) continue;
       if (await mount.handles(req, res, route, url)) return;
+    }
+    // THE WRONG NAME A ROW READ IS ASKED FOR ANSWERS WITH THE RIGHT ONE (queue row 1735). Every brief on this board
+    // opens with "read row N first" and none of them named the door, so a worker guessed `/api/queue`: on the live panel
+    // at 127.0.0.1:7331 that answered 404 while /api/state and /api/jobs both answered 200, and the worker's own close
+    // reads "I never read row 1711's text: /api/queue 404s on this panel (only /api/state answered), so my understanding
+    // of the row comes from the brief and the commit message". A 404 is still the honest status - nothing is mounted
+    // here - but the body now carries the door that IS mounted and the one-row recipe, so the guess teaches the read
+    // instead of ending it. This is NOT a second door: the queue is mounted once, above, and this block answers only
+    // the guessed path, with no row, no page and no queue in it.
+    if (route === QUEUE_GUESS_PATH || route === `${QUEUE_GUESS_PATH}/`) {
+      return sendJson(res, 404, {
+        ok: false,
+        error: `no route ${route} - the queue is read at GET ${QUEUE_PATH}`,
+        door: QUEUE_PATH,
+        recipe: `one row: GET ${QUEUE_PATH}?assistantId=<id>&row=<n>`,
+        rows: `every queue: GET ${QUEUE_PATH}, each carrying its own assistantId`,
+      });
     }
     // …and the ticket watch's one door, beside the queue's routes: it wakes the assistant that owns a ticket list.
     if (await ticketWatchRoutes(req, res, route, url)) return;
