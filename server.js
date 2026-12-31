@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { logger, log, parseLevel } from "./lib/log.js";
 import { syncTiming } from "./lib/sync-timing.js";
 import { createHoldFinder } from "./lib/hold-finder.js";
-import { createLoopLag, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
+import { createLoopLag, createLoopStackSampler, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
 import { installExitDiagnostics } from "./lib/exit-diagnostics.js";
 import { PerformanceObserver } from "node:perf_hooks";
 import { Pool } from "./lib/pool.js";
@@ -560,7 +560,24 @@ setChildTracker(panelChildren, "panel");
 // The versioned static bundle: one hash over everything the shell loads, computed here at boot and
 // re-read when a file under public/ moves. The shell's asset URLs carry it and GET /api/build
 // answers with it — that is how a tab open since yesterday learns the panel changed.
-const build = createBuild({ publicDir: PUBLIC_DIR, semver: VERSION, log });
+//
+// THE ONE QUESTION IT ASKS THE LOOP (queue row 1758): a scan whose 1200 ms deadline was missed while the panel's loop
+// was held is not a slow scan, so the deadline reads the sampler's last ten seconds before it blames the scan and gives
+// it one bounded wait instead of serving the stale bundle. `loopLag` is declared further down this module (a sampler
+// needs the class the process runs at), so this is a getter rather than a value, and a boot that reaches it before the
+// sampler exists answers 0 and keeps the old behaviour.
+const build = createBuild({
+  publicDir: PUBLIC_DIR,
+  semver: VERSION,
+  log,
+  loopHeldMs: () => {
+    try {
+      return loopLag.stats().maxMs10s;
+    } catch {
+      return 0;
+    }
+  },
+});
 const buildAtBoot = await build.current();
 
 // The update chip's expanded panel as data: one line per release between the build a tab is running
@@ -1199,6 +1216,17 @@ const holds = createHoldFinder({
   mono: realMonotonicMs,
 });
 
+// THE STACK BEHIND EVERY HOLD (queue row 1758). The phase readout says which wrapped call was open; this says which
+// code was RUNNING, which is the one question a hold of unknown shape leaves open - the 710 ms pause that named 1
+// percent of itself. It is V8's own CPU profiler (lib/loop-lag.js `createLoopStackSampler`), armed at 1 ms and
+// rotated every 10 s so its buffer never grows; the cost measured on this host is 1.3 percent of one core. A runtime
+// without the inspector, or a profiler that will not start, leaves the panel exactly as it was: `start()` reports
+// false and every hold's frames are null.
+const loopStacks = createLoopStackSampler({ intervalUs: 1000, rotateMs: 10_000 });
+void loopStacks.start().then((armed) => {
+  if (!armed) logger.warn(`loop hold stacks: the profiler did not arm, holds stay named by phase only (${loopStacks.stats().error || "no inspector"})`);
+});
+
 const loopLag = createLoopLag({
   warnMs: config.logging.stallWarnMs,
   // A HOLD IS MEASURED AS TICK LATENESS, SO THE TICK HAS TO BE FINER THAN THE HOLD FLOOR (queue row 1661). A block
@@ -1212,6 +1240,9 @@ const loopLag = createLoopLag({
   // when the block began, how much of it any phase covered, and a FINDING when 500 ms or more passed with no phase at
   // all. It changes nothing the sampler counts.
   onHold: (evidence) => holds.observe(evidence),
+  // THE STACK OF EACH HOLD (row 1758): the sampler is asked at the hold's own instants, and the promise it answers
+  // with rides the evidence into the finder, which writes the frame chain as a second line.
+  stackSampler: loopStacks,
   onStall: ({ ms, at, activity, kind, cpuPct }) =>
     logger.warn(`event loop stalled ${Math.round(ms)}ms (${kind}, cpu ${cpuPct}%, at ${new Date(at).toISOString().slice(11, 19)}Z, activity: ${activity})`),
   // A wall-clock jump or a system suspend is not a held loop: say so with both clocks and the
