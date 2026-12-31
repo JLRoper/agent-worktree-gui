@@ -33,6 +33,7 @@
     "land:check": "node tools/land.mjs --check",
     "land:pr": "node tools/land-pr-command.mjs",
     "land:one": "node tools/land-one.mjs",
+    "sweep:branches": "node tools/sweep-landed-branches.mjs",
     "render:pipeline-map": "node tools/render-pipeline-map.mjs",
     "verify:pipeline-map": "node tools/verify-pipeline-map.mjs",
     "verify:pipeline-import": "node tools/verify-pipeline-import.mjs",
