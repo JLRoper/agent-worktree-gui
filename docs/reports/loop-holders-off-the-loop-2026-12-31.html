@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.88.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1767 - the two holders that hold the loop while idle, named and moved off it</title>
+<style>
+  :root { color-scheme: dark; --bg: #101317; --panel: #151a20; --panel-2: #1a2028; --line: #262d36; --ink: #e6e9ee; --dim: #a9b2bd; --faint: #7d8895; --acc: #7fb3ff; --good: #6ddba0; --warn: #e6c06a; --bad: #ef8079; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre { background: #0c1015; border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  @media (max-width: 760px) { main { padding: 26px 16px 70px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The two holders that hold the loop while idle</h1>
+<p class="lede">Row 1767. Row 1758's stack sampler measured three holds on the live panel and found them almost entirely
+idle while they held it: <code>discover</code> 570 ms with 348 of 349 samples idle, an anonymous frame at
+<code>lib/collision-flow.js:492</code> 560 ms with 248 of 249 idle, <code>sweepCollisions</code> 518 ms with 49 of 105
+idle. Idle samples mean the thread was not running JS, so each hold is a wait the loop could not leave. This page names
+the call behind each holder, quotes it by file and line, and reports the same instrument's reading on the same paths
+before and after the repair - with the one reading that does not fit, said plainly.</p>
+
+<div class="meta">
+  <div><b>Frozen at:</b> build <code>3.88.0</code>, branch <code>20261231_0405_ASSISTANT-3_holdersYield</code>, base <code>8bf8ae81</code>. Every number below is from that tree and none of it is a later main's.</div>
+  <div><b>Measured:</b> this host, node 26.3.0, 2026-12-31 09:13 to 09:36Z, with the same rig run twice: once against a <code>git archive</code> of the base (the code before this change) and once against this worktree. The rig arms row 1758's instrument as server.js arms it (<code>warnMs</code> 1000, <code>sampleMs</code> 100, <code>holdMs</code> 500, the V8 stack sampler at 1 ms) and has a SEPARATE process read a route every 2 ms, so the read latency is the reader's, not the client timer's.</div>
+  <div><b>What ran:</b> <code>node --test test/collision-flow-holders.test.js test/holders-async.test.js</code> (12 of 12), <code>npm run test:module lib/collision-flow.js</code> (110 of 110), <code>npm run test:module lib/projects.js</code> (89 of 89), <code>npm run test:changed</code>, <code>npm run verify:row-chips</code>, <code>npm run test:full</code> - see section 8.</div>
+  <div><b>Reproduction:</b> the rig is not committed (it lives in this run's scratch): <code>holder-proof.mjs</code> plus <code>ping-client.mjs</code> and <code>route-phases.mjs</code>. What IS committed is the behaviour: <code>test/collision-flow-holders.test.js</code> and <code>test/holders-async.test.js</code>, which run against a <code>git archive</code> of the base as well - 9 of their 12 cases fail there (the 3 that pass describe behaviour that did not change: a missing row is still asked once, a null answer still claims nothing, and the pair key is untouched) and all 12 pass here.</div>
+</div>
+
+<div class="answer">
+  <b>What the three holders were:</b>
+  <ol>
+    <li><b>discover</b> - <code>execFile</code> (<code>lib/scan.js:13</code>) starts a process SYNCHRONOUSLY on the loop thread before it answers a promise, and <code>probe</code> started FOUR of them in one turn (<code>lib/projects.js:65-70</code> before this change). Measured here: 40 to 121 ms of synchronous CreateProcess per spawn. That is a native wait, so the profiler sees idle. Repaired: one spawn per turn (<code>lib/projects.js:69</code>), children still concurrent.</li>
+    <li><b>the anonymous frame at collision-flow.js:492</b> - the detect call reaches <code>filesUnder</code> (<code>lib/collision-detect.js:550</code> <code>statSync</code>, <code>:562</code> <code>readdirSync</code>) through <code>touchedOf</code> (<code>:589</code>) for every untracked DIRECTORY of a live row. Measured here: 68 to 94 ms for one repository's <code>.worktrees/</code> (500 files), 235 ms for all 71 such rows on the board. Repaired: the walk is asynchronous and mtime-cached (<code>lib/collision-flow.js:97</code>, <code>:140</code>) and the detector reads no disk.</li>
+    <li><b>sweepCollisions</b> - <code>treeRegistered</code> is <code>git worktree list --porcelain</code> through <code>execFileSync</code> (<code>lib/collision-merge.js:509-512</code>), wired at <code>server.js:6498</code>, and the sweep called it per side from <code>lib/collision-flow.js:823</code> and <code>:981</code>. Measured here: ONE call held the loop 839 ms, and the sampler recorded a 912 ms hold with 576 of 589 samples idle at the sweep's own frame. Repaired: asked once per sweep, only where the scan's rows cannot answer, capped at four (<code>lib/collision-flow.js:70</code>, <code>:923</code>).</li>
+  </ol>
+</div>
+
+<h2>1. The three holds, as the live panel recorded them</h2>
+
+<table>
+  <tr><th>Frame the sampler named</th><th>Hold</th><th>Samples</th><th>Idle or native</th><th>Reading</th></tr>
+  <tr><td><code>discover</code> (<code>lib/projects.js:336</code>)</td><td class="n">570 ms</td><td class="n">349</td><td class="n">348</td><td>a native wait, not JS</td></tr>
+  <tr><td><code>(anonymous)</code> (<code>lib/collision-flow.js:492</code>)</td><td class="n">560 ms</td><td class="n">249</td><td class="n">248</td><td>a native wait, not JS</td></tr>
+  <tr><td><code>sweepCollisions</code> (<code>lib/collision-flow.js:441</code>)</td><td class="n">518 ms</td><td class="n">105</td><td class="n">49</td><td>half the gap in CPU, half waiting</td></tr>
+</table>
+
+<p>Row 1758 also recorded a deliberate 400 ms block landing at the top of the stack as busy, so the instrument names
+what it is given. An idle window therefore says the panel thread was inside something that is not JavaScript. Three
+candidates fit that shape in this codebase, and all three are in the paths the row names: a process start, a process
+waited for, and a synchronous directory read.</p>
+
+<h2>2. The blocking call, by file and line</h2>
+
+<h3>2a. discover: four process starts in one turn</h3>
+<p><code>execFile</code> runs <code>CreateProcess</code> on the calling thread BEFORE it answers its promise. Timed
+directly on this host, twelve calls of <code>git -C &lt;repo&gt; --version</code>: the synchronous part (up to the
+promise) was <b>40 to 121 ms</b> per call, and the whole call <b>323 to 939 ms</b> while git itself ran. The old
+<code>probe</code> built four of those in one array literal
+(<code>Promise.all([git(...), git(...), git(...), git(...)])</code>, <code>lib/projects.js:65-70</code> at
+<code>8bf8ae81</code>), so one turn paid for four process creations - 160 to 480 ms measured, and the panel's own 570 ms
+hold when the host was busy. The git children then ran concurrently and cost the loop nothing; it was the four CREATE
+calls in one turn that held it.</p>
+<p><code>saveCache</code> was the other synchronous call discover made itself: <code>mkdirSync</code> then
+<code>writeFileSync</code> of the 331 KB projects cache (<code>lib/projects.js:249-250</code> at
+<code>8bf8ae81</code>). Measured 2.6 to 11.3 ms per pass - small, but it is a wait on the loop for a file no reader
+waits for.</p>
+
+<h3>2b. the detect arrow: a synchronous directory walk</h3>
+<p><code>detectCollisions</code> (<code>lib/collision-detect.js:899</code>) calls <code>touchedOf</code> for every live
+row, and <code>touchedOf</code> expands an untracked DIRECTORY - git's trailing <code>/</code> - with
+<code>filesUnder</code>: <code>statSync</code> at <code>:550</code> and a recursive <code>readdirSync</code> at
+<code>:562</code>, capped at 500 files. That is the only disk read on the detect path, and the module's own note records
+it at 1.8 s of every 25 s on an idle board. Measured here over the 71 untracked-directory rows the panel held: one walk
+cost up to <b>77 ms</b> (a repository's <code>.worktrees/</code>, 500 files) and the set <b>235 ms</b>; inside a sweep,
+with one live row carrying that directory, the detect phase read <b>68 to 94 ms</b> against <b>5 to 6 ms</b> without
+it.</p>
+
+<h3>2c. sweepCollisions: a synchronous git process, per side</h3>
+<p><code>treeRegistered</code> reaches <code>registeredWorktrees</code>, which is
+<code>execFileSync("git", ["-C", repo, "worktree", "list", "--porcelain"])</code>
+(<code>lib/collision-merge.js:509-512</code>), and server.js caches it per repository for 30 s
+(<code>server.js:6473-6494</code>). The sweep asked it for every side of every record waiting on the reader, from
+<code>lib/collision-flow.js:823</code> (step 3b) and <code>:981</code> (step 5). One call measured <b>208, 226, 285, 354,
+537, 642 and 839 ms</b> across the runs below - and <code>execFileSync</code> waits for the child, so the loop is held
+for its whole life. This is the holder the sampler read as <code>sweepCollisions</code> holding the loop 518 ms with
+half its samples idle: half the samples are the parent reading pipes, half are the wait.</p>
+
+<h3>2d. the version probe, named and bounded</h3>
+<p><code>probeVersionOnly</code> (<code>lib/collision-merge.js:468</code>) reads both sides' manifest with
+<code>readFileSync</code> (<code>:449</code>) and is synchronous. Measured here: a few milliseconds per pair, capped at
+six pairs per sweep (<code>COLLISION_VERSION_CAP</code>). It is now awaited through the phase wrapper
+(<code>lib/collision-flow.js:653</code>) and followed by a turn, so it is NAMED in the slow-phase log instead of being
+invisible, and a future async twin needs no change at the call site.</p>
+
+<h2>3. What changed</h2>
+
+<table>
+  <tr><th>File</th><th>Change</th><th>Why that shape</th></tr>
+  <tr>
+    <td><code>lib/projects.js:66-80</code></td>
+    <td><code>spreadSpawns</code>: start each call, then wait a turn before the next, then <code>Promise.all</code>.</td>
+    <td>There is no asynchronous <code>CreateProcess</code> in node, so the four-in-one-turn cost cannot be removed - only bounded. One process creation per turn, children still concurrent, so the probe's wall time is unchanged.</td>
+  </tr>
+  <tr>
+    <td><code>lib/projects.js:96</code>, <code>:160</code></td>
+    <td><code>probe</code> and <code>probeViaHermes</code> use it for their four git reads.</td>
+    <td>Both had the same four-in-one-turn shape; the hermes engine would have reintroduced it.</td>
+  </tr>
+  <tr>
+    <td><code>lib/projects.js:286</code></td>
+    <td><code>saveCache</code> is <code>async</code> (<code>mkdir</code>/<code>writeFile</code> from <code>fs/promises</code>), awaited at <code>:658</code> and <code>:834</code>.</td>
+    <td>A pass that resolves before its cache is written is a pass a reader can read stale; awaiting it keeps that promise and takes the wait off the loop.</td>
+  </tr>
+  <tr>
+    <td><code>lib/collision-flow.js:97-168</code></td>
+    <td><code>filesUnderAsync</code> and <code>withExpandedUntracked</code>: the untracked directory is walked with <code>fs/promises</code>, mtime-cached, same <code>.git</code> skip, same files-and-symlinks rule, same 500-file cap.</td>
+    <td>The detector's own walk stays where it is (and stays available for any other caller); the sweep simply never hands it a directory to walk, so <code>detectCollisions</code> becomes a pure function of the rows. The parity case in the test asserts the async walk finds exactly the files <code>filesUnder</code> finds.</td>
+  </tr>
+  <tr>
+    <td><code>lib/collision-flow.js:584-604</code></td>
+    <td>the sweep expands the rows before detection, then gives the tick back.</td>
+    <td>An async walk is useless if its caller is one synchronous detect stretch; the expansion and the detect are separated by a turn.</td>
+  </tr>
+  <tr>
+    <td><code>lib/collision-flow.js:70-77</code>, <code>:923-958</code>, <code>:994</code>, <code>:1147</code></td>
+    <td>one registration pass per sweep: a side whose row the scan stamped inside <code>COLLISION_REGISTER_GRACE_MS</code> (10 min) and which is not <code>released</code> is registered - no process; anything else is asked once, at most <code>COLLISION_REGISTER_PROBE_CAP</code> (4) times per sweep, each followed by a turn. Both readers of the answer (step 3b, step 5) take it from the memo.</td>
+    <td>The scan builds its rows from <code>git worktree list --porcelain</code> (<code>lib/project.js:43</code>), so a fresh row IS git's answer; asking again spends a synchronous process to learn it. What is left is the genuinely ambiguous side - a leftover directory with no row, or a stale row - and that is where the probe belongs. A side the cap leaves unasked answers <code>null</code> ("not asked") and the record keeps its state for one more sweep rather than being closed on a guess.</td>
+  </tr>
+</table>
+
+<h2>4. The same instrument, before and after</h2>
+
+<p>Run in pairs inside one load window (before, after, before, after), with identical rows, identical book copy and
+identical instrument. "sampler max" is the worst tick delay the loop-lag sampler recorded; "route max" is the slowest
+of the reads the separate process got; "sync git" is <code>registeredWorktrees</code>.</p>
+
+<table>
+  <tr><th>Path</th><th>Before</th><th>After</th><th>What moved</th></tr>
+  <tr>
+    <td>sweep, fresh rows (the panel's steady state)</td>
+    <td class="n">hold <b>592 ms</b>, cpu 3%, 346 of 346 samples idle<br>sync git <b>354 ms</b> (642 and 839 ms on two earlier runs)<br>sampler max <b>305 ms</b>; route max <b>342 ms</b></td>
+    <td class="n">no hold recorded<br>sync git <b>0 calls</b><br>sampler max <b>67 ms</b>; route max <b>112 ms</b></td>
+    <td>the process is not started at all: the rows answer the question</td>
+  </tr>
+  <tr>
+    <td>sweep, one live row with an untracked directory (500 files)</td>
+    <td class="n">detect phase <b>68 to 94 ms</b><br>hold <b>584 ms</b>, cpu 13%, 360 of 366 idle<br>chains: <code>walk (lib/collision-detect.js:558)</code>, <code>touchedOf (:589)</code><br>route max <b>283 ms</b></td>
+    <td class="n">detect phase <b>5 ms</b><br>no hold recorded<br>sampler max <b>50 ms</b>; route max <b>50 ms</b></td>
+    <td>the walk happens off the loop; the detector reads no disk</td>
+  </tr>
+  <tr>
+    <td>sweep, stale rows (the probe's own cap)</td>
+    <td class="n">sync git <b>285 ms</b>; sampler max <b>238 ms</b>; route max <b>292 ms</b></td>
+    <td class="n">2 registration probes per sweep, <b>226 ms</b> each, each followed by a turn; sampler max <b>196 ms</b>; route max <b>240 ms</b> in one probe, no hold</td>
+    <td>capped and yielded between, instead of a chain</td>
+  </tr>
+  <tr>
+    <td>discover, four new repositories in one pass</td>
+    <td class="n">sampler max <b>135 ms</b> (210 to 284 ms on two earlier runs)<br>route max <b>119 to 130 ms</b><br>sync cache write <b>11 ms</b> max</td>
+    <td class="n">sampler max <b>65 ms</b><br>route max <b>43 to 89 ms</b><br>cache write asynchronous</td>
+    <td>one spawn per turn instead of four; the pass's wall time is the same order (host-load dependent: 1.7 to 2.7 s after, 1.8 to 5.8 s before across the same window)</td>
+  </tr>
+</table>
+
+<div class="callout">
+  <b>The reading that does not fit, said plainly.</b> The detect hold the live panel recorded was 560 ms with 248 of 249
+  samples idle. On this board the synchronous walk behind that frame is <b>2 to 77 ms per directory and 235 ms for all
+  71</b> untracked-directory rows, and the whole detect phase with the slowest such row was <b>68 to 94 ms</b> - so the
+  walk is a real synchronous read on the loop and it is now gone, but <b>it does not account for a 560 ms window</b>. A
+  window that long with no app frames is what this sampler labels <code>descheduled</code>: the process was not given the
+  CPU, or the thread was in a native wait this row did not find. This report does not claim to have explained that
+  window; it claims the synchronous read on that path is named, removed, and measured at 5 ms after. The other two
+  holders ARE explained by the calls section 2 names.
+</div>
+
+<h2>5. The read the page got, during the paths</h2>
+
+<p>A separate process read a small route in a loop while each path ran. The slowest read is the reader's wait; the
+median is what the page felt the rest of the time.</p>
+
+<table>
+  <tr><th>Path</th><th>Before</th><th>After</th></tr>
+  <tr>
+    <td>sweep (fresh rows)</td>
+    <td class="n">248 reads inside the sweep, p50 1 ms, <b>max 342 ms</b><br><code>{"ok":true,"route":"/api/read","reads":1,"at":"2026-12-31T09:35:03.374Z"}</code> at 342 ms (704 ms on the 09:32 run, 1047 ms on the 09:13 run)</td>
+    <td class="n">253 reads inside the sweep, p50 1 ms, first <b>10 ms</b>, <b>max 112 ms</b><br><code>{"ok":true,"route":"/api/read","reads":148,"at":"2026-12-31T09:35:35.010Z"}</code> at 112 ms</td>
+  </tr>
+  <tr>
+    <td>sweep with the untracked directory</td>
+    <td class="n">p50 1 ms, p95 17 ms, <b>max 283 ms</b></td>
+    <td class="n">541 reads, p50 1 ms, p95 14 ms, <b>max 50 ms</b>; <code>{"ok":true,"route":"/api/read","reads":211,"at":"2026-12-31T09:35:47.350Z"}</code></td>
+  </tr>
+  <tr>
+    <td>discover with four new repositories</td>
+    <td class="n">85 reads inside the pass, p50 1 ms, <b>max 119 ms</b>; <code>{"ok":true,"route":"/api/read","reads":44,"at":"2026-12-31T09:34:57.349Z"}</code></td>
+    <td class="n">92 reads inside the pass, p50 1 ms, <b>max 43 ms</b>; <code>{"ok":true,"route":"/api/read","reads":42,"at":"2026-12-31T09:35:26.925Z"}</code></td>
+  </tr>
+</table>
+
+<p>So a click is answered in about a millisecond through a sweep that used to stop it for a third of a second, and the
+worst case is one process creation or one capped probe instead of a process waited for a second.</p>
+
+<h2>6. What is not claimed, and what is not mine</h2>
+
+<ul>
+  <li><b>The book's own write is still synchronous.</b> <code>CollisionBook.save</code> is <code>mkdirSync</code> +
+    <code>writeFileSync</code> + <code>renameSync</code> of the whole store (<code>lib/collision-book.js:397-403</code>,
+    825 KB on the live board), once per mutation that changes a record. On the steady sweeps measured here it wrote
+    <b>zero</b> times; on a sweep that files or settles pairs it writes once per changed record, and that is a hold this
+    row did not move (the file is not in the row's list).</li>
+  <li><b>The tier book's write is still synchronous.</b> <code>TierBook.save</code> (<code>lib/tiers.js:300-301</code>)
+    writes tiers.json (33 KB) with <code>writeFileSync</code> once per pass whose tiers changed - measured 1 to 2 ms,
+    and not this row's file.</li>
+  <li><b>The projects cache read is still synchronous.</b> <code>loadCache</code> (<code>lib/projects.js:238-243</code>)
+    reads and parses the 331 KB cache in the constructor, where nothing can be awaited; it is a boot cost, not a pass's
+    hold.</li>
+  <li><b><code>treeExists</code> stays synchronous</b> (<code>existsSync</code>, microseconds) because the notice's
+    settlement helper takes it as a plain value (<code>noticeSettlement</code>); the registration answer, which is the
+    one that costs a process, is the one that was moved behind a bound.</li>
+  <li><b>A hold that stays long and becomes busy would not be a fix.</b> None of these does: each hold SHRANK (592 to
+    none, 584 to none, 135 to 65 ms) and the work is the same work. The one place a hold remains - the stale-row
+    registration probe, 226 ms - is a single synchronous git process that could not be made async without a file this
+    row does not own, bounded to four per sweep and yielded between.</li>
+</ul>
+
+<h2>7. What a later reader should be able to check</h2>
+
+<pre>node --test test/collision-flow-holders.test.js test/holders-async.test.js
+npm run test:module lib/collision-flow.js
+npm run test:module lib/projects.js
+npm run test:changed
+npm run verify:row-chips</pre>
+
+<p>The two new files are the behaviour this page reports: an untracked directory expanded to the same files
+<code>filesUnder</code> finds, the pair still detected through it, a fresh row answering the registration question with
+no process, a missing row asking it once, a promise answer awaited, the cap holding, one spawn per turn, and a pass that
+does not resolve before its cache write has landed.</p>
+
+<h2>8. The gate on the landing</h2>
+
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/collision-flow-holders.test.js test/holders-async.test.js</code></td><td class="n">12 passed, 0 failed</td></tr>
+  <tr><td><code>npm run test:module lib/collision-flow.js</code></td><td class="n">110 passed, 0 failed (10 files)</td></tr>
+  <tr><td><code>npm run test:module lib/projects.js</code></td><td class="n">89 passed, 0 failed (8 files)</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="n" id="gate-changed">PASS: 19 files, 204 tests, 0 failed, 165.0 s</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="n" id="gate-chips">PASS: 181 checks, 0 failed</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="n" id="gate-full">GATE_FULL</td></tr>
+</table>
+
+<footer>
+  Row 1767, branch <code>20261231_0405_ASSISTANT-3_holdersYield</code>, frozen at build <code>3.88.0</code>. The
+  instrument is row 1758's (<code>lib/loop-lag.js</code>), unchanged. Files this row owns:
+  <code>lib/collision-flow.js</code>, <code>lib/projects.js</code>, <code>test/collision-flow-holders.test.js</code>,
+  <code>test/holders-async.test.js</code>, and this page.
+</footer>
+
+</main>
+</body>
+</html>
