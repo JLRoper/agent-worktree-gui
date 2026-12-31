@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why one boot climbed to 1,126 MB - the 3.88.0 large-object sawtooth, row 1778</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 32px 80px; background: #14161a; color: #d9dde3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1180px; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .2px; }
+  h2 { font-size: 16px; margin: 34px 0 8px; color: #f0c674; border-bottom: 1px solid #2a2f37; padding-bottom: 5px; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: #cfd8e3; }
+  .sub { color: #93a1b0; font-size: 13px; margin-bottom: 18px; }
+  table { border-collapse: collapse; margin: 10px 0 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 12px 4px 0; text-align: left; border-bottom: 1px solid #232830; font-size: 13.5px; vertical-align: top; }
+  th { color: #93a1b0; font-weight: 600; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; color: #9fd2ff; }
+  .ok { color: #79c879; } .bad { color: #ff7b72; } .warn { color: #f0c674; }
+  .box { background: #191d23; border: 1px solid #262c35; border-left: 3px solid #f0c674; padding: 10px 14px; margin: 12px 0; }
+  .box.answer { border-left-color: #79c879; }
+  .box.bad { border-left-color: #ff7b72; }
+  ul { margin: 6px 0 12px 22px; padding: 0; } li { margin: 3px 0; }
+  .small { font-size: 12.5px; color: #93a1b0; }
+  .series { font-family: Consolas, monospace; font-size: 12.3px; color: #b7c6d6; background: #191d23; border-left: 3px solid #2f6f9f; padding: 7px 10px; margin: 6px 0 14px; white-space: pre-wrap; }
+  svg { background: #191d23; border: 1px solid #262c35; border-radius: 4px; margin: 8px 0 4px; }
+  .chart { width: 100%; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 18px; font-size: 12.5px; color: #93a1b0; }
+  .swatch { display: inline-block; width: 11px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  .scroll { max-height: 520px; overflow: auto; border: 1px solid #262c35; }
+  .wide { overflow-x: auto; }
+  .wide table { min-width: 1060px; }
+  .wide td:last-child, .wide th:last-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<h1>Why the 3.88.0 boot climbed to 1,126 MB, and why it was not a read</h1>
+<div class="sub">
+  Frozen at the log set read between <span class="mono">2026-12-31T13:31Z</span> and
+  <span class="mono">13:43Z</span>:
+  boot <span class="mono">2026-12-31T09:03:44Z</span> on build <span class="mono">3.88.0</span>, exit 0 at
+  <span class="mono">10:17:22Z</span> on a requested restart. <b>71 samples</b>, 09:04:48Z to
+  10:16:52Z, span 72.1 min, cadence 62 s. Read from the panel's own log, not from a
+  soak: <span class="mono">server.out.log.20261231T100000741Z-d8fafe2e</span>, from its
+  <span class="mono">09:03:44 agent-worktree-gui on http</span> line, and
+  <span class="mono">server.out.log.20261231T110000803Z-4af0d795</span>, to its <span class="mono">10:17:22 shutting
+  down (exit 0)</span> line. Those two files are the panel's live hourly rotation and are still being written; the
+  samples this page reads are frozen beside it in the .jsonl. A later main is a new page, never an edit to this one.
+</div>
+
+<div class="box answer">
+  <b>The answer, in four numbers.</b> The climb starts at <b>10:02:01Z</b> (the first sample of the phase that never
+  returns to the boot's own 220-430 MB band) and sustains from <b>10:04:12Z</b>; it peaks at <b>1126 MB heapUsed</b> with
+  <b>934 MB large_object_space</b> at 10:14:46Z; and before the restart it <b>gives back
+  264 MB in two minutes</b> (934 &rarr; 798 &rarr; 670 MB of large-object space). The same ramp, to 776 MB and
+  851 MB, appears on <b>two other boots</b> and returns to 224-238 MB <b>in two minutes with no restart and no code
+  change</b>. So the 1,126 MB was the top of this panel's ordinary large-object sawtooth, driven by the busiest
+  load this log set holds - not a retained payload: <b>the largest whole payload any route reads is 6.6 MB</b>
+  (a report page) and the largest it builds is the 5.2 MB state text, so the biggest single object is
+  <b>more than 140 times smaller</b> than the number the row carries.
+</div>
+
+<h2>1. The instrument and the boot</h2>
+<p>
+  <span class="mono">lib/memory-watch.js</span> writes one line every 60 s from
+  <span class="mono">line()</span> (lib/memory-watch.js:157) on the timer in
+  <span class="mono">startMemoryWatch()</span> (server.js:1538). Each line carries rss, heapUsed, heapTotal,
+  external, arrayBuffers and the size and name of the <em>largest</em> V8 space. This page reads all
+  71 lines the two log files hold for this boot, in order, and no line is interpolated.
+</p>
+<p>
+  What the boot was: <span class="mono">3.88.0</span>, the build whose one feature commit is
+  <span class="mono">feat: a hold's stack is read from a rotating CPU profile (row 1758)</span>
+  (<span class="mono">0c534a9</span>). It is the first boot in the retained log that answers a hold with a stack.
+</p>
+
+<h2>2. The whole 73 minutes</h2>
+<div class="legend">
+  <span><i class="swatch" style="background:#f0c674"></i>heapUsed</span>
+  <span><i class="swatch" style="background:#9fd2ff"></i>rss</span>
+  <span class="small">x: minutes from 09:03:44Z, one point per memory line. y: MB.</span>
+</div>
+<div class="chart"><svg width="1120" height="330" viewBox="0 0 1120 330" role="img" aria-label="heapUsed and rss over the boot">
+<line x1="54" y1="304.0" x2="1106" y2="304.0" stroke="#232830" stroke-width="1"/>
+<text x="46" y="308.0" text-anchor="end" fill="#6d7a88" font-size="11">0</text>
+<line x1="54" y1="255.3" x2="1106" y2="255.3" stroke="#232830" stroke-width="1"/>
+<text x="46" y="259.3" text-anchor="end" fill="#6d7a88" font-size="11">300</text>
+<line x1="54" y1="206.7" x2="1106" y2="206.7" stroke="#232830" stroke-width="1"/>
+<text x="46" y="210.7" text-anchor="end" fill="#6d7a88" font-size="11">600</text>
+<line x1="54" y1="158.0" x2="1106" y2="158.0" stroke="#232830" stroke-width="1"/>
+<text x="46" y="162.0" text-anchor="end" fill="#6d7a88" font-size="11">900</text>
+<line x1="54" y1="109.3" x2="1106" y2="109.3" stroke="#232830" stroke-width="1"/>
+<text x="46" y="113.3" text-anchor="end" fill="#6d7a88" font-size="11">1200</text>
+<line x1="54" y1="60.7" x2="1106" y2="60.7" stroke="#232830" stroke-width="1"/>
+<text x="46" y="64.7" text-anchor="end" fill="#6d7a88" font-size="11">1500</text>
+<line x1="54" y1="12.0" x2="1106" y2="12.0" stroke="#232830" stroke-width="1"/>
+<text x="46" y="16.0" text-anchor="end" fill="#6d7a88" font-size="11">1800</text>
+<line x1="882.6" y1="12" x2="882.6" y2="304.0" stroke="#ff7b72" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="876.6" y="24" text-anchor="end" fill="#ff7b72" font-size="11">10:02:01 first departure</text>
+<line x1="1063.8" y1="12" x2="1063.8" y2="304.0" stroke="#79c879" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="1057.8" y="24" text-anchor="end" fill="#79c879" font-size="11">10:14:46 peak</text>
+<path d="M69.2,182.2 L83.9,172.4 L98.3,170.5 L112.5,157.4 L126.7,139.2 L141.2,173.2 L155.4,170.5 L169.6,145.5 L183.8,154.1 L198.3,167.7 L212.7,142.6 L227.2,168.9 L241.9,144.9 L256.1,164.0 L270.3,164.3 L285.0,168.9 L299.2,170.8 L313.7,167.9 L327.9,167.1 L342.1,165.5 L356.3,170.5 L370.5,170.5 L385.0,169.5 L399.5,171.5 L414.1,170.8 L429.1,164.3 L443.5,166.3 L458.2,157.5 L472.4,165.8 L486.6,158.2 L500.9,162.2 L515.1,162.7 L529.3,172.1 L543.5,163.4 L557.7,163.4 L572.2,163.8 L586.4,166.1 L600.6,171.5 L614.8,171.6 L629.5,164.5 L644.0,156.1 L658.7,151.0 L673.8,167.4 L689.2,158.2 L703.9,147.0 L718.8,158.8 L734.2,154.9 L748.9,168.4 L763.6,153.1 L778.1,104.6 L794.2,137.9 L809.6,104.6 L824.0,167.4 L838.5,173.1 L852.7,160.9 L867.4,167.4 L882.6,121.3 L898.0,162.4 L913.6,145.8 L928.8,121.3 L943.7,137.9 L958.6,121.3 L973.3,121.3 L987.8,104.6 L1002.7,54.8 L1019.0,71.4 L1034.4,88.1 L1048.9,71.4 L1063.8,21.6 L1078.8,54.8 L1093.7,71.4" fill="none" stroke="#9fd2ff" stroke-width="1.4" opacity="1"/>
+<path d="M69.2,257.1 L83.9,259.9 L98.3,252.4 L112.5,238.8 L126.7,262.0 L141.2,266.9 L155.4,266.2 L169.6,238.9 L183.8,266.7 L198.3,258.9 L212.7,238.6 L227.2,262.6 L241.9,238.3 L256.1,265.6 L270.3,262.5 L285.0,265.7 L299.2,259.9 L313.7,265.2 L327.9,266.0 L342.1,266.5 L356.3,264.4 L370.5,268.0 L385.0,263.3 L399.5,264.9 L414.1,265.7 L429.1,261.0 L443.5,259.4 L458.2,256.3 L472.4,264.6 L486.6,261.0 L500.9,258.9 L515.1,260.0 L529.3,266.4 L543.5,252.9 L557.7,263.4 L572.2,259.6 L586.4,264.9 L600.6,263.3 L614.8,266.9 L629.5,253.9 L644.0,247.7 L658.7,247.7 L673.8,257.9 L689.2,252.9 L703.9,235.5 L718.8,244.3 L734.2,235.4 L748.9,253.9 L763.6,234.4 L778.1,191.4 L794.2,217.5 L809.6,222.2 L824.0,260.0 L838.5,262.6 L852.7,252.7 L867.4,253.1 L882.6,217.7 L898.0,253.1 L913.6,234.4 L928.8,219.0 L943.7,221.8 L958.6,217.2 L973.3,206.2 L987.8,186.6 L1002.7,152.6 L1019.0,169.7 L1034.4,176.8 L1048.9,167.9 L1063.8,121.3 L1078.8,139.2 L1093.7,167.9" fill="none" stroke="#f0c674" stroke-width="2" opacity="1"/>
+<circle cx="69.2" cy="257.1" r="2.4" fill="#f0c674"/>
+<circle cx="83.9" cy="259.9" r="2.4" fill="#f0c674"/>
+<circle cx="98.3" cy="252.4" r="2.4" fill="#f0c674"/>
+<circle cx="112.5" cy="238.8" r="2.4" fill="#f0c674"/>
+<circle cx="126.7" cy="262.0" r="2.4" fill="#f0c674"/>
+<circle cx="141.2" cy="266.9" r="2.4" fill="#f0c674"/>
+<circle cx="155.4" cy="266.2" r="2.4" fill="#f0c674"/>
+<circle cx="169.6" cy="238.9" r="2.4" fill="#f0c674"/>
+<circle cx="183.8" cy="266.7" r="2.4" fill="#f0c674"/>
+<circle cx="198.3" cy="258.9" r="2.4" fill="#f0c674"/>
+<circle cx="212.7" cy="238.6" r="2.4" fill="#f0c674"/>
+<circle cx="227.2" cy="262.6" r="2.4" fill="#f0c674"/>
+<circle cx="241.9" cy="238.3" r="2.4" fill="#f0c674"/>
+<circle cx="256.1" cy="265.6" r="2.4" fill="#f0c674"/>
+<circle cx="270.3" cy="262.5" r="2.4" fill="#f0c674"/>
+<circle cx="285.0" cy="265.7" r="2.4" fill="#f0c674"/>
+<circle cx="299.2" cy="259.9" r="2.4" fill="#f0c674"/>
+<circle cx="313.7" cy="265.2" r="2.4" fill="#f0c674"/>
+<circle cx="327.9" cy="266.0" r="2.4" fill="#f0c674"/>
+<circle cx="342.1" cy="266.5" r="2.4" fill="#f0c674"/>
+<circle cx="356.3" cy="264.4" r="2.4" fill="#f0c674"/>
+<circle cx="370.5" cy="268.0" r="2.4" fill="#f0c674"/>
+<circle cx="385.0" cy="263.3" r="2.4" fill="#f0c674"/>
+<circle cx="399.5" cy="264.9" r="2.4" fill="#f0c674"/>
+<circle cx="414.1" cy="265.7" r="2.4" fill="#f0c674"/>
+<circle cx="429.1" cy="261.0" r="2.4" fill="#f0c674"/>
+<circle cx="443.5" cy="259.4" r="2.4" fill="#f0c674"/>
+<circle cx="458.2" cy="256.3" r="2.4" fill="#f0c674"/>
+<circle cx="472.4" cy="264.6" r="2.4" fill="#f0c674"/>
+<circle cx="486.6" cy="261.0" r="2.4" fill="#f0c674"/>
+<circle cx="500.9" cy="258.9" r="2.4" fill="#f0c674"/>
+<circle cx="515.1" cy="260.0" r="2.4" fill="#f0c674"/>
+<circle cx="529.3" cy="266.4" r="2.4" fill="#f0c674"/>
+<circle cx="543.5" cy="252.9" r="2.4" fill="#f0c674"/>
+<circle cx="557.7" cy="263.4" r="2.4" fill="#f0c674"/>
+<circle cx="572.2" cy="259.6" r="2.4" fill="#f0c674"/>
+<circle cx="586.4" cy="264.9" r="2.4" fill="#f0c674"/>
+<circle cx="600.6" cy="263.3" r="2.4" fill="#f0c674"/>
+<circle cx="614.8" cy="266.9" r="2.4" fill="#f0c674"/>
+<circle cx="629.5" cy="253.9" r="2.4" fill="#f0c674"/>
+<circle cx="644.0" cy="247.7" r="2.4" fill="#f0c674"/>
+<circle cx="658.7" cy="247.7" r="2.4" fill="#f0c674"/>
+<circle cx="673.8" cy="257.9" r="2.4" fill="#f0c674"/>
+<circle cx="689.2" cy="252.9" r="2.4" fill="#f0c674"/>
+<circle cx="703.9" cy="235.5" r="2.4" fill="#f0c674"/>
+<circle cx="718.8" cy="244.3" r="2.4" fill="#f0c674"/>
+<circle cx="734.2" cy="235.4" r="2.4" fill="#f0c674"/>
+<circle cx="748.9" cy="253.9" r="2.4" fill="#f0c674"/>
+<circle cx="763.6" cy="234.4" r="2.4" fill="#f0c674"/>
+<circle cx="778.1" cy="191.4" r="2.4" fill="#f0c674"/>
+<circle cx="794.2" cy="217.5" r="2.4" fill="#f0c674"/>
+<circle cx="809.6" cy="222.2" r="2.4" fill="#f0c674"/>
+<circle cx="824.0" cy="260.0" r="2.4" fill="#f0c674"/>
+<circle cx="838.5" cy="262.6" r="2.4" fill="#f0c674"/>
+<circle cx="852.7" cy="252.7" r="2.4" fill="#f0c674"/>
+<circle cx="867.4" cy="253.1" r="2.4" fill="#f0c674"/>
+<circle cx="882.6" cy="217.7" r="2.4" fill="#f0c674"/>
+<circle cx="898.0" cy="253.1" r="2.4" fill="#f0c674"/>
+<circle cx="913.6" cy="234.4" r="2.4" fill="#f0c674"/>
+<circle cx="928.8" cy="219.0" r="2.4" fill="#f0c674"/>
+<circle cx="943.7" cy="221.8" r="2.4" fill="#f0c674"/>
+<circle cx="958.6" cy="217.2" r="2.4" fill="#f0c674"/>
+<circle cx="973.3" cy="206.2" r="2.4" fill="#f0c674"/>
+<circle cx="987.8" cy="186.6" r="2.4" fill="#f0c674"/>
+<circle cx="1002.7" cy="152.6" r="2.4" fill="#f0c674"/>
+<circle cx="1019.0" cy="169.7" r="2.4" fill="#f0c674"/>
+<circle cx="1034.4" cy="176.8" r="2.4" fill="#f0c674"/>
+<circle cx="1048.9" cy="167.9" r="2.4" fill="#f0c674"/>
+<circle cx="1063.8" cy="121.3" r="2.4" fill="#f0c674"/>
+<circle cx="1078.8" cy="139.2" r="2.4" fill="#f0c674"/>
+<circle cx="1093.7" cy="167.9" r="2.4" fill="#f0c674"/>
+<text x="54.0" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">0m</text>
+<text x="196.2" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">10m</text>
+<text x="338.3" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">20m</text>
+<text x="480.5" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">30m</text>
+<text x="622.6" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">40m</text>
+<text x="764.8" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">50m</text>
+<text x="907.0" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">60m</text>
+<text x="1049.1" y="322" text-anchor="middle" fill="#6d7a88" font-size="11">70m</text>
+</svg></div>
+<p class="small">
+  Two shapes, not one. From 09:04 to 10:00 the panel breathes inside 222-429 MB heapUsed with rss 806-1,229 MB,
+  which is the sawtooth row 1680's page already charts. From 10:02 it stops breathing at that floor.
+</p>
+<div class="legend">
+  <span><i class="swatch" style="background:#ff7b72"></i>the largest space's size</span>
+  <span class="small">the table below prints the space's own name short: <span class="mono">large_object</span> is large_object_space, <span class="mono">old</span> is old_space</span>
+</div>
+<div class="chart"><svg width="1120" height="240" viewBox="0 0 1120 240" role="img" aria-label="the largest V8 heap space each minute">
+<line x1="54" y1="214.0" x2="1106" y2="214.0" stroke="#232830" stroke-width="1"/>
+<text x="46" y="218.0" text-anchor="end" fill="#6d7a88" font-size="11">0</text>
+<line x1="54" y1="173.6" x2="1106" y2="173.6" stroke="#232830" stroke-width="1"/>
+<text x="46" y="177.6" text-anchor="end" fill="#6d7a88" font-size="11">200</text>
+<line x1="54" y1="133.2" x2="1106" y2="133.2" stroke="#232830" stroke-width="1"/>
+<text x="46" y="137.2" text-anchor="end" fill="#6d7a88" font-size="11">400</text>
+<line x1="54" y1="92.8" x2="1106" y2="92.8" stroke="#232830" stroke-width="1"/>
+<text x="46" y="96.8" text-anchor="end" fill="#6d7a88" font-size="11">600</text>
+<line x1="54" y1="52.4" x2="1106" y2="52.4" stroke="#232830" stroke-width="1"/>
+<text x="46" y="56.4" text-anchor="end" fill="#6d7a88" font-size="11">800</text>
+<line x1="54" y1="12.0" x2="1106" y2="12.0" stroke="#232830" stroke-width="1"/>
+<text x="46" y="16.0" text-anchor="end" fill="#6d7a88" font-size="11">1000</text>
+<line x1="1063.8" y1="12" x2="1063.8" y2="214.0" stroke="#79c879" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="1057.8" y="24" text-anchor="end" fill="#79c879" font-size="11">934 MB, large_object_space</text>
+<path d="M69.2,184.3 L83.9,175.2 L98.3,183.9 L112.5,172.8 L126.7,145.9 L141.2,186.7 L155.4,188.3 L169.6,166.1 L183.8,186.1 L198.3,185.5 L212.7,168.6 L227.2,181.9 L241.9,174.2 L256.1,182.7 L270.3,181.5 L285.0,186.1 L299.2,182.3 L313.7,184.7 L327.9,186.3 L342.1,180.1 L356.3,185.9 L370.5,185.5 L385.0,184.7 L399.5,184.3 L414.1,185.3 L429.1,184.9 L443.5,182.5 L458.2,175.0 L472.4,180.1 L486.6,183.3 L500.9,182.9 L515.1,184.7 L529.3,183.1 L543.5,178.0 L557.7,182.7 L572.2,182.5 L586.4,181.9 L600.6,183.9 L614.8,182.9 L629.5,180.3 L644.0,175.8 L658.7,176.2 L673.8,182.9 L689.2,179.1 L703.9,164.5 L718.8,174.8 L734.2,166.5 L748.9,183.7 L763.6,166.5 L778.1,121.5 L794.2,153.0 L809.6,149.6 L824.0,176.4 L838.5,176.4 L852.7,177.4 L867.4,180.3 L882.6,152.0 L898.0,179.5 L913.6,164.1 L928.8,143.3 L943.7,148.1 L958.6,138.5 L973.3,126.1 L987.8,108.6 L1002.7,69.0 L1019.0,83.9 L1034.4,91.2 L1048.9,77.0 L1063.8,25.3 L1078.8,52.8 L1093.7,78.7" fill="none" stroke="#ff7b72" stroke-width="2" opacity="1"/>
+<circle cx="69.2" cy="184.3" r="2.4" fill="#ff7b72"/>
+<circle cx="83.9" cy="175.2" r="2.4" fill="#ff7b72"/>
+<circle cx="98.3" cy="183.9" r="2.4" fill="#ff7b72"/>
+<circle cx="112.5" cy="172.8" r="2.4" fill="#ff7b72"/>
+<circle cx="126.7" cy="145.9" r="2.4" fill="#ff7b72"/>
+<circle cx="141.2" cy="186.7" r="2.4" fill="#ff7b72"/>
+<circle cx="155.4" cy="188.3" r="2.4" fill="#ff7b72"/>
+<circle cx="169.6" cy="166.1" r="2.4" fill="#ff7b72"/>
+<circle cx="183.8" cy="186.1" r="2.4" fill="#ff7b72"/>
+<circle cx="198.3" cy="185.5" r="2.4" fill="#ff7b72"/>
+<circle cx="212.7" cy="168.6" r="2.4" fill="#ff7b72"/>
+<circle cx="227.2" cy="181.9" r="2.4" fill="#ff7b72"/>
+<circle cx="241.9" cy="174.2" r="2.4" fill="#ff7b72"/>
+<circle cx="256.1" cy="182.7" r="2.4" fill="#ff7b72"/>
+<circle cx="270.3" cy="181.5" r="2.4" fill="#ff7b72"/>
+<circle cx="285.0" cy="186.1" r="2.4" fill="#ff7b72"/>
+<circle cx="299.2" cy="182.3" r="2.4" fill="#ff7b72"/>
+<circle cx="313.7" cy="184.7" r="2.4" fill="#ff7b72"/>
+<circle cx="327.9" cy="186.3" r="2.4" fill="#ff7b72"/>
+<circle cx="342.1" cy="180.1" r="2.4" fill="#ff7b72"/>
+<circle cx="356.3" cy="185.9" r="2.4" fill="#ff7b72"/>
+<circle cx="370.5" cy="185.5" r="2.4" fill="#ff7b72"/>
+<circle cx="385.0" cy="184.7" r="2.4" fill="#ff7b72"/>
+<circle cx="399.5" cy="184.3" r="2.4" fill="#ff7b72"/>
+<circle cx="414.1" cy="185.3" r="2.4" fill="#ff7b72"/>
+<circle cx="429.1" cy="184.9" r="2.4" fill="#ff7b72"/>
+<circle cx="443.5" cy="182.5" r="2.4" fill="#ff7b72"/>
+<circle cx="458.2" cy="175.0" r="2.4" fill="#ff7b72"/>
+<circle cx="472.4" cy="180.1" r="2.4" fill="#ff7b72"/>
+<circle cx="486.6" cy="183.3" r="2.4" fill="#ff7b72"/>
+<circle cx="500.9" cy="182.9" r="2.4" fill="#ff7b72"/>
+<circle cx="515.1" cy="184.7" r="2.4" fill="#ff7b72"/>
+<circle cx="529.3" cy="183.1" r="2.4" fill="#ff7b72"/>
+<circle cx="543.5" cy="178.0" r="2.4" fill="#ff7b72"/>
+<circle cx="557.7" cy="182.7" r="2.4" fill="#ff7b72"/>
+<circle cx="572.2" cy="182.5" r="2.4" fill="#ff7b72"/>
+<circle cx="586.4" cy="181.9" r="2.4" fill="#ff7b72"/>
+<circle cx="600.6" cy="183.9" r="2.4" fill="#ff7b72"/>
+<circle cx="614.8" cy="182.9" r="2.4" fill="#ff7b72"/>
+<circle cx="629.5" cy="180.3" r="2.4" fill="#ff7b72"/>
+<circle cx="644.0" cy="175.8" r="2.4" fill="#ff7b72"/>
+<circle cx="658.7" cy="176.2" r="2.4" fill="#ff7b72"/>
+<circle cx="673.8" cy="182.9" r="2.4" fill="#ff7b72"/>
+<circle cx="689.2" cy="179.1" r="2.4" fill="#ff7b72"/>
+<circle cx="703.9" cy="164.5" r="2.4" fill="#ff7b72"/>
+<circle cx="718.8" cy="174.8" r="2.4" fill="#ff7b72"/>
+<circle cx="734.2" cy="166.5" r="2.4" fill="#ff7b72"/>
+<circle cx="748.9" cy="183.7" r="2.4" fill="#ff7b72"/>
+<circle cx="763.6" cy="166.5" r="2.4" fill="#ff7b72"/>
+<circle cx="778.1" cy="121.5" r="2.4" fill="#ff7b72"/>
+<circle cx="794.2" cy="153.0" r="2.4" fill="#ff7b72"/>
+<circle cx="809.6" cy="149.6" r="2.4" fill="#ff7b72"/>
+<circle cx="824.0" cy="176.4" r="2.4" fill="#ff7b72"/>
+<circle cx="838.5" cy="176.4" r="2.4" fill="#ff7b72"/>
+<circle cx="852.7" cy="177.4" r="2.4" fill="#ff7b72"/>
+<circle cx="867.4" cy="180.3" r="2.4" fill="#ff7b72"/>
+<circle cx="882.6" cy="152.0" r="2.4" fill="#ff7b72"/>
+<circle cx="898.0" cy="179.5" r="2.4" fill="#ff7b72"/>
+<circle cx="913.6" cy="164.1" r="2.4" fill="#ff7b72"/>
+<circle cx="928.8" cy="143.3" r="2.4" fill="#ff7b72"/>
+<circle cx="943.7" cy="148.1" r="2.4" fill="#ff7b72"/>
+<circle cx="958.6" cy="138.5" r="2.4" fill="#ff7b72"/>
+<circle cx="973.3" cy="126.1" r="2.4" fill="#ff7b72"/>
+<circle cx="987.8" cy="108.6" r="2.4" fill="#ff7b72"/>
+<circle cx="1002.7" cy="69.0" r="2.4" fill="#ff7b72"/>
+<circle cx="1019.0" cy="83.9" r="2.4" fill="#ff7b72"/>
+<circle cx="1034.4" cy="91.2" r="2.4" fill="#ff7b72"/>
+<circle cx="1048.9" cy="77.0" r="2.4" fill="#ff7b72"/>
+<circle cx="1063.8" cy="25.3" r="2.4" fill="#ff7b72"/>
+<circle cx="1078.8" cy="52.8" r="2.4" fill="#ff7b72"/>
+<circle cx="1093.7" cy="78.7" r="2.4" fill="#ff7b72"/>
+<text x="54.0" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">0m</text>
+<text x="196.2" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">10m</text>
+<text x="338.3" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">20m</text>
+<text x="480.5" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">30m</text>
+<text x="622.6" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">40m</text>
+<text x="764.8" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">50m</text>
+<text x="907.0" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">60m</text>
+<text x="1049.1" y="232" text-anchor="middle" fill="#6d7a88" font-size="11">70m</text>
+</svg></div>
+<p class="small">
+  Large-object space is the series that climbs, and its name alternates with old_space in the early samples:
+  a minute whose biggest space is old_space is a minute with no large object worth naming. Every sample from
+  10:04:12Z to 10:16:52Z names large_object_space.
+</p>
+
+<h2>3. The minute the climb starts</h2>
+<div class="box">
+  <b>10:02:01Z</b> is the first sample of the phase that does not come back: heapUsed 532 MB with <b>307 MB of
+  large_object_space</b>. The 56 samples before it read 222-429 MB, with one exception - a three-minute spike at
+  <b>09:54:40Z</b> (694 MB, 458 MB of large-object space) that was gone by 09:57:54Z (271 MB). What separates
+  10:02:01Z from that spike is not its height but that it returns once and then leaves again: 314 MB at
+  <b>10:03:06Z</b>, and from <b>10:04:12Z</b> (429 MB, 247 MB of large-object space) no later sample comes back
+  below it: 524, 507, 535, 603, 724, 933, 828, 784, 839, <b>1,126</b>, 1,016, 839.
+</div>
+<p>
+  The last three samples matter as much as the peak: <b>1,126 &rarr; 1,016 &rarr; 839 MB</b> heapUsed and
+  <b>934 &rarr; 798 &rarr; 670 MB</b> of large-object space, two minutes before the restart. Nothing was collected
+  by force and no code changed; an ordinary collection gave back 264 MB at the top of the ramp.
+</p>
+<h3>Every sample from 09:50Z, with that minute's load</h3>
+<div class="scroll"><table>
+<tr><th>at (UTC)</th><th>heapUsed MB</th><th>largest space</th><th>space MB</th><th>rss MB</th><th>arrayBuffers MB</th><th>holds in minute</th><th>slow req in minute</th></tr>
+<tr><td class="mono">09:50:30</td><td class="mono">368</td><td class="mono">large_object</td><td class="mono">194</td><td class="mono">895</td><td class="mono">5.9</td><td>30</td><td>48</td></tr>
+<tr><td class="mono">09:51:35</td><td class="mono">423</td><td class="mono">large_object</td><td class="mono">235</td><td class="mono">919</td><td class="mono">11.4</td><td>34</td><td>36</td></tr>
+<tr><td class="mono">09:52:37</td><td class="mono">309</td><td class="mono">old</td><td class="mono">150</td><td class="mono">836</td><td class="mono">9.4</td><td>44</td><td>36</td></tr>
+<tr><td class="mono">09:53:39</td><td class="mono">429</td><td class="mono">large_object</td><td class="mono">235</td><td class="mono">930</td><td class="mono">12.5</td><td>29</td><td>33</td></tr>
+<tr><td class="mono">09:54:40</td><td class="mono">694</td><td class="mono">large_object</td><td class="mono">458</td><td class="mono">1229</td><td class="mono">45</td><td>48</td><td>41</td></tr>
+<tr><td class="mono">09:55:48</td><td class="mono">533</td><td class="mono">large_object</td><td class="mono">302</td><td class="mono">1024</td><td class="mono">15.1</td><td>30</td><td>36</td></tr>
+<tr><td class="mono">09:56:53</td><td class="mono">504</td><td class="mono">large_object</td><td class="mono">319</td><td class="mono">1229</td><td class="mono">21.6</td><td>22</td><td>25</td></tr>
+<tr><td class="mono">09:57:54</td><td class="mono">271</td><td class="mono">old</td><td class="mono">186</td><td class="mono">842</td><td class="mono">5.8</td><td>33</td><td>44</td></tr>
+<tr><td class="mono">09:58:55</td><td class="mono">255</td><td class="mono">old</td><td class="mono">186</td><td class="mono">807</td><td class="mono">2.8</td><td>29</td><td>21</td></tr>
+<tr><td class="mono">09:59:55</td><td class="mono">316</td><td class="mono">old</td><td class="mono">181</td><td class="mono">882</td><td class="mono">5.8</td><td>26</td><td>19</td></tr>
+<tr><td class="mono">10:00:57</td><td class="mono">314</td><td class="mono">old</td><td class="mono">167</td><td class="mono">842</td><td class="mono">2.8</td><td>40</td><td>44</td></tr>
+<tr><td class="mono">10:02:01</td><td class="mono">532</td><td class="mono">large_object</td><td class="mono">307</td><td class="mono">1126</td><td class="mono">26.4</td><td>34</td><td>31</td></tr>
+<tr><td class="mono">10:03:06</td><td class="mono">314</td><td class="mono">old</td><td class="mono">171</td><td class="mono">873</td><td class="mono">6.1</td><td>22</td><td>19</td></tr>
+<tr><td class="mono">10:04:12</td><td class="mono">429</td><td class="mono">large_object</td><td class="mono">247</td><td class="mono">975</td><td class="mono">15.5</td><td>39</td><td>31</td></tr>
+<tr><td class="mono">10:05:16</td><td class="mono">524</td><td class="mono">large_object</td><td class="mono">350</td><td class="mono">1126</td><td class="mono">12.1</td><td>26</td><td>19</td></tr>
+<tr><td class="mono">10:06:19</td><td class="mono">507</td><td class="mono">large_object</td><td class="mono">326</td><td class="mono">1024</td><td class="mono">5.6</td><td>36</td><td>33</td></tr>
+<tr><td class="mono">10:07:22</td><td class="mono">535</td><td class="mono">large_object</td><td class="mono">374</td><td class="mono">1126</td><td class="mono">10.2</td><td>40</td><td>70</td></tr>
+<tr><td class="mono">10:08:24</td><td class="mono">603</td><td class="mono">large_object</td><td class="mono">435</td><td class="mono">1126</td><td class="mono">10.9</td><td>49</td><td>97</td></tr>
+<tr><td class="mono">10:09:25</td><td class="mono">724</td><td class="mono">large_object</td><td class="mono">522</td><td class="mono">1229</td><td class="mono">26.2</td><td>31</td><td>67</td></tr>
+<tr><td class="mono">10:10:28</td><td class="mono">933</td><td class="mono">large_object</td><td class="mono">718</td><td class="mono">1536</td><td class="mono">46.8</td><td>15</td><td>12</td></tr>
+<tr><td class="mono">10:11:37</td><td class="mono">828</td><td class="mono">large_object</td><td class="mono">644</td><td class="mono">1434</td><td class="mono">20.6</td><td>16</td><td>10</td></tr>
+<tr><td class="mono">10:12:42</td><td class="mono">784</td><td class="mono">large_object</td><td class="mono">608</td><td class="mono">1331</td><td class="mono">13.9</td><td>36</td><td>32</td></tr>
+<tr><td class="mono">10:13:43</td><td class="mono">839</td><td class="mono">large_object</td><td class="mono">678</td><td class="mono">1434</td><td class="mono">15.6</td><td>51</td><td>55</td></tr>
+<tr><td class="mono">10:14:46</td><td class="mono">1126</td><td class="mono">large_object</td><td class="mono">934</td><td class="mono">1741</td><td class="mono">53.2</td><td>42</td><td>46</td></tr>
+<tr><td class="mono">10:15:49</td><td class="mono">1016</td><td class="mono">large_object</td><td class="mono">798</td><td class="mono">1536</td><td class="mono">40.1</td><td>28</td><td>52</td></tr>
+<tr><td class="mono">10:16:52</td><td class="mono">839</td><td class="mono">large_object</td><td class="mono">670</td><td class="mono">1434</td><td class="mono">2.5</td><td>39</td><td>40</td></tr>
+</table></div>
+<p class="small">Holds and slow requests are counted in the same minute the sample is stamped with, from the same log.</p>
+
+<h2>4. What the panel was doing, from its own log</h2>
+<p>
+  The boot's own lines, counted over the 73.6 minutes (09:03:44Z to 10:17:22Z):
+</p>
+<table>
+  <tr><th>what the log records</th><th>count</th><th>per minute</th><th>where it comes from</th></tr>
+  <tr><td>loop holds (&gt;500 ms)</td><td class="mono">1,449</td><td class="mono">19.7</td><td>lib/loop-lag.js</td></tr>
+  <tr><td>holds answered with a stack</td><td class="mono">1,223</td><td class="mono">16.6</td><td>lib/loop-lag.js:570</td></tr>
+  <tr><td>slow requests (&ge;1,000 ms)</td><td class="mono">1,629</td><td class="mono">22.1</td><td>server.js slow-request watch</td></tr>
+  <tr><td>static bundle-scan lines</td><td class="mono">141</td><td class="mono">1.9</td><td>lib/build-version.js</td></tr>
+  <tr><td>run sessions opened or re-attached</td><td class="mono">45</td><td class="mono">0.6</td><td>lib/jobs.js</td></tr>
+  <tr><td>pushes confirmed (remote-write reviews)</td><td class="mono">20</td><td class="mono">0.3</td><td>server.js remote-write review</td></tr>
+  <tr><td>browser clients connected</td><td class="mono">13</td><td class="mono">0.2</td><td>SSE stream</td></tr>
+</table>
+<p class="small">
+  For comparison, the next boot (<span class="mono">3.89.4</span>, 140 minutes) held 739 loop holds and 486 slow
+  requests: <b>5.3 and 3.5 per minute</b>, against 19.7 and 22.1 here. The boot that climbed is the busiest four
+  hours this log set has, by a factor of 3.7 on holds and 6.3 on slow requests.
+</p>
+<h3>The routes, as the panel timed them</h3>
+<table><tr><th>route</th><th>slow calls</th><th>worst</th></tr>
+<tr><td class="mono">GET /api/clarify/history</td><td>382</td><td class="mono">25,474 ms</td></tr>
+<tr><td class="mono">GET /api/tool-results</td><td>227</td><td class="mono">18,117 ms</td></tr>
+<tr><td class="mono">GET /api/assistant/element</td><td>202</td><td class="mono">10,504 ms</td></tr>
+<tr><td class="mono">GET /api/collisions/history</td><td>193</td><td class="mono">10,343 ms</td></tr>
+<tr><td class="mono">GET /api/thinking</td><td>152</td><td class="mono">21,851 ms</td></tr>
+<tr><td class="mono">GET /api/deliverables</td><td>52</td><td class="mono">15,406 ms</td></tr>
+<tr><td class="mono">GET /api/assistant/queue</td><td>50</td><td class="mono">114,039 ms</td></tr>
+<tr><td class="mono">GET /api/build</td><td>44</td><td class="mono">5,473 ms</td></tr>
+<tr><td class="mono">GET /api/state</td><td>16</td><td class="mono">22,433 ms</td></tr>
+<tr><td class="mono">GET /api/initiatives</td><td>15</td><td class="mono">28,835 ms</td></tr>
+</table>
+<p class="small">
+  <span class="mono">GET /api/assistant/queue</span> took <b>114,039 ms</b> at 10:12:20Z
+  (<span class="mono">warn slow request: GET /api/assistant/queue took 114039ms</span>). A route cannot take 114 s because
+  it built a big answer - if it had, the answer would appear in this table's memory line the same minute, and the
+  same route answers in 0.26 s on the quiet panel now. It took 114 s because the one event loop was held; the
+  panel's own hold lines name 1,449 holds of a mean 1,347 ms
+  and a worst of 10,055 ms in this boot.
+</p>
+<h3>Which runs and landings were in that window</h3>
+<p>
+  45 run-session lines, of which the ones that started in the climb's own window were
+  <span class="mono">e93004fd</span> (10:00:51Z, the 1690 continuation in n8n-workflow), <span class="mono">ea748057</span>
+  (10:03:59Z), <span class="mono">26f83516</span> (10:05:12Z), <span class="mono">895385f6</span> (10:10:30Z) and
+  <span class="mono">039defa9</span> (10:16:48Z). 20 pushes were confirmed, among them
+  <span class="mono">20261231_0347_ASSISTANT-3_scratchSwept</span> (four times), <span class="mono">20261231_0405_ASSISTANT-3_holdersYield</span>
+  and <span class="mono">20261231_0409_KEY-741984_singleBranchLivePush</span>. At 10:14:32Z an approval was sent for
+  <span class="mono">Make poc-guidelines navigable for a human with a bad memory</span>; the boot's last act was the
+  restart at 10:17:22Z whose own line names why: <em>serve 3.89.4 so the panel carries five merged landings it has
+  never run</em>.
+</p>
+<p class="small">
+  That is the load the climb sits in: several live worker runs streaming into cards, a browser console polling
+  <span class="mono">/api/tool-results</span> and <span class="mono">/api/thinking</span> for them, twenty pushes and
+  their worktree releases, and a board frame rebuilding behind it all.
+</p>
+
+<h2>5. The same ramp, twice more, both returning</h2>
+<p>
+  If the 3.88.0 tail were a leak, no other boot should show the same amplitude and give it all back. Two do, on the
+  same instrument, in the same log set.
+</p>
+<h3>Boot 3.86.1 - flat over its 55 minutes (-58.9 &plusmn; 122.0 MB/h), yet it swings 514 MB in nine</h3>
+<table><tr><th>at (UTC)</th><th>heapUsed MB</th><th>largest space</th><th>space MB</th></tr>
+<tr><td class="mono">08:28:19</td><td class="mono">228</td><td class="mono">old</td><td class="mono">160</td></tr>
+<tr><td class="mono">08:29:19</td><td class="mono">233</td><td class="mono">old</td><td class="mono">167</td></tr>
+<tr><td class="mono">08:30:19</td><td class="mono">262</td><td class="mono">old</td><td class="mono">138</td></tr>
+<tr><td class="mono">08:31:19</td><td class="mono">329</td><td class="mono">old</td><td class="mono">147</td></tr>
+<tr><td class="mono">08:32:19</td><td class="mono">397</td><td class="mono">old</td><td class="mono">209</td></tr>
+<tr><td class="mono">08:33:19</td><td class="mono">286</td><td class="mono">old</td><td class="mono">192</td></tr>
+<tr><td class="mono">08:34:19</td><td class="mono">538</td><td class="mono">large_object</td><td class="mono">272</td></tr>
+<tr><td class="mono">08:35:20</td><td class="mono">400</td><td class="mono">old</td><td class="mono">218</td></tr>
+<tr><td class="mono">08:36:20</td><td class="mono">672</td><td class="mono">large_object</td><td class="mono">484</td></tr>
+<tr><td class="mono">08:37:21</td><td class="mono">453</td><td class="mono">large_object</td><td class="mono">230</td></tr>
+<tr><td class="mono">08:38:21</td><td class="mono">243</td><td class="mono">old</td><td class="mono">174</td></tr>
+<tr><td class="mono">08:39:21</td><td class="mono">776</td><td class="mono">large_object</td><td class="mono">483</td></tr>
+<tr><td class="mono">08:40:21</td><td class="mono">497</td><td class="mono">large_object</td><td class="mono">307</td></tr>
+<tr><td class="mono">08:41:21</td><td class="mono">224</td><td class="mono">old</td><td class="mono">141</td></tr>
+<tr><td class="mono">08:42:21</td><td class="mono">436</td><td class="mono">old</td><td class="mono">218</td></tr>
+<tr><td class="mono">08:43:21</td><td class="mono">235</td><td class="mono">old</td><td class="mono">151</td></tr>
+<tr><td class="mono">08:44:21</td><td class="mono">248</td><td class="mono">old</td><td class="mono">164</td></tr>
+<tr><td class="mono">08:45:22</td><td class="mono">284</td><td class="mono">old</td><td class="mono">163</td></tr>
+</table>
+<p class="small">
+  262 &rarr; 776 MB and back to 224 MB two minutes later; large-object space touches 484 and 483 MB twice and is
+  gone (old_space 141) two minutes after each. No restart: the boot runs on to 09:00.
+</p>
+<h3>Boot 3.89.4 - the boot that replaced 3.88.0, ramping to 851 MB and home in two minutes</h3>
+<table><tr><th>at (UTC)</th><th>heapUsed MB</th><th>largest space</th><th>space MB</th></tr>
+<tr><td class="mono">10:18:39</td><td class="mono">557</td><td class="mono">large_object</td><td class="mono">312</td></tr>
+<tr><td class="mono">10:19:39</td><td class="mono">225</td><td class="mono">old</td><td class="mono">167</td></tr>
+<tr><td class="mono">10:20:41</td><td class="mono">525</td><td class="mono">large_object</td><td class="mono">285</td></tr>
+<tr><td class="mono">10:21:42</td><td class="mono">802</td><td class="mono">large_object</td><td class="mono">481</td></tr>
+<tr><td class="mono">10:22:43</td><td class="mono">293</td><td class="mono">old</td><td class="mono">183</td></tr>
+<tr><td class="mono">10:23:46</td><td class="mono">349</td><td class="mono">large_object</td><td class="mono">179</td></tr>
+<tr><td class="mono">10:24:51</td><td class="mono">361</td><td class="mono">large_object</td><td class="mono">181</td></tr>
+<tr><td class="mono">10:25:55</td><td class="mono">400</td><td class="mono">large_object</td><td class="mono">218</td></tr>
+<tr><td class="mono">10:27:17</td><td class="mono">425</td><td class="mono">large_object</td><td class="mono">240</td></tr>
+<tr><td class="mono">10:28:41</td><td class="mono">422</td><td class="mono">large_object</td><td class="mono">251</td></tr>
+<tr><td class="mono">10:29:52</td><td class="mono">487</td><td class="mono">large_object</td><td class="mono">311</td></tr>
+<tr><td class="mono">10:31:09</td><td class="mono">506</td><td class="mono">large_object</td><td class="mono">312</td></tr>
+<tr><td class="mono">10:32:27</td><td class="mono">596</td><td class="mono">large_object</td><td class="mono">385</td></tr>
+<tr><td class="mono">10:33:49</td><td class="mono">720</td><td class="mono">large_object</td><td class="mono">467</td></tr>
+<tr><td class="mono">10:35:11</td><td class="mono">670</td><td class="mono">large_object</td><td class="mono">488</td></tr>
+<tr><td class="mono">10:36:19</td><td class="mono">653</td><td class="mono">large_object</td><td class="mono">457</td></tr>
+<tr><td class="mono">10:37:24</td><td class="mono">619</td><td class="mono">large_object</td><td class="mono">430</td></tr>
+<tr><td class="mono">10:38:28</td><td class="mono">625</td><td class="mono">large_object</td><td class="mono">454</td></tr>
+<tr><td class="mono">10:39:29</td><td class="mono">851</td><td class="mono">large_object</td><td class="mono">637</td></tr>
+<tr><td class="mono">10:40:29</td><td class="mono">448</td><td class="mono">large_object</td><td class="mono">265</td></tr>
+<tr><td class="mono">10:41:29</td><td class="mono">238</td><td class="mono">old</td><td class="mono">159</td></tr>
+<tr><td class="mono">10:42:29</td><td class="mono">241</td><td class="mono">old</td><td class="mono">174</td></tr>
+<tr><td class="mono">10:43:29</td><td class="mono">259</td><td class="mono">old</td><td class="mono">150</td></tr>
+<tr><td class="mono">10:44:31</td><td class="mono">379</td><td class="mono">large_object</td><td class="mono">180</td></tr>
+</table>
+<p class="small">
+  293 &rarr; 851 MB over 17 minutes, 637 MB of large-object space at the top, then 448 and 238 MB, the largest space
+  back to old_space. This is the identical shape as section 3, at 76 percent of the amplitude, on a boot that the
+  tool reads as <b>-95.3 &plusmn; 29.6 MB/h</b> over its 136 samples.
+</p>
+<div class="box answer">
+  <b>So the number in the row is a peak, not a trend.</b> The panel's heap is a sawtooth whose peak amplitude
+  follows the load and whose floor is the collector. 3.88.0 held the peak for ten minutes and was restarted at the
+  top of it, so its regression reads +414.6 MB/h; 3.89.4 put the same size of peak in the middle of 140 minutes and
+  reads -95.3 MB/h. Both statements are true of the same process behaviour.
+</div>
+
+<h2>6. The candidates in code, with what bounds each</h2>
+<p>
+  Every place the panel forms a large string or buffer, with the largest size that candidate was measured at, and
+  the bound written in the code. A candidate whose bound is smaller than 934 MB is eliminated as <em>the</em>
+  cause; the arithmetic is in the last column.
+</p>
+<div class="wide"><table>
+  <tr><th>candidate</th><th>what it reads or builds</th><th>largest measured</th><th>what bounds it today</th><th>file:line</th></tr>
+  <tr>
+    <td>the state text</td>
+    <td>the whole board, stringified, for <span class="mono">/api/state</span> and the stream's full frame</td>
+    <td><b>5.2 MB</b> (<span class="mono">Content-Length: 5210982</span>, measured 13:34Z)</td>
+    <td>one text per snapshot; rebuild floored at 3 s idle, 10 s during a full scan; stale-while-revalidate</td>
+    <td class="mono">server.js:1975, :1991, :2034; lib/snapshot-cache.js:247</td>
+  </tr>
+  <tr>
+    <td>the SSE full frame</td>
+    <td>one board frame per client, as one string</td>
+    <td>1.15 MB (<span class="mono">stream.lastSnapshot.bytes: 1150635</span>)</td>
+    <td><b>16 MB per client</b>, then the client is dropped</td>
+    <td class="mono">lib/sse-write.js:7, :14</td>
+  </tr>
+  <tr>
+    <td>the compact board text</td>
+    <td>the smaller projection for <span class="mono">/api/board</span></td>
+    <td>2.7 MB (<span class="mono">Content-Length: 2733290</span>)</td>
+    <td>the same cache and floor as the state text</td>
+    <td class="mono">routes/state.js:207</td>
+  </tr>
+  <tr>
+    <td>the tool-result read</td>
+    <td>a tool row from <span class="mono">state.db</span>, read whole then sliced</td>
+    <td><b>0.10 Mchars</b> - the largest tool text in the store, measured over 3,041 rows in the window and screened over all 722,669 rows</td>
+    <td>6,000 characters on the display path; <span class="mono">full=1</span> lifts it (the row is read whole either way)</td>
+    <td class="mono">lib/tool-results.js:24-45; server.js:11149-11156</td>
+  </tr>
+  <tr>
+    <td>the turn console read</td>
+    <td>one turn's console lines for the reply arrow</td>
+    <td>bounded by construction (the page's own cap)</td>
+    <td>lines and bytes both capped, with <span class="mono">truncated</span> and <span class="mono">omitted</span> reported</td>
+    <td class="mono">lib/turn-read.js:240-282</td>
+  </tr>
+  <tr>
+    <td>the job card's console</td>
+    <td>streamed lines per card</td>
+    <td>600 lines per card</td>
+    <td><b>MAX_LINES 600</b>, spliced on every push; 99 cards today</td>
+    <td class="mono">lib/jobs.js:197, :2837, :2856</td>
+  </tr>
+  <tr>
+    <td>the static bundle scan</td>
+    <td>every public file, read into a Buffer and hashed</td>
+    <td>9.3 MB over 163 files, largest 2.6 MB</td>
+    <td>one file at a time, never the set; the scan is debounced and coalesced</td>
+    <td class="mono">lib/build-version.js:83-93</td>
+  </tr>
+  <tr>
+    <td>the report route</td>
+    <td>a report page, read whole and streamed</td>
+    <td><b>6.57 MB</b> (<span class="mono">docs/reports/uiux-audit-2026-12-05.html</span>)</td>
+    <td><b>none in the route</b> - it reads whatever the path resolves to (<span class="mono">readFileSync(hit.file)</span>)</td>
+    <td class="mono">routes/reports.js:506</td>
+  </tr>
+  <tr>
+    <td>the element log read</td>
+    <td>the bridge log, whole, on every element poll</td>
+    <td>0.5 MB now (<span class="mono">logs/matrix-bridge.log</span>), 202 slow polls in the boot</td>
+    <td>the bridge truncates its own log at 5 MB; the read makes a string <em>and</em> a Buffer of it</td>
+    <td class="mono">lib/assistant/element.js:205-213</td>
+  </tr>
+  <tr>
+    <td>the clarify history</td>
+    <td>one JSON file, parsed whole</td>
+    <td>1.16 MB (<span class="mono">state/clarify-history.json</span>)</td>
+    <td>the file's own size; parsed per read, cached 1 s by the read cache</td>
+    <td class="mono">lib/clarify-history.js:861</td>
+  </tr>
+  <tr>
+    <td>git child output</td>
+    <td>stdout of a git call, captured as a string</td>
+    <td>8 MB ceiling</td>
+    <td><span class="mono">maxBuffer: 8 MB</span> (1 MB for an assistant's git)</td>
+    <td class="mono">server.js:6202; lib/assistant.js:9089</td>
+  </tr>
+  <tr>
+    <td>a hold's stack capture</td>
+    <td>V8's CPU profile, stopped and parsed per hold</td>
+    <td><b>0.57 MB p50, 1.33 MB max</b> per capture, measured (section 8)</td>
+    <td>one capture at a time; the profile is dropped after the frames are read</td>
+    <td class="mono">lib/loop-lag.js:522-597</td>
+  </tr>
+</table></div>
+<p class="small">
+  The tally is blunt: <b>nothing on this list can hold 934 MB</b>. The biggest is the state text at 5.2 MB, and it is
+  a single string that is replaced, not appended to. 180 of them would have to be live at once to reach 934 MB, and
+  the state cache holds one.
+</p>
+
+<h2>7. What is ruled out, and by what reading</h2>
+<ul>
+  <li><b>The tool store is not it.</b> <span class="mono">state.db</span> is 10.6 GB, but the largest tool text in
+  it is <b>0.10 Mchars</b>: 3,041 tool rows in 08:30-10:30Z screened by length, and all 722,669 rows screened by the
+  FTS docsize as a proxy, whose top twelve are 20,295-30,941 tokens. There is no 900 MB row to read.</li>
+  <li><b>A report page is not it.</b> The largest report on this host is 6.57 MB and the largest under
+  <span class="mono">~/.wag/reports</span> is 4.65 MB. Even read whole, twice, that is 1.4 percent of the peak.</li>
+  <li><b>The job store is not it.</b> <span class="mono">/api/diagnostics</span> reads
+  <span class="mono">jobs.store</span> at 1.3-1.7 MB for 99 cards, and <span class="mono">retained</span> totals
+  7.4-7.6 MiB - the row 1680 page's finding, unchanged.</li>
+  <li><b>One huge string is possible in V8 but nothing here builds one.</b> The limit is about 512 M characters, so
+  934 MB of heap could in principle be one string of 467 M characters - but that string would have to come from a
+  467 MB payload, and the largest payload on this host is 6.6 MB. And whatever filled the space handed 264 MB of it
+  back in two minutes without a forced collection.</li>
+</ul>
+
+<h2>8. What one hold's stack capture costs, measured</h2>
+<p>
+  The one new allocator in this build is the stack sampler, so it was measured directly rather than argued about.
+  A scratch process imported this tree's <span class="mono">lib/loop-lag.js</span>, armed the sampler, blocked the
+  loop 600 ms twelve times, captured each hold and read <span class="mono">process.memoryUsage()</span>:
+</p>
+<div class="series">armed: {"armed":true,"available":true,"intervalUs":1000,"rotateMs":10000}
+baseline after gc: heapUsed 6.16 MB rss 81.31 MB
+#0 hold 600ms  alloc 1.33 MB  profileSamples 665  frames block (capture-cost.mjs:13)
+#4 hold 600ms  alloc 1.16 MB  profileSamples 562  frames (anonymous)
+#11 hold 600ms alloc 0.57 MB  profileSamples 568  frames (anonymous)
+12 captures: alloc p50 0.57 MB, max 1.33 MB
+heapUsed before forced gc 6.43 MB, after 6.28 MB, retained 0.13 MB over 12 captures
+arrayBuffers before 0.14 MB after 0.14 MB</div>
+<p class="small">
+  So the sampler costs about <b>0.6 MB of large-object garbage per hold</b> and retains nothing measurable. At this
+  boot's 16.7 captures a minute that is <b>~10 MB/min of string churn</b> - a real contributor, and on its own an
+  order of magnitude short of the 60-80 MB/min the ramp runs at. It is a churn source, not the retainer, and it
+  cannot be the whole story.
+</p>
+
+<h2>9. The reproduction, and why a synthetic one is the wrong instrument</h2>
+<div class="box">
+  <b>No synthetic run was made, and this is the reason, with numbers.</b> A 30-40 minute arm at this panel's own
+  noise cannot separate a leak from a plateau, and the repo's own tool says so on this boot: its last 30 minutes read
+  <b>+/- 425 MB/h at 95 percent on rss</b>, on a boot whose rss spans 622 MB from p05 to p95 -
+  <span class="mono">a window this short cannot separate a leak from that sawtooth</span>
+  (<span class="mono">node tools/measure-heap-curve.mjs --logs ~/.wag/logs --boot 2026-12-31T09:03:44Z</span>, where
+  <span class="mono">~/.wag/logs</span> is the panel's own log folder on this host).
+  The row 1680 page fits the same boot as
+  <b>+85.9 &plusmn; 30.7 MiB/h</b> over its own 51-minute window, <b>+134.9 &plusmn; 96.1</b> over its last 30
+  minutes, and <b>-9.1 &plusmn; 15.0</b> over all 177 samples - three answers from one boot, decided by where the
+  window starts. And the thing to reproduce is not a read but a <em>storm</em>: 19.7 holds and 22.1 slow requests a
+  minute, which on this host came from five live worker runs, a browser console polling two streams and twenty
+  pushes - load this run cannot stage without borrowing the reader's gateway and his queue.
+</div>
+<p>
+  What the log set already holds is better than a synthetic arm: <b>two natural occurrences of the same ramp</b>
+  (section 5, 56 and 136 samples), one of which returns to 238 MB in two minutes. A reproduction that cannot force
+  the peak tells you nothing the 3.86.1 and 3.89.4 boots have not already told.
+</p>
+
+<h2>10. The next discriminating test, stated precisely</h2>
+<p>
+  The one thing this page does not name is <em>which constructor</em> fills large-object space during a ramp. That
+  is a heap-snapshot question and it has a cheap, exact answer:
+</p>
+<ol>
+  <li>Start the panel from a tree at main with <span class="mono">node --expose-gc server.js</span> on a spare port
+  and a copy of the state directory, with a scan root that holds the fleet.</li>
+  <li>Drive it to the shape the log shows - many read polls, live run cards, and a hold every few seconds - until
+  <span class="mono">/api/diagnostics</span> reads <b>heapUsed &gt; 800 MB</b> or the largest space is
+  large_object_space above 500 MB. The natural ramps in section 5 reached that inside 17 minutes of ordinary load.</li>
+  <li>Write heap snapshot A (<span class="mono">require('v8').writeHeapSnapshot()</span>) at that moment. Then call
+  <span class="mono">global.gc()</span> twice, wait two seconds, and write snapshot B.</li>
+  <li>Diff A and B by retained size. <b>If B is back near 250 MB</b>, the space is garbage and A's largest
+  constructors are the allocator - expect <span class="mono">(concatenated string)</span> or
+  <span class="mono">(sliced string)</span> from the state text and the profile JSON, and the answer to "why" is
+  the build rate of those strings. <b>If B stays above 600 MB</b>, something is retained and the diff's retainer
+  path names it; that is the one outcome that would reopen this page.</li>
+</ol>
+<p class="small">
+  Until that test runs, the claim this page makes is bounded and stated: the peak is large-object space, the same
+  amplitude occurs on boots that return to 224-238 MB in two minutes, and <b>no whole-payload reader in the panel is
+  big enough to be it</b>. The row's first question - when the climb started and what the panel was doing - is
+  answered above with the log's own lines.
+</p>
+
+<h2>11. What would make this page wrong</h2>
+<ul>
+  <li>A boot whose large-object space rises above 500 MB and is still above 500 MB an hour later. The three boots
+  here all come back; one that does not is a leak and this reading does not cover it.</li>
+  <li>A payload bigger than 6.6 MB appearing in a route this sweep did not measure. The sweep covers every
+  <span class="mono">readFile</span> in <span class="mono">lib/</span> and <span class="mono">routes/</span>; a new
+  reader added after <span class="mono">3.90.2</span> is not in it.</li>
+  <li>The snapshot pair in section 10 showing snapshot B still holding 600 MB or more.</li>
+</ul>
+
+<h2>Appendix: all 71 samples, verbatim</h2>
+<div class="scroll"><table>
+<tr><th>at (UTC)</th><th>heapUsed MB</th><th>largest space</th><th>space MB</th><th>rss MB</th><th>external MB</th><th>arrayBuffers MB</th></tr>
+<tr><td class="mono">09:04:48</td><td class="mono">289</td><td class="mono">old</td><td class="mono">147</td><td class="mono">751</td><td class="mono">21.6</td><td class="mono">7.3</td></tr>
+<tr><td class="mono">09:05:50</td><td class="mono">272</td><td class="mono">old</td><td class="mono">192</td><td class="mono">811</td><td class="mono">18.3</td><td class="mono">9.7</td></tr>
+<tr><td class="mono">09:06:51</td><td class="mono">318</td><td class="mono">large_object</td><td class="mono">149</td><td class="mono">823</td><td class="mono">24.2</td><td class="mono">15.7</td></tr>
+<tr><td class="mono">09:07:51</td><td class="mono">402</td><td class="mono">old</td><td class="mono">204</td><td class="mono">904</td><td class="mono">13.6</td><td class="mono">5</td></tr>
+<tr><td class="mono">09:08:51</td><td class="mono">259</td><td class="mono">old</td><td class="mono">337</td><td class="mono">1016</td><td class="mono">15.4</td><td class="mono">1</td></tr>
+<tr><td class="mono">09:09:52</td><td class="mono">229</td><td class="mono">old</td><td class="mono">135</td><td class="mono">806</td><td class="mono">9.2</td><td class="mono">0.6</td></tr>
+<tr><td class="mono">09:10:52</td><td class="mono">233</td><td class="mono">old</td><td class="mono">127</td><td class="mono">823</td><td class="mono">14.2</td><td class="mono">5.5</td></tr>
+<tr><td class="mono">09:11:52</td><td class="mono">401</td><td class="mono">old</td><td class="mono">237</td><td class="mono">977</td><td class="mono">15.7</td><td class="mono">7</td></tr>
+<tr><td class="mono">09:12:52</td><td class="mono">230</td><td class="mono">old</td><td class="mono">138</td><td class="mono">924</td><td class="mono">12.1</td><td class="mono">3.4</td></tr>
+<tr><td class="mono">09:13:53</td><td class="mono">278</td><td class="mono">old</td><td class="mono">141</td><td class="mono">840</td><td class="mono">15.3</td><td class="mono">5.5</td></tr>
+<tr><td class="mono">09:14:54</td><td class="mono">403</td><td class="mono">large_object</td><td class="mono">225</td><td class="mono">995</td><td class="mono">25.3</td><td class="mono">10</td></tr>
+<tr><td class="mono">09:15:55</td><td class="mono">255</td><td class="mono">old</td><td class="mono">159</td><td class="mono">833</td><td class="mono">9.5</td><td class="mono">0.7</td></tr>
+<tr><td class="mono">09:16:57</td><td class="mono">405</td><td class="mono">old</td><td class="mono">197</td><td class="mono">981</td><td class="mono">20</td><td class="mono">11.2</td></tr>
+<tr><td class="mono">09:17:57</td><td class="mono">237</td><td class="mono">old</td><td class="mono">155</td><td class="mono">863</td><td class="mono">11.2</td><td class="mono">2.4</td></tr>
+<tr><td class="mono">09:18:57</td><td class="mono">256</td><td class="mono">old</td><td class="mono">161</td><td class="mono">861</td><td class="mono">9.4</td><td class="mono">0.6</td></tr>
+<tr><td class="mono">09:19:59</td><td class="mono">236</td><td class="mono">old</td><td class="mono">138</td><td class="mono">833</td><td class="mono">14.4</td><td class="mono">5.5</td></tr>
+<tr><td class="mono">09:20:59</td><td class="mono">272</td><td class="mono">old</td><td class="mono">157</td><td class="mono">821</td><td class="mono">5.3</td><td class="mono">1.4</td></tr>
+<tr><td class="mono">09:22:00</td><td class="mono">239</td><td class="mono">old</td><td class="mono">145</td><td class="mono">839</td><td class="mono">6.1</td><td class="mono">2.2</td></tr>
+<tr><td class="mono">09:23:00</td><td class="mono">234</td><td class="mono">old</td><td class="mono">137</td><td class="mono">844</td><td class="mono">7</td><td class="mono">3.1</td></tr>
+<tr><td class="mono">09:24:00</td><td class="mono">231</td><td class="mono">old</td><td class="mono">168</td><td class="mono">854</td><td class="mono">4.5</td><td class="mono">0.6</td></tr>
+<tr><td class="mono">09:25:00</td><td class="mono">244</td><td class="mono">old</td><td class="mono">139</td><td class="mono">823</td><td class="mono">7.2</td><td class="mono">3.3</td></tr>
+<tr><td class="mono">09:26:00</td><td class="mono">222</td><td class="mono">old</td><td class="mono">141</td><td class="mono">823</td><td class="mono">4.7</td><td class="mono">0.8</td></tr>
+<tr><td class="mono">09:27:01</td><td class="mono">251</td><td class="mono">old</td><td class="mono">145</td><td class="mono">829</td><td class="mono">5.7</td><td class="mono">1.8</td></tr>
+<tr><td class="mono">09:28:02</td><td class="mono">241</td><td class="mono">old</td><td class="mono">147</td><td class="mono">817</td><td class="mono">4.6</td><td class="mono">0.7</td></tr>
+<tr><td class="mono">09:29:04</td><td class="mono">236</td><td class="mono">old</td><td class="mono">142</td><td class="mono">821</td><td class="mono">4.5</td><td class="mono">0.6</td></tr>
+<tr><td class="mono">09:30:07</td><td class="mono">265</td><td class="mono">old</td><td class="mono">144</td><td class="mono">861</td><td class="mono">7.8</td><td class="mono">4</td></tr>
+<tr><td class="mono">09:31:08</td><td class="mono">275</td><td class="mono">old</td><td class="mono">156</td><td class="mono">849</td><td class="mono">10.9</td><td class="mono">7</td></tr>
+<tr><td class="mono">09:32:10</td><td class="mono">294</td><td class="mono">old</td><td class="mono">193</td><td class="mono">903</td><td class="mono">7.8</td><td class="mono">3.9</td></tr>
+<tr><td class="mono">09:33:10</td><td class="mono">243</td><td class="mono">old</td><td class="mono">168</td><td class="mono">852</td><td class="mono">6.5</td><td class="mono">2.6</td></tr>
+<tr><td class="mono">09:34:10</td><td class="mono">265</td><td class="mono">old</td><td class="mono">152</td><td class="mono">899</td><td class="mono">6.7</td><td class="mono">2.8</td></tr>
+<tr><td class="mono">09:35:10</td><td class="mono">278</td><td class="mono">old</td><td class="mono">154</td><td class="mono">874</td><td class="mono">8.2</td><td class="mono">4.4</td></tr>
+<tr><td class="mono">09:36:10</td><td class="mono">271</td><td class="mono">old</td><td class="mono">145</td><td class="mono">871</td><td class="mono">9.5</td><td class="mono">5.6</td></tr>
+<tr><td class="mono">09:37:10</td><td class="mono">232</td><td class="mono">old</td><td class="mono">153</td><td class="mono">813</td><td class="mono">4.3</td><td class="mono">0.4</td></tr>
+<tr><td class="mono">09:38:10</td><td class="mono">315</td><td class="mono">old</td><td class="mono">178</td><td class="mono">867</td><td class="mono">10.3</td><td class="mono">6.4</td></tr>
+<tr><td class="mono">09:39:10</td><td class="mono">250</td><td class="mono">old</td><td class="mono">155</td><td class="mono">867</td><td class="mono">10.4</td><td class="mono">5.5</td></tr>
+<tr><td class="mono">09:40:11</td><td class="mono">274</td><td class="mono">old</td><td class="mono">156</td><td class="mono">864</td><td class="mono">5.3</td><td class="mono">1.5</td></tr>
+<tr><td class="mono">09:41:11</td><td class="mono">241</td><td class="mono">old</td><td class="mono">159</td><td class="mono">850</td><td class="mono">4.7</td><td class="mono">0.8</td></tr>
+<tr><td class="mono">09:42:11</td><td class="mono">251</td><td class="mono">old</td><td class="mono">149</td><td class="mono">817</td><td class="mono">7.7</td><td class="mono">1.7</td></tr>
+<tr><td class="mono">09:43:11</td><td class="mono">229</td><td class="mono">old</td><td class="mono">154</td><td class="mono">816</td><td class="mono">5</td><td class="mono">1.2</td></tr>
+<tr><td class="mono">09:44:13</td><td class="mono">309</td><td class="mono">old</td><td class="mono">167</td><td class="mono">860</td><td class="mono">14</td><td class="mono">10.1</td></tr>
+<tr><td class="mono">09:45:14</td><td class="mono">347</td><td class="mono">old</td><td class="mono">189</td><td class="mono">912</td><td class="mono">13.4</td><td class="mono">8.5</td></tr>
+<tr><td class="mono">09:46:16</td><td class="mono">347</td><td class="mono">old</td><td class="mono">187</td><td class="mono">943</td><td class="mono">14.5</td><td class="mono">10.6</td></tr>
+<tr><td class="mono">09:47:20</td><td class="mono">284</td><td class="mono">old</td><td class="mono">154</td><td class="mono">842</td><td class="mono">18.9</td><td class="mono">15</td></tr>
+<tr><td class="mono">09:48:25</td><td class="mono">315</td><td class="mono">old</td><td class="mono">173</td><td class="mono">899</td><td class="mono">7.2</td><td class="mono">3.3</td></tr>
+<tr><td class="mono">09:49:27</td><td class="mono">422</td><td class="mono">large_object</td><td class="mono">245</td><td class="mono">968</td><td class="mono">14.4</td><td class="mono">10.5</td></tr>
+<tr><td class="mono">09:50:30</td><td class="mono">368</td><td class="mono">large_object</td><td class="mono">194</td><td class="mono">895</td><td class="mono">9.8</td><td class="mono">5.9</td></tr>
+<tr><td class="mono">09:51:35</td><td class="mono">423</td><td class="mono">large_object</td><td class="mono">235</td><td class="mono">919</td><td class="mono">15.3</td><td class="mono">11.4</td></tr>
+<tr><td class="mono">09:52:37</td><td class="mono">309</td><td class="mono">old</td><td class="mono">150</td><td class="mono">836</td><td class="mono">13.3</td><td class="mono">9.4</td></tr>
+<tr><td class="mono">09:53:39</td><td class="mono">429</td><td class="mono">large_object</td><td class="mono">235</td><td class="mono">930</td><td class="mono">17.4</td><td class="mono">12.5</td></tr>
+<tr><td class="mono">09:54:40</td><td class="mono">694</td><td class="mono">large_object</td><td class="mono">458</td><td class="mono">1229</td><td class="mono">49.9</td><td class="mono">45</td></tr>
+<tr><td class="mono">09:55:48</td><td class="mono">533</td><td class="mono">large_object</td><td class="mono">302</td><td class="mono">1024</td><td class="mono">23.1</td><td class="mono">15.1</td></tr>
+<tr><td class="mono">09:56:53</td><td class="mono">504</td><td class="mono">large_object</td><td class="mono">319</td><td class="mono">1229</td><td class="mono">26.5</td><td class="mono">21.6</td></tr>
+<tr><td class="mono">09:57:54</td><td class="mono">271</td><td class="mono">old</td><td class="mono">186</td><td class="mono">842</td><td class="mono">10.8</td><td class="mono">5.8</td></tr>
+<tr><td class="mono">09:58:55</td><td class="mono">255</td><td class="mono">old</td><td class="mono">186</td><td class="mono">807</td><td class="mono">7.8</td><td class="mono">2.8</td></tr>
+<tr><td class="mono">09:59:55</td><td class="mono">316</td><td class="mono">old</td><td class="mono">181</td><td class="mono">882</td><td class="mono">11.8</td><td class="mono">5.8</td></tr>
+<tr><td class="mono">10:00:57</td><td class="mono">314</td><td class="mono">old</td><td class="mono">167</td><td class="mono">842</td><td class="mono">8.9</td><td class="mono">2.8</td></tr>
+<tr><td class="mono">10:02:01</td><td class="mono">532</td><td class="mono">large_object</td><td class="mono">307</td><td class="mono">1126</td><td class="mono">32.6</td><td class="mono">26.4</td></tr>
+<tr><td class="mono">10:03:06</td><td class="mono">314</td><td class="mono">old</td><td class="mono">171</td><td class="mono">873</td><td class="mono">11.2</td><td class="mono">6.1</td></tr>
+<tr><td class="mono">10:04:12</td><td class="mono">429</td><td class="mono">large_object</td><td class="mono">247</td><td class="mono">975</td><td class="mono">20.5</td><td class="mono">15.5</td></tr>
+<tr><td class="mono">10:05:16</td><td class="mono">524</td><td class="mono">large_object</td><td class="mono">350</td><td class="mono">1126</td><td class="mono">19.3</td><td class="mono">12.1</td></tr>
+<tr><td class="mono">10:06:19</td><td class="mono">507</td><td class="mono">large_object</td><td class="mono">326</td><td class="mono">1024</td><td class="mono">10.7</td><td class="mono">5.6</td></tr>
+<tr><td class="mono">10:07:22</td><td class="mono">535</td><td class="mono">large_object</td><td class="mono">374</td><td class="mono">1126</td><td class="mono">15.3</td><td class="mono">10.2</td></tr>
+<tr><td class="mono">10:08:24</td><td class="mono">603</td><td class="mono">large_object</td><td class="mono">435</td><td class="mono">1126</td><td class="mono">16</td><td class="mono">10.9</td></tr>
+<tr><td class="mono">10:09:25</td><td class="mono">724</td><td class="mono">large_object</td><td class="mono">522</td><td class="mono">1229</td><td class="mono">31.3</td><td class="mono">26.2</td></tr>
+<tr><td class="mono">10:10:28</td><td class="mono">933</td><td class="mono">large_object</td><td class="mono">718</td><td class="mono">1536</td><td class="mono">54.3</td><td class="mono">46.8</td></tr>
+<tr><td class="mono">10:11:37</td><td class="mono">828</td><td class="mono">large_object</td><td class="mono">644</td><td class="mono">1434</td><td class="mono">25.8</td><td class="mono">20.6</td></tr>
+<tr><td class="mono">10:12:42</td><td class="mono">784</td><td class="mono">large_object</td><td class="mono">608</td><td class="mono">1331</td><td class="mono">19.1</td><td class="mono">13.9</td></tr>
+<tr><td class="mono">10:13:43</td><td class="mono">839</td><td class="mono">large_object</td><td class="mono">678</td><td class="mono">1434</td><td class="mono">21.6</td><td class="mono">15.6</td></tr>
+<tr><td class="mono">10:14:46</td><td class="mono">1126</td><td class="mono">large_object</td><td class="mono">934</td><td class="mono">1741</td><td class="mono">58.5</td><td class="mono">53.2</td></tr>
+<tr><td class="mono">10:15:49</td><td class="mono">1016</td><td class="mono">large_object</td><td class="mono">798</td><td class="mono">1536</td><td class="mono">45.3</td><td class="mono">40.1</td></tr>
+<tr><td class="mono">10:16:52</td><td class="mono">839</td><td class="mono">large_object</td><td class="mono">670</td><td class="mono">1434</td><td class="mono">8.8</td><td class="mono">2.5</td></tr>
+</table></div>
+<p class="small">
+  Machine-readable: <span class="mono">docs/metrics/large-object-climb-3.88.0-samples.jsonl</span> - one line per sample
+  with its minute's holds and slow requests, plus the two comparison windows.
+</p>
+
+</body>
+</html>
