@@ -793,6 +793,13 @@ const RANK_EVENT_CAP = 400;        // hard cap on one row's ring, so an eight-ho
 // hammered clears the margin comfortably, and a row that has gone quiet yields as its events age out.
 const RANK_MARGIN_PER_MIN = 1;
 
+// THE PAGE'S ONE SHARED STATE, AND THE FILES THAT LOAD BEFORE IT. public/index.html loads public/board/bugs.js and
+// public/turns.js BEFORE this file, so neither may read this binding bare: on a page served while the panel restarts,
+// this file can fail to load at all and the binding never exists, which is what threw `state is not defined` from
+// both of them (client.log 2026-12-31T00:41:37Z and 00:41:42Z). Each of the two reads it through its own accessor -
+// `bugStateHome()` in board/bugs.js, `turnState()` in turns.js - which answers a hold of its own until this
+// declaration has run. Load order is therefore not a thing the page has to get right; do not "fix" one of those
+// readers by moving it after this file.
 const state = {
   // thread -> px. Ctrl+wheel anywhere over a card's console text sizes that card, all three kinds at once — its own
   // words, a tool's output and the agent's reasoning — like a terminal window; the Settings "Console size" stays the

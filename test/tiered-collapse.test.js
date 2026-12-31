@@ -130,6 +130,9 @@ function harness() {
   vm.runInContext(sliceRegion(source, "the collapse cascade", "the collapse cascade"), context);
   // The constants the tiers read: the fixed cards, the turn order, the conversation grouping, the assistant test.
   vm.runInContext(sliceBetween(source, "const FIXED_CARDS =", "// Keep the row you clicked"), context);
+  // The door the turn slices read the page's state by (public/turns.js turnState): `allConversations` and `turnSeqOf`
+  // ask it rather than reading `state` bare, because the shipped file loads before public/app.js declares that name.
+  vm.runInContext(sliceBetween(turnsSource, "let turnStateHold = null;", "// ---- end the page's state, read through one door", "public/turns.js"), context);
   vm.runInContext(sliceBetween(turnsSource, "const turnOrder = (a, b) =>", "function turnSeqOf("), context);
   vm.runInContext(sliceBetween(turnsSource, 'function turnKey(turn, copy = "") {', "function turnIsOpen("), context);
   vm.runInContext(
