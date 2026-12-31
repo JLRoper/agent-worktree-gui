@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3927, split sheets 19, split rules 3836
+# sheets 21, rules 3934, split sheets 19, split rules 3843
 # re-pin: row 1705 - the clarify popup's card is the one the reader chose. TWENTY-TWO rules ADDED in feedback.css and none edited or removed: the card's own box (`.ch-row.ch-card`), the band and its separator, row number, age and the uppercase the state word now wears, the heading, the question's own size on the card, the file chip and its hover, focus, question-ink and relative-path faces, the choice column, the choice row and its hover, focus and disabled faces, the recommendation badge, the no-preference row's dashed face on the same box, and the one-line metadata. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin moves 3814 to 3836 rules and the 19 split sheets hold the same. Nothing was removed: the five `.ch-mark` rules the old card drew stay, because the band now wears them and the collision popup shares their base rule
 # re-pin: row 1673 - the tall empty band inside a thread card. FOUR rules EDITED in board-table.css and none added or removed: the two bottom-corner rules and the two top-corner rules that reserved the dock height on `.job-body>.reply` now reserve it at the PAGE edge (main padding-bottom / padding-top) and name no card. A reserve inside a card the dock does not cover grew it by the dock whole height and drew a blank band under its token footer with no border, no placeholder and no control - the reader screenshot, measured at 360px of reserve plus the card own 18px. Both pairs arrived after the split (row 1640), so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt; the pin counts stand still - four selectors in, four out - and only what they pad moves. The composer scroll-margin pair is untouched
 # re-pin: row 1640 - the approvals dock's corner is a SETTING, and a card reserves the room it needs. EIGHT rules ADDED in board-table.css and none edited or removed: the four corner rules `.approval-dock.dock-br`, `.dock-bl`, `.dock-tr` and `.dock-tl` (each pins the dock to its corner and unsets the other two sides, so one class decides the position), the bottom-corner pair that gives `html[data-dock-open=\"1\"][data-dock-corner=\"br\"|\"bl\"] .job-body>.reply` its `padding-bottom`, its top-corner twin over `\"tr\"|\"tl\"` with `padding-top`, and the two `scroll-margin` pairs on `.reply-box` that make a box scrolled into view land clear as well. Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt for them; the pin moves 3897 to 3905 rules and the 19 split sheets hold 3806 to 3814, which is exactly the 0 lost / 8 added delta this gate printed before the re-measure. The settings row itself (public/settings-display.js) and the reservation writer (public/board/approvals.js) carry no CSS of their own
@@ -1202,6 +1202,13 @@
 |.sig-panel|color:#ecd9ff;border-color:#55407a;background:#2a2044;font-weight:700;
 |.sig-question,.chip.sig-question|color:#ecd9ff;border-color:#55407a;background:#2a2044;font-weight:700;
 |.sig|display:inline-block;font-size:10px;font-family:var(--mono);padding:1px 5px;margin:2px 3px 0 0;border-radius:4px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;
+|.sweep-form .host-line|max-width:none;min-width:0;
+|.sweep-form .sweep-actions|display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;min-width:0;
+|.sweep-form .sweep-hint|flex:1 1 320px;min-width:0;font:10.5px/1.5 var(--mono);
+|.sweep-form .sweep-plan|margin:0;padding:6px 8px;background:#0c0f14;border:1px solid var(--line);border-radius:5px;font:11px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:460px;overflow:auto;
+|.sweep-form .sweep-remove:disabled|color:var(--dimmer);border-color:var(--line);background:#20242c;
+|.sweep-form .sweep-remove|color:#f28b82;border-color:#5a2a26;background:#2a1817;
+|.sweep-form|flex-direction:column;align-items:stretch;gap:6px;
 |.tal-dirty|background:#f85149;
 |.tal-merged|background:#3fb950;
 |.tal-nocommits|background:#6e7681;

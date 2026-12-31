@@ -293,7 +293,8 @@
     "test:e2e:cleanup-drop-all": "node --test --test-reporter=spec test/e2e/cleanup-drop-all.spec.mjs",
     "test:e2e:own-send-focus": "node --test --test-reporter=spec test/e2e/own-send-focus.spec.mjs",
     "test:e2e:own-send-assistant": "node --test --test-reporter=spec test/e2e/own-send-assistant.spec.mjs",
-    "verify:init-read-zero-shift": "node tools/verify-init-read-zero-shift.mjs"
+    "verify:init-read-zero-shift": "node tools/verify-init-read-zero-shift.mjs",
+    "verify:sweep-press": "node tools/verify-sweep-press.mjs"
   },
   "engines": {
     "node": ">=22.5"

@@ -529,6 +529,24 @@ kinds (press R or I to lift that tree), and the chart hangs a tree under the bra
 [docs/turnover-workflow.md](docs/turnover-workflow.md). The same page carries the two done rules a research tree needs:
 its local commit, and the reviewed PR a review row waits on.
 
+#### Sweeping the branches whose work has landed
+
+A local branch whose tree is gone is retired by nothing: the registry prune only drops a name that resolves nowhere, and
+`merge-base --is-ancestor` answers "unmerged" for every squash landing, so `npm run sweep:branches` reads the one fact a
+rewrite leaves behind - whether every file the branch touched is byte-identical to the base (`sweepFate` in
+`lib/turnover-prune.js`). It is a DRY RUN by default: it prints every local head of the checkout with its ahead count,
+its last commit and the byte-identity verdict that decided it (pile 1 landed and safe to delete, pile 2 the only copy of
+work the base does not have, kept by a fact, awaiting your ruling on `backup/`), writes that plan as an audit with
+`--json <file>`, and removes NOTHING; `--apply --plan <that file>` removes only the pile-1 rows the plan lists,
+re-measuring every one first and refusing by name a branch whose tip moved since the dry run (a `cleanup/*` row goes
+only when the press also names `--include cleanup`). It refuses a branch a worktree stands on, one a live run holds, or
+one whose tree has uncommitted changes, whatever any pile says; it never touches `salvage/`, `keep/` or `backup/`; and it
+never pushes, never deletes a remote ref, never touches the registry and never removes a worktree. The same plan is one
+press away on the board: the `sweep...` control beside a project header's "N turnover branches with no tree" chip opens
+the dry run's own lines - `planLines` from `lib/sweep-landed-branches.js`, the same producer the command prints from -
+and the bar's SECOND press posts that plan back through the same apply loop, re-measured, so the panel and the terminal
+cannot disagree about a branch.
+
 ### Agents
 
 The **New agent** card starts one Hermes agent in its own worktree and streams the turn live. An agent
