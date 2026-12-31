@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="landing-version" content="3.89.4">
+<meta name="landing-version" content="3.89.7">
 <title>the docked composer's creep: the write is gone, and the engine's reveal with it</title>
 <style>
   :root { --bg:#0d1117; --panel:#131920; --line:#212833; --text:#d6dde8; --dim:#8b96a5; --dimmer:#6b7583; --ok:#7ee2a8; --bad:#ff8f8f; --blue:#8bb8ff; --amber:#e0b341; }
@@ -45,7 +45,7 @@
 <p class="kicker">agent-worktree-gui, queue row 1752 - measured, not estimated</p>
 <h1>The typing path no longer writes the page at all - and the one step that was left came from the browser, not from our code.</h1>
 <p class="sub">Row 1732 fixed a real page write and could not reproduce the reader's own docked case. Row 1736 "proved" the docked rail was innocent with a guard that could never have fired: it read <span class="mono">box.closest("#assistant")</span>, and the rail <i>is</i> <span class="mono">#assistant</span>. Row 1752 was opened to find what was left. This page answers it in the reader's own geometry, with ten real keys per shape, the page's number printed before and after every key, every write with the stack that made it, every element that moved, a repaint count per keystroke, and a resize count on the six containers the anchor watches.</p>
-<p class="stamp">Measured on <span class="mono">20261231_0422_ASSISTANT-3_dockedCreep2</span> at <span class="mono">dcf94381</span> (this change), rebased onto <span class="mono">origin/main</span> at <span class="mono">8f4d8429</span>, build <span class="mono">3.89.4</span>, 2026-12-31. The "before" column is the same gate run against <span class="mono">git archive HEAD</span> with this change absent (<span class="mono">b7022b88</span>, build 3.89.1); the "base" column is <span class="mono">c3a1e8cc^</span> (build 3.85.1, the commit before row 1732's fix). A later main is a new report, never an edit to this one. Nothing here is a screenshot: every number is printed by a run whose command is in section 8.</p>
+<p class="stamp">Measured on <span class="mono">20261231_0422_ASSISTANT-3_dockedCreep2</span> at <span class="mono">dcf94381</span> (this change), rebased onto <span class="mono">origin/main</span> at <span class="mono">8f4d8429</span>, build <span class="mono">3.89.7</span>, 2026-12-31. The "before" column is the same gate run against <span class="mono">git archive HEAD</span> with this change absent (<span class="mono">b7022b88</span>, build 3.89.1); the "base" column is <span class="mono">c3a1e8cc^</span> (build 3.85.1, the commit before row 1732's fix). A later main is a new report, never an edit to this one. Nothing here is a screenshot: every number is printed by a run whose command is in section 8.</p>
 
 <div class="verdict">
 <h2>The answer on one screen</h2>
@@ -178,7 +178,7 @@ node tools/verify-composer-page-scroll.mjs --root /tmp/base --only page-flow
 node --test test/composer-growth-never-scrolls-page.test.js</pre>
 
 <footer>
-agent-worktree-gui, queue row 1752. Ten real keys per shape, four shapes, one standard: zero page writes, an unmoved page, no element moved. Measured 2026-12-31 on <span class="mono">dcf94381</span>, build 3.89.4.
+agent-worktree-gui, queue row 1752. Ten real keys per shape, four shapes, one standard: zero page writes, an unmoved page, no element moved. Measured 2026-12-31 on <span class="mono">dcf94381</span>, build 3.89.7.
 </footer>
 </main>
 </body>
