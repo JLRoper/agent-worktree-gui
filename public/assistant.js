@@ -6753,7 +6753,7 @@
     // leaves `initLandId` set and the render that follows the read lands it - unless the read took longer than the
     // press is worth remembering (INIT_LAND_MS), in which case it is dropped here.
     if (initLandId && (landInitCard(initLandId) || Date.now() - initLandAt > INIT_LAND_MS)) initLandId = "";
-    // ...and the Ctrl+I ask, on the same rule: the render that draws the search box focuses it, so a chord pressed
+    // ...and the Ctrl+U ask, on the same rule: the render that draws the search box focuses it, so a chord pressed
     // before this tab had read the store lands on the node the read's own paint placed rather than on nothing.
     if (initFindPending && (landInitFind() || Date.now() - initFindAt > INIT_FIND_MS)) initFindPending = false;
     scheduleInitRefresh();
@@ -6941,8 +6941,8 @@
     renderAssistantInitiatives(true);
     return true;
   }
-  // CTRL+I FINDS AN INITIATIVE: THE SEARCH BOX IS THE POINT. The chord is the panel's own (public/app.js answers
-  // the key and calls the opener this file publishes), and what it means is the same thing the chart's chip means:
+  // CTRL+U FINDS AN INITIATIVE: THE SEARCH BOX IS THE POINT. The chord is this file's own window keydown (beside
+  // Ctrl+B), and what it means is the same thing the chart's chip means:
   // raise the float if it is shut, put the ACTIVE map on screen - an archived list keeps its own box and reads two
   // fields rather than three - and leave the caret in [data-init-find] with whatever it held selected, so the next
   // word typed replaces the last search instead of appending to it. Nothing is written to the store and nothing
@@ -6968,7 +6968,7 @@
   function openInitiativeFind() {
     const page = assistantStateHome();
     if (!page.assistantOpen) toggleAssistant(true);
-    // The chart counts the ACTIVE map and the box Ctrl+I reaches is the active list's; the archived list's search is
+    // The chart counts the ACTIVE map and the box Ctrl+U reaches is the active list's; the archived list's search is
     // a different field over different words, so this never lands there.
     initView = "active";
     initFindPending = true;
@@ -12544,6 +12544,22 @@
       if (typeof openBugPageToSearch === "function") openBugPageToSearch();
       return;
     }
+    // CTRL+U IS THE INITIATIVES SEARCH'S KEY (queue row 1743: it moved one key to the left off Ctrl+I, which inside a
+    // composer is italic, and the reader wanted that italic kept). It is answered from EVERY SINGLE-LINE HOST - a
+    // text, search, number, password, url or email input, a select, and the rail's own search box - and from a cold
+    // press, because a value held in a field is not a draft that opening the Initiatives tab can lose. THE REFUSAL IS
+    // THE TWO HOSTS inDraftHost NAMES AND NO OTHERS: a textarea and a contenteditable, where the reader can be holding
+    // the only copy of words (the card's reply box and the board's prompt are exactly that), so the chord is swallowed
+    // there and nothing opens, the text is untouched and the caret never leaves. THE DEFAULT IS TAKEN BEFORE EITHER
+    // TEST, refused or not: at page level Ctrl+U is the browser's View Source and inside a contenteditable it is
+    // underline, and neither may fire over a press this panel has answered. `!e.repeat` is Ctrl+B's guard, and the
+    // modifiers are exact, so Ctrl+Shift+U stays the browser's own.
+    if (!e.repeat && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "u" || e.key === "U" || e.code === "KeyU")) {
+      e.preventDefault();
+      if (inDraftHost(e.target) || inDraftHost(document.activeElement)) return;
+      openInitiativeFind();
+      return;
+    }
     // Ctrl+P and Ctrl+Shift+P ARE THE FOCUS WALK'S (queue row 1606), and they OVERRIDE the browser's print dialog:
     // both are refused for the default and reported handled, so no print preview can open on top of a press that
     // moved the caret. Ctrl+P walks one stop FURTHER BACK through the ledger, Ctrl+Shift+P walks forward toward the
@@ -12651,9 +12667,9 @@
   // initiative's card unfolded, scrolled to and flashed once. Nothing is written to the store and no question is
   // asked - the press only moves the reader to what is already there.
   window.__assistantOpenInitiative = openInitiativeCard;
-  // Ctrl+I's half (public/app.js answers the chord): the float raised, the ACTIVE Initiatives list on screen and the
-  // caret in its search box with the text selected. This file owns the pane, so the press and the chart's chip reach
-  // it through the same one record of where the float is.
+  // Ctrl+U's half (public/assistant.js's own keydown answers the chord): the float raised, the ACTIVE Initiatives
+  // list on screen and the caret in its search box with the text selected. This file owns the pane, so the press and
+  // the chart's chip reach it through the same one record of where the float is.
   window.__assistantFocusInitiativeFind = openInitiativeFind;
   // The chart's owner column chip: app.js hands the four fields it drew on the chip (the assistant, the project, the
   // worktree, the branch) and this opens that assistant's Chat with "Regarding <project> <worktree> <branch>: " in the
