@@ -352,7 +352,12 @@ try {
         if (!r) return null;
         return {
           cls: r.className,
-          mark: (r.querySelector(".ch-mark")?.innerText || "").trim(),
+          // THE BAND'S WORD (public/clarify-history.js chBandHtml, row 1705): the state as a word in the card's
+          // band, `.ch-band .ch-mark.ch-state`. The old mark was a sentence ("-> its turn ended - an answer continues
+          // it") drawn where the band now draws "late", and this tool read the sentence.
+          // `textContent`, not `innerText`: the band's mark is UPPERCASED by its own CSS rule, and the word this tool
+          // compares is the one the builder wrote, not the case a stylesheet happened to apply to it.
+          band: (r.querySelector(".ch-band .ch-mark.ch-state")?.textContent || "").trim(),
           when: (r.querySelector(".ch-when")?.innerText || "").trim(),
           choices: [...r.querySelectorAll("button.ch-choice[data-chanswer]")].map((b) => b.dataset.chvalue),
           reask: Boolean(r.querySelector(".ch-reask")),
@@ -360,10 +365,34 @@ try {
         };
       }, seq);
     const settledRow = await row(39);
+    // THE RECORD UNDER THE CARD, from the route that answered the page: `late` is the read's own verdict that this
+    // card's turn ended and an answer still continues it, and the band is compared with it - never with a phrase
+    // typed into the gate.
+    const settledRec = await rowOf(39);
+    const recLate = settledRec.item || settledRec.row || {};
     ok("the settled row is drawn as a LATE row, not as closed", /is-late/.test(String(settledRow?.cls)) && !/is-closed/.test(String(settledRow?.cls)), JSON.stringify(settledRow?.cls));
     is("it offers the same choices a live card does, the no-preference answer last", settledRow?.choices, ["the first way", "the second way", "Doesn't matter"]);
-    ok("its mark says the turn ended and an answer continues it", /its turn ended/.test(settledRow?.mark || ""), settledRow?.mark);
-    ok("it says why the wait stopped", /timed out|the turn ended/.test(settledRow?.when || ""), settledRow?.when);
+    is("its band's word is the card's own word for a leftover card, 'late'", settledRow?.band, "late");
+    ok("…and the record under it IS the late record, not an open or a closed one", recLate.late === true && String(recLate.state) === "open", JSON.stringify({ state: recLate.state, late: recLate.late }));
+    ok("it says why the wait stopped, in the record's own words", /its turn ended|timed out/i.test(settledRow?.when || "") && /turn ended|timed out/i.test(String(recLate.closedWhy || "")), `${settledRow?.when} / record ${recLate.closedWhy}`);
+
+    // THE NEGATIVE CONTROL. A band assertion is only a check if the word can be wrong: the band is rewritten to a
+    // state its record does not hold, the SAME comparison this section makes is read against that pair, and the
+    // popup's own repaint draws the record's word back. Quoted from the running page, not inferred.
+    const forged = await page.evaluate(() => {
+      const r = document.querySelector('#clarify-pop .ch-row[data-seq="39"]');
+      const el = r?.querySelector(".ch-band .ch-mark.ch-state");
+      if (!el) return null;
+      const drawn = el.textContent.trim();
+      el.textContent = "answered";
+      const asForged = el.textContent.trim();
+      paintClarifyHistory();
+      const back = document.querySelector('#clarify-pop .ch-row[data-seq="39"] .ch-band .ch-mark.ch-state')?.textContent.trim() || "";
+      return { drawn, asForged, back };
+    });
+    ok("NEGATIVE CONTROL: the band can be made to say a state its record does not hold", forged?.drawn === "late" && forged?.asForged === "answered", JSON.stringify(forged));
+    ok("…and this section's comparison is RED on that pair, never green", String(forged?.asForged) !== String(settledRow?.band), `${forged?.asForged} vs the record's ${settledRow?.band}`);
+    is("…and the popup's own repaint draws the record's word again", forged?.back, "late");
     ok("it keeps the re-ask beside the answer", settledRow?.reask === true);
     const timedOutRow = await row(38);
     is("the closed-as-timed-out card is answerable too", timedOutRow?.choices, ["the first way", "the second way", "Doesn't matter"]);
