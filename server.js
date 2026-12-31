@@ -4550,6 +4550,14 @@ const remoteWrites = new RemoteWrites({
   },
 });
 
+// WHAT A CUT'S OWN QUESTION READS AS, to the one reader that knows. A cut that parks on a fresh-base or turnover
+// question is drawn on the approvals read (lib/jobs.js `cutAskCards`, merged in by lib/approval-feed.js under the
+// same id `/api/approvals/answer` already answers for it), and this is how that read tells three states apart: the
+// record is pending (a card), it was answered or closed by its window (over), or it is GONE while the row it parked
+// still waits - which is a defect the read must say out loud rather than letting a parked row look merely idle
+// (queue row 1750, measured 2026-12-31 05:58). Same function, same store, as the queue's `permission` hold.
+jobs.permissionStatus = (id) => permissionStateOf(remoteWrites.status(id));
+
 // The proof an AUTO-ALLOWED write really went through: the branch is on the remote. `git ls-remote` is asked a few
 // times because the guard reports as it STARTS the push, not after it finishes — the first read can be a second too
 // early. A push the chained version gate refused never shows up, so it never becomes a review card.
