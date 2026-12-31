@@ -61,9 +61,15 @@ const base = (over = {}) => ({
 
 // ---- half 1: every verb, a route that answers ok and writes nothing --------------------------------------------
 console.log("\n1. every verb is MISSING when its store holds no change, with the disagreeing field named");
+// A SPAWN-FAMILY LINE IS JUDGED ON THE CUT'S CLOCK (queue row 1177), and the five-minute default this list uses sits
+// INSIDE the six-minute window: the two spawn cases below answered `unresolved` and this tool read 2 red on main
+// before queue row 1803 touched it. A case that asks about the MISSING word has to be judged after the window has
+// closed - the store has been read, and the cut has had its time.
+const SPAWN_JUDGED_AT = "2026-12-14T21:59:28.000Z";
+const SPAWN_JUDGED_NOW = Date.parse("2026-12-14T22:10:00.000Z");
 const cases = [
-  { verb: "spawn", parsed: { target: "demo", existing: false, phrase: "auditDemo", prompt: "write it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd" },
-  { verb: "spawnIn", parsed: { target: "C:/trees/existing", existing: true, prompt: "tidy it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd" },
+  { verb: "spawn", parsed: { target: "demo", existing: false, phrase: "auditDemo", prompt: "write it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd", at: SPAWN_JUDGED_AT, now: SPAWN_JUDGED_NOW },
+  { verb: "spawnIn", parsed: { target: "C:/trees/existing", existing: true, prompt: "tidy it" }, read: { jobs: () => [], alerts: () => [] }, field: "job.cwd", at: SPAWN_JUDGED_AT, now: SPAWN_JUDGED_NOW },
   { verb: "queue", parsed: { action: "edit", assistantId: "assistant-2", id: 7, fields: { thread: "wtgui/wanted" } }, read: { tasks: () => [{ id: 7, title: "row", thread: "wtgui/kept" }], journal: () => [] }, field: "thread" },
   { verb: "queue", parsed: { action: "state", assistantId: "assistant-2", id: 7, fields: { state: "done" } }, read: { tasks: () => [{ id: 7, title: "row", state: "queued" }], journal: () => [] }, field: "state" },
   { verb: "note", parsed: { text: "keep this" }, read: { journal: () => [] }, field: "journal.id" },
@@ -77,8 +83,8 @@ const cases = [
   { verb: "message", parsed: { assistantId: "assistant-2", thread: "panel-assistant-2", text: "read the queue" }, read: { jobs: () => [] }, field: "job.thread" },
 ];
 for (const one of cases) {
-  const entry = base({ verb: one.verb, parsed: one.parsed, baseline: one.baseline || {}, raw: `${one.verb.toUpperCase()} the line` });
-  const out = reconcileEntry(entry, one.read);
+  const entry = base({ verb: one.verb, parsed: one.parsed, baseline: one.baseline || {}, raw: `${one.verb.toUpperCase()} the line`, ...(one.at ? { at: one.at } : {}) });
+  const out = reconcileEntry(entry, { ...one.read, ...(one.now ? { now: () => one.now } : {}) });
   eq(`${one.verb} is MISSING`, out.state, "MISSING");
   eq(`${one.verb} names ${one.field}`, out.field, one.field);
 }
@@ -123,6 +129,90 @@ ok("a refusal carries the remedy", /write instead: TODO add: run the gate/.test(
 ok("an unverified line says so, in its own words", /UNVERIFIED, not lost/.test(unverifiedLineText), unverifiedLineText);
 ok("an unverified line never says re-issue", !/re-issue/.test(unverifiedLineText.replace(/nothing is re-issued/g, "")), unverifiedLineText);
 ok("an unverified line promises the retry", /read again on the next reconcile/.test(unverifiedLineText), unverifiedLineText);
+
+// ---- half 1c: the THREE ABSENCES, and the deliberate race (queue row 1803) -------------------------------------
+console.log("\n1c. a cut in flight is not a dropped line, and the three absences keep three sentences");
+const RACE_AT = "2026-12-31T16:13:10.101Z";
+const RACE_READ = Date.parse("2026-12-31T16:13:26.083Z");
+const raceLine = base({
+  id: "race-line",
+  verb: "spawn",
+  raw: "SPAWN AS auditDemo ROW 22 demo | cut it",
+  at: RACE_AT,
+  parsed: { target: "demo", existing: false, phrase: "auditDemo", rowId: 22, prompt: "cut it" },
+  baseline: { jobIds: [] },
+});
+// The shape measured on 2026-12-31: a spawn debt settled `parked` one second after the line, with the evidence-free
+// reason "it names no tree at all", while it names the tree the cut stands in.
+const raceDebt = {
+  turnId: raceLine.turn,
+  target: "demo",
+  outcome: "parked",
+  tree: "demo/.worktrees/one",
+  branch: "demo/one",
+  landedAt: "2026-12-31T16:13:11.100Z",
+  landedWhy: "it names no tree at all",
+};
+const raceJob = {
+  id: "race-job",
+  status: "starting",
+  thread: "demo-race",
+  cwd: "demo/.worktrees/one",
+  queueRow: 22,
+  startedAt: "2026-12-31T16:13:50.000Z",
+  origin: { turnId: "another-turn" },
+};
+const raceRead = (jobs, now = RACE_READ, store = { settling: false, why: null }) => ({
+  jobs: () => jobs,
+  alerts: () => [],
+  journal: () => [],
+  row: () => ({ id: 22, state: "queued" }),
+  spawnDebt: () => raceDebt,
+  jobsState: () => store,
+  now: () => now,
+});
+const said = (label, out) => console.log(`   ${label}: ${out.state} - ${out.showed}`);
+
+const raced = reconcileEntry(raceLine, raceRead([]));
+said("the line, 16 s in, with the job store holding nothing", raced);
+eq("a cut in flight is not a verdict: unresolved", raced.state, "unresolved");
+ok(
+  "and the sentence says a cut for this tree is in flight and has not recorded its job yet",
+  /^a cut for this tree is in flight and has not recorded its job yet/.test(String(raced.showed)),
+  String(raced.showed),
+);
+ok("never the sentence a genuine drop gets", !/no job exists/.test(String(raced.showed)), String(raced.showed));
+ok("the read it was taken against is printed", /the job store was read at .* and re-read once at /.test(String(raced.showed)), String(raced.showed));
+ok("and the store's own state", /and the store is (settled|settling)/.test(String(raced.showed)), String(raced.showed));
+
+const appeared = reconcileEntry(raceLine, raceRead([raceJob], Date.parse("2026-12-31T16:13:52.000Z")));
+said("the job that appears 40 s later", appeared);
+eq("and the line is applied by name", appeared.state, "applied");
+eq("naming the job that appeared", appeared.jobId, "race-job");
+
+const never = reconcileEntry({ ...raceLine, id: "never-line" }, { ...raceRead([]), spawnDebt: () => null, now: () => Date.parse(RACE_AT) + 7 * 60_000 });
+said("never existed", never);
+eq("no job ever recorded is MISSING", never.state, "MISSING");
+ok("in its own sentence", /no job for the tree AS auditDemo was ever recorded/.test(String(never.showed)), String(never.showed));
+
+const endedJob = { id: "ended-job", status: "done", thread: "demo-ended", cwd: "demo/.worktrees/one", queueRow: 22, startedAt: "2026-12-31T15:30:00.000Z", endedAt: "2026-12-31T15:41:00.000Z", origin: { turnId: "a-turn-before" } };
+const ended = reconcileEntry({ ...raceLine, id: "ended-line" }, { ...raceRead([endedJob], Date.parse(RACE_AT) + 7 * 60_000), spawnDebt: () => null });
+said("existed and ended", ended);
+ok("a job that existed and ended says so", /a job for the tree AS auditDemo existed and ended/.test(String(ended.showed)), String(ended.showed));
+ok("and names the job and why it is not this line's cut", /job ended-job/.test(String(ended.showed)) && /it started before this line/.test(String(ended.showed)), String(ended.showed));
+
+const unseen = reconcileEntry({ ...raceLine, id: "unseen-line" }, {
+  ...raceRead([], RACE_READ, { settling: true, why: "a write is armed, inside its debounce window" }),
+  spawnDebt: () => ({ ...raceDebt, outcome: null, tree: null, branch: null, landedAt: null, landedWhy: null }),
+});
+said("not yet visible", unseen);
+ok("the third absence says the job is not yet visible", /is not yet visible/.test(String(unseen.showed)), String(unseen.showed));
+ok("and that the store is settling", /the store is settling \(a write is armed/.test(String(unseen.showed)), String(unseen.showed));
+ok(
+  "three absences, three different sentences",
+  new Set([never.showed, ended.showed, unseen.showed].map(String)).size === 3,
+  [never, ended, unseen].map((o) => o.absence).join(","),
+);
 
 if (argv.includes("--half1")) {
   console.log(`\n${checks - failures}/${checks} checks passed (half 1 only)`);

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1803 - a SPAWN audit's absence expires - 2026-12-31</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1803 - a SPAWN audit's absence expires, and the three absences read apart</h1>
+<p class="sub">agent-worktree-gui. Measured on 2026-12-31 in the turnover tree <code>20261231_1331_ASSISTANT-3_auditAbsence</code>, cut from main <code>51cdd272</code> (package.json <code>3.92.9</code>). This page is frozen at the version it measured: the live records it quotes are the panel's own stores at 16:13 to 16:14 UTC that day, and the code citations are this landing's tree. A later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>false "no job exists" sentence in the live store, printed 16 s after the line</span></div>
+  <div class="card"><b>61 s</b><span>until the job that sentence denied appeared (job <code>1a8b07db</code>)</span></div>
+  <div class="card"><b>3</b><span>absences, now three sentences instead of one</span></div>
+  <div class="card"><b>2</b><span>store reads behind every absence verdict, both stamped</span></div>
+  <div class="card"><b>9</b><span>new tests pinning the race and the three absences</span></div>
+  <div class="card"><b>50/50</b><span>checks in <code>verify-command-audit --half1</code></span></div>
+</div>
+
+<h2>1. The record this row was written from</h2>
+<p>The live audit store (<code>state/command-audit.json</code>) holds the entry the reader quoted, id <code>e00df5fb30b4aa3dd24c</code>. It was journalled at <code>16:13:10.101Z</code> and reconciled at <code>16:13:26.083Z</code> - 15.98 seconds later - as <code>MISSING</code>:</p>
+<pre>state:          MISSING
+field:          job.cwd
+cutReads:       0
+showed:         no job exists for the tree AS aiProviderSharedDb this line cut</pre>
+<p>Two records beside it say the sentence was false when it printed. The spawn debt the harvest wrote before carrying the line out (<code>spawnIntents</code>, id <code>e924dcd0</code>) was settled <code>parked</code> one second after the line with a reason that proves nothing, while naming the tree the cut stood in:</p>
+<pre>outcome:        parked
+tree:           .../ai-provider-control/.worktrees/20261231_1113_KEY-741984_aiProviderSharedDb
+branch:         20261231_1113_KEY-741984_aiProviderSharedDb
+landedAt:       2026-12-31T16:13:11.100Z
+landedWhy:      it names no tree at all</pre>
+<p>And a job for that row appeared 61 seconds after the verdict, at <code>16:14:11.573Z</code>: job <code>1a8b07db</code>, status <code>starting</code>, <code>queueRow: 1722</code>. The author who read the sentence wrote the line again; the second line was refused at <code>16:14:05.639Z</code> by the panel's own row check:</p>
+<pre>SPAWN ROW 1722 ai-provider-control: ROW #1722 already has a live run (job 1a8b07db on thread
+wtgui-row-1722-the-first-piece-of-8c18dc, starting) - a second dispatch would put two workers on the
+same files (row check fired: matched via the cut that carries this row). wait for job 1a8b07db on
+thread wtgui-row-1722-the-first-piece-of-8c18dc to end, or steer it. - nothing was cut</pre>
+<div class="note warnbox">
+<p>That is the failure this row exists to stop: the audit's false drop caused the duplicate the panel then had to refuse. One row, one live agent, almost two.</p>
+</div>
+
+<h2>2. Why the old sentence was false</h2>
+<p>The old read had one word for three different facts. At <code>lib/assistant/command-audit.js:741</code> (before this landing) a debt settled <code>failed</code>, <code>skipped</code>, <code>landed</code> or <code>parked</code> set <code>known</code>, and <code>known</code> skipped the cut window entirely - so the <code>parked</code> debt above produced <code>MISSING</code> 16 seconds in, with <code>cutReads: 0</code> and the store read once. The settlement it trusted was itself evidence-free: the boot replay judged a debt with no tree yet as landed, and wrote <code>"it names no tree at all"</code>, while the same record carried the tree.</p>
+<p>Nothing in the old verdict said when it had been taken or what the store's own state was, and nothing re-read the store before printing it. The sentence was indistinguishable from a genuine drop, from a job that had existed and ended, and from a cut that was still working.</p>
+
+<h2>3. The deliberate race, quoted before and after</h2>
+<p>The race was created deliberately: the exact records above, fed to the module as it stands on main <code>51cdd272</code> and then to this tree. The probe is <code>probe-absence.mjs</code> (scratch, not committed); the base module was extracted with <code>git archive 51cdd272</code>, so the "before" line is the code that printed tonight's sentence, not a retyping of it.</p>
+
+<h3>Before (main 51cdd272): the same sentence a genuine drop gets</h3>
+<pre>state: MISSING
+showed: no job exists for the tree AS aiProviderSharedDb this line cut</pre>
+
+<h3>After (this tree): a cut in flight, and the read it was taken against</h3>
+<pre>state: unresolved
+showed: a cut for this tree is in flight and has not recorded its job yet (a spawn debt for this line names C:/ProjectDevelopment/ai-provider-control/.worktrees/20261231_1113_KEY-741984_aiProviderSharedDb, settled &quot;it names no tree at all&quot; with no tree in evidence; the job store was read at 2026-12-31 16:13:26Z and re-read once at 2026-12-31 16:13:26Z, held 0 jobs, and the store is settled) - the store is read again until the 6-minute cut window closes (1 read so far)
+readAt: 2026-12-31T16:13:26.083Z
+reReadAt: 2026-12-31T16:13:26.083Z
+reads: 2
+storeState: settled
+absence: unseen
+cutReads: 1</pre>
+
+<h3>The job that appears 61 seconds later, both readings</h3>
+<pre>before: showed: job 1a8b07db runs in C:/ProjectDevelopment/ai-provider-control/.worktrees/20261231_1114_KEY-741984_aiProviderSharedDb
+after:  showed: job 1a8b07db runs in C:/ProjectDevelopment/ai-provider-control/.worktrees/20261231_1114_KEY-741984_aiProviderSharedDb (the job store held it on the read at 2026-12-31 16:14:12Z)</pre>
+
+<h3>The store filling between the two reads</h3>
+<p>The re-read is the race itself. Asked once, the old read printed the drop; asked twice, this tree answers with the job it found:</p>
+<pre>before: state: MISSING
+showed: no job exists for the tree AS aiProviderSharedDb this line cut
+after:  state: applied
+showed: job 1a8b07db runs in C:/ProjectDevelopment/ai-provider-control/.worktrees/20261231_1114_KEY-741984_aiProviderSharedDb - found on the re-read at 2026-12-31 16:13:26Z, so the first read at 2026-12-31 16:13:26Z was a snapshot the store had already moved past
+readAt: 2026-12-31T16:13:26.083Z
+reReadAt: 2026-12-31T16:13:26.083Z
+reads: 2
+storeState: settled</pre>
+
+<h2>4. The three absences, each in its own sentence</h2>
+<p>Quoted from <code>node tools/verify-command-audit.mjs --half1</code>, section 1c (50/50 checks pass). Each is taken from the same two-read verdict; only the fact underneath differs.</p>
+<table>
+  <tr><th>absence</th><th>state</th><th>the sentence</th></tr>
+  <tr><td><code>never</code></td><td>MISSING</td><td>no job for the tree AS aiProviderSharedDb was ever recorded: the job store was read at 2026-12-31 12:07:00Z and re-read once at 2026-12-31 12:07:00Z, held 0 jobs, and the store did not report its own write state</td></tr>
+  <tr><td><code>ended</code></td><td>MISSING</td><td>a job for the tree AS aiProviderSharedDb existed and ended: job 9f000001 on wtgui-row-1722-previous ended 2026-12-31 11:41:00Z, and it started before this line, so it is not this line&#x27;s cut; the job store was read at 2026-12-31 12:07:00Z and re-read once at 2026-12-31 12:07:00Z, held 1 job, and the store did not report its own write state</td></tr>
+  <tr><td><code>unseen</code></td><td>unresolved</td><td>the cut is not yet resolved: a job for the tree AS aiProviderSharedDb is not yet visible (the job store holds no run for the tree AS aiProviderSharedDb yet); the job store was read at 2026-12-31 16:13:26Z and re-read once at 2026-12-31 16:13:26Z, held 0 jobs, and the store is settling (a write is armed) - the store is read again until the 6-minute cut window closes (1 read so far)</td></tr>
+</table>
+<p>Before this landing, the first two printed the identical old sentence, and the third printed it too whenever a debt had already been settled:</p>
+<pre>never existed:      no job exists for the tree AS aiProviderSharedDb this line cut
+existed and ended:  no job exists for the tree AS aiProviderSharedDb this line cut
+a genuine drop:     no job exists for the tree AS aiProviderSharedDb this line cut</pre>
+
+<h2>5. A genuine silent drop is still reported as one</h2>
+<p>A cut that was taken and whose claim expired with no job behind it keeps its own sentence, and the warning still asks for the line again:</p>
+<pre>state: MISSING
+showed: no job for the tree AS aiProviderSharedDb was ever recorded: the job store was read at 2026-12-31 12:07:00Z and re-read once at 2026-12-31 12:07:00Z, held 0 jobs, and the store is settled
+readAt: 2026-12-31T12:07:00.000Z
+reReadAt: 2026-12-31T12:07:00.000Z
+reads: 2
+storeState: settled
+absence: never</pre>
+<p>The in-flight sentence is a claim that expires: its evidence clock is the line's window (<code>SPAWN_CUT_WINDOW_MS</code>, six minutes, from the debt's own settlement or the cut's record). Past that, the same records say the cut was taken and recorded no job, which is the drop - and <code>warningLine</code> prints <code>- re-issue it or correct it</code> only for that state.</p>
+
+<h2>6. Where the fix is</h2>
+<table>
+  <tr><th>file:line</th><th>what it does</th></tr>
+  <tr><td><code>lib/assistant/command-audit.js:417</code></td><td>the block that states the three absences and why an absence expires</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:465</code></td><td><code>readStamp</code>: the read time, the re-read time, the job count and the store's own word, printed beside a verdict</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:485</code></td><td><code>cutInFlightOf</code>: the cut a debt names, the row's cut receipt, the row reading running</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:536</code></td><td><code>checkCutInFlight</code>: the same evidence read against the line's own clock, so the claim expires</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:554</code></td><td><code>endedRunOfSpawn</code>: the job that existed and ended, so it is not called never</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:766</code></td><td>the one re-read before an absence is printed, and the applied answer when it finds the job</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:826</code></td><td>the in-flight verdict: <em>a cut for this tree is in flight and has not recorded its job yet</em></td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:831</code></td><td>the ended verdict, naming the job and why it is not this line's cut</td></tr>
+  <tr><td><code>lib/assistant/command-audit.js:848</code></td><td>the never verdict, and the expired cut that is a silent drop</td></tr>
+  <tr><td><code>lib/assistant/apply.js:336</code></td><td>the read bundle publishes the job store's write state (<code>persistState()</code>)</td></tr>
+  <tr><td><code>lib/assistant/apply.js:502</code></td><td>the read stamp and the absence are persisted on the entry</td></tr>
+  <tr><td><code>test/command-audit-absence.test.js:108</code></td><td>the race, before and after, and the three sentences</td></tr>
+  <tr><td><code>tools/verify-command-audit.mjs:133</code></td><td>half 1c: the three absences and the deliberate race, printed on every run</td></tr>
+</table>
+
+<h2>7. What this landing does not change</h2>
+<ul>
+  <li>The boot replay still settles a debt with no tree yet as <code>landed</code> with <code>"it names no tree at all"</code>. That is the spawn path (<code>lib/assistant.js</code> <code>skipLandedReplays</code>), and it is out of this row. The audit no longer takes that settlement as evidence: a debt naming a tree is read as a cut in flight or as a cut that expired, never as a proven landing.</li>
+  <li>A row's cut receipt still answers <code>applied</code>, because the panel writes it at the cut (queue row 1369). The in-flight sentence is for a cut whose job has not been recorded, not for a cut the row already carries.</li>
+  <li>A live job found on the first read is still a positive verdict with no re-read. The stamp on that answer is the read time it was found on.</li>
+</ul>
+
+<h2>8. The gate</h2>
+<pre>npm run test:changed              17 file(s), 160 tests, 0 failed, exit 0
+npm run verify:row-chips          188 checks, 0 failed
+node tools/verify-command-audit.mjs --half1   50/50 checks passed</pre>
+<p>Two reds that this landing found and repaired, neither of them this row's subject:</p>
+<ul>
+  <li><code>tools/absolute-paths.mjs</code> refused <code>test/spawn-head-tree.test.js</code> (four drive-letter fixture paths, from row 1738's landing) in a clean checkout of main. The allowlist now records that file and its reason.</li>
+  <li><code>tools/verify-command-audit.mjs --half1</code> read 48/50 on main: its two spawn cases carried a five-minute timestamp, inside the six-minute cut window, so they answered <code>unresolved</code> where the tool asserted <code>MISSING</code>. They now carry a timestamp past the window, and the file says why.</li>
+</ul>
+
+<footer>
+<p>agent-worktree-gui, row 1803. Files: <code>lib/assistant/command-audit.js</code>, <code>lib/assistant/apply.js</code>, <code>test/command-audit-absence.test.js</code>, <code>test/command-audit-store.test.js</code>, <code>tools/verify-command-audit.mjs</code>, <code>tools/absolute-paths.allow</code>. The spawn path, the wave driver and the lander were not touched.</p>
+</footer>
+
+</main>
+</body>
+</html>
