@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.86.2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1758 - the hold that named 1 percent of itself, and the frames that name it</title>
+<style>
+  :root { color-scheme: dark; --bg: #101317; --panel: #151a20; --panel-2: #1a2028; --line: #262d36; --ink: #e6e9ee; --dim: #a9b2bd; --faint: #7d8895; --acc: #7fb3ff; --good: #6ddba0; --warn: #e6c06a; --bad: #ef8079; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre { background: #0c1015; border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; font-size: 13.4px; }
+  .card h4 { margin: 0 0 6px; font-size: 13px; color: var(--acc); font-weight: 600; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } main { padding: 26px 16px 70px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The hold that named 1 percent of itself</h1>
+<p class="lede">Row 1758: the live panel held its one event loop for 710 ms, the hold detector credited a 7 ms phase with it, and the static bundle scan missed the same deadline three times in 23 seconds. This page is what the panel now measures, the frames it printed for real holds of 518 to 570 ms, and the measured answer to the row's own hypothesis - that a large response was being serialised on the loop.</p>
+
+<div class="meta">
+  <div><b>Frozen at:</b> build <code>3.86.1</code> (the version the live panel served at <code>2026-12-31T08:03:13Z</code>), with this branch's sampler on top. The landing carries <code>3.86.2</code>.</div>
+  <div><b>Measured:</b> the live panel on port 7331 (its own diagnostics, its own log at <code>.wag/logs</code>), one sandbox panel booted from this branch on a copy of that board's state, and two in-process rigs that time the panel's own serialisers.</div>
+  <div><b>What ran:</b> <code>node --test test/loop-lag-stack.test.js test/build-version-hold-deadline.test.js</code> (10 of 10 green), <code>node --test test/build-version-deadline.test.js</code> (4 of 4, unchanged), <code>npm run verify:landing-gates</code> (PASS, 8 of 8 readings), <code>npm run verify:row-chips</code> (181 checks, 0 failed).</div>
+  <div><b>Not run:</b> <code>npm run test:changed</code> (116 files, 13 to 22 minutes) and <code>npm run test:full</code>. The change is four source files, one of them a wiring line per file; the focused suites above and the landing gates are what was read.</div>
+</div>
+
+<h2>1. What the live panel already said</h2>
+
+<p>The row quotes the 710 ms line. The panel's own table at <code>08:03</code> to <code>08:07</code>Z shows the shape of twenty holds, read from <code>GET /api/diagnostics</code> at <code>08:07</code>Z:</p>
+
+<table>
+  <tr><th>Reading</th><th>Value</th><th>What it says</th></tr>
+  <tr><td>holds recorded</td><td class="n">20</td><td>every gap at or over 500 ms, from the sampler's 100 ms tick</td></tr>
+  <tr><td>named by a phase</td><td class="n">4</td><td>a wrapped call covered at least half the hold</td></tr>
+  <tr><td>unnamed (findings)</td><td class="n">16</td><td>no phase covered half of it, so the line ends in <code>FINDING</code></td></tr>
+  <tr><td>worst hold</td><td class="n">2522 ms</td><td>with 0 percent phase coverage and 53 percent CPU on the panel's thread</td></tr>
+  <tr><td>classification</td><td class="n">8 descheduled / 12 loop-pause</td><td>cpu 2 to 25 per cent on the first, 35 to 90 on the second</td></tr>
+</table>
+
+<p>So the panel was already recording two different animals under one word. A <code>descheduled</code> hold is the process not running - another thread, a blocking call, or a host that has given the CPU to six live runs. A <code>loop-pause</code> is the thread running and spending 35 to 90 per cent of the gap in CPU. The phase readout cannot tell them apart, because it only knows about calls somebody wrapped.</p>
+
+<p>The log over the same hours, counted from the panel's own hourly files:</p>
+
+<table>
+  <tr><th>Window</th><th>hold lines</th><th>of them findings</th><th><code>did not answer within 1200 ms</code></th></tr>
+  <tr><td class="n">07:00:30 to 07:59:46Z</td><td class="n">352</td><td class="n">352</td><td class="n">39</td></tr>
+  <tr><td class="n">08:00:06 to 08:42:25Z</td><td class="n">220</td><td class="n">220</td><td class="n">6</td></tr>
+</table>
+
+<h2>2. The instrument, and what it costs</h2>
+
+<p>A hold cannot be asked for its own stack: the tick that notices it runs after the work has returned, so <code>new Error().stack</code> there describes the tick. The one stack source that reaches into a stretch the loop cannot leave is V8's own CPU profiler, whose sampling thread interrupts the isolate - the same reason it can profile a busy loop at all.</p>
+
+<div class="answer">
+  <p><b><code>createLoopStackSampler</code> in <code>lib/loop-lag.js</code></b> keeps an in-process <code>node:inspector</code> Session armed, and on every hold at or over the floor it stops the profile, reads the samples whose offsets fall inside the hold's own monotonic window (<code>monoStart</code> to <code>monoEnd</code>, the instants the sampler already carried), and re-arms it.</p>
+  <ol>
+    <li>Attribution is by the profiler's clock, never the wall clock: <code>timeDeltas</code> are microseconds from <code>startTime</code>, so a sample is in the window or it is not.</li>
+    <li>Only frames a reader can open are named: the app's own files, leaf first, at most four deep, and node internals and native frames are dropped. A window whose samples are all native says so, with a count.</li>
+    <li>The buffer is bounded by rotation: stop and restart every 10 s, so the armed profile never holds more than one window.</li>
+    <li>The answer rides the evidence as a promise, so the hold line is written at once and the frame line lands a few milliseconds later. A runtime without the inspector, or a sampler that will not arm, leaves every hold exactly as it was.</li>
+  </ol>
+</div>
+
+<p>Cost, measured on this host with node 26.3.0 in an idle process: <b>1.3 per cent of one core</b> at a 1000 us interval, <b>641 samples a second</b>, about <b>176 bytes of heap per sample</b>. The 10 s rotation bounds the armed buffer at roughly 6,000 samples, which is why a long-lived panel does not accumulate it.</p>
+
+<h2>3. The frames of real holds</h2>
+
+<p>Three holds of 518, 560 and 570 ms, recorded by a sandbox panel booted from this branch on a copy of the live board's state, with ten of the page's own read routes polled every 3 to 15 seconds:</p>
+
+<pre><span class="c">08:35:58Z</span> loop hold 518ms - held by sweepCollisions (lib/collision-flow.js:441) (105 sample(s) of the 519 ms window; 49 in idle or native code; partial: the profile began inside the hold so this names its tail)
+<span class="c">08:36:28Z</span> loop hold 560ms - held by (anonymous) (lib/collision-flow.js:492) (249 sample(s) of the 560 ms window; 248 in idle or native code; partial)
+<span class="c">08:36:33Z</span> loop hold 570ms - held by discover (lib/projects.js:336) (349 sample(s) of the 570 ms window; 348 in idle or native code)</pre>
+
+<p>Read them together and the answer is not "one function held the loop for 570 ms". In the third, 348 of 349 samples are <code>(idle)</code> or <code>(program)</code>: the process was not running JavaScript for almost the whole window, and a single sample caught <code>discover</code>. That is the <code>descheduled</code> class, named at last - the host, not the loop. The same commit therefore prints the winning chain's own sample count, so one sample of a chain can never be read as a hundred.</p>
+
+<p>The instrument's other half is proved in-process: a deliberate 400 ms block was recorded as a hold of 400 ms with <b>201 samples inside the window</b> and the stack <code>busyHold</code> at the top - the detector names what it is given, and says <code>(idle)</code> when there is nothing to name.</p>
+
+<h2>4. The serialisation path the log named, measured</h2>
+
+<p>The row's hypothesis is that a large response was being serialised on the loop. The phase the log named - <code>response JSON.stringify</code>, <code>lib/http/respond.js:69</code> - was measured three ways:</p>
+
+<table>
+  <tr><th>Measurement</th><th>Result</th></tr>
+  <tr><td>the largest response the panel serves through <code>sendJson</code>: <code>/api/assistant/queue</code>, 2,684,268 bytes</td><td class="n">5.7 / 7.5 / 11.4 ms</td></tr>
+  <tr><td>the live board frame, 4.8 MB over 138 projects, through <code>lib/frame-parts.js</code> (the <code>board serialization</code> phase), six rounds</td><td class="n">47 / 29 / 31 / 25 / 26 / 29 ms</td></tr>
+  <tr><td>the panel's own ledger for the phase, over its life: 448 calls</td><td class="n">p50 0, p95 1, max 55 ms</td></tr>
+</table>
+
+<div class="callout">
+  <b>So the phase the log named cannot be the hold.</b> 7 ms of a 710 ms pause is 1 per cent, which is exactly what the line said, and the whole population of that phase tops out at 55 ms. Chunking it would make it worse, not better: the repository has already measured the chunked writer on this board - 316 to 665 ms of CPU for the same bytes the built-in writes in 10 to 17 ms, roughly twenty times the work (<code>server.js</code>, the note above <code>broadcastSnapshot</code>). The file is left alone on purpose, and this page is the reason.
+</div>
+
+<p>What the frames name instead is the discovery walk and the collision sweep, and half of the live panel's own holds are the <code>descheduled</code> class. Neither of those is a serialisation site, and both live in files another row holds tonight: <code>lib/projects.js:336</code> and <code>lib/collision-flow.js:441</code> and <code>:492</code>.</p>
+
+<h2>5. The bundle scan's deadline, which a hold makes unreachable</h2>
+
+<p><code>lib/build-version.js</code> re-reads <code>public/</code> behind a 1200 ms deadline. The scan's own work is a handful of file reads; the timer under it fires late for one reason only - the loop was held. The old behaviour then wrote <code>the static bundle scan did not answer within 1200 ms - serving the last good bundle</code> and served the bundle it already held, which is the stale page the row was filed about.</p>
+
+<div class="answer">
+  <p><b>When the deadline arrives, the module now asks the loop sampler how long the loop had been held in the last ten seconds</b> (<code>loopHeldMs</code>, wired in <code>server.js</code> to <code>loopLag.stats().maxMs10s</code>). If that is at least half the deadline, it waits <b>once</b>, by the hold plus 250 ms, capped at twice the deadline - and says so:</p>
+<pre>the static bundle scan was due at 1200 ms while the panel's loop was held 942 ms - waiting 1192 ms more for it rather than serving the last good bundle</pre>
+  <ol>
+    <li>The wait is bounded and single: a scan that really has wedged still ends in the same line it always did.</li>
+    <li>A hold shorter than half the deadline never credits the scan with it, so a genuinely slow scan is still judged on its own.</li>
+    <li>Without a sampler reading the module behaves exactly as before, which is the shape every existing deadline test still exercises (4 of 4 green).</li>
+  </ol>
+</div>
+
+<p>Before the change the live panel wrote that line <b>39 times in the 07:00Z hour</b> and 6 times in the first 42 minutes of the 08:00Z hour. <b>The after-count is the one proof this landing does not carry:</b> the fixed build is not the one serving port 7331, and the sandbox panel that ran the fix logged one miss - see section 7 for exactly what that run did and did not settle.</p>
+
+<h2>6. What this landing does not fix</h2>
+
+<table>
+  <tr><th>Holder</th><th>Status</th></tr>
+  <tr><td><code>discover</code> (<code>lib/projects.js:336</code>)</td><td><span class="tag warn">named, not changed</span> the discovery walk; another row owns the file</td></tr>
+  <tr><td><code>sweepCollisions</code> (<code>lib/collision-flow.js:441</code>, <code>:492</code>)</td><td><span class="tag warn">named, not changed</span> the collision sweep; another row owns the file</td></tr>
+  <tr><td>the host, under six live runs</td><td><span class="tag bad">not ours to fix</span> 8 of the live panel's 20 holds are <code>descheduled</code> at 2 to 25 per cent CPU</td></tr>
+  <tr><td><code>response JSON.stringify</code></td><td><span class="tag good">measured, left alone</span> 55 ms at its worst in a whole process life</td></tr>
+</table>
+
+<h2>7. Note for row 1723, whose gate prints the loop diagnostics</h2>
+
+<p>Nothing in the three numbers moved. <code>loop max</code>, the stall count and the unnamed-hold count are computed by the same sampler and the same classifier as before; a hold named by a stack is still a hold, and <code>holds.gate.met</code> is untouched. What is new beside them is evidence, not headroom: <code>holds.stacked</code> (how many holds the stack answered), <code>loopLag.stack</code> (armed, captures, the last window) and <code>loopLag.maxMs10s</code>.</p>
+
+<p>The measured reason the wave's loop numbers should stay a diagnostic: in the sandbox run above, <b>three of three holds were <code>descheduled</code></b> at 8 to 19 per cent CPU, with 248 to 348 of 249 to 349 samples in idle or native code. The loop was not working; the process was not running. The live panel's own table says the same thing for 8 of its 20. A number that six concurrent runs can move is a host number, which is the decision row 1723 already took.</p>
+
+<p><b>Unproven, and named as such:</b> the after-count of the bundle-scan line under live load. The sandbox run with the fix in place logged one miss in 300 s and no extension line, and the run before it logged one miss in 300 s and named three holds - so the two runs are equal, not better, and the mechanism is proven by its own four cases rather than by a live count. The live panel's 39 an hour will move when this build is the one serving 7331, and that is the measurement a later row should take.</p>
+
+<h2>8. How to read the new lines</h2>
+
+<pre>loop hold 710ms at 2026-12-31T07:12:33.865Z: no phase (response JSON.stringify touched 1% of it) (loop-pause, activity session attribution, cpu 84%) - FINDING
+loop hold 710ms at 2026-12-31T07:12:33.865Z - held by sendJson (lib/http/respond.js:69) &lt;- handleState (routes/state.js:120) (48 of 52 sample(s) of the 700 ms window; 4 in idle or native code)</pre>
+
+<p>The first line is the phase readout and is unchanged. The second is the stack: the chain that held the loop longest, leaf first, with how many of the window's samples it held and how many were idle or native. <code>partial</code> in that line means a rotation landed inside the hold and the chain describes its tail - never its head. <code>GET /api/diagnostics</code> carries the same record on <code>holds.recent</code>, with <code>chains</code> bounded to five.</p>
+
+<footer>
+  Row 1758. Four source files: <code>lib/loop-lag.js</code> (the sampler), <code>lib/hold-finder.js</code> (the frame line), <code>lib/build-version.js</code> (the held deadline) and <code>server.js</code> (the wiring, three lines). Two test files. This page is frozen at the build it measured; a later main is a new page, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

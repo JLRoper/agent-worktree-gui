@@ -4,18 +4,54 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.86.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.87.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1585 releases from v0.1.0 (2026-10-20) to v3.86.1 (2026-12-31), 4484 commits listed between the tags. The landing's own version bump
+1588 releases from v0.1.0 (2026-10-20) to v3.87.0 (2026-12-31), 4490 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.87.0 — 2026-12-31 · 2 commits
+
+[`16cb317`](https://github.com/JLRoper/agent-worktree-gui/commit/16cb317938fa3376d601a442fa8bb5a80a5f29ea) · [compare v3.86.3...v3.87.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.86.3...v3.87.0)
+
+### Docs & tests
+
+- docs: render the changelog - 1587 releases ([`6276f43`](https://github.com/JLRoper/agent-worktree-gui/commit/6276f43dc3dd13dc64f6056811aa471fe98b590c))
+
+### Other
+
+- sweep chip: the press answers at the press, and the read answers twice ([`4358047`](https://github.com/JLRoper/agent-worktree-gui/commit/43580472af798fe6b319dfa0dd21bb34166591ec))
+
+## v3.86.3 — 2026-12-31 · 2 commits
+
+[`5bb7dad`](https://github.com/JLRoper/agent-worktree-gui/commit/5bb7dad776f2d6f69e7a249533beec3c169d4b49) · [compare v3.86.2...v3.86.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.86.2...v3.86.3)
+
+### Docs & tests
+
+- docs: render the changelog - 1586 releases ([`de38602`](https://github.com/JLRoper/agent-worktree-gui/commit/de386020599a5cb1e69dd8b2f348431586e54bb5))
+
+### Other
+
+- chore: npm run metrics is the door to the series reader (row 1759) ([`9a7525f`](https://github.com/JLRoper/agent-worktree-gui/commit/9a7525f90ac9f08bfe39316213a56388f0075cd7))
+
+## v3.86.2 — 2026-12-31 · 2 commits
+
+[`df85111`](https://github.com/JLRoper/agent-worktree-gui/commit/df85111702cd17825f739aff7899cf99150e5b08) · [compare v3.86.1...v3.86.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.86.1...v3.86.2)
+
+### Fixed
+
+- fix(clarify): a replied row opens the turn that answered, and a restart keeps its park ([`fb01fd2`](https://github.com/JLRoper/agent-worktree-gui/commit/fb01fd29375098c72ea6c7a150070bda4a48353a))
+
+### Docs & tests
+
+- docs: render the changelog - 1585 releases ([`2eda67d`](https://github.com/JLRoper/agent-worktree-gui/commit/2eda67dbdf2a9be0265002679bc4cf37ed752a23))
 
 ## v3.86.1 — 2026-12-31 · 2 commits
 
