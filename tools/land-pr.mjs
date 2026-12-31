@@ -128,6 +128,18 @@
 // refuses the merge, the number is written at the merged tip, the changelog is rendered there, the release tag is
 // moved onto the commit that first declares it, and the receipt is taken from origin/main. What changed is only
 // WHERE the working-tree half runs, and who may refuse whom.
+//
+// THE HEAD IS RE-ALIGNED WHERE IT LIVES, OR BY REF (queue row 1720). A landing run is cut FOR a pull request, so its
+// own checkout is on a branch of the panel's (`wtgui/<phrase>`), and the head branch it has to move when the base
+// moves is checked out in another tree - usually the turnover tree that owns it. That made every base move inside the
+// receipt's fifteen-minute proof a STRANDED landing: the run could not re-align a head it did not have checked out,
+// it said so, and the only way to finish was a second run from the tree that did. Measured on 2026-12-30, three
+// landings moved main inside one proof. So the route is chosen before anything is rewritten (exported `alignRoute`):
+// when this tree IS the head, nothing changes; when another worktree holds it with no tracked change, the branch is
+// re-aligned THERE, in place; otherwise it is re-aligned BY REF in a scratch tree of the landing's own, and
+// `refs/heads/<branch>` is pushed to the remote by lease (`openRefAlignTree`). A refusal that cannot be avoided ends
+// on the next move - the tree and the command that finish it (`realignNextMove`) - because a refusal with no way
+// forward is what cost the board an hour of sleep-polling.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -166,6 +178,7 @@ import {
   releasedAt,
 } from "./land-version.mjs";
 import { landingOwnedPaths, resolveStateDir } from "../lib/landing-receipt.js";
+import { treeOnBranch, worktreeRows } from "../lib/spawn-target.js";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
@@ -701,6 +714,90 @@ export function baseRereadVerdict({ provedBase = null, currentBase = null, round
       `${baseRef} moved from ${short(provedBase)} to ${short(currentBase)} while the receipt was being proved, so the branch is ` +
       `re-aligned onto it and the receipt is proved again before any merge (round ${round + 1} of ${maxRounds})`,
   };
+}
+
+// ---------- where the head branch is re-aligned from (queue row 1720) ----------
+
+// Two spellings of one path: resolved separators, no trailing one, case folded where the filesystem is. Used only to
+// ask whether a tree the listing named IS the primary checkout, which a landing never writes.
+const samePath = (a, b) => {
+  if (!a || !b) return false;
+  const norm = (p) => String(p).replace(/\\/g, "/").replace(/\/+$/, "");
+  const x = norm(a);
+  const y = norm(b);
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+
+/**
+ * THE ROUTE THE HEAD IS RE-ALIGNED BY, decided from facts and before anything is rewritten (queue row 1720).
+ *
+ * A landing run is cut FOR a pull request, so its own checkout is on a branch of the panel's. When the base moves
+ * during the receipt's proof the run has to move the pull request's head, and the tree that holds that head is
+ * usually the turnover tree - somebody else's checkout, or the one that asked. The three answers:
+ *
+ *   here       this tree is on the pull request's branch. The rewrite is this tree's own, exactly as it always was.
+ *   head-tree  another worktree holds the branch, has no tracked change and is not the primary checkout, so the
+ *              branch is re-aligned THERE, in place. That keeps the tree that owns the head and the remote in step.
+ *   by-ref     nobody may be written in - no tree holds the branch, or the one that does is dirty, locked or IS the
+ *              primary checkout. The head is re-aligned in a scratch tree of the landing's own and
+ *              `refs/heads/<branch>` is pushed to the remote by lease.
+ *
+ * `none` is the one answer that cannot act: the pull request named no head branch. Everything else finishes.
+ */
+export function alignRoute({ branchName = null, prHead = null, headTree = null, headTreeTracked = 0, headTreeLocked = false, primary = null } = {}) {
+  if (!prHead) {
+    return { route: "none", root: null, held: null, why: "the pull request names no head branch, so there is no branch to re-align" };
+  }
+  if (branchName && branchName === prHead) {
+    return { route: "here", root: null, held: null, why: `this tree is on ${prHead}` };
+  }
+  // THE PRIMARY CHECKOUT IS NEVER WRITTEN (bug 20, queue rows 1626 and 1632): it is the checkout a manager's own work
+  // lives in, and a landing that re-aligned a branch there would be writing a tree nobody named for it.
+  const named = headTree && headTree.path ? headTree : null;
+  const isPrimary = Boolean(named && primary && samePath(named.path, primary));
+  const held = isPrimary ? null : named;
+  const locked = Boolean(held && (headTreeLocked || held.locked));
+  const tracked = Number(headTreeTracked) || 0;
+  if (held && !locked && !tracked) {
+    return {
+      route: "head-tree",
+      root: held.path,
+      held,
+      why: `the tree that holds ${prHead} (${held.path}) carries no tracked change, so the branch is re-aligned there, in place`,
+    };
+  }
+  const where = !held
+    ? isPrimary
+      ? `${named.path} is the primary checkout, which a landing never writes, so ${prHead} has no tree this run may write in`
+      : `no worktree of this repository holds ${prHead}`
+    : `the tree that holds ${prHead} (${held.path}) ${locked ? "is locked" : `carries ${tracked} tracked change${tracked === 1 ? "" : "s"}`}, so it is not free`;
+  return {
+    route: "by-ref",
+    root: null,
+    held: held || null,
+    why: `${where} - the head is re-aligned by REF in a scratch tree of the landing's own, and refs/heads/${prHead} is pushed to the remote by lease`,
+  };
+}
+
+/**
+ * WHAT THE READER DOES NEXT, on a re-align that still cannot finish (queue row 1720). The refusal this replaces was
+ * measured and its text was already good; the defect was that it named no way forward. So every refusal on this path
+ * ends on the one tree and the one command that finish the landing - the tree that holds the head when there is one,
+ * and otherwise the two ways of getting a tree that does.
+ */
+export function realignNextMove({ prHead = null, headTree = null, pr = null, primary = null } = {}) {
+  const cmd = `npm run land:pr -- ${pr == null ? "<n>" : String(pr)}`;
+  const named = headTree && headTree.path ? headTree.path : null;
+  if (named && !(primary && samePath(named, primary))) {
+    return `the next move is ${cmd} in ${named}, the tree that holds ${prHead}: there the branch is re-aligned in place, with no cross-tree route to take`;
+  }
+  if (prHead) {
+    return (
+      `the next move is a tree checked out on ${prHead} (git worktree add <dir> ${prHead}, then cd <dir>) and ${cmd} run there, ` +
+      `or a re-run of this command once ${prHead} has stopped moving`
+    );
+  }
+  return `the next move is the same command run once the pull request names its head branch and that branch has stopped moving`;
 }
 
 // ---------- a red pre-flight refuses the merge (queue row 1601, bug #15) ----------
@@ -1870,6 +1967,62 @@ export function refreshLandingTree({ dir, primary, remote = "origin", base = "ma
 }
 
 /**
+ * A TREE OF THE LANDING'S OWN ON THE PULL REQUEST'S HEAD (queue row 1720): the BY-REF route.
+ *
+ * A landing run is cut FOR a pull request, so its own checkout is on a branch of the panel's, and the head it has to
+ * re-align when the base moves is checked out in another tree. No repository lets two worktrees hold one branch, and
+ * `alignBranch` moves `refs/heads/<branch>`, so the rewrite cannot happen in the tree that already holds it - that is
+ * exactly the refusal this route removes. Here it happens in a shared clone of the primary: the branch there is this
+ * tree's own, the rewrite moves a ref nobody else has checked out, and the push by lease sends the SAME branch name to
+ * the remote. Nothing this route does touches the tree that owns the branch, the tree the landing runs in, or the
+ * primary checkout.
+ */
+export function openRefAlignTree({ primary = null, remote = "origin", base = "main", branch = null, tip = null, baseSha = null, pr = null, timeout = 180000 } = {}) {
+  const fail = (error) => ({ ok: false, dir: null, error });
+  if (!branch) return fail("the pull request names no head branch, so there is no branch to re-align by ref");
+  if (!tip) return fail("the pull request's head is not in this clone, so there is no commit to re-align by ref");
+  const tree = openLandingTree({ primary, remote, base, pr, timeout });
+  if (!tree.ok) return tree;
+  try {
+    // THE BASE THIS ALIGNMENT IS ONTO, by the sha the run read: a shared clone maps the primary's LOCAL <base> to
+    // origin/<base>, and a local branch can lag the fetch this run has just made.
+    if (baseSha) git(tree.dir, ["update-ref", `refs/remotes/${remote}/${base}`, baseSha]);
+    git(tree.dir, ["update-ref", `refs/heads/${branch}`, tip]);
+    git(tree.dir, ["checkout", "-q", branch]);
+  } catch (e) {
+    tree.remove();
+    return fail(`the tree the branch would be re-aligned in could not be put on ${branch} at ${short(tip)} - ${oneLine(e)}`);
+  }
+  return { ...tree, branch, tip };
+}
+
+/**
+ * THE ALIGNED TIP HAS TO EXIST WHERE IT IS PROVED. The by-ref tree is a `--shared` clone: it borrows the primary's
+ * objects and nothing it writes is visible there, while the tree proof, the salvage read and the receipt all read the
+ * tip from the primary's side. So the objects come back in one LOCAL fetch - no network, the clone is on disk - into a
+ * private ref that is deleted at once, and the expected commit is then read back by sha to prove the import landed.
+ */
+export function bringAlignedTip({ primary = null, from = null, branch = null, expect = null, pr = null } = {}) {
+  if (!primary || !from || !branch) {
+    return { ok: false, why: "an aligned tip needs the primary checkout, the tree that wrote it and the branch it was written on" };
+  }
+  const ref = `refs/wag-align/${pr == null ? "pr" : String(pr)}`;
+  let said = null;
+  try {
+    git(primary, ["fetch", "--quiet", "--force", "--no-tags", from, `+refs/heads/${branch}:${ref}`], { timeout: 120000 });
+  } catch (e) {
+    said = oneLine(e);
+  } finally {
+    gitOk(primary, ["update-ref", "-d", ref]);
+  }
+  if (said) return { ok: false, why: `the aligned tip could not be read back into ${primary} - ${said}` };
+  if (expect && !gitHas(primary, `${expect}^{commit}`)) {
+    return { ok: false, why: `the aligned tip was fetched, but ${primary} still does not carry ${short(expect)}` };
+  }
+  return { ok: true };
+}
+
+/**
  * THE FAST-FORWARD THE LANDING OFFERS THE PRIMARY, and the sentence it prints either way. It is offered only when the
  * checkout is on the base and its tree is in the way of nothing - the landing is already complete on the remote at
  * that point, so a checkout that cannot take it is a note about the checkout, never a step the landing owes.
@@ -2105,6 +2258,72 @@ function main(argv) {
   const standing = primaryStanding({ primary, branch: primaryBranch, base, tracked, dirtyLines, ahead, localOnly: ahead > 0 ? localOnlyCommits(primary, baseRef) : [] });
   console.log(standing.line);
 
+  // ---------- WHERE THE HEAD IS RE-ALIGNED FROM (queue row 1720) ----------
+  //
+  // Decided ONCE per run, from the worktree listing, and reused by every alignment this run makes: the first (a branch
+  // that still carries its own number or entry) and each re-alignment after the receipt. `here` is the tree that asked;
+  // `head-tree` is the worktree that holds the head branch, taken only when it carries no tracked change and is not the
+  // primary checkout; `by-ref` cuts a tree of the landing's own and pushes the branch there by lease. The route is
+  // printed where it is chosen, so a landing's own record says which tree it wrote, and the one route that cannot act
+  // returns the refusal AND the next move - no failure here is a stop with nothing after it.
+  let alignAt = null;
+  // THE ALIGNMENT THIS RUN MAKES, whichever tree it is written in (queue row 1720). Declared out here because two halves
+  // of the run use it - the first alignment (a branch that still carries its own number or entry) and each re-alignment
+  // after the receipt - and they live in different blocks of `main`; it is ASSIGNED once, where the landing's number and
+  // its justified page set are known.
+  let alignHead = null;
+  const alignWhere = () => {
+    if (alignAt) return alignAt;
+    let rows = [];
+    try {
+      rows = worktreeRows(git(root, ["worktree", "list", "--porcelain"]));
+    } catch {
+      rows = [];
+    }
+    const held = treeOnBranch({ rows, branch: pr.head, exclude: root });
+    // A TREE THIS RUN CANNOT READ IS NOT FREE (the listing is a read, not a promise): a worktree removed a second ago
+    // must send the route to the scratch tree, never crash a landing that was about to write in it.
+    let heldTracked = 0;
+    if (held) {
+      try {
+        heldTracked = trackedChanges(held.path).count;
+      } catch {
+        heldTracked = 1;
+      }
+    }
+    const route = alignRoute({ branchName, prHead: pr.head, headTree: held, headTreeTracked: heldTracked, primary });
+    const next = () => realignNextMove({ prHead: pr.head, headTree: held, pr: pr.number, primary });
+    if (route.route === "here") {
+      alignAt = { ok: true, route: "here", root, held: null };
+      return alignAt;
+    }
+    if (route.route === "none") {
+      alignAt = { ok: false, route: "none", error: route.why, next: next() };
+      return alignAt;
+    }
+    if (route.route === "head-tree") {
+      console.log(`land-pr: route head-tree - ${route.why}; this tree is on ${branchName || "a detached HEAD"}, not ${pr.head}`);
+      alignAt = { ok: true, route: "head-tree", root: route.root, held };
+      return alignAt;
+    }
+    const cut = openRefAlignTree({
+      primary,
+      remote,
+      base,
+      branch: pr.head,
+      tip: tipCommit,
+      baseSha: gitOk(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]),
+      pr: pr.number,
+    });
+    if (!cut.ok) {
+      alignAt = { ok: false, route: "by-ref", error: cut.error, next: next() };
+      return alignAt;
+    }
+    console.log(`land-pr: route by-ref - ${route.why}; written in ${cut.dir}, and this tree is on ${branchName || "a detached HEAD"}`);
+    alignAt = { ok: true, route: "by-ref", root: cut.dir, held };
+    return alignAt;
+  };
+
   let plan = landPrPlan({ pr, base, method: opt.method });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
@@ -2312,8 +2531,8 @@ function main(argv) {
   // PAGES, NAMED - including none (row 1579): without this list the write read docs/reports and every page the
   // folder holds became a candidate, which is how 20 private copies of pages from November were stamped with 3.53.1.
   // `pagePaths` is the set the pull request ADDS, read from git.
-  const stampPages = (version) => {
-    const written = writeLandingVersions({ root, version, base: baseRef, only: pagePaths });
+  const stampPages = (version, at = root) => {
+    const written = writeLandingVersions({ root: at, version, base: baseRef, only: pagePaths });
     if (!written.ok) {
       console.log(`land-pr: the landing-version field was not written - ${written.error}`);
       return [];
@@ -2450,35 +2669,47 @@ function main(argv) {
       }
       return 1;
     }
-    if (alignNeed) {
-      if (!pr.head || branchName !== pr.head) {
-        console.error(
-          `land-pr: refused - this branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} have to be taken from ${baseRef}, ` +
-            `and this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the pull request's branch"}; run this from the pull request's own tree`,
-        );
-        return 1;
-      }
+    // ONE ALIGNMENT, WHICHEVER TREE IT IS WRITTEN IN (queue row 1720). Every alignment this run makes goes through
+    // here, so the route is decided once (`alignWhere`), and the objects a BY-REF rewrite wrote in a tree of the
+    // landing's own are brought back to the checkout that proves them before anything reads the tip.
+    alignHead = ({ targetVersion, targetText }) => {
+      const where = alignWhere();
+      const next = () => realignNextMove({ prHead: pr.head, headTree: where.held, pr: pr.number, primary });
+      if (!where.ok) return { ok: false, error: where.error, next: where.next };
       // The align callback keeps the number THIS LANDING WILL WRITE, never the base's (see `stampPages` above and
-      // queue row 1593): each re-alignment stamps the number that alignment's base resolves to, so a page can never
+      // queue row 1593): each alignment stamps the number that alignment's base resolves to, so a page can never
       // name a release the write will not carry.
       const moved = moveBranchBump({
-        align: () => stampPages(takeover.version),
-        root,
+        align: () => stampPages(takeover.version, where.root),
+        root: where.root,
         baseRef,
         tipCommit,
-        targetVersion: takeover.targetVersion,
-        targetText: takeover.targetText,
+        targetVersion,
+        targetText,
         remote,
         branch: pr.head,
       });
-      if (!moved.ok) {
-        console.error(`land-pr: refused - ${moved.error}; nothing was merged`);
+      if (!moved.ok) return { ok: false, error: moved.error, next: next() };
+      if (where.route === "by-ref") {
+        const brought = bringAlignedTip({ primary, from: where.root, branch: pr.head, expect: moved.sha, pr: pr.number });
+        if (!brought.ok) return { ok: false, error: brought.why, next: next() };
+      }
+      return { ok: true, moved, where };
+    };
+    if (alignNeed) {
+      const first = alignHead({ targetVersion: takeover.targetVersion, targetText: takeover.targetText });
+      if (!first.ok) {
+        console.error(
+          `land-pr: refused - this branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} have to be taken from ${baseRef}, ` +
+            `and the branch cannot be re-aligned from here - ${first.error}`,
+        );
+        console.error(`land-pr: ${first.next}`);
         return 1;
       }
       console.log(
         `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} are taken from ${baseRef} ` +
-          `(${takeover.targetVersion}), across ${moved.commits} of its own commits; every other byte of its tip is unchanged ` +
-          `(${short(moved.before)} -> ${short(moved.sha)} pushed to ${pr.head})`,
+          `(${takeover.targetVersion}), across ${first.moved.commits} of its own commits; every other byte of its tip is unchanged ` +
+          `(${short(first.moved.before)} -> ${short(first.moved.sha)} pushed to ${pr.head}, by the ${first.where.route} route)`,
       );
       try {
         pr = rereadMergeable({ gh, pr });
@@ -2489,7 +2720,7 @@ function main(argv) {
         );
         return 1;
       }
-      tipCommit = moved.sha;
+      tipCommit = first.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
       plan = landPrPlan({ pr, base, method: opt.method });
       if (plan.action === "refuse") {
@@ -2508,22 +2739,14 @@ function main(argv) {
         // release this landing no longer writes.
         const againNumber = versionFor({ targetVersion: now, level: level.level, tags: tagRead.versions, blocked, baseRef });
         if (againNumber.ok) takeover = { ...takeover, version: againNumber.version };
-        const redo = moveBranchBump({
-          align: () => stampPages(takeover.version),
-          root,
-          baseRef,
-          tipCommit,
-          targetVersion: now,
-          targetText: nowText,
-          remote,
-          branch: pr.head,
-        });
+        const redo = alignHead({ targetVersion: now, targetText: nowText });
         if (!redo.ok) {
           console.error(`land-pr: refused - ${baseRef} moved to ${now} while the branch was being aligned, and the second alignment failed - ${redo.error}; nothing was merged`);
+          console.error(`land-pr: ${redo.next}`);
           return 1;
         }
-        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.sha)}) and the number this landing writes is ${takeover.version}`);
-        tipCommit = redo.sha;
+        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.moved.sha)}) and the number this landing writes is ${takeover.version}`);
+        tipCommit = redo.moved.sha;
         tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
         takeover = { ...takeover, targetVersion: now, targetText: nowText };
         try {
@@ -2689,16 +2912,11 @@ function main(argv) {
 
     // THE RE-ALIGNMENT ONTO THE MOVED BASE, as the landing's own alignment step: the branch's version line, changelog
     // and pages are taken from the NEW base, so a base that moved OVER those files can no longer conflict with the
-    // branch. What proves the content is the receipt that follows, because it rebases onto the base it reads. The
-    // branch is written from this tree, so a tree that is not the PR's branch cannot re-align and says so - never a
-    // merge on a branch this run could not move.
+    // branch. What proves the content is the receipt that follows, because it rebases onto the base it reads. THE TREE
+    // IT IS WRITTEN IN IS NOT ASSUMED (queue row 1720): `align` takes the route this run chose - this tree, the tree
+    // that holds the head, or a scratch tree of the landing's own pushed by lease - so a head this run does not have
+    // checked out is no longer a reason to strand a landing. Never a merge on a branch this run could not move.
     const realignForBase = () => {
-      if (!pr.head || branchName !== pr.head) {
-        return {
-          ok: false,
-          error: `this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the pull request's branch"}, so the branch cannot be re-aligned from here`,
-        };
-      }
       const atVersion = readVersionAt(root, baseRef);
       const atText = readAt(root, baseRef, CHANGELOG_FILE);
       if (atVersion === null || atText === null) {
@@ -2707,22 +2925,13 @@ function main(argv) {
       const again = versionFor({ targetVersion: atVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
       if (again.ok) takeover = { ...takeover, version: again.version };
       const before = tipCommit;
-      const redo = moveBranchBump({
-        align: () => stampPages(takeover.version),
-        root,
-        baseRef,
-        tipCommit,
-        targetVersion: atVersion,
-        targetText: atText,
-        remote,
-        branch: pr.head,
-      });
-      if (!redo.ok) return { ok: false, error: redo.error };
-      tipCommit = redo.sha;
+      const redo = alignHead({ targetVersion: atVersion, targetText: atText });
+      if (!redo.ok) return { ok: false, error: redo.error, next: redo.next };
+      tipCommit = redo.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
       takeover = { ...takeover, targetVersion: atVersion, targetText: atText };
       console.log(
-        `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.sha)}, pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
+        `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.moved.sha)}, pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
       );
       try {
         pr = rereadMergeable({ gh, pr });
@@ -2783,6 +2992,7 @@ function main(argv) {
         console.error(
           `land-pr: refused - ${baseRef} moved to ${short(at.sha)} while the receipt was being proved, and the branch could not be re-aligned onto it - ${realigned.error}; nothing was merged`,
         );
+        console.error(`land-pr: ${realigned.next || realignNextMove({ prHead: pr.head, pr: pr.number, primary })}`);
         return 1;
       }
     }

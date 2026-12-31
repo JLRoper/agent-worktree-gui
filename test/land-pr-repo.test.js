@@ -167,7 +167,9 @@ function copyTools(dest) {
   // THE LANDING'S OWN IMPORTS, copied whole: a tool that imports a module the fixture does not carry dies at module
   // resolution before it can refuse anything, and land-pr.mjs now imports the landing receipt's verifier
   // (tools/verify-landing.mjs, row 1576), which imports report-landing-version.mjs and
-  // lib/landing-receipt.js. Both are copied beside it for the same reason.
+  // lib/landing-receipt.js. Both are copied beside it for the same reason. `lib/spawn-target.js` is the third (queue
+  // row 1720): the tree that holds a branch is looked up there, and it carries no panel imports of its own.
+  const lib = ["landing-receipt.js", "spawn-target.js"];
   const root = [
     "land.mjs",
     "land-pr.mjs",
@@ -181,15 +183,19 @@ function copyTools(dest) {
     "version-number.mjs",
     "report-landing-version.mjs",
     "verify-landing.mjs",
-    "landing-receipt.mjs",
     "land-version.mjs",
     "version.mjs",
   ];
   for (const f of root) {
-    const from = f === "landing-receipt.mjs" ? path.join(ROOT, "lib", "landing-receipt.js") : path.join(ROOT, "tools", f);
-    const to = f === "landing-receipt.mjs" ? path.join(dest, "lib", "landing-receipt.js") : path.join(dest, "tools", f);
+    const from = path.join(ROOT, "tools", f);
+    const to = path.join(dest, "tools", f);
     mkdirSync(path.dirname(to), { recursive: true });
     writeFileSync(to, readFileSync(from, "utf8").split(CR + LF).join(LF), "utf8");
+  }
+  for (const f of lib) {
+    const to = path.join(dest, "lib", f);
+    mkdirSync(path.dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(path.join(ROOT, "lib", f), "utf8").split(CR + LF).join(LF), "utf8");
   }
 }
 
@@ -263,12 +269,36 @@ if (argv[0] === "pr" && argv[1] === "view") {
     const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
     if (head !== view.headRefOid) view = { ...view, ...state.recomputeOnPush, headRefOid: head };
   }
+  // A WORKER PUSHES TO THE HEAD WHILE THE LANDING IS ALIGNING IT (queue row 1720). A real race, and the one the lease
+  // exists for: the answer above is the truth at the moment it was read, and the push lands in the window between that
+  // read and the aligner's force-with-lease - so the lease is refused as stale, and the refusal has to name the next
+  // move. The marker keeps it to one advance, so a re-run in the same fixture is not refused the same way forever.
+  if (state.headMovedBeforeAlign) {
+    const marker = path.join(state.merge.dir, "head-moved.once");
+    if (!existsSync(marker)) {
+      writeFileSync(marker, "1", "utf8");
+      const bare = state.merge.bare;
+      const tip = gitOut("-C", bare, "rev-parse", "refs/heads/" + state.merge.branch);
+      const tree = gitOut("-C", bare, "rev-parse", tip + "^{tree}");
+      const worker = gitOut("-C", bare, "commit-tree", tree, "-p", tip, "-m", "feat: the worker's own push, which this landing did not make");
+      gitOut("-C", bare, "update-ref", "refs/heads/" + state.merge.branch, worker);
+      writeFileSync(path.join(state.merge.dir, "head-moved.txt"), worker + "\\n", "utf8");
+    }
+  }
   console.log(JSON.stringify(view));
   process.exit(0);
 }
 if (argv[0] === "pr" && argv[1] === "merge") {
   const { bare, branch, linked } = state.merge;
   const method = argv.includes("--squash") ? "squash" : "rebase";
+  // THE HOST MERGES WHAT ORIGIN CARRIES (queue row 1720). A branch re-aligned BY REF is pushed from a tree of the
+  // landing's own, so this checkout of the branch can be BEHIND the remote; GitHub reads the head from the remote, and
+  // a stand-in that merged the local ref would be simulating a host nobody can talk to.
+  const onOrigin = gitOut("-C", bare, "rev-parse", "refs/heads/" + branch);
+  if (onOrigin !== gitOut("-C", linked, "rev-parse", "HEAD")) {
+    execFileSync("git", ["-C", linked, "fetch", "-q", "--update-head-ok", bare, "+refs/heads/" + branch + ":refs/heads/" + branch], { stdio: "ignore" });
+    execFileSync("git", ["-C", linked, "reset", "-q", "--hard", "refs/heads/" + branch], { stdio: "ignore" });
+  }
   if (method === "rebase" && state.refuseRebase) {
     console.error("GraphQL: This branch can't be rebased because it has merge commits (mergePullRequest)");
     process.exit(1);
@@ -539,16 +569,22 @@ if (process.argv[1] && pathOf.resolve(process.argv[1]) === fileURLToPath(import.
 function boxAt(dir) {
   const work = path.join(dir, "work");
   const linked = path.join(dir, "linked");
+  // THE LANDING'S OWN TREE (queue row 1720): a worktree on a branch of its own, cut from the pull request's branch,
+  // which is the shape a landing run is started in - `wtgui/<phrase>` - and never the head branch itself.
+  const cut = path.join(dir, "cut");
   const stateFile = path.join(dir, "gh.json");
   const log = path.join(dir, "gh.log");
   return {
     dir,
     work,
     linked,
+    cut,
     stateFile,
     log,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
     run: (...args) => runLanding(linked, stateFile, args),
+    // The same landing, run from the tree that does NOT hold the head branch: the measured shape of row 1720.
+    runCut: (...args) => runLanding(cut, stateFile, args),
     // A killed child can still hold a handle in the tree for a moment; a temp directory that will not delete is
     // not a test failure, but a test that fails on it would hide the one that matters.
     done: () => {
@@ -756,6 +792,13 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
   }
   await gitAsync(work, ["worktree", "add", "-q", linked, "feature"]);
+  if (extra.cutTree) {
+    // THE LANDING'S OWN TREE, CUT FROM THE BRANCH (queue row 1720): the panel cuts a landing run into `wtgui/<phrase>`
+    // when the pull request's own tree is busy, and this is that shape - a branch of its own cut from `feature`, so the
+    // run can read the pull request's head and cannot check it out. Before the fix, every base move inside its receipt
+    // proof refused here.
+    await gitAsync(work, ["worktree", "add", "-q", "-b", "wtgui/landerAlign-7a1c3f", path.join(dir, "cut"), "feature"]);
+  }
   if (extra.privateReport) {
     // THE OPERATOR'S PRIVATE COPIES, in both checkouts the landing touches: the post-merge write runs in the primary
     // and the pre-merge branch rewrite runs in the linked tree, and the defect rewrote the copies in both. Each
@@ -1995,6 +2038,142 @@ test("a base that advances while the receipt is being proved is re-aligned and p
     assert.ok(Number(git(box.work, ["rev-list", "--count", `${moved}..origin/main`])) > 0, "the merge sits on the moved base");
     assert.match(git(box.work, ["show", "origin/main:sibling-lane.txt"]), /sibling landing/);
     assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+  } finally {
+    box.done();
+  }
+});
+
+// QUEUE ROW 1720: THE HEAD IS RE-ALIGNED WHERE IT LIVES. The landing run is in a tree of its own (`wtgui/<phrase>`), the
+// pull request's branch is checked out in the turnover tree, and main moves DURING the receipt's proof - the measured
+// case, which used to refuse with "the branch cannot be re-aligned from here" and cost a second run from that tree.
+// Here the route is taken instead: the tree that holds the head is free, so the branch is re-aligned IN IT, the receipt
+// is proved again on the moved base, and the landing finishes in one run - quoting the route it took.
+test("a landing run in a tree of its own re-aligns the head in the tree that holds it, and finishes without a second run", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { cutTree: true, preflightAdvance: true });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    // THE FIXTURE IS THE DEFECT: the landing runs from a tree that is NOT on the pull request's branch.
+    assert.notEqual(git(box.cut, ["symbolic-ref", "--short", "HEAD"]), "feature");
+    const r = await box.runCut("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE ROUTE, QUOTED, WITH THE TREE IT TOOK: the run says it is not on the head and that the tree holding it was
+    // taken - the sentence a reader needs to tell this landing from the one that stranded.
+    assert.match(text, /land-pr: route head-tree - the tree that holds feature \(/);
+    assert.ok(text.includes(slashPath(box.linked)), `the route must name the tree it wrote in:\n${text}`);
+    assert.match(text, /by the head-tree route/);
+    assert.doesNotMatch(text, /cannot be re-aligned from here/);
+
+    // THE BASE REALLY MOVED, inside the window, and the receipt was proved again - on the base it moved to.
+    const moved = readFileSync(path.join(box.dir, "preflight-base.txt"), "utf8").trim();
+    assert.notEqual(moved, before, "the pre-flight's own test run did not advance main, so this case would prove nothing");
+    const runOnce = [...text.matchAll(/the touched tests were run once, on the rebase of the branch onto origin\/main at ([0-9a-f]{7})/g)].map((m) => m[1]);
+    assert.equal(runOnce.length, 2, `the receipt must be taken twice, once on each base:\n${text}`);
+    assert.equal(runOnce[1], moved.slice(0, 7), "the second receipt proved the base the branch was re-aligned onto");
+    assert.ok(text.indexOf(`origin/main moved from ${before.slice(0, 7)} to ${moved.slice(0, 7)}`) >= 0, text);
+
+    // AND THE LANDING IS WHOLE: one merge, on the proved base, with the number, the tag and the render.
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), ["pr merge 7 --rebase --admin"]);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+  } finally {
+    box.done();
+  }
+});
+
+// THE SAME MOVE IN A TREE THAT IS SOMEBODY'S (queue row 1720): the worktree holding the head carries a tracked change,
+// so it is not free - and the branch is re-aligned BY REF instead, in a scratch tree of the landing's own, with
+// `refs/heads/feature` pushed to the remote by lease. Nothing here writes the tree that owns the branch, and the
+// scratch tree is gone when the run ends.
+test("a head tree somebody is working in is not written: the branch is re-aligned by ref and the landing finishes", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { cutTree: true, preflightAdvance: true });
+  try {
+    // THE HEAD TREE IS NOT FREE: one tracked change, somebody's own work in the tree that holds the branch.
+    appendFileSync(path.join(box.linked, "lib", "capability.js"), "// the tree's own uncommitted line\n", "utf8");
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.runCut("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE ROUTE IS BY REF, and it says why the tree that holds the head was passed over.
+    assert.match(text, /land-pr: route by-ref - the tree that holds feature \(/);
+    assert.match(text, /carries 1 tracked change, so it is not free/);
+    assert.match(text, /re-aligned by REF in a scratch tree of the landing's own/);
+    const wrote = /written in ([^,]+), and this tree is on/.exec(text);
+    assert.ok(wrote, `the run must name the tree it wrote in:\n${text}`);
+
+    // THE SCRATCH TREE DID NOT OUTLIVE THE RUN, and the branch it pushed is what the remote carries.
+    assert.equal(existsSync(wrote[1].trim()), false, `the scratch tree ${wrote[1]} was left behind`);
+    const moved = readFileSync(path.join(box.dir, "preflight-base.txt"), "utf8").trim();
+    assert.notEqual(moved, before);
+    const runOnce = [...text.matchAll(/the touched tests were run once, on the rebase of the branch onto origin\/main at ([0-9a-f]{7})/g)].map((m) => m[1]);
+    assert.equal(runOnce.length, 2, `the receipt must be taken twice:\n${text}`);
+    assert.equal(runOnce[1], moved.slice(0, 7));
+
+    // AND THE LANDING IS WHOLE: one merge, the number at the merged tip, the tag, the render.
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), ["pr merge 7 --rebase --admin"]);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
+    const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+  } finally {
+    box.done();
+  }
+});
+
+// A BASE THAT DOES NOT MOVE IS THE SINGLE PASS IT ALWAYS WAS (queue row 1720): run from a tree of its own, with the head
+// tree free, the landing still aligns once (the branch carries its own number), takes the tree that holds the head, and
+// never re-aligns - no second receipt, one merge, and no scratch tree at all.
+test("a base that does not move lands in one pass from a tree of its own, with one receipt and no second alignment", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { cutTree: true });
+  try {
+    const r = await box.runCut("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE ROUTE, ONCE, AND NO RE-ALIGN LINE AT ALL: a quiet base costs the read it always did.
+    assert.equal([...text.matchAll(/land-pr: route /g)].length, 1, text);
+    assert.match(text, /land-pr: route head-tree/);
+    assert.doesNotMatch(text, /moved from [0-9a-f]{7} to [0-9a-f]{7} while the receipt was being proved/);
+    assert.doesNotMatch(text, /the branch was re-aligned onto/);
+    // A BRANCH THAT TOUCHES NO TEST FILE RUNS NONE: the receipt is taken once, and there is no second one to take.
+    assert.equal([...text.matchAll(/the touched tests were run once/g)].length, 0, "this branch touches no test file");
+
+    // AND THE LANDING IS WHOLE.
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), ["pr merge 7 --rebase --admin"]);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+  } finally {
+    box.done();
+  }
+});
+
+// THE REFUSAL THAT HAS A WAY FORWARD (queue row 1720). A worker pushes to the branch in the window between the lander's
+// read of the pull request and its alignment, so the aligner's force-with-lease is refused as stale. The measured
+// refusal is kept word for word - and it now ends on the tree and the command that finish the landing, which is the
+// whole of what the row asked for.
+test("a re-align the remote refuses still stops, and the refusal names the tree and the command that finish it", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox({ state: "OPEN", mergeCommit: null }, { cutTree: true, headMovedBeforeAlign: true });
+  try {
+    const r = await box.runCut("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.notEqual(r.status, 0, text);
+
+    // THE REFUSAL IS THE ONE THAT WAS ALREADY GOOD, and it names what went wrong.
+    assert.match(text, /refused - this branch's package\.json version line and CHANGELOG\.md have to be taken from origin\/main/);
+    assert.match(text, /the push to origin was refused/);
+    // AND THE WAY FORWARD: the tree that holds the head, and the command to run there.
+    assert.match(text, /land-pr: the next move is npm run land:pr -- 7 in /);
+    assert.ok(text.includes(slashPath(box.linked)), `the next move must name the tree that holds the branch:\n${text}`);
+
+    // NOTHING WAS MERGED and the branch is where the worker left it.
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 0, text);
+    const worker = readFileSync(path.join(box.dir, "head-moved.txt"), "utf8").trim();
+    assert.equal(git(box.work, ["ls-remote", "origin", "refs/heads/feature"]).split(/\s+/)[0], worker, "the branch is the worker's push, not the landing's");
   } finally {
     box.done();
   }
