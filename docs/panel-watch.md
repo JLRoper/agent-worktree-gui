@@ -72,9 +72,19 @@ said nothing, and the reader poked it by hand.
   own for ten minutes continuous (`IDLE_QUEUE_MINUTES`). `parked`, `ready` and `done` are not queued work. The
   window is counted from the last time the assistant was seen with a live run (or from its first sighting idle), so
   it can only be late, never early;
-- **one directive per idle episode**: said through the Director's own door - one `say` on the assistant's thread,
-  stamped `assistant-message`, the `[Director -> you]` chip the panel already draws. Nothing again until the
-  assistant starts something (a live run ends the episode) or its queued set changes;
+- **one directive per idle episode, then a ladder**: said through the Director's own door - one `say` on the
+  assistant's thread, stamped `assistant-message`, the `[Director -> you]` chip the panel already draws. A queue gap
+  (a run ended, nothing else of that assistant is running, queued work left) is the case the trigger exists for, so
+  it nudges - but an UNCHANGED set is nudged again only on a named ladder, `IDLE_NUDGE_LADDER_MINUTES` 10 -> 30 ->
+  120 -> 720 minutes and then `IDLE_NUDGE_CAP_MINUTES` (a day), counted per set key in the book. A row held all day
+  costs a handful of lines, not one per run. A row added or closed is a NEW set key: it nudges at once and the
+  ladder starts again;
+- **a stated hold is silence until it expires**: a queued row carrying `HELD FOR <duration>` with its reason (in its
+  title, its reason, its detail or a `heldFor` field) suppresses every directive for the set it belongs to, and the
+  tick that reads it past its expiry clears it and nudges once. The duration is anchored at the first tick that saw
+  it and kept in the book, so the same words still sitting on the row cannot hold the queue a second time; seven
+  days is the longest a hold may run. Only the duration is ever echoed - the reason beside it is prose that may name
+  a person, and no payload of this module carries a name, a ticket or an address;
 - **it is a NUDGE, never a start**. An auto-start from a watcher would bypass the lane check and the
   one-worker-per-tree rule, which is the failure this panel exists to prevent. The line names the idle assistant,
   the rows it could start, and the two checks it owes before it starts one. The assistant decides in its own turn;
@@ -99,7 +109,8 @@ that could wake the assistant whose row is parked would be the ping the rule for
 `node tools/panel-watch.mjs check --dry-run --queues <fixture> --jobs <fixture> --idle-minutes 10` prints the pass
 without sending anything; `--json` carries `idle.directives`, `idle.card` and `idle.skipped`, where `skipped` says
 why a queue produced nothing ("idle 4 min, under the 10 min window", "one directive already went out for this
-queued set").
+queued set (2 unanswered so far), so the next one waits 120 min on the ladder ...", "#1781 is held for 2 days until
+...").
 
 ## The state file
 
@@ -107,15 +118,22 @@ queued set").
 
 ```json
 { "version": 1, "reported": { "<run id>": "<first reported ISO>" }, "suppressed": 0, "downAt": 0,
-  "idle": { "<assistant id>": { "since": 0, "key": "<assistant>|<row ids>|<count>" } },
+  "idle": { "<assistant id>": {
+    "since": 0,
+    "key": "<assistant>|<row ids>|<count>",
+    "ladder": { "key": "<assistant>|<row ids>|<count>", "nudges": 1, "lastAt": 0 },
+    "holds": { "<row id>": { "until": 0, "since": 0, "said": "HELD FOR 2 days", "expiredAt": 0 } } } },
   "parked": { "key": "<the row set last offered>", "at": "<ISO>" } }
 ```
 
 - `reported` is keyed by run id and pruned by **recency**. An id the feed still names is never pruned; the rest
   are kept for a seven day retention window and then dropped oldest first. Order is time, never the id.
-- `idle` is the idle trigger's own book: when each assistant's idle stretch was first seen (`since`, epoch ms) and
-  the queued set the last directive named (`key`). One entry per assistant, and a missing entry costs one extra
-  nudge, never a wrong one. A `since` older than seven days is re-seeded rather than nudged on.
+- `idle` is the idle trigger's own book: when each assistant's idle stretch was first seen (`since`, epoch ms), the
+  queued set the last directive named (`key`), the escalation that set has earned (`ladder`: its `key`, how many
+  directives have gone unanswered, and when the last one went out) and any stated `HELD FOR` hold on its rows
+  (`holds`, keyed by row id, epoch ms, with `expiredAt` as a tombstone so an expired hold is never re-anchored by
+  the same words). One entry per assistant, and a missing or unreadable field costs one extra nudge, never a wrong
+  one. A `since` older than seven days is re-seeded rather than nudged on.
 - `parked` remembers the row set last offered to the reader, so the aggregate card is filed once per change.
 - It is written **only after the announce landed**. A refused announce (409 while the assistant already has a
   turn running) leaves the file untouched, so the next pass retries the report instead of losing it.
