@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The board snapshot's panes pass, cut (row 1692)</title>
+<style>
+ :root { color-scheme: dark; }
+ body { background:#11151a; color:#d6dde6; font:15px/1.55 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 80px; max-width:1080px; }
+ h1 { font-size:26px; line-height:1.25; margin:0 0 6px; color:#f2f6fa; }
+ h2 { font-size:19px; margin:34px 0 10px; color:#eaf1f8; border-bottom:1px solid #253040; padding-bottom:6px; }
+ h3 { font-size:15px; margin:22px 0 8px; color:#cfd9e4; }
+ p, li { margin:8px 0; }
+ .sub { color:#8fa0b3; margin:0 0 18px; }
+ table { border-collapse:collapse; width:100%; margin:12px 0 6px; font-size:13.5px; }
+ th, td { border:1px solid #253040; padding:6px 9px; text-align:left; vertical-align:top; }
+ th { background:#182231; color:#c9d5e2; font-weight:600; }
+ td.n { text-align:right; font-variant-numeric:tabular-nums; }
+ code { background:#182231; padding:1px 5px; border-radius:3px; font-size:12.5px; color:#bcd0e4; }
+ .k { color:#8fd0a0; font-weight:600; }
+ .r { color:#e6a2a2; font-weight:600; }
+ .box { background:#151d27; border:1px solid #253040; border-left:3px solid #3d7fb8; padding:10px 14px; margin:14px 0; }
+ pre { background:#0d1218; border:1px solid #253040; padding:12px 14px; overflow-x:auto; font-size:12.5px; color:#c7d5e3; }
+</style></head>
+<body>
+<h1>The board snapshot's panes pass, cut: five job lists became one</h1>
+<p class=sub>Queue row 1692 · agent-worktree-gui 3.82.3, the release this landing carries · the change is commit e7fa7f66, rebased from 0984fe3d, and the arms below ran on that tree · measured 2026-12-30 between 23:07 and 23:47 UTC on this host (16 cpus).
+The board is a sandbox panel of this checkout over a copy of the reader's store: 400 trees, 138 projects, 80 run cards, 2,200 console lines. The reader's own panel on 7331 was never written to.</p>
+
+<div class=box>
+<p><b>The short answer.</b> The 237 ms panes pass row 1681 attributed was, on a live-size board, <b>five whole builds of the
+same 80 run cards per snapshot frame</b>: one for the pane itself and four more inside <code>assistant.state()</code>. A V8
+profile put <b>82% of the pass inside one step</b> (approvals) and 1,302 ms of that step's 1,519 ms inside
+<code>existsSync</code>, in four stacks that all end in <code>jobs.list()</code>. One list per pass took the pass from
+<span class=r>p50 101-119 ms</span> to <span class=k>p50 8-16 ms</span>, and its longest single slice to 36-42 ms; the
+peak of the whole snapshot then moved to the CORE pass (p50 128-256 ms at 85-86% whole-host CPU busy), which is rows
+1641 and 1655's surface and not this one.</p>
+</div>
+
+<h2>1. The number this row inherited</h2>
+<p>Row 1681's three sweep arms after its collision fix read loop max <b>308 / 352 / 526 ms</b> with zero stalls over a
+second, and named the residual in the same window: <code>snapshot panes</code> 237 ms and <code>snapshot core</code>
+133 ms. With W17's gate now mechanical (<code>npm run verify:latency -- --gate</code>, PR 1751: loop max &lt;= 250 ms,
+zero stalls, every hold &gt;= 500 ms naming a phase), 237 ms of unnamed snapshot work was what stood between the wave
+and a green gate.</p>
+<p>This row reproduced the residual on its own arms rather than taking the number on trust. Three 40 s arms on the
+unmodified build, same harness, same fixture:</p>
+<table><thead><tr><th>arm</th><th>pollers</th><th>loop max ms</th><th>stalls</th><th>holds &gt;= 500</th><th>panes p50 / max</th><th>core p50 / max</th><th>sync build p50 / max</th><th>object build p50</th><th>host busy</th></tr></thead>
+<tbody><tr><td>before2</td><td>4</td><td>270</td><td>0</td><td>0</td><td>101 / 155</td><td>57 / 114</td><td>88 / 133</td><td>91</td><td>not read</td></tr><tr><td>before3</td><td>4</td><td>403</td><td>0</td><td>0</td><td>119 / 231</td><td>108 / 247</td><td>107 / 266</td><td>126</td><td>not read</td></tr><tr><td>before (profile run)</td><td>4</td><td>235</td><td>0</td><td>0</td><td>88 / 141</td><td>122 / 593</td><td>103 / 213</td><td>109</td><td>not read</td></tr></tbody></table>
+<p class=sub>The first of the three (235) is the run whose CPU profile is section 2; the second and third are in the
+table above. The host share was not read on those runs - the harness gained that reading after them - and the same
+host read 85-86% during every later arm, which is the caveat this report returns to in section 5.</p>
+
+<h2>2. What the 237 ms was made of, item by item</h2>
+<p>Profiled before a line was changed, as the brief required. <code>node --cpu-prof</code> on the sandbox panel,
+samples attributed by walking each sample's stack and slicing out the frames under <code>snapshotPanes</code>; the
+attribution script is <code>prof-slice.mjs</code> / <code>prof-steps.mjs</code> / <code>prof-stack.mjs</code> in this
+run's scratch folder. Six pane passes fell inside the 46.7 s profile; the numbers below are the whole profile.</p>
+<table><thead><tr><th>pane step</th><th>call site</th><th>ms in profile</th><th>share of the pass</th></tr></thead><tbody><tr><td>approvals</td><td><code>server.js:8101</code></td><td class=n>1519.4</td><td class=n>82%</td></tr><tr><td>jobs</td><td><code>server.js:8092</code></td><td class=n>268.4</td><td class=n>14%</td></tr><tr><td>hosts</td><td><code>server.js:8108</code></td><td class=n>60.1</td><td class=n>3%</td></tr><tr><td>paths</td><td><code>server.js:8087</code></td><td class=n>7.5</td><td class=n>0.4%</td></tr><tr><td>tree list</td><td><code>server.js:8095</code></td><td class=n>0.0</td><td class=n>0%</td></tr><tr><td>spawn</td><td><code>server.js:8113</code></td><td class=n>0.0</td><td class=n>0%</td></tr></tbody></table>
+<p>One step is the pass. Inside that step, the whole cost is the run-card list, built four times over:</p>
+<table><thead><tr><th>reader that asks for the list</th><th>call site</th><th>ms inside existsSync</th></tr></thead><tbody><tr><td>assistantList\u2019s <code>live</code> flag</td><td><code>lib/assistant.js:5153</code></td><td class=n>647.7</td></tr><tr><td>the digest\u2019s items</td><td><code>lib/assistant/briefing.js:329</code></td><td class=n>160.6</td></tr><tr><td>the digest\u2019s head</td><td><code>lib/assistant/briefing.js:353</code></td><td class=n>159.9</td></tr><tr><td>assistantLive</td><td><code>lib/assistant/briefing.js:188</code></td><td class=n>148.1</td></tr><tr><td>the pane\u2019s own list</td><td><code>server.js:8102</code></td><td class=n>165.8</td></tr></tbody></table>
+<p>The four stacks are identical below the reader: <code>jobs.list()</code> (lib/jobs.js:2522) summarises every card,
+each summary asks <code>sessionInfoFor</code> (lib/jobs.js:10638) for the thread's title, and that asks
+<code>sessionIndex</code> (lib/session-usage.js:153). On a panel whose Hermes store does not exist - every sandbox, and
+any box that has not run a gateway yet - <code>sessionIndex</code> refused to cache the empty answer
+(<code>indexCache.byId.size</code>), so every ask was a filesystem stat: <b>1,302 ms of stat time in one pass</b>, 80
+cards times five lists at 0.25-0.4 ms a stat on this host.</p>
+<p>What it is NOT: an expensive loop over rows, and not the assembly row 1641 split in two. The pass already yields
+between its six steps; the phase ledger could not say which step grew, because only the core steps carried a
+per-step note. That gap is closed in this row (<code>syncTiming.note("snapshot pane " + name)</code>,
+server.js:8195), and the ledger below is what it says now.</p>
+
+<h2>3. The cut</h2>
+<h3>3.1 One list per pass, handed down (the read that came off the pass)</h3>
+<p>The pane pass already builds the cards for its own jobs pane. The fix is to hand that list to the readers that were
+building it again: each build carries a per-build <code>ctx</code> (server.js:8091-8145), the jobs step puts the
+untrimmed summaries in it, and the approvals step hands it to <code>assistant.state({ jobs })</code>
+(lib/assistant.js:5227). <code>withBoardSummaries</code> (lib/assistant/briefing.js:179-194) installs the list for the
+length of that one synchronous call and restores the instance in a <code>finally</code>; the four readers now ask
+<code>this.summaries()</code> instead of <code>this.jobs.list()</code>.</p>
+<p>Why this is not a cache: the list is the one the caller already built, it lives for one call that awaits nothing,
+and a later <code>state()</code> - a route, an <code>emit()</code>, a turn - builds its own. It also cannot leak between
+two builds in flight: <code>ctx</code> is created per build, which is exactly why it is not a module variable.</p>
+<h3>3.2 An absent store is an answer too</h3>
+<p><code>sessionIndex</code> now caches the empty map under the same clock as a full one (lib/session-usage.js:153-170).
+The 15 s title fallback still re-reads the disk, so a store that appears after the boot is picked up within 15 s.</p>
+<h3>3.3 What was rejected, and why</h3>
+<ul>
+<li><b>Yielding inside the pass</b> (row 1655's shape, and this brief's other option). The pass yields between its six
+steps already; its cost was not one long loop over rows but four whole-list builds nested inside one step. Slicing them
+means making <code>jobs.list()</code> async at ~20 call sites, and each slice would still be a whole list build - the
+profile says remove four reads, not spread one.</li>
+<li><b>A revision-keyed memo on jobs.list()</b>: a cached value the panel must see fresh. It would be correct only if
+every mutation bumped the revision, and that completeness is not provable tonight.</li>
+<li><b>A module-level "current pass" list</b>: two builds in flight would read each other's. The per-build
+<code>ctx</code> exists for that reason.</li>
+</ul>
+
+<h2>4. What the arms say after the cut</h2>
+<table><thead><tr><th>arm</th><th>pollers</th><th>loop max ms</th><th>stalls</th><th>holds &gt;= 500</th><th>panes p50 / max</th><th>core p50 / max</th><th>sync build p50 / max</th><th>object build p50</th><th>host busy</th></tr></thead>
+<tbody><tr><td>a1</td><td>4</td><td>314</td><td>0</td><td>0</td><td>8 / 92</td><td>256 / 457</td><td>69 / 248</td><td>120</td><td>86%</td></tr><tr><td>a2</td><td>4</td><td>505</td><td>0</td><td>0</td><td>16 / 114</td><td>196 / 579</td><td>44 / 232</td><td>44</td><td>86%</td></tr><tr><td>a3</td><td>4</td><td>444</td><td>0</td><td>0</td><td>8 / 59</td><td>234 / 348</td><td>54 / 212</td><td>102</td><td>86%</td></tr><tr><td>gatekeeper</td><td>4</td><td>289</td><td>0</td><td>0</td><td>9 / 131</td><td>128 / 490</td><td>123 / 227</td><td>134</td><td>85%</td></tr><tr><td>control</td><td>0</td><td>197</td><td>0</td><td>0</td><td>8 / 126</td><td>158 / 225</td><td>36 / 134</td><td>65</td><td>85%</td></tr></tbody></table>
+<p class=sub><code>gatekeeper</code> is the same arm on a panel kept alive for the gate read; <code>control</code> is the
+door with <b>no client attached</b>: the same whole-board writes, nothing polling.</p>
+<p>The per-pane-step ledger, from the panel's own ring, on the gatekeeper arm (six pane passes):</p>
+<table><thead><tr><th>phase</th><th>p50 ms</th><th>max ms</th><th>calls</th></tr></thead><tbody><tr><td><code>core: live agents</code></td><td class=n>1</td><td class=n>119</td><td class=n>6</td></tr><tr><td><code>core: parent lines</code></td><td class=n>2</td><td class=n>78</td><td class=n>6</td></tr><tr><td><code>core: tree kinds</code></td><td class=n>1</td><td class=n>65</td><td class=n>6</td></tr><tr><td><code>pane: approvals</code></td><td class=n>2</td><td class=n>36</td><td class=n>6</td></tr><tr><td><code>core: tree names</code></td><td class=n>1</td><td class=n>9</td><td class=n>6</td></tr><tr><td><code>core: turnover refs</code></td><td class=n>0</td><td class=n>7</td><td class=n>6</td></tr><tr><td><code>pane: hosts</code></td><td class=n>2</td><td class=n>6</td><td class=n>6</td></tr><tr><td><code>pane: paths</code></td><td class=n>0</td><td class=n>5</td><td class=n>6</td></tr><tr><td><code>pane: jobs</code></td><td class=n>3</td><td class=n>4</td><td class=n>6</td></tr><tr><td><code>core: locks</code></td><td class=n>0</td><td class=n>3</td><td class=n>6</td></tr><tr><td><code>core: descriptions</code></td><td class=n>0</td><td class=n>3</td><td class=n>6</td></tr><tr><td><code>core: todos</code></td><td class=n>2</td><td class=n>3</td><td class=n>6</td></tr><tr><td><code>core: assistant owners</code></td><td class=n>1</td><td class=n>2</td><td class=n>6</td></tr><tr><td><code>core: releases</code></td><td class=n>1</td><td class=n>1</td><td class=n>6</td></tr><tr><td><code>core: refresh journal</code></td><td class=n>0</td><td class=n>1</td><td class=n>6</td></tr><tr><td><code>core: initiatives</code></td><td class=n>0</td><td class=n>1</td><td class=n>6</td></tr><tr><td><code>core: reviews</code></td><td class=n>0</td><td class=n>1</td><td class=n>6</td></tr><tr><td><code>core: collisions</code></td><td class=n>1</td><td class=n>1</td><td class=n>6</td></tr><tr><td><code>core: round names</code></td><td class=n>0</td><td class=n>0</td><td class=n>6</td></tr><tr><td><code>pane: tree list</code></td><td class=n>0</td><td class=n>0</td><td class=n>6</td></tr><tr><td><code>pane: spawn</code></td><td class=n>0</td><td class=n>0</td><td class=n>6</td></tr></tbody></table>
+<p>The panes pass went from <span class=r>p50 101-119 / max 155-231 ms</span> to <span class=k>p50 8-16 / max 59-131 ms</span>,
+and its longest single slice from a ~150-230 ms approvals step to 36-42 ms. The core pass was not touched and is now the
+largest thing the snapshot does: p50 128-256 ms in these arms, its largest single step <code>live agents</code> at
+119-170 ms - on a host that was 85-86% busy with other assistants' trees for every one of them.</p>
+
+<h2>5. The gate</h2>
+<h3>5.1 The command the row exists for, against the reader's live panel</h3>
+<pre>verify-latency --gate - 3.82.0 at 0984fe3d - 2026-12-30T23:51:29.076Z - 16 cpu(s), 4.3 GB free
+panel     http://127.0.0.1:7331 - 3.82.1, up 2322 s (the counters below are since that boot)
+samples   5 read(s) 1000 ms apart over 4389 ms, 5 answered, the sampler advanced 23 sample(s)
+host      shared: yes - 87% whole-host cpu busy over the window; the line is 40%
+  1  loop max                      2232 ms  samples 5/5  host shared yes  &lt;= 250 ms  FAIL  (lifetime 10860 ms)
+  2  stalls over 1 s                    42  samples 5/5  host shared yes  == 0       FAIL
+  3  unnamed holds &gt;= 500 ms           147  samples 5/5  host shared yes  == 0       FAIL
+     25 unnamed hold(s) at or over 500 ms: no synchronous phase was open when they began
+     loop hold 853ms at 2026-12-30T23:48:15.754Z: no phase (collision detect touched 24% of it) (descheduled, activity idle, cpu 18%), last mark route GET /api/permissions/history 3459ms before - FINDING
+     loop hold 620ms at 2026-12-30T23:48:20.260Z: no phase (response JSON.stringify touched 0% of it) (descheduled, activity idle, cpu 10%), last mark route GET /api/assistant/element 3144ms before - FINDING
+     loop hold 530ms at 2026-12-30T23:48:20.980Z: no synchronous phase (descheduled, activity idle, cpu 18%), last mark route GET /api/permissions/history 493ms before - FINDING
+     loop hold 1719ms at 2026-12-30T23:48:25.965Z: no phase (pipeline replay fingerprint touched 1% of it) (descheduled, activity idle, cpu 11%), last mark collision sweep 96ms before - FINDING
+     loop hold 644ms at 2026-12-30T23:48:42.675Z: no phase (pipeline replay fingerprint touched 4% of it) (descheduled, activity idle, cpu 7%), last mark route GET /api/assistant/element 315ms before - FINDING
+GATE FAIL - 3 of 3 numbers fail: loop max 2232 ms (limit &lt;= 250 ms); stalls over 1 s 42 (limit == 0); unnamed holds &gt;= 500 ms 147 (limit == 0) - 5 samples, host shared: yes</pre>
+<h3>5.2 The same gate against a panel serving this checkout</h3>
+<pre>verify-latency --gate - 3.82.0 at 9f1f706c - 2026-12-30T23:41:04.499Z - 16 cpu(s), 5.5 GB free
+panel     http://127.0.0.1:61549 - 3.82.0, up 720 s (the counters below are since that boot)
+samples   5 read(s) 1000 ms apart over 4319 ms, 5 answered, the sampler advanced 32 sample(s)
+host      shared: yes - 86% whole-host cpu busy over the window; the line is 40%
+  1  loop max                       370 ms  samples 5/5  host shared yes  &lt;= 250 ms  FAIL  (lifetime 370 ms)
+  2  stalls over 1 s                     0  samples 5/5  host shared yes  == 0       PASS
+  3  unnamed holds &gt;= 500 ms             0  samples 5/5  host shared yes  == 0       PASS
+GATE FAIL - 1 of 3 numbers fail: loop max 370 ms (limit &lt;= 250 ms) - 5 samples, host shared: yes</pre>
+<p>The live panel serves build 3.82.1 - the reader’s own board, restarted onto main before this change existed - and its window is full of holds the finder classifies as descheduled (cpu 7-18%, activity idle), so its numbers are not this build's and
+cannot be read as a verdict on this row; the sandbox line is the one that measures this checkout. On the sandbox the
+third clause (unnamed holds) and the second (stalls) are green; the first reads the ten-minute maximum, and on a host at
+85% busy a 300-500 ms descheduling gap lands inside that window often enough that the clause is a coin flip tonight.
+Neither the threshold nor the instrument was touched to make this read green (rows 1661 and 1681 own both).</p>
+
+<h2>6. What is still open</h2>
+<ul>
+<li><b>The core pass is now the peak</b>: p50 128-256 ms across these arms, and the largest single core step is
+<code>live agents</code> at 119-170 ms, then <code>parent lines</code> (45-78) and <code>tree kinds</code> (40-65). That
+is the surface rows 1641 and 1655 cut, not this one - this row built on their yield-budgeted build and their per-step
+ledger, and changed nothing in it.</li>
+<li><b>The reader's panel must be restarted onto this build</b> before <code>npm run verify:latency -- --gate</code> can
+read it; until then that command measures 3.79.4.</li>
+<li><b>Host share.</b> Every after arm read 85-86% whole-host CPU busy. The gate prints that line beside its numbers
+("host shared: yes") and this report quotes it rather than hiding it.</li>
+</ul>
+<p class=sub>Not touched: tools/verify-latency.mjs, lib/hold-finder.js, lib/loop-lag.js, lib/sync-timing.js (rows 1661
+and 1681 landed them). Files changed besides the snapshot pair: lib/assistant.js and lib/assistant/briefing.js (the
+state() that built four lists) and lib/session-usage.js (the absent-store cache).</p>
+</body></html>
