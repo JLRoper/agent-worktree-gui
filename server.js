@@ -241,6 +241,10 @@ import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-tur
 // pile 1 after re-measuring it. The rule and the apply loop are lib/sweep-landed-branches.js, shared with
 // tools/sweep-landed-branches.mjs, so the board and the command cannot disagree about a branch.
 import { SWEEP_PATH, createSweepBranchRoutes } from "./routes/sweep-branches.js";
+// The sweep's grant (routes/prune-allow.js, queue row 1729): the reader's press mints the document
+// tools/worktree-prune.mjs refuses to act without. The mint is lib/prune-allow.js `mintAllow`; this file only hands
+// the route the state directory the tool reads and the panel's own token check, exactly as the sweep above does.
+import { PRUNE_ALLOW_PATH, createPruneAllowRoutes } from "./routes/prune-allow.js";
 // The cleanup chip's one route (routes/project-cleanup.js): POST /api/projects/:id/cleanup, a dry run that returns
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
@@ -5181,6 +5185,19 @@ const PREFIX_MOUNTS = [
           .filter((j) => j && isLiveJobStatus(j.status))
           .map((j) => jobTreePath(j))
           .filter(Boolean),
+    }),
+  },
+  // The sweep's grant prefix (routes/prune-allow.js, queue row 1729): GET is the grant on disk, POST mints the reader's
+  // grant for the paths a dry run printed. The tool is the only actor; this route cannot sweep anything itself.
+  {
+    prefix: PRUNE_ALLOW_PATH,
+    handles: createPruneAllowRoutes({
+      getConfig: () => config,
+      sendJson,
+      readBody,
+      authorised,
+      log,
+      stateDir: () => config.stateDir,
     }),
   },
   // The collision prefix (routes/collisions.js): every pair the panel knows about with its evidence, the reader's

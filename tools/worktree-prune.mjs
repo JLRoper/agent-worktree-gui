@@ -61,6 +61,7 @@ import {
   VERDICT,
   WORKTREES_DIR,
 } from "../lib/worktree-prune.js";
+import { ALLOW_FILE, allowLine, allowVerdict, readAllow, spendAllow } from "../lib/prune-allow.js";
 import { resolveLayout } from "../lib/paths.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -102,6 +103,7 @@ const panelMerged = (entry) => Boolean(entry && !entry.stale && String(entry.ver
 export function parseArgs(argv = []) {
   const opts = {
     apply: false,
+    allow: null,
     json: false,
     trees: true,
     ledger: true,
@@ -125,6 +127,7 @@ export function parseArgs(argv = []) {
     };
     if (arg === "--apply") opts.apply = true;
     else if (arg === "--dry-run") opts.apply = false;
+    else if (arg === "--allow") opts.allow = value();
     else if (arg === "--json") opts.json = true;
     else if (arg === "--trees-only") opts.ledger = false;
     else if (arg === "--ledger-only") opts.trees = false;
@@ -210,6 +213,7 @@ export async function prune({
   trees = true,
   ledger = true,
   apply = false,
+  allow = null,
   panel = true,
   panelUrl = "http://127.0.0.1:7331",
   freshHours = 24,
@@ -245,6 +249,7 @@ export async function prune({
     repo,
     stateDir: state,
     ledgerFile,
+    allow: allow ? { ok: allow.ok === true, why: allow.why || null, grantor: allow.grantor || null, at: allow.at || null, expiresAt: allow.expiresAt || null } : null,
     panel: { read: panelRead.ok, error: panelRead.error, state: panelRead.state },
     roots: configRoots,
     rows: { total: rows.length, open: rows.filter((r) => !TERMINAL_ROW_STATES.has(String(r.state))).length, done: rows.filter((r) => TERMINAL_ROW_STATES.has(String(r.state))).length },
@@ -265,6 +270,7 @@ export async function prune({
       repo,
       stateDir: state,
       apply,
+      allow,
       now,
       run,
       log,
@@ -311,10 +317,20 @@ export async function prune({
         if (base && entry.dir && !existsSync(path.join(base, WORKTREES_DIR, entry.dir))) missingDir += 1;
       }
       let applied = null;
-      if (apply && plan.due.length) {
-        applied = applyLedgerPlan({ file: ledgerFile, doc: ledgerDoc.doc, plan, now });
+      const ledgerAllowed = !apply || (allow && allow.ok === true);
+      // The grant names ledger keys as well as tree paths: only the records it names are dropped, and a grant that
+      // names none leaves the file alone (queue row 1729).
+      const allowedDue = allow && allow.allowedKeys ? plan.due.filter((entry) => allow.allowedKeys.has(String(entry.key))) : [];
+      if (apply && plan.due.length && ledgerAllowed && allowedDue.length) {
+        applied = applyLedgerPlan({ file: ledgerFile, doc: ledgerDoc.doc, plan: { ...plan, due: allowedDue }, now });
         if (!applied.ok) result.ok = false;
         log(`ledger: dropped ${applied.dropped} entries (${applied.before} -> ${applied.after} bytes)`);
+      } else if (apply && plan.due.length && (!ledgerAllowed || !allowedDue.length)) {
+        // The ledger is a destructive write too, and the same grant gates it: a sweep that was not allowed drops no
+        // record either (queue row 1729).
+        result.ok = false;
+        const why = !ledgerAllowed ? (allow && allow.why) || "no allow: an apply acts only on a grant a reader made" : `the grant names none of the ${plan.due.length} ledger record${plan.due.length === 1 ? "" : "s"} this dry run calls due`;
+        log(`APPLY REFUSED: the ledger was not rewritten - ${why}`);
       }
       result.ledger = {
         ok: true,
@@ -339,7 +355,10 @@ function usage() {
 
   node tools/worktree-prune.mjs [options]
 
-  --apply                  act: reap the due directories and rewrite the ledger (default is the dry run)
+  --apply                  act: reap the due directories and rewrite the ledger, and ONLY on a grant a reader made
+                           (lib/prune-allow.js); with no grant the apply refuses and touches nothing
+  --allow <file>           the grant naming the paths to reap and the ledger keys to drop
+                           (default: <state>/prune-allow.json, written by the panel's press)
   --trees-only             the tree half alone: no ledger read, no ledger write
   --ledger-only            the ledger half alone: no tree read, no directory touched
   --no-panel               do not read /api/state; mergedness is git's own two legs
@@ -367,50 +386,99 @@ async function main() {
   }
   const run = makeRunner();
   const logLines = [];
-  const result = await prune({
-    repo: opts.repo || REPO,
+  const repo = opts.repo || REPO;
+  const now = opts.now || new Date();
+  const stateDir = stateDirFor({ repo, explicit: opts.stateDir });
+  const allowFile = opts.allow ? path.resolve(opts.allow) : path.join(stateDir, ALLOW_FILE);
+  const base = {
+    repo,
     stateDir: opts.stateDir,
     roots: opts.roots,
     trees: opts.trees,
     ledger: opts.ledger,
-    apply: opts.apply,
     panel: opts.panel,
     panelUrl: opts.panelUrl,
     freshHours: opts.freshHours,
-    now: opts.now || new Date(),
+    now,
     run,
     log: (line) => logLines.push(line),
-  });
+  };
+
+  // THE DRY RUN THE GRANT IS JUDGED AGAINST (queue row 1729). An apply starts with the measurement, reads the grant,
+  // and refuses before a single directory or ledger byte is touched when the grant does not name what is due. The
+  // apply then re-measures (pruneTrees re-reads the liveness stores anyway) and touches only paths BOTH due now and
+  // named by the grant, so an old list cannot sweep a tree that came back to life.
+  if (opts.apply) {
+    const measured = await prune({ ...base, apply: false, allow: null });
+    const read = readAllow(allowFile);
+    const verdict = read.ok
+      ? allowVerdict({ allow: read, due: measured.trees?.due || [], ledgerDue: (measured.ledger && measured.ledger.due) || [], now })
+      : { ok: false, why: read.error, allowed: new Set(), allowedKeys: new Set(), unused: [], refused: [], refusedKeys: [] };
+    if (!verdict.ok) {
+      const dueTrees = (measured.trees?.due || []).length;
+      const dueLedger = ((measured.ledger && measured.ledger.due) || []).length;
+      process.stderr.write(`APPLY REFUSED: ${verdict.why}\n`);
+      process.stderr.write(
+        `nothing was removed and nothing was written: ${dueTrees} director${dueTrees === 1 ? "y is" : "ies are"} due and ${dueLedger} ledger record${dueLedger === 1 ? " is" : "s are"} due on this run\n`,
+      );
+      const shown = (measured.trees?.due || []).slice(0, 20);
+      for (const entry of shown) process.stderr.write(`REFUSED ${entry.path} | ${verdict.why}\n`);
+      if (dueTrees > shown.length) process.stderr.write(`... and ${dueTrees - shown.length} more directories refused for the same reason\n`);
+      process.stderr.write(`to grant it, the reader writes ${allowFile} (POST /api/prune/allow from the board's card mints one)\n`);
+      process.exit(3);
+    }
+    const applied = await prune({ ...base, apply: true, allow: verdict });
+    const touched = [...(applied.trees?.removed || []).map((entry) => entry.path), ...((applied.ledger?.applied?.dropped || 0) > 0 ? ["ledger"] : [])];
+    if (touched.length) {
+      const spent = spendAllow({ file: allowFile, doc: read.doc, now, paths: (applied.trees?.removed || []).map((entry) => entry.path) });
+      if (!spent.ok) process.stderr.write(`worktree-prune: ${spent.error}\n`);
+      else process.stderr.write(`allow spent at ${spent.usedAt}: one grant is one apply\n`);
+    }
+    print(applied, opts, logLines, verdict, allowFile);
+    if (!applied.ok) process.exitCode = 1;
+    return;
+  }
+
+  const result = await prune({ ...base, apply: false, allow: null });
+  print(result, opts, logLines, null, allowFile);
+  if (!result.ok) process.exitCode = 1;
+}
+
+/** The one printer, so a dry run and an apply cannot drift in what they say. */
+function print(result, opts, logLines, verdict, allowFile) {
   if (opts.json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-  } else {
-    const head = result.dryRun ? "DRY RUN (nothing written, nothing removed)" : "APPLIED";
-    process.stdout.write(`${head} ${result.repo}\n`);
-    process.stdout.write(`state ${result.stateDir}; rows ${result.rows.total} (open ${result.rows.open}, done ${result.rows.done}); jobs ${result.jobs.total} (live ${result.jobs.live}); panel ${result.panel.read ? "read" : `not read (${result.panel.error})`}\n`);
-    if (result.trees) {
-      process.stdout.write(`trees: ${result.trees.counts.seen} registered under .worktrees, ${result.trees.counts.unregistered} unregistered, ${result.trees.counts.reap} ${result.dryRun ? "would be reaped" : "due"}, ${result.trees.counts.keep} kept\n`);
-      for (const line of projectLines({ ...result.trees, panel: result.panel.state })) process.stdout.write(`${line}\n`);
-      if (!result.dryRun) {
-        process.stdout.write(`reaped ${result.trees.removed.length}; refused ${result.trees.refused.length}; branch refs left in place by design\n`);
-      }
-    }
-    if (result.ledger && result.ledger.ok) {
-      process.stdout.write(`${ledgerCensus(result.counts)}\n`);
-    }
-    // The two refusals the brief names are printed in full, whatever the count: a live run and an open row are the
-    // gates a reader checks by eye, and burying them among 500 age keeps is how a sweep gets trusted for the wrong
-    // reason.
-    for (const entry of result.trees?.kept || []) {
-      if (/live run holds it|open queue row/.test(entry.why)) process.stdout.write(`KEEP ${entry.path} | ${entry.why}\n`);
-    }
-    for (const line of logLines) process.stdout.write(`${line}\n`);
-    const samples = (result.ledger?.due || []).slice(0, 12);
-    for (const entry of samples) process.stdout.write(`DROP ${entry.key} | ${entry.subject || ""} | ${entry.why}\n`);
-    if ((result.ledger?.due || []).length > samples.length) process.stdout.write(`... and ${result.ledger.due.length - samples.length} more ledger entries due\n`);
-    for (const entry of result.trees?.refused || []) process.stdout.write(`REFUSED ${entry.path} | ${entry.why}\n`);
-    for (const entry of result.trees?.unregistered || []) process.stdout.write(`UNREG ${entry.path} | ${entry.why}\n`);
+    return;
   }
-  if (!result.ok) process.exitCode = 1;
+  const head = result.dryRun ? "DRY RUN (nothing written, nothing removed)" : "APPLIED";
+  process.stdout.write(`${head} ${result.repo}\n`);
+  process.stdout.write(`state ${result.stateDir}; rows ${result.rows.total} (open ${result.rows.open}, done ${result.rows.done}); jobs ${result.jobs.total} (live ${result.jobs.live}); panel ${result.panel.read ? "read" : `not read (${result.panel.error})`}\n`);
+  // THE GATE'S OWN LINE, BEFORE ANYTHING ELSE A READER MIGHT ACT ON: whether a grant exists, whose it is, and what it
+  // names. A dry run that lists 129 due trees and says nothing about the gate is how 114 of them went.
+  process.stdout.write(`${allowLine(verdict || (result.allow ? { ok: result.allow.ok, why: result.allow.why } : null), allowFile)}\n`);
+  if (result.trees) {
+    process.stdout.write(`trees: ${result.trees.counts.seen} registered under .worktrees, ${result.trees.counts.unregistered} unregistered, ${result.trees.counts.reap} ${result.dryRun ? "would be reaped" : "due"}, ${result.trees.counts.keep} kept\n`);
+    for (const line of projectLines({ ...result.trees, panel: result.panel.state })) process.stdout.write(`${line}\n`);
+    if (!result.dryRun) {
+      process.stdout.write(`reaped ${result.trees.removed.length}; refused ${result.trees.refused.length}; branch refs left in place by design\n`);
+    }
+  }
+  if (result.ledger && result.ledger.ok) {
+    process.stdout.write(`${ledgerCensus(result.counts)}\n`);
+  }
+  for (const line of logLines) process.stdout.write(`${line}\n`);
+  // The two refusals the brief names are printed in full, whatever the count: a live run and an open row are the gates a
+  // reader checks by eye, and burying them among 500 age keeps is how a sweep gets trusted for the wrong reason.
+  for (const entry of result.trees?.kept || []) {
+    if (/live run holds it|open queue row/.test(entry.why)) process.stdout.write(`KEEP ${entry.path} | ${entry.why}\n`);
+  }
+  const samples = (result.ledger?.due || []).slice(0, 12);
+  for (const entry of samples) process.stdout.write(`DROP ${entry.key} | ${entry.subject || ""} | ${entry.why}\n`);
+  if ((result.ledger?.due || []).length > samples.length) process.stdout.write(`... and ${result.ledger.due.length - samples.length} more ledger entries due\n`);
+  for (const entry of result.trees?.refused || []) process.stdout.write(`REFUSED ${entry.path} | ${entry.why}\n`);
+  for (const entry of result.trees?.unregistered || []) process.stdout.write(`UNREG ${entry.path} | ${entry.why}\n`);
+  for (const key of verdict?.refusedKeys || []) process.stdout.write(`LEDGER KEPT ${key} | the grant does not name it\n`);
+  if (!result.ok && result.dryRun) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
