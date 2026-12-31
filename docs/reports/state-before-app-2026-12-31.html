@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.83.2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1708 - `state is not defined`: the two readers the shell loads before app.js - 2026-12-31</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1708 - <code>state is not defined</code>: the two readers the shell loads before app.js</h1>
+<p class="sub">agent-worktree-gui 3.83.0, measured on 2026-12-31 in the turnover tree <code>20261230_1940_ASSISTANT-3_stateGuard</code>, base <code>origin/main</code> at <code>76975fbf</code>. Every quote below is a line a tool printed on this host: the panel's own client.log, a test run, or a page in a real browser.</p>
+
+<div class="cards">
+  <div class="card"><b>4</b><span>client.log lines the live panel threw at 00:41Z today</span></div>
+  <div class="card"><b>3</b><span>files that read the page's <code>state</code> after it was declared elsewhere</span></div>
+  <div class="card"><b>2</b><span>accessors added: <code>bugStateHome()</code> and <code>turnState()</code></span></div>
+  <div class="card"><b>4/4</b><span>red on the base bytes with <code>ReferenceError: state is not defined</code></span></div>
+  <div class="card"><b>13/13</b><span>page checks green, one real restart included</span></div>
+  <div class="card"><b>1</b><span>file still open and NOT this row's: <code>public/assistant.js:342</code></span></div>
+</div>
+
+<h2>What threw, in the panel's own words</h2>
+<p>The reader's panel is the live one on this host. Its page was reloaded while the panel was restarting, so <code>/app.js</code> did not load, and the readers that were already running threw on the reader's own presses. The durable half of the page's recorder (<code>lib/client-log-file.js</code>, path <code>&lt;dataDir&gt;/logs/client.log</code>) carries four lines from that minute:</p>
+<pre>2026-12-31T00:41:37.354Z / error error: Uncaught ReferenceError: state is not defined (bugs.js?v=fa1396baa16b:44)
+2026-12-31T00:41:42.696Z / error error: Uncaught ReferenceError: state is not defined (bugs.js?v=fa1396baa16b:44)
+2026-12-31T00:41:42.696Z / error error: Uncaught ReferenceError: state is not defined (turns.js?v=fa1396baa16b:864)
+2026-12-31T00:41:42.696Z / error error: Uncaught ReferenceError: state is not defined (bugs.js?v=fa1396baa16b:44)</pre>
+<p>Row 1708 records the same line across five earlier restarts: 06:51:09Z and 06:51:11Z (<code>bugs.js:44</code>, <code>turns.js:812</code>), 07:48:51Z, 08:58:12Z and 08:58:22Z (<code>bugs.js:44</code>), 09:07:04Z and 09:07:14Z (<code>bugs.js:44</code> twice, <code>turns.js:864</code>). Two <code>bugs.js:44</code> lines in one millisecond is one press reaching <code>bugState()</code> twice, which is why the guard had to be in the accessor and not in one listener.</p>
+
+<h2>The cause: the shell loads the readers first, and the declaration last</h2>
+<p><code>public/index.html</code> is one page of classic scripts, so one global scope. It loads, in this order:</p>
+<table>
+  <tr><th>line</th><th>script</th><th>what it does with the page's state</th></tr>
+  <tr><td><code>index.html:1644</code></td><td><code>public/board/bugs.js</code></td><td><code>bugState()</code> read <code>state.bugs</code> bare (<code>bugs.js:44</code>), and <code>refreshAllBugChips()</code> read <code>state.projects</code> (<code>bugs.js:232</code>)</td></tr>
+  <tr><td><code>index.html:1650</code></td><td><code>public/board/bugs-page.js</code></td><td>declares its own <code>bugPage()</code>, reading the same cache through <code>bugState()</code></td></tr>
+  <tr><td><code>index.html:2071</code></td><td><code>public/turns.js</code></td><td>the wheel/pointer/touch listener read <code>state.turnView</code> (<code>turns.js:864</code>), plus <code>jobs</code>, <code>pinnedTurns</code>, <code>jobLines</code> and <code>codeBoxOpen</code> elsewhere</td></tr>
+  <tr><td><code>index.html:2409</code></td><td><code>public/app.js</code></td><td><code>const state = { ... }</code> at <code>app.js:796</code>, now 803 with this row's note above it</td></tr>
+</table>
+<div class="note">
+  <p>On an ordinary page the order is harmless: nothing reads <code>state</code> until a press or a paint, and by then app.js has run. The failure needs app.js to be ABSENT, which is exactly the page a restart produces - the browser fetches <code>index.html</code> from the new process while <code>/app.js</code> is refused, every other script loads, and the first press throws out of a file that has no <code>state</code> to read.</p>
+  <p>Moving the readers after app.js would have hidden it and changed nothing about the page's real contract: a classic script may not assume a LATER file has run. This row fixed the read instead.</p>
+</div>
+
+<h2>What changed</h2>
+<h3>1. <code>public/board/bugs.js</code> - one door, and the cache is adopted rather than rebuilt</h3>
+<p><code>bugStateHome()</code> (new) answers the page's own <code>state</code> when it exists and a hold of this module's own when it does not, so <code>bugState()</code> always has an object to put the cache on. The cache factory moved into <code>bugCache()</code> and the hold's cache is handed to <code>state.bugs</code> on the first read after the page's state appears, so a note typed into a bug's box before app.js ran is not dropped and there is never a second cache.</p>
+<h3>2. <code>public/turns.js</code> - <code>turnState()</code>, the same shape</h3>
+<p>Every read of <code>state</code> in the file now goes through <code>turnState()</code>: <code>jobs</code> (<code>allConversations</code>, <code>turnSeqOf</code>, <code>toggleTurn</code>), <code>pinnedTurns</code> (<code>turnHead</code>), <code>jobLines</code> (<code>turnPeekLine</code>), <code>codeBoxOpen</code> (<code>commandCardHtml</code>'s default), the object <code>turnIsOpen</code> hands the fold book, and <code>turnView</code> / <code>turnViewFrame</code> in <code>armTurnView</code>, <code>standDownTurnView</code>, <code>cancelTurnViewFrame</code>, <code>followPinnedTurn</code> and the wheel listener. The hold carries the initial values app.js gives those fields, so a card drawn with no app.js takes the same branches an empty board does.</p>
+<h3>3. <code>public/app.js</code> - the contract, where the next editor looks</h3>
+<p>A comment above the literal names the two files that load before it and the two accessors, and says not to "fix" a reader by moving it after app.js. No behaviour change: one comment, seven lines.</p>
+<div class="note warnbox">
+  <p><b>The first spelling of the bugs accessor was <code>bugPage()</code>, and that name was taken.</b> <code>public/board/bugs-page.js</code> declares <code>bugPage()</code> at <code>bugs-page.js:31</code>, and it loads after <code>bugs.js</code>, so on the real page it won the global: <code>bugState()</code> called the sibling's reader, which called <code>bugState()</code>, and the panel answered <code>RangeError: Maximum call stack size exceeded</code> at <code>bugs.js:82</code> before a card drew. The unit test below did not catch it - it does not load the sibling - and the real-page harness did, on its first run. The accessor is <code>bugStateHome()</code> now, and case 2 of the test loads <code>bugs-page.js</code> over it on purpose.</p>
+</div>
+
+<h2>Proof 1 - the two readers green when loaded ahead of the declaring module</h2>
+<p><code>test/state-readers-before-app.test.js</code> runs the SHIPPED files in a <code>node:vm</code> context shaped like the shell, in the shell's own order (<code>bugs.js</code>, then <code>turns.js</code>), with no <code>state</code> in the context at all. A <code>const state = { ... }</code> declared by a LATER script is a lexical binding of that realm - readable by the functions the earlier scripts declared and not a property of the sandbox - which is the browser's own shape. Five cases, all green:</p>
+<pre>$ node --test test/state-readers-before-app.test.js
+✔ the two readers load ahead of app.js, and every read the client log named answers instead of throwing
+✔ bugState() answers after the Bugs page loads over it, so the accessor does not collide with a sibling's name
+✔ a press that lands before the page's state exists keeps its answer, and that cache becomes state.bugs
+✔ with the page's state declared, both accessors answer that exact object
+✔ the bug entry and the turn view render byte-identically with and without the page's state
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0</pre>
+<p>Case 1 drives the four reads the log named: a note typed into a bug's box (the input listener that reached <code>bugs.js:44</code>), the entry's card, the turn's head and peek, the latch's arm/stand/cancel/follow, and the wheel, pointer and touch listeners <code>turns.js</code> arms at load.</p>
+<h3>It bites: the same file against the base bytes</h3>
+<p>The fix was stashed (<code>git stash push</code> over the three files) and the same command run again. Four cases, four red, with the panel's own sentence:</p>
+<pre>$ git stash push -- public/board/bugs.js public/turns.js public/app.js
+$ node --test test/state-readers-before-app.test.js
+✖ the two readers load ahead of app.js ...   actual: [ 'ReferenceError: state is not defined' ]
+✖ bugState() answers after the Bugs page loads over it ...   ReferenceError: state is not defined
+✖ with the page's state declared ...                         ReferenceError: bugPage is not defined
+✖ the bug entry and the turn view ...                        ReferenceError: state is not defined
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+$ git stash pop          # git diff --stat back to the same +117 / -54</pre>
+
+<h2>Proof 2 - the console clean across one real restart</h2>
+<p><code>tools/verify-state-before-app.mjs</code> (HARNESS: LIVE GATE) boots a sandbox panel from this tree, opens the page in Chromium through <code>tools/browser.mjs</code>, and reads both the console and that panel's own <code>client.log</code>. Thirteen checks, all green, in three arms:</p>
+<pre>$ node tools/verify-state-before-app.mjs
+PASS  the ordinary page loads with an empty console
+PASS  app.js declared the page's state
+PASS  board/bugs.js reads THAT object, not a copy
+PASS  turns.js reads THAT object, not a copy
+PASS  app.js really did not run on this page
+PASS  bugState() answers a cache with no app.js  [true]
+PASS  and the entry's card draws  [2972 chars]
+PASS  the turn view's latch arms with no app.js  [turn-9]
+CONSOLE  refused /app.js: 1 line(s); this row's readers: 0; other scripts: 1
+PASS  no console or uncaught error out of board/bugs.js or turns.js on the page without app.js
+OTHER  still reads `state` bare on a page with no app.js (not this row's file): uncaught: ReferenceError: state is not defined
+PASS  and the panel's client.log carries no `state is not defined` from them
+OTHER  client.log: 2026-12-31T00:59:00.583Z / error error: Uncaught ReferenceError: state is not defined (assistant.js?v=4fbf44e61f79:342)
+RESTART  stopped pid 44804 port 54115 at 2026-12-31T00:59:00.837Z (the stdin door)
+RESTART  booted pid 10564 port 54115, /api/health answered at 2026-12-31T00:59:02.894Z
+PASS  the reload after the restart has an empty console
+PASS  and client.log, read after the restart, carries no `state is not defined`
+CLIENT.LOG  1 line(s) before 2026-12-31T00:59:00.837Z, 0 line(s) after 2026-12-31T00:59:02.894Z
+PASS  and both readers still answer the page's own state after the restart
+PASSED 13 check(s)</pre>
+<p>The restart is the real one: the panel is stopped through its own door (a closed stdin calls <code>shutdown(0)</code>, the same function SIGINT calls), a new process boots on the same port and the same store, and the page is reloaded into it. The two timestamps are that restart's own, and the client.log read after them is empty of state errors.</p>
+<h3>The same page, before the fix, with the same refusal</h3>
+<p>One instrument, run against the base bytes and then against this tree:</p>
+<pre># base (origin/main bytes, fix stashed)
+page says: {"state":"undefined","readers":"function/undefined/undefined"}
+direct:    {"bugState":"ReferenceError: state is not defined","wheelPin":"absent"}
+console lines: 3
+  console: Failed to load resource: the server responded with a status of 404 (Not Found)
+  uncaught: ReferenceError: state is not defined
+  uncaught: ReferenceError: state is not defined
+client.log lines: 2
+  2026-12-31T01:00:31.307Z / error error: Uncaught ReferenceError: state is not defined (assistant.js:342)
+  2026-12-31T01:00:31.307Z / error error: Uncaught ReferenceError: state is not defined (turns.js:864)
+
+# after (this tree)
+page says: {"state":"undefined","readers":"function/function/function"}
+direct:    {"bugState":true,"wheelPin":true}
+console lines: 2
+  console: Failed to load resource: the server responded with a status of 404 (Not Found)
+  uncaught: ReferenceError: state is not defined
+client.log lines: 1
+  2026-12-31T01:01:58.119Z / error error: Uncaught ReferenceError: state is not defined (assistant.js:342)</pre>
+<p>The 404 line is this harness's own refusal of <code>/app.js</code>, not a product defect. The one line left is the next section.</p>
+
+<h2>Proof 3 - no behaviour change on the normal path</h2>
+<p>The accessor answers the page's own object on an ordinary page, which is the whole argument: <code>bugStateHome() === state</code> and <code>turnState() === state</code> are asserted in case 4 of the test and in three checks of the page harness, so every write still lands where the page's own renderers look for it (<code>armTurnView</code> writes <code>state.turnView</code>, verified through the page's object).</p>
+<p>And the two views, rendered by <code>origin/main</code>'s readers and by this tree's, over one fixture, with the page's state declared first and the entry's card and the turn's head plus peek serialized together:</p>
+<pre>base  view sha da2ccb5091317385 chars 4457
+after view sha da2ccb5091317385 chars 4457
+views identical: true</pre>
+<p>The same equality is pinned in case 5 of the test, where it is measured the other way round: with NO page state and with one, the entry's card and the turn's head render byte-identically, because the hold carries an empty board's values.</p>
+
+<h2>What this row does not fix, and who owns it</h2>
+<div class="note warnbox">
+  <p><b><code>public/assistant.js:342</code> is the same defect in a file this row does not own.</b> At its own load it writes <code>state.assistant = state.assistant || null;</code> and six more fields; on a page where <code>/app.js</code> did not load it throws <code>state is not defined</code>. <code>public/index.html</code> loads it at 2465, after app.js, so it is a different trigger - but the same absence. Filed as <b>bug #23</b> in this project's bug store (severity <code>bug</code>, anchor <code>public/assistant.js</code> / <code>state.assistant = state.assistant || null;</code> / commit <code>76975fbf</code>) with the repro above. <code>tools/verify-state-before-app.mjs</code> prints it as an <code>OTHER</code> line and does not assert it, so this row's gate is not red for another row's file.</p>
+</div>
+
+<h2>How to re-run</h2>
+<pre>npm run test:changed -- --without public/app.js    # 24 files; app.js carries one comment, so its 156 consumers are inert here
+node --test test/state-readers-before-app.test.js  # the five cases, alone
+node tools/verify-state-before-app.mjs             # a real panel, a real browser, one real restart
+npm run verify:row-chips                           # this project's gate for the row chips these readers paint</pre>
+<p class="muted"><code>--without public/app.js</code> is that tool's own knob for a changed path a worker judges inert, and it prints the exclusion. Every tree-wide landing check (absolute-paths, the css split's two halves, version tags, session cost, stale pins, report versions, docs shapes) runs before the selection either way and was clean on this tree.</p>
+
+<footer>
+  Row 1708, agent-worktree-gui 3.83.0. Written 2026-12-31 from the runs above; the base it measured is <code>origin/main 76975fbf</code>, and a later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

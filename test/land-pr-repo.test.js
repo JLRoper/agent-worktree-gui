@@ -589,6 +589,28 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   await gitAsync(work, ["add", "-A"]);
   await gitAsync(work, ["commit", "-q", "-m", "feat: the first capability, so a release has something to name"]);
   await gitAsync(work, ["push", "-q", "-u", "origin", "main"]);
+  if (extra.staleOnBase) {
+    // THE 1744 SHAPE ON main, BEFORE THE BRANCH IS CUT (row 1694): a page added under the number its own landing
+    // declared, whose tag never made it; then the next landing reaches main and tags the release that carries the
+    // page. The page now names a release that does not carry it, and no branch touches it.
+    writeFileSync(path.join(work, "lane-one.txt"), "the landing that declared 1.0.0 and lost its tag\n", "utf8");
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "chore: 1.0.0 - the version this landing carries"]);
+    mkdirSync(path.join(work, "docs", "reports", "empty-band"), { recursive: true });
+    writeFileSync(path.join(work, "docs", "reports", "empty-band", "index.html"), reportPage("1.0.0"), "utf8");
+    await gitAsync(work, ["add", "-f", "--", "docs/reports/empty-band/index.html"]);
+    await gitAsync(work, ["commit", "-q", "-m", "fix: the page the 1.0.0 landing carried"]);
+    writeFileSync(path.join(work, "lane-two.txt"), "the landing that carried the page\n", "utf8");
+    writeFileSync(
+      path.join(work, "package.json"),
+      readFileSync(path.join(work, "package.json"), "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'),
+      "utf8",
+    );
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "chore: 1.1.0 - the version this landing carries"]);
+    await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
+    await gitAsync(work, ["push", "-q", "origin", "main", "refs/tags/v1.1.0"]);
+  }
   await gitAsync(work, ["checkout", "-q", "-b", "feature"]);
   if (extra.salvage) {
     // The panel's salvage of a reaped run, committed on the branch before the worker's own commit: the machine
@@ -1558,6 +1580,36 @@ test("a landing with no report page at all writes no page and still finishes gre
     assert.doesNotMatch(text, /still to do/);
     assert.equal(existsSync(path.join(box.work, "docs", "reports")), false, "no page was created");
     assert.match(text, /land-pr: done - PR #7 landed at/);
+  } finally {
+    box.done();
+  }
+});
+
+// ROW 1694: ONE STALE STAMP REFUSED EVERY LANDING. A page another landing added named 3.79.4 while the release that
+// carried it was 3.79.5, and from that moment `land:pr` refused every branch - including the ones whose diff could not
+// reach the page. The gate now reads the page as INHERITED, names the landing that wrote the number and the release
+// that carries it, and lands; the one command that repairs it is still `--repair`.
+test("a stale stamp on a page the branch does not touch is inherited, named, and does not refuse the landing (row 1694)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { noBump: true, staleOnBase: true });
+  try {
+    const stale = path.join(box.work, "docs", "reports", "empty-band", "index.html");
+    const before = digest(stale);
+    assert.match(readFileSync(stale, "utf8"), /content="1\.0\.0"/, "the fixture's page names the number it landed with");
+    assert.equal(git(box.work, ["tag", "-l", "v1.0.0"]), "", "and no tag names that number - the 1744 cause");
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    // NAMED, WITH ITS LANDING AND ITS RELEASE, AND NOT THIS BRANCH'S.
+    assert.match(text, /land-pr: 1 landing-time report on origin\/main name a release that does not carry it, and this branch does not touch it - inherited, not this branch's\b/);
+    assert.match(text, /inherited\s+docs\/reports\/empty-band\/index\.html claims 1\.0\.0, but the release that carries it is 1\.1\.0 \(v1\.1\.0 at [0-9a-f]{10}\) - inherited:/);
+    assert.match(text, /under the number 1\.0\.0 its landing wrote at [0-9a-f]{10}, which no release tag names/);
+    assert.match(text, /this change does not touch the page, so it is not this branch's to repair/);
+    assert.match(text, /node tools\/report-landing-version\.mjs --repair restores the release that first carried each page/);
+    // THE LANDING WENT ON: it wrote and tagged its own number, and left the other landing's page byte-identical.
+    assert.match(text, /land-pr: done - PR #7 landed at/);
+    assert.equal(git(box.work, ["rev-parse", "v1.2.0^{commit}"]).length, 40, "the landing's own release is tagged");
+    assert.equal(digest(stale), before, "the landing never restamps a page another landing owns");
+    assert.doesNotMatch(text, /land-pr: refused - \d+ finding/, "the inherited page refused nothing");
   } finally {
     box.done();
   }

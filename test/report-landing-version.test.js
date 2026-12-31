@@ -42,6 +42,7 @@ import {
   FIELD,
   addOf,
   checkReportVersions,
+  confirmLandingVersions,
   landingField,
   landingPages,
   parseClaims,
@@ -115,15 +116,24 @@ test("a page that claims the release the tag carries passes", async (t) => {
 
 test("a page whose claim is the number another lane took fails, naming the file, the claim and the release", async (t) => {
   const root = await landedFixture(t, { claim: "3.47.0" });
-  const read = checkReportVersions({ root, base: "HEAD" });
+  // THE PAGE THIS CHANGE TOUCHES IS THE CASE (row 1694): the branch edits the page, and the claim it leaves there is
+  // wrong - so the finding is the branch's and refuses it. A page this change does not touch is the inherited case.
+  const pageAt = path.join(root, "docs", "reports", "the-report.html");
+  await writeFile(pageAt, page("3.47.0", "<p>a note this change adds to the page</p>"));
+  git(root, "add", "-f", "--", "docs/reports/the-report.html");
+  git(root, "commit", "-q", "-m", "docs(reports): a note on the page this change carries");
+  const read = checkReportVersions({ root, base: "HEAD~1" });
   assert.equal(read.code, 1);
+  assert.equal(read.owned.length, 1, "the page this change touches is this branch's finding");
+  assert.equal(read.inherited.length, 0);
   const finding = read.findings.find((f) => f.kind === "mismatch");
   assert.ok(finding, "a claim of 3.47.0 on a page shipped in v3.48.0 is a mismatch");
   assert.equal(finding.path, "docs/reports/the-report.html");
   assert.equal(finding.claimed, "3.47.0");
   assert.equal(finding.real, "3.48.0");
   assert.equal(finding.tag, "v3.48.0");
-  assert.match(finding.message, /claims 3\.47\.0, but the version it landed as is 3\.48\.0 \(the release that carries it, v3\.48\.0 at [0-9a-f]{10}\)/);
+  assert.equal(finding.inherited, false);
+  assert.match(finding.message, /claims 3\.47\.0, but the version it landed as is 3\.48\.0 \(the release that carries it, v3\.48\.0 at [0-9a-f]{10}\) - this change touches the page/);
 });
 
 test("before the merge, with no level the check can read, the real number is package.json's in the tree being judged", async (t) => {
@@ -352,10 +362,14 @@ test("a landing that touches no page writes none, however many pages the folder 
 
 test("the CLI exits 1 on a disagreement and 0 on agreement", async (t) => {
   const wrong = await landedFixture(t, { claim: "3.47.0" });
+  const pageAt = path.join(wrong, "docs", "reports", "the-report.html");
+  await writeFile(pageAt, page("3.47.0", "<p>a note this change adds to the page</p>"));
+  git(wrong, "add", "-f", "--", "docs/reports/the-report.html");
+  git(wrong, "commit", "-q", "-m", "docs(reports): a note on the page this change carries");
   let code = 0;
   let out = "";
   try {
-    out = execFileSync(process.execPath, [TOOL, "--base", "HEAD"], { cwd: wrong, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    out = execFileSync(process.execPath, [TOOL, "--base", "HEAD~1"], { cwd: wrong, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     code = e.status;
     out = String(e.stdout || "");
@@ -363,6 +377,14 @@ test("the CLI exits 1 on a disagreement and 0 on agreement", async (t) => {
   assert.equal(code, 1);
   assert.match(out, /DISAGREES\s+docs\/reports\/the-report\.html claims 3\.47\.0, landed as 3\.48\.0/);
   assert.match(out, /FAIL - 1 finding/);
+
+  // A PAGE THE CHANGE DOES NOT TOUCH IS INHERITED: the CLI names it with its landing and exits 0 (row 1694).
+  const stale = await landedFixture(t, { claim: "3.47.0" });
+  const inheritedOut = execFileSync(process.execPath, [TOOL, "--base", "HEAD"], { cwd: stale, encoding: "utf8" });
+  assert.match(inheritedOut, /inherited\s+docs\/reports\/the-report\.html claims 3\.47\.0, but the release that carries it is 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\) - inherited:/);
+  assert.match(inheritedOut, /this change does not touch the page, so it is not this branch's to repair/);
+  assert.doesNotMatch(inheritedOut, /DISAGREES/, "an inherited page is named, not reported as this branch's disagreement");
+  assert.match(inheritedOut, /PASS/);
 
   const right = await landedFixture(t, { claim: "3.48.0" });
   const okOut = execFileSync(process.execPath, [TOOL, "--base", "HEAD"], { cwd: right, encoding: "utf8" });
@@ -424,7 +446,8 @@ test("the CLI repairs with git's answer, and --dry-run writes nothing", async (t
   const root = await landedFixture(t, { claim: "3.47.0" });
   const pageFile = path.join(root, "docs", "reports", "the-report.html");
   const dry = execFileSync(process.execPath, [TOOL, "--base", "HEAD", "--repair", "--dry-run"], { cwd: root, encoding: "utf8" });
-  assert.match(dry, /repaired\s+docs\/reports\/the-report\.html claims 3\.47\.0 -> 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\)/);
+  assert.match(dry, /repaired\s+docs\/reports\/the-report\.html(?: \(inherited\))? claims 3\.47\.0 -> 3\.48\.0 \(v3\.48\.0 at [0-9a-f]{10}\)/);
+  assert.match(dry, /v3\.47\.0 is a release of its own and it does not carry this page, so its number belongs to another page/);
   assert.match(dry, /git tag --contains [0-9a-f]{10} -> v3\.48\.0/);
   assert.match(dry, /1 repaired, 0 fields removed, 0 unresolved \(nothing written\)/);
   assert.match(await readFile(pageFile, "utf8"), /content="3\.47\.0"/, "a dry run writes nothing");
@@ -531,8 +554,10 @@ test("the landing and the pre-landing gate both call the check", async () => {
   assert.match(land, /moveBranchBump\(\{[\s\S]{0,200}align:/, "the rewrite rides inside the bump commit");
 
   const gates = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
-  assert.match(gates, /const reportVersions = reportVersionsGate\(\{ root, base \}\)/, "the gate is in the aggregate");
-  assert.match(gates, /for \(const gate of \[[^\]]*reportVersions\]\)/, "and its lines are printed in its own block");
+  // The gate's own wiring (the timed() wrapper, the list it prints) belongs to whatever row shapes it next; what this
+  // test pins is that the report check is part of the landing set and is asked the tree and the base.
+  assert.match(gates, /reportVersionsGate\(\{ root, base \}\)/, "the gate is asked with the tree and the base");
+  assert.match(gates, /reportVersions\b/, "and it is part of the landing gate set");
 
   // ROW 1578: the version step writes THE PAGES IT CARRIED, and an empty list is a landing with no report page -
   // never "the list is empty, so read docs/reports" (null), which swept the private copies an ignored folder
@@ -653,4 +678,249 @@ test("--no-release-line is a declaration for one run, and the check records it",
   assert.equal(read.mode, "no-release-line");
   assert.equal(read.declaredBy, "flag");
   assert.match(read.why, /--no-release-line/);
+});
+
+// ---------- row 1694: the stale stamp that refused every landing ----------
+//
+// WHAT HAPPENED. A page landed under 3.79.4 (the bump commit that declared it is 4d28af20 on main), the tag v3.79.4
+// never made it (v3.79.5 at b7b95f3f, the release that carries the page, is the first tag whose commit carries the
+// add). The page went on saying 3.79.4, and from that moment EVERY landing was refused - not just one whose diff
+// could have touched the page - because the check reported every mismatch as a bare finding and the lander counted
+// any finding as the branch's. `node tools/land-pr-command.mjs 1744` refused on exactly that one line.
+//
+// THE FOUR CASES BELOW are the row's proofs, built from git's own facts:
+//   A. the 1744 shape, in a fixture and at this repository's own commit b7b95f3f: inherited-with-a-name, nothing
+//      refused;
+//   B. a landing whose own new page is stamped with the number that landing writes (the write, and the re-run that
+//      renumbers above its own tagless page);
+//   C. two landings in flight, each page naming its own release, and the write/repair leaving both alone;
+//   D. a repair that rewrites a page only to ITS OWN release, and refuses a page whose number is another release's.
+
+// THE 1744 SHAPE, from its own facts: a page added at the number its landing declared, the bump commit that declared
+// that number, NO tag for it, and the next release tagged. The page is carried by the LATER release, so its stamp
+// names a release that does not carry it - and it belongs to the landing that added it.
+async function taglessLandingFixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-tagless-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await mkdir(path.join(root, "docs", "reports", "empty-band"), { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.79.3" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.79.3 - the version this landing carries");
+  git(root, "tag", "-a", "v3.79.3", "-m", "v3.79.3");
+  const pageAt = path.join(root, "docs", "reports", "empty-band", "index.html");
+  await writeFile(pageAt, page("3.79.4"));
+  git(root, "add", "-f", "--", "docs/reports/empty-band/index.html");
+  git(root, "commit", "-q", "-m", "fix: the card claims no room for the approvals dock");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.79.4" }, null, 2));
+  git(root, "add", "-A");
+  // THE BUMP IS HERE AND THE TAG IS NOT: this is the landing whose tag never reached the base (the row-1694 cause).
+  git(root, "commit", "-q", "-m", "chore: 3.79.4 - the version this landing carries");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.79.5" }, null, 2));
+  await writeFile(path.join(root, "lib.js"), "export const later = 1;\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.79.5 - the version this landing carries");
+  git(root, "tag", "-a", "v3.79.5", "-m", "v3.79.5");
+  return { root, page: "docs/reports/empty-band/index.html", pageAt };
+}
+
+test("a page whose landing never got its tag is inherited, named with that landing, and refuses nothing (row 1694)", async (t) => {
+  const { root, page } = await taglessLandingFixture(t);
+  git(root, "checkout", "-q", "-b", "work");
+  await writeFile(path.join(root, "lib.js"), "export const one = 2;\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "feat: the branch that must not pay for it");
+
+  const read = checkReportVersions({ root, base: "main" });
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  assert.equal(read.ok, true, "a page this branch does not touch never refuses it");
+  assert.equal(read.owned.length, 0, "no finding is this branch's");
+  assert.equal(read.inherited.length, 1);
+  const finding = read.inherited[0];
+  assert.equal(finding.kind, "mismatch");
+  assert.equal(finding.path, page);
+  assert.equal(finding.claimed, "3.79.4");
+  assert.equal(finding.real, "3.79.5");
+  assert.equal(finding.tag, "v3.79.5");
+  assert.equal(finding.inherited, true);
+  assert.equal(finding.owner.claimedTag, null, "no tag names the number the page's own landing wrote");
+  assert.match(finding.message, /claims 3\.79\.4, but the release that carries it is 3\.79\.5 \(v3\.79\.5 at [0-9a-f]{10}\) - inherited:/);
+  assert.match(finding.message, /the page was added at [0-9a-f]{10}, under the number 3\.79\.4 its landing wrote at [0-9a-f]{10}, which no release tag names/);
+  assert.match(finding.message, /this change does not touch the page, so it is not this branch's to repair/);
+  assert.match(finding.message, /node tools\/report-landing-version\.mjs --repair restores the release that first carried it/);
+  // The claim is still WRONG for the page; what changed is whose failure it is.
+  assert.equal(read.claims[0].ok, false);
+  assert.equal(read.claims[0].inherited, true);
+});
+
+test("the 1744 page reads inherited-with-a-name at its own commit, not as a bare finding (row 1694)", async (t) => {
+  // THE ACTUAL CASE, from this repository's own history rather than a fixture: docs/reports/empty-band/index.html at
+  // b7b95f3f (v3.79.5) claims 3.79.4, the number the landing wrote at 4d28af20 and never tagged. A clone without that
+  // history cannot judge the case and says so.
+  let carries = true;
+  try {
+    git(ROOT, "rev-parse", "--verify", "--quiet", "b7b95f3f^{commit}");
+    git(ROOT, "rev-parse", "--verify", "--quiet", "v3.79.5^{commit}");
+    git(ROOT, "rev-parse", "--verify", "--quiet", "origin/main^{commit}");
+  } catch {
+    carries = false;
+  }
+  if (!carries) {
+    t.skip("this clone does not carry the 3.79.5 history the case is read from");
+    return;
+  }
+  const read = checkReportVersions({ root: ROOT, ref: "b7b95f3f", base: "origin/main" });
+  assert.equal(read.code, 0, "the page at that commit refuses nothing at all");
+  const finding = read.inherited.find((f) => f.path === "docs/reports/empty-band/index.html");
+  assert.ok(finding, "the page is named as inherited, not silently passed");
+  assert.equal(finding.claimed, "3.79.4");
+  assert.equal(finding.real, "3.79.5");
+  assert.equal(finding.tag, "v3.79.5");
+  assert.match(finding.message, /under the number 3\.79\.4 its landing wrote at 4d28af2072, which no release tag names/);
+  assert.equal(read.owned.length, 0, "nothing at that commit is a bare finding");
+});
+
+test("a landing stamps its own new page with the number it writes, and a re-run renumbers above its own tagless page (row 1694)", async (t) => {
+  const { root, page } = await taglessLandingFixture(t);
+  // B0. BEFORE THE WRITE THE CONFIRM NAMES THE PAGE: it claims 3.79.4, and the number the release that carries it
+  // names is 3.79.5. The confirm writes nothing; the version step's write is what makes it agree.
+  const before = confirmLandingVersions({ root, version: "3.79.5", base: "main", pages: [page] });
+  assert.equal(before.ok, false);
+  assert.equal(before.wrong[0].claimed, "3.79.4");
+  assert.equal(before.wrong[0].real, "3.79.5", "the number the release carries, not the number the run writes");
+  // B1. A LANDING'S OWN NEW PAGE IS STAMPED WITH THE NUMBER THAT LANDING WRITES. The page was born naming 3.79.4; the
+  // landing that re-runs after its tag was lost writes 3.79.5, and the page follows the number - this is the half the
+  // old post-merge write skipped, because the merge already carried the page.
+  const wrote = writeLandingVersions({ root, version: "3.79.5", base: "main", only: [page] });
+  assert.equal(wrote.ok, true, wrote.error);
+  assert.deepEqual(wrote.changed, [page], "the page is rewritten to the number this landing writes");
+  assert.match(await readFile(path.join(root, page), "utf8"), /content="3\.79\.5"/);
+
+  // B2. ONCE v3.79.5 CARRIES IT, THE PAGE IS THAT RELEASE'S: a later landing writing 3.80.0 refuses to restamp it.
+  const later = writeLandingVersions({ root, version: "3.80.0", base: "main", only: [page] });
+  assert.equal(later.ok, true, later.error);
+  assert.deepEqual([...later.changed, ...later.added], [], "a page a release carries is left byte-identical");
+  assert.deepEqual(later.kept.map((f) => `${f.path} ${f.version}`), [`${page} 3.79.5`]);
+  assert.match(later.kept[0].why, /it names the release that carries it, and this landing's number is another release's/);
+  assert.deepEqual(later.foreign, [], "its claim is right for the release that owns it, so nothing is stale");
+  assert.match(await readFile(path.join(root, page), "utf8"), /content="3\.79\.5"/, "the later write changed nothing");
+
+  // AND THE CONFIRM READS THE SAME TWO FACTS the check reads: the release that carries the page, else this landing's
+  // number. It writes nothing and answers per page.
+  const confirmed = confirmLandingVersions({ root, version: "3.79.5", base: "main", pages: [page] });
+  assert.equal(confirmed.ok, true);
+  assert.deepEqual(confirmed.confirmed.map((p) => p.path), [page]);
+  assert.equal(confirmed.confirmed[0].version, "3.79.5");
+  // A page the landing carried that is not in its tree is named, never silently confirmed.
+  const missing = confirmLandingVersions({ root, version: "3.79.5", base: "main", pages: ["docs/reports/gone.html"] });
+  assert.equal(missing.ok, false);
+  assert.deepEqual(missing.missing, ["docs/reports/gone.html"]);
+});
+
+// TWO LANDINGS IN FLIGHT, the shape 3.79.4 and 3.79.5 collided in: both branches are cut from one base, each names the
+// number its own landing writes, and each page ends up carrying the release its own tag anchors.
+async function twoLandingFixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-inflight-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.79.3" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.79.3 - the version this landing carries");
+  git(root, "tag", "-a", "v3.79.3", "-m", "v3.79.3");
+
+  const landing = async (branch, name, claim, version) => {
+    git(root, "checkout", "-q", "-B", branch, "main");
+    // THE FOLDER MAY HAVE JUST BEEN REMOVED BY THE CHECKOUT (git drops a directory no file occupies), so it is made
+    // again per landing rather than once per fixture.
+    await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+    await writeFile(path.join(root, "docs", "reports", `${name}.html`), page(claim));
+    git(root, "add", "-f", "--", `docs/reports/${name}.html`);
+    // The page alone, unless the branch also carries its own bump. The first landing carries one (the number it spends)
+    // and the second one takes its number from the base, so their package.json edits never meet in a rebase.
+    if (version) {
+      await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version }, null, 2));
+      git(root, "add", "-A");
+    }
+    git(root, "commit", "-q", "-m", `fix: ${name}, the report this landing carries`);
+    return `docs/reports/${name}.html`;
+  };
+  // CUT BEFORE THE OTHER LANDS: both branches see main at 3.79.3.
+  const pageA = await landing("a", "page-a", "3.79.4", "3.79.4");
+  const pageB = await landing("b", "page-b", "3.79.5", null);
+  return {
+    root,
+    pageA,
+    pageB,
+    land: async (branch, tag) => {
+      git(root, "checkout", "-q", branch);
+      // THE SECOND LANDING IS REPLAYED ONTO THE FIRST (the rebase merge the lander uses), so its page sits above the
+      // other landing's on the base's first-parent chain.
+      git(root, "rebase", "-q", "main");
+      git(root, "checkout", "-q", "main");
+      git(root, "merge", "-q", "--ff-only", branch);
+      git(root, "tag", "-a", tag, "-m", tag, "HEAD");
+    },
+  };
+}
+
+test("two landings in flight: each page names its own release, and neither write nor repair touches the other (row 1694)", async (t) => {
+  const { root, pageA, pageB, land } = await twoLandingFixture(t);
+  // IN FLIGHT: each landing judges its own page against the number it will write, and nothing else.
+  git(root, "checkout", "-q", "a");
+  const inA = checkReportVersions({ root, base: "main", landingVersion: "3.79.4" });
+  assert.equal(inA.code, 0, inA.findings.map((f) => f.message).join("\n"));
+  assert.equal(inA.claims.find((c) => c.path === pageA).landing, true);
+  assert.equal(inA.claimed, 1, "branch a carries one page, and it is its own");
+
+  // The first landing lands and tags 3.79.4. The second branch renumbers to 3.79.5 and its page says so.
+  await land("a", "v3.79.4");
+  git(root, "checkout", "-q", "b");
+  const inB = checkReportVersions({ root, base: "main", landingVersion: "3.79.5" });
+  assert.equal(inB.code, 0, inB.findings.map((f) => f.message).join("\n"));
+  assert.equal(inB.claims.find((c) => c.path === pageB).landing, true);
+  assert.equal(inB.claimed, 1);
+
+  // BOTH LANDED: each page names the release whose tag carries its own add commit, and the check agrees with both.
+  await land("b", "v3.79.5");
+  git(root, "checkout", "-q", "main");
+  const read = checkReportVersions({ root, base: "main" });
+  assert.equal(read.code, 0, read.findings.map((f) => f.message).join("\n"));
+  const claims = new Map(read.claims.map((c) => [c.path, c]));
+  assert.equal(claims.get(pageA).claimed, "3.79.4");
+  assert.equal(claims.get(pageA).tag, "v3.79.4");
+  assert.equal(claims.get(pageB).claimed, "3.79.5");
+  assert.equal(claims.get(pageB).tag, "v3.79.5");
+  assert.equal(read.inherited.length + read.owned.length, 0, "two landings' pages are two releases, and both are right");
+
+  // THE REPAIR LEAVES BOTH ALONE: each claim is the release that first carried its page, so there is nothing to
+  // rewrite - it never applies one release's number to the other release's page.
+  const repair = repairLandingVersions({ root, base: "main" });
+  assert.deepEqual([...repair.repaired, ...repair.removed], [], "nothing is rewritten");
+  assert.deepEqual(repair.agreed.map((a) => `${a.path} ${a.version}`).sort(), [`${pageA} 3.79.4`, `${pageB} 3.79.5`].sort());
+  // AND --write REFUSES A PAGE A RELEASE OWNS, by name.
+  const write = writeLandingVersions({ root, version: "3.80.0", base: "main", only: [pageA, pageB] });
+  assert.deepEqual([...write.changed, ...write.added], []);
+  assert.deepEqual(write.kept.map((k) => `${k.path} ${k.version}`).sort(), [`${pageA} 3.79.4`, `${pageB} 3.79.5`].sort());
+});
+
+test("a repair gives a page its OWN release, and refuses a number that is correct for another release (row 1694)", async (t) => {
+  // 3.47.0 IS A REAL RELEASE that does not carry this page: the honest answer is not "the number is a release, leave
+  // it" and not "use the tree's number" - it is the release that first carried THIS page, and the line says so.
+  const root = await landedFixture(t, { claim: "3.47.0" });
+  const out = repairLandingVersions({ root, base: "HEAD" });
+  assert.equal(out.repaired.length, 1);
+  assert.equal(out.repaired[0].version, "3.48.0");
+  assert.equal(out.repaired[0].claimedRelease, "v3.47.0");
+  assert.match(out.repaired[0].why, /^v3\.47\.0 is a release of its own and it does not carry this page, so its number belongs to another page - v3\.48\.0 is the release that first carried this one$/);
+  // The page is now the release that carried it, and a second repair has nothing to do.
+  assert.match(await readFile(path.join(root, "docs", "reports", "the-report.html"), "utf8"), /content="3\.48\.0"/);
+  const again = repairLandingVersions({ root, base: "HEAD" });
+  assert.deepEqual([...again.repaired, ...again.removed], []);
+  // THE REFUSAL: writing a landing's number over a page a release already carries changes nothing.
+  const refused = writeLandingVersions({ root, version: "3.49.0", base: "HEAD", only: ["docs/reports/the-report.html"] });
+  assert.deepEqual([...refused.changed, ...refused.added], []);
+  assert.deepEqual(refused.kept.map((k) => k.version), ["3.48.0"]);
 });

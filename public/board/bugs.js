@@ -38,34 +38,51 @@ const BUG_SEVERITY_LABEL = { blocker: "blocker", bug: "bug", clunky: "clunky", i
 const BUG_PROMOTE_TITLE_MAX = 200;
 const BUG_PROMOTE_DETAIL_MAX = 4000;
 
-// The page's one cache of the store's answers. Created lazily because this script loads before public/app.js declares
-// `state`, and a top-level read of it would be a crash at load rather than a feature.
+// THE PAGE'S `state`, READ THROUGH ONE DOOR. public/app.js DECLARES `state`, and the shell loads this file BEFORE it
+// (public/index.html), so a bare read of `state` here can land before that file has run - and on a page served while
+// the panel restarts, app.js can fail to load at all, where it never runs. That read threw `Uncaught ReferenceError:
+// state is not defined` from bugState() (client.log 2026-12-31T00:41:42.696Z, bugs.js:44) on a press. This accessor
+// answers the page's own state when it exists and this module's hold when it does not, so every read below is one
+// object either way and none of them throws.
+let bugStateHold = null;
+function bugStateHome() {
+  if (typeof state !== "undefined" && state && typeof state === "object") return state;
+  if (!bugStateHold) bugStateHold = { bugs: null, projects: new Map() };
+  return bugStateHold;
+}
+
+// The page's one cache of the store's answers. Created lazily, and ADOPTED rather than rebuilt the first time the
+// page's state exists: a press that landed before app.js ran wrote into the hold's cache, and that same object
+// becomes `state.bugs`, so an early answer is not dropped and there is never a second cache to disagree with it.
+function bugCache() {
+  return {
+    counts: null,
+    countsAt: 0,
+    countsLoading: false,
+    countsError: "",
+    views: new Map(),
+    promoting: null,
+    openEntries: new Set(),
+    caps: null,
+    assistants: [],
+    severities: BUG_SEVERITIES,
+    statuses: BUG_STATUSES,
+    // A note being typed, per entry, and the refusal the last press of Add note was given. Kept here and not in the
+    // DOM because the list is rebuilt on every write, and words typed into a rebuilt box are words thrown away.
+    noteDrafts: new Map(),
+    noteErrors: new Map(),
+    // The last Recheck refusal, per entry: one press is one bounded read, and a search that could not run has to say
+    // so beside the entry instead of leaving the old answer standing as if it were new.
+    actionErrors: new Map(),
+    // The global page's own state (public/board/bugs-page.js): reads, the three filters, and the last text filter.
+    page: null,
+  };
+}
+
 function bugState() {
-  if (!state.bugs) {
-    state.bugs = {
-      counts: null,
-      countsAt: 0,
-      countsLoading: false,
-      countsError: "",
-      views: new Map(),
-      promoting: null,
-      openEntries: new Set(),
-      caps: null,
-      assistants: [],
-      severities: BUG_SEVERITIES,
-      statuses: BUG_STATUSES,
-      // A note being typed, per entry, and the refusal the last press of Add note was given. Kept here and not in the
-      // DOM because the list is rebuilt on every write, and words typed into a rebuilt box are words thrown away.
-      noteDrafts: new Map(),
-      noteErrors: new Map(),
-      // The last Recheck refusal, per entry: one press is one bounded read, and a search that could not run has to say
-      // so beside the entry instead of leaving the old answer standing as if it were new.
-      actionErrors: new Map(),
-      // The global page's own state (public/board/bugs-page.js): reads, the three filters, and the last text filter.
-      page: null,
-    };
-  }
-  return state.bugs;
+  const page = bugStateHome();
+  if (!page.bugs) page.bugs = bugStateHold && bugStateHold.bugs ? bugStateHold.bugs : bugCache();
+  return page.bugs;
 }
 
 /** Severity rank, the one number the order sorts on. */
@@ -229,7 +246,7 @@ function paintBugsChipFold(sec) {
 // ---- end the fold the chip follows ------------------------------------------------------------------------------
 
 function refreshAllBugChips() {
-  for (const name of state.projects.keys()) refreshBugsChip(name);
+  for (const name of bugStateHome().projects.keys()) refreshBugsChip(name);
 }
 
 /** The severity label, as the chip draws it. */

@@ -44,7 +44,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { githubRepoUrl, renderRepo } from "./changelog.mjs";
-import { landingPages, writeLandingVersions } from "./report-landing-version.mjs";
+import { REPORT_DIR, landingPages, writeLandingVersions } from "./report-landing-version.mjs";
 import { resolveStateDir } from "../lib/landing-receipt.js";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
@@ -876,6 +876,9 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
   // A page git does not carry is skipped by that write and said in ONE line: those copies are not the landing's and
   // nothing is owed for them, so the step finishes green with the count and the reason on the transcript.
   if (wrotePages.note) notes.push(wrotePages.note);
+  // A PAGE A RELEASE ALREADY CARRIES IS NAMED, NEVER RESTAMPED (row 1694): the release's number is the page's, and the
+  // step goes on - it is not this landing's page to relabel.
+  for (const f of wrotePages.foreign || []) notes.push(`${f.path} was not restamped - ${f.why}`);
   for (const rel of [...(wrotePages.changed || []), ...(wrotePages.added || [])]) carriers.add(rel);
   const claimed = (wrotePages.changed || []).length + (wrotePages.added || []).length;
   if (claimed) notes.push(`${claimed} page${claimed === 1 ? "" : "s"} now name${claimed === 1 ? "s" : ""} v${version}`);
@@ -996,15 +999,22 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   // not, the merge's own file list does. Older reports lying in an ignored docs/reports/ are somebody else's claim,
   // and rewriting them fails the commit over paths the ignore file refuses.
   const recordedPages = Array.isArray(record && record.pages) ? record.pages : [];
-  const mergedPages = (gitOk(root, ["diff", "--name-only", `${merged}^1`, merged, "--", "docs/reports"]) || "").split("\n").filter(Boolean);
+  const mergedPages = (gitOk(root, ["diff", "--name-only", `${merged}^1`, merged, "--", REPORT_DIR]) || "").split("\n").filter(Boolean);
   // AND ONLY THE PAGES THIS LANDING ADDED carry its number. The rule the gate reads is "the page declares the FIRST
   // release whose commit carries it" (tools/report-landing-version.mjs, the position of the page's ADD commit), so a
   // landing that merely TOUCHES an older page must not rewrite its claim: the page would then name a release that is
   // not the one that shipped it, which is the finding the gate exists to raise. A page the base already carries keeps
   // the number it landed as.
-  const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter(
-    (rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null,
-  );
+  //
+  // A RE-RUN STILL NAMES THE PAGES ITS FIRST RUN ADDED (row 1694). The filter below used to drop every page the
+  // merge already carries, so a landing whose first run wrote its number but lost its tag could renumber to the next
+  // release and leave its own page naming the number that never became a release - the 3.79.4/3.79.5 collision. The
+  // write now decides per page from git instead: a page a RELEASE carries keeps that release's number, and a page no
+  // release carries yet is stamped with the number this landing writes. The pull request's own added pages (from the
+  // branch diff) and the record are therefore named even when the merge above already carries them.
+  const declaredPages = [...new Set([...pages, ...recordedPages])].filter((rel) => String(rel).startsWith(`${REPORT_DIR}/`));
+  const mergedAdded = mergedPages.filter((rel) => rel.startsWith(`${REPORT_DIR}/`) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null);
+  const ownPages = [...new Set([...declaredPages, ...mergedAdded])].filter((rel) => existsSync(path.join(root, rel)));
   const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, ownWrite: Boolean(record && record.status === "written"), date, previous: tipVersion });
   if (!wrote.ok) {
     const file = String(wrote.error).split(":")[0];
