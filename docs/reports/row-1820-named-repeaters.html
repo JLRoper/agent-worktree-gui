@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="landing-version" content="3.92.16"><title>Row 1820 - the two loudest named holders (partial)</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 40px 72px; background: #0d1117; color: #d7dde5;
+  font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1180px; }
+h1 { font-size: 26px; margin: 0 0 6px; color: #f0f4f8; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 34px 0 10px; color: #e6edf3; border-bottom: 1px solid #21262d; padding-bottom: 6px; }
+h3 { font-size: 15px; margin: 22px 0 6px; color: #c9d1d9; }
+p { margin: 8px 0; }
+.sub { color: #8b949e; font-size: 13px; margin-bottom: 22px; }
+.big { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 6px; }
+.card { flex: 1 1 220px; background: #161b22; border: 1px solid #21262d; border-radius: 8px; padding: 12px 14px; }
+.card .k { color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.card .v { font-size: 24px; font-variant-numeric: tabular-nums; color: #f0f6fc; margin-top: 2px; }
+.card .d { color: #8b949e; font-size: 12px; margin-top: 4px; }
+.card.bad .v { color: #f85149; }
+.card.good .v { color: #56d364; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #21262d; vertical-align: top; }
+th { color: #8b949e; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+code, .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #a5d6ff; }
+pre { background: #161b22; border: 1px solid #21262d; border-radius: 8px; padding: 12px 14px; overflow-x: auto;
+  font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #c9d1d9; }
+.note { background: #161b22; border-left: 3px solid #388bfd; padding: 10px 14px; border-radius: 4px; margin: 14px 0; }
+.warn { background: #1f1611; border-left: 3px solid #d29922; padding: 10px 14px; border-radius: 4px; margin: 14px 0; }
+ul { margin: 6px 0 6px 20px; padding: 0; }
+li { margin: 3px 0; }
+</style></head><body>
+
+<h1>Row 1820 - the two loudest named holders</h1>
+<div class="sub">frozen at the version this landing carries: <strong>v3.92.17</strong>; measured on <strong>3.92.14</strong>
+and on this tree. This is the PARTIAL report the run could finish inside its budget: the before-window and the function
+reading are measured, and section 5 names exactly what is not.</div>
+
+<div class="note">The row named <code>rowsFor (lib/store.js:73)</code> and <code>releasedAtFrom
+(lib/project-turnover.js:134)</code> as the two loudest frames in a 20-minute reading of the live panel. This page reads the
+live panel again before the change and measures the same two holders at the function in both trees.</div>
+
+<h2>1. What the two holders were</h2>
+<p><code>rowsFor(projectName)</code> answered by walking the store's WHOLE rows Map with a string-prefix test on every
+call (<code>lib/store.js:73</code> before this change), so every project-scoped read - the snapshot's project records, the
+initiatives route's row lookup, the queue's row index, the scheduler's passes - paid <em>O(all rows)</em> for
+<em>O(rows of that project)</em> of work. <code>turnoverBranchesOf</code> rebuilt a project's turnover list on every ask,
+and reading one entry runs <code>releasedFields</code> and <code>treeReleasedFields</code> - a <code>Date.parse</code> plus
+a sha check per release stamp (<code>lib/project-turnover.js:299</code> <code>entriesFrom</code>). This board's own config
+carries 28 project lists, 956 entries and
+627 release stamps, and the snapshot decorates every project on every build.</p>
+
+<h2>2. The live panel, before the change - a fresh 20-minute reading</h2>
+<p>Window <span class="code">2026-12-31T22:51:04.667Z - 2026-12-31T23:11:02.508Z</span>
+(20.0 min), build <span class="code">3.92.14</span>, read from the panel's own
+<code>GET /api/diagnostics -&gt; holds</code> every 3 s: <strong>244</strong> reads,
+<strong>504</strong> distinct holds, <strong>331</strong> of them carrying a frame
+chain.</p>
+<table><thead><tr><th>holder</th><th class="num">holds naming it</th><th class="num">p50 ms</th><th class="num">max ms</th></tr></thead>
+<tbody>
+<tr><td class="code">rowsFor (lib/store.js:73)</td><td class="num">154</td><td class="num">753</td><td class="num">6815</td></tr>
+<tr><td class="code">releasedAtFrom (lib/project-turnover.js:134)</td><td class="num">34</td><td class="num">1035</td><td class="num">4547</td></tr>
+</tbody></table>
+<h3>The turnover chain around it, same window</h3>
+<table><thead><tr><th>frame</th><th class="num">holds</th><th class="num">max ms</th></tr></thead><tbody>
+<tr><td class='code'>releasedAtFrom (lib/project-turnover.js:134)</td><td class='num'>34</td><td class='num'>4547</td></tr><tr><td class='code'>entriesFrom (lib/project-turnover.js:272)</td><td class='num'>24</td><td class='num'>3922</td></tr><tr><td class='code'>collapse (lib/project-turnover.js:78)</td><td class='num'>15</td><td class='num'>3623</td></tr><tr><td class='code'>cleanSha (lib/project-turnover.js:197)</td><td class='num'>11</td><td class='num'>3061</td></tr><tr><td class='code'>turnoverBranchFrom (lib/project-turnover.js:86)</td><td class='num'>3</td><td class='num'>1536</td></tr><tr><td class='code'>entryFrom (lib/project-turnover.js:256)</td><td class='num'>2</td><td class='num'>1840</td></tr><tr><td class='code'>treeReleasedFields (lib/project-turnover.js:218)</td><td class='num'>2</td><td class='num'>1015</td></tr>
+</tbody></table>
+<h3>The three polled reads, same window</h3>
+<table><thead><tr><th>endpoint</th><th class="num">p50</th><th class="num">p90</th><th class="num">max</th><th class="num">n</th></tr></thead><tbody>
+<tr><td>/api/initiatives</td><td class="num">2394.1</td><td class="num">12101.8</td><td class="num">15023</td><td class="num">40</td></tr>
+<tr><td>/api/assistant/queue</td><td class="num">380</td><td class="num">14030.9</td><td class="num">15010</td><td class="num">40</td></tr>
+<tr><td>/api/collisions/history</td><td class="num">22.3</td><td class="num">793.9</td><td class="num">10605.3</td><td class="num">40</td></tr>
+</tbody></table>
+<p class="sub">A 15023 ms read is this harness's own 15 s abort: the panel did not answer. The live panel carried five live
+runs and a browser tab while this was read, so these are the reader's board under its real load.</p>
+
+<h2>3. What changed</h2>
+<h3>rowsFor answers from a per-project index</h3>
+<ul>
+<li><code>lib/store.js:26</code> - <code>this.rowIndex = new Map()</code>: one Map per project name, holding the same row
+objects the store holds.</li>
+<li><code>lib/store.js:87</code> <code>indexRow</code> and <code>:96</code> <code>unindexRow</code> are the two writes, called
+at every point that writes <code>this.rows</code>: <code>putRow</code> (:278), <code>touch</code> (:298),
+<code>redecorate</code> (:323), <code>dropRow</code> (:119) and <code>dropProject</code> (:56). <code>this.rows</code> stays
+the store's own copy; every reader that iterates it directly (server.js's diagnostics counts) still does.</li>
+<li><code>lib/store.js:109</code> <code>rowsFor</code> is now a copy of one Map's values - <em>O(rows of that project)</em>.
+It still answers a FRESH array every call, because <code>snapshot</code> sorts the answer in place.</li>
+</ul>
+<h3>A project's turnover list is parsed once, and a stamp is parsed once</h3>
+<ul>
+<li><code>lib/project-turnover.js:145</code> <code>releasedAtFrom</code> keeps its answer per input string (cap 4096
+values, values up to 128 characters), so the <code>Date.parse</code> the profile kept landing in runs once per distinct
+stamp instead of once per read.</li>
+<li><code>lib/project-turnover.js:333</code> <code>projectList</code> is the parsed list per project, keyed by name and
+invalidated by the identity of the two fields it was built from; <code>:360</code> <code>turnoverBranchesOf</code> returns a
+copy, so a caller that sorts what it was handed cannot reorder the memo; <code>:369</code> <code>turnoverMemoStats</code> is
+the readout the function table below quotes.</li>
+</ul>
+<p>Neither function changes what it returns: <code>rowsFor</code> answers the same rows in the same order (the store's own
+insertion order), and the list is the same entries with the same fields. <code>test/store.test.js</code> and
+<code>test/project-turnover.test.js</code> prove it against a reference implementation of each.</p>
+
+<h2>4. The two holders at the function, base tree against this tree</h2>
+<p>The same script (<span class="code">bench-holders.mjs</span>) called the same way in both trees: a store of
+399 rows over 133 projects, read the way
+every project-scoped answer reads it (the LAST project's rows), 2000 calls; then the live config's
+28 turnover lists, 100 calls over all of them.</p>
+<table><thead><tr><th>reading</th><th class="num">base (3.92.14)</th><th class="num">this tree</th><th class="num">change</th></tr></thead><tbody>
+<tr><td><code>rowsFor</code>, ms per call (one project's rows)</td><td class="num">0.0586</td><td class="num">0.0001</td><td class="num">586x faster</td></tr>
+<tr><td><code>rowsFor</code>, rows the call walks</td><td class="num">399</td><td class="num">3</td><td class="num">O(all rows) -&gt; O(one project)</td></tr>
+<tr><td>every project's <code>rowsFor</code>, ms per pass</td><td class="num">3.5959</td><td class="num">0.0166</td><td class="num">217x faster</td></tr>
+<tr><td><code>turnoverBranchesOf</code>, ms per call over all 28 projects</td><td class="num">1.8038</td><td class="num">0.0347</td><td class="num">52x faster</td></tr>
+<tr><td><code>turnoverBranchesOf</code>, ms per call for one project</td><td class="num">0.0644</td><td class="num">0.0012</td><td class="num">54x faster</td></tr>
+</tbody></table>
+<p class="sub">The memo's own counters from that run: <strong>28</strong> list parses
+for <strong>2800</strong> asks, and
+<strong>508</strong> stamp parses for
+<strong>791</strong> - the cold cost of
+reading this board's registry once, then nothing.</p>
+
+<h2>5. What is NOT measured in this run</h2>
+<div class="warn">The row's proof asked for four more readings. The run stopped inside its budget after the change was written
+and the two test files were run, so these are open, and the pull request says so:</div>
+<ul>
+<li><strong>the two-arm 20-minute after-window</strong> - a panel from this tree, driven with the page's own read cadence,
+its hold record read for 20 minutes against the same store. The base arm was booted and was reading when the run stopped:
+it had written 184 holds over 2026-12-31T23:22:56.848Z to 2026-12-31T23:32:41.744Z (loopLag max
+72399), and no head arm was ever booted. <em>Nothing here proves the holders fell in the live panel.</em></li>
+<li><strong>the three endpoints' p50 and max, before and after, on one board</strong> - only the live panel's before numbers
+(section 2) exist.</li>
+<li><strong>the byte-identical answer comparison</strong> - the two arms on one store generation were never compared. The
+unit tests cover it at the function (a reference scan and an unmemoised parse), not at the endpoint.</li>
+<li><strong>the 30-60 minute soak</strong> - no soak was run; loopLag and heap for this tree are unmeasured.</li>
+</ul>
+<p>The focused tests DID run and pass: <span class="code">node --test test/store.test.js test/project-turnover.test.js</span>
+- 14 and 20 tests, 0 failures, including the new index and memo cases.</p>
+
+<h2>6. What this landing does not cover</h2>
+<p>The same 20-minute window names other holders this landing does not touch, because they live in files a live run owns
+and this row's files are <code>lib/store.js</code> and <code>lib/project-turnover.js</code>:</p>
+<table><thead><tr><th>frame</th><th class="num">holds in the live window</th><th class="num">max ms</th></tr></thead><tbody>
+<tr><td class='code'>storeBody (lib/jobs/persist.js:371)</td><td class='num'>84</td><td class='num'>4780</td></tr><tr><td class='code'>childrenOf (lib/assistant/queue-read.js:1049)</td><td class='num'>82</td><td class='num'>6815</td></tr><tr><td class='code'>scanOne (lib/scheduler-lifecycle.js:985)</td><td class='num'>69</td><td class='num'>2360</td></tr><tr><td class='code'>summary (lib/jobs.js:2254)</td><td class='num'>59</td><td class='num'>7560</td></tr><tr><td class='code'>normPathKey (server.js:5673)</td><td class='num'>53</td><td class='num'>2263</td></tr><tr><td class='code'>normCollisionPath (lib/collision-detect.js:314)</td><td class='num'>51</td><td class='num'>3623</td></tr><tr><td class='code'>(anonymous) (lib/assistant/queue-ops.js:1198)</td><td class='num'>45</td><td class='num'>3568</td></tr><tr><td class='code'>normTreePath (lib/initiatives.js:141)</td><td class='num'>34</td><td class='num'>6815</td></tr><tr><td class='code'>owningTaskFor (lib/collision-detect.js:448)</td><td class='num'>31</td><td class='num'>2360</td></tr><tr><td class='code'>norm (lib/job-trees.js:24)</td><td class='num'>30</td><td class='num'>6815</td></tr><tr><td class='code'>(anonymous) (lib/assistant/queue-ops.js:701)</td><td class='num'>30</td><td class='num'>2163</td></tr><tr><td class='code'>(anonymous) (server.js:4596)</td><td class='num'>29</td><td class='num'>7560</td></tr><tr><td class='code'>(anonymous) (server.js:2732)</td><td class='num'>25</td><td class='num'>7560</td></tr><tr><td class='code'>(anonymous) (lib/http/respond.js:69)</td><td class='num'>22</td><td class='num'>2163</td></tr><tr><td class='code'>waveMember (lib/wave-views.js:85)</td><td class='num'>18</td><td class='num'>4668</td></tr><tr><td class='code'>enqueueDue (lib/scheduler-lifecycle.js:753)</td><td class='num'>16</td><td class='num'>2360</td></tr>
+</tbody></table>
+
+<h2>7. How to finish it</h2>
+<pre>node --test test/store.test.js test/project-turnover.test.js          # 34 tests, both files
+node bench-holders.mjs &lt;tree&gt;                                         # section 4, per tree
+node arm-watch.mjs --root &lt;tree&gt; --label base|head --minutes 20       # one arm of the missing window
+node arm-compare.mjs                                                  # the missing answer comparison</pre>
+<p class="sub">The harnesses are the run's own tools and live outside the tree; the panel-side reads are the panel's own
+<code>GET /api/diagnostics</code>.</p>
+
+</body></html>
