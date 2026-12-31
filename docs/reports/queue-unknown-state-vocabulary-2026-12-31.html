@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="landing-version" content="3.90.6" />
+<title>One unknown state word, three layers - row 1784</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #c9d1d9; font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; color: #f0f6fc; }
+  h2 { font-size: 15px; margin: 34px 0 10px; color: #f0f6fc; border-bottom: 1px solid #21262d; padding-bottom: 6px; }
+  p, li { margin: 0 0 10px; }
+  .meta { color: #8b949e; font-size: 12px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: #161b22; border: 1px solid #21262d; border-radius: 4px; padding: 1px 4px; }
+  pre { background: #161b22; border: 1px solid #21262d; border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid #21262d; }
+  thead th { color: #8b949e; font-weight: 600; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+  tbody th { color: #f0f6fc; font-weight: 600; white-space: nowrap; }
+  small { color: #8b949e; font-size: 11px; }
+  .add { color: #3fb950; }
+  .del { color: #f85149; }
+  .ok { color: #3fb950; font-weight: 600; }
+  .warn { color: #d29922; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>One unknown state word, three layers</h1>
+<p class="meta">Queue row 1784, on the turnover branch <code>20261231_0923_ASSISTANT-3_oneWord</code>, cut from
+<code>f0659a9a</code> (package.json 3.90.5) and landed as <strong>v3.90.6</strong>. Measured 2026-12-31. Files touched:
+<code>lib/assistant/queue-read.js</code>, <code>lib/wave-views.js</code>, one comment in
+<code>lib/assistant/queue.js</code>, and their tests.</p>
+
+<h2>1. What row 1781's landing left standing</h2>
+<p>Three debts, one shape: a row whose state word is not one of the store's six still gets an answer that pretends it
+knows. Row 1780 took the fall-through out of the pane, row 1781 took it out of the store's read (<code>pickTask</code>
+keeps the word now). The digest, the wave member and the counts were still answering <em>queued</em>.</p>
+<table>
+  <thead><tr><th>layer</th><th>the line, before</th><th>what it did</th></tr></thead>
+  <tbody>
+    <tr>
+      <th>the mark<br /><small><code>lib/assistant/queue-read.js:640</code></small></th>
+      <td><code>const markerOf = (t) =&gt; (t.state === "done" ? "&#10003;" : … : t.state === "running" ? "&#9679;" : "&#9675;");</code></td>
+      <td>ended in the <strong>queued</strong> mark, so a word outside the six drew <code>&#9675;</code> - waiting work - while the pane drew <code>?</code></td>
+    </tr>
+    <tr>
+      <th>the word<br /><small><code>lib/wave-views.js:97</code></small></th>
+      <td><code>state: TASK_STATES.includes(state) ? state : "queued",</code></td>
+      <td>a second copy of the default the pane had just dropped: the wave lane was told a row nobody can place is waiting</td>
+    </tr>
+    <tr>
+      <th>the arithmetic<br /><small><code>lib/assistant/queue-read.js:622-638</code></small></th>
+      <td><code>const out = { total: list.length, queued: 0, … };</code><br /><code>else if (out[t.state] !== undefined) out[t.state] += 1;</code></td>
+      <td>an unknown row was counted in <code>total</code> and in <strong>no</strong> bucket, so the counts line disagreed with itself</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. The one vocabulary, and where it already lived</h2>
+<p>Nothing new was invented. The store keeps the six words and the reader that hands one back
+(<code>lib/assistant/queue.js</code>), and the pane's own test reads them from there:</p>
+<ul>
+  <li><code>lib/assistant/queue.js:113</code> - <code>export const TASK_STATES = ["queued", "running", "ready", "parked", "done", "abandoned"];</code></li>
+  <li><code>lib/assistant/queue.js:140</code> - <code>isTaskState = (word) =&gt; TASK_STATES.includes(String(word ?? "").trim())</code>, the one test of "is this a state".</li>
+  <li><code>lib/assistant/queue.js:145</code> - <code>taskStateWord = (raw) =&gt; clip(String(raw ?? "").trim(), TASK_STATE_MAX) || "queued"</code>: the row's own word, trimmed, and the schema's <code>queued</code> only when the file carries none.</li>
+</ul>
+<p>Both changed modules now call those two functions instead of holding a copy of the six. <code>lib/wave-views.js</code>
+imports <code>taskStateWord</code>; <code>lib/assistant/queue-read.js</code> imports <code>TASK_STATES</code>,
+<code>isTaskState</code> and <code>taskStateWord</code> alongside the names it already read from the same module.</p>
+
+<h2>3. What changed</h2>
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">a. The mark is one map, and a word outside it draws <code>?</code></h3>
+<pre><code><span class="del">- const markerOf = (t) =&gt; (t.state === "done" ? "&#10003;" : t.state === "abandoned" ? "&#10005;" : t.state === "ready" ? "&#9678;" : t.state === "parked" ? "&#9208;" : t.state === "running" ? "&#9679;" : "&#9675;");</span>
+<span class="add">+ export const TASK_STATE_MARKS = Object.freeze({ queued: "&#9675;", running: "&#9679;", ready: "&#9678;", parked: "&#9208;", done: "&#10003;", abandoned: "&#10005;" });</span>
+<span class="add">+ export const TASK_UNKNOWN_MARK = "?";</span>
+<span class="add">+ export function markerOf(t) {</span>
+<span class="add">+   const word = taskStateWord(t?.state);</span>
+<span class="add">+   return isTaskState(word) ? TASK_STATE_MARKS[word] : TASK_UNKNOWN_MARK;</span>
+<span class="add">+ }</span></code></pre>
+<p><small><code>lib/assistant/queue-read.js:662-678</code>. The <code>?</code> is the pane's own unknown mark
+(<code>public/board/queue-row.js:554</code> <code>QUEUE_UNKNOWN_MARK</code>), so the card and the digest cannot describe
+one row two ways. The four digest rows that hard-coded their glyph now ask <code>markerOf</code>
+(<code>:760</code>, <code>:786</code>, <code>:796</code>, <code>:801</code>), which is what makes that one map the only
+place a mark is decided.</small></p>
+
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">b. The duplicate fallback in the wave view is gone, not re-taught</h3>
+<pre><code><span class="del">- import { TASK_FILES_MAX, TASK_STATES } from "./assistant/queue.js";</span>
+<span class="add">+ import { TASK_FILES_MAX, taskStateWord } from "./assistant/queue.js";</span>
+…
+<span class="del">-   const state = String(task?.state || "");</span>
+<span class="del">-   state: TASK_STATES.includes(state) ? state : "queued",</span>
+<span class="add">+   state: taskStateWord(task?.state),</span></code></pre>
+<p><small><code>lib/wave-views.js:23</code> and <code>:101</code>. The line now holds no copy of the vocabulary at all:
+the store's own reader answers, so a state added to the door (or one the door refuses) reaches the lane as itself.</small></p>
+
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">c. An unknown row has its own count, so the buckets sum</h3>
+<pre><code><span class="del">- const out = { total: list.length, queued: 0, running: 0, ready: 0, parked: 0, done: 0, abandoned: 0, notice: 0, stale: 0, capped: 0, conflict: 0 };</span>
+<span class="del">- if (t.state === "done" &amp;&amp; t.notice === true) out.notice += 1;</span>
+<span class="del">- else if (out[t.state] !== undefined) out[t.state] += 1;</span>
+<span class="add">+ const out = { total: list.length, queued: 0, running: 0, ready: 0, parked: 0, done: 0, abandoned: 0, unknown: 0, notice: 0, stale: 0, capped: 0, conflict: 0 };</span>
+<span class="add">+ const word = taskStateWord(t?.state);</span>
+<span class="add">+ if (word === "done" &amp;&amp; t.notice === true) out.notice += 1;</span>
+<span class="add">+ else if (isTaskState(word)) out[word] += 1;</span>
+<span class="add">+ else out.unknown += 1;</span></code></pre>
+<p><small><code>lib/assistant/queue-read.js:638-660</code>. <strong>The decision, stated:</strong> an unknown row is
+counted in an explicit <code>unknown</code> bucket rather than dropped from <code>total</code>. The row exists in the
+store and a person can see it in the file; a total that leaves it out says the queue is smaller than it is. The eight
+buckets - the six states, <code>notice</code> for a closed notice, <code>unknown</code> - partition every row, so
+<code>queued + running + ready + parked + done + abandoned + notice + unknown === total</code>.
+<code>stale</code>, <code>capped</code> and <code>conflict</code> stay flags on a row that is still in a bucket, and one
+row can carry two of them.</small></p>
+<p>The counts line prints the bucket the same way it prints the other five (<code>:751-753</code>), so every
+<strong>nonzero</strong> bucket is on the line and the numbers a reader adds up add up. It is absent at zero: a queue
+with no unknown row reads exactly as it did.</p>
+
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">d. The row is drawn, not only counted</h3>
+<p>An unknown row was counted in <code>total</code> and printed on <strong>no line</strong>, so a digest could report
+work that nothing on it described. It now has a line of its own (<code>lib/assistant/queue-read.js:804-819</code>), with
+the <code>?</code> mark, the word the file holds, and the one press that moves it into a real state. Nothing on it
+claims the work is waiting, running or closed.</p>
+
+<h2>4. The fixture that would have caught all three</h2>
+<p><code>test/queue-state-vocabulary.test.js</code> (new): one row in <strong>every</strong> state of the door plus one
+whose word is <code>paused</code>, asserted through all three layers at once - the mark, the word and the arithmetic.
+It also pins the mark map to <code>TASK_STATES</code>, so a seventh state added to the door with no mark is a red rather
+than a glyph that quietly means queued.</p>
+<table>
+  <thead><tr><th>test</th><th>what it pins</th></tr></thead>
+  <tbody>
+    <tr><th>the mark map is the door's six…</th><td><code>Object.keys(TASK_STATE_MARKS)</code> equals <code>TASK_STATES</code>; the six glyphs one by one; <code>?</code> for <code>paused</code>; and a row with no word at all still reads the schema's <code>queued</code></td></tr>
+    <tr><th>a wave member carries the state…</th><td>all seven words reach <code>waveMember</code> untouched, the unknown one is explicitly <em>not</em> queued, and a row with no word reads <code>taskStateWord(null)</code></td></tr>
+    <tr><th>queueCounts gives an unknown row…</th><td>seven rows, <code>unknown: 1</code>, the six at one each, and the eight buckets summing to <code>total</code> - with a closed notice and with two unknown rows</td></tr>
+    <tr><th>the digest draws the unknown row…</th><td>the four printed states carry their own marks, the <code>? #7 unknown (paused)</code> line quotes its word and the six it is not, and the header's printed numbers are parsed and summed to the total</td></tr>
+    <tr><th>a queue with no unknown row…</th><td>no <code>unknown</code> segment, no <code>?</code> line, bucket zero: the regression half</td></tr>
+  </tbody>
+</table>
+<p>The row-1781 test that asserted "no count claims it" was corrected in the same commit
+(<code>test/assistant-queue.test.js:1144-1161</code>): it now asserts <code>unknown: 1</code> and the same sum, because
+the sentence it used to pin is the defect this row closed.</p>
+
+<h2>5. Proofs, measured</h2>
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">a. The digest's mark for an unknown row, before and after</h3>
+<p>The same seven-row fixture, run through <code>git show HEAD:lib/assistant/queue-read.js</code> (the file as it stood at
+<code>f0659a9a</code>) and then through the working tree:</p>
+<pre><code>BEFORE  header: Your task queue (1 queued · 1 running, 1 ready · 1 parked · 1 done · 1 abandoned):
+BEFORE  lines mentioning #7: []
+BEFORE  old markerOf on a paused row: "&#9675;"
+BEFORE  old counts: {"total":7,"queued":1,"running":1,"ready":1,"parked":1,"done":1,"abandoned":1,"notice":0,…}
+
+AFTER   header: Your task queue (1 queued · 1 running, 1 ready · 1 parked · 1 done · 1 abandoned · 1 unknown):
+AFTER   line for #7: - ? #7 unknown (paused) · a word from a newer panel · thread (none) · tree (none) · PR none · UNKNOWN STATE: "paused" is not one of the queue's six (queued, running, ready, parked, done, abandoned), so nothing here claims the work is waiting, running or closed and no run will start it - move it into a real state: POST /api/assistant/queue {"action":"state","id":7,"state":"queued","by":"&lt;you&gt;"}
+AFTER   markerOf paused: "?"
+AFTER   new counts: {"total":7,"queued":1,"running":1,"ready":1,"parked":1,"done":1,"abandoned":1,"unknown":1,"notice":0,…}</code></pre>
+<p><small>Before: seven rows, six on the line, one mark that means waiting, one row in no line at all. After: the bucket
+on the line, the row on its own line with <code>?</code>, and the word quoted.</small></p>
+
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">b. The six normal states are unchanged</h3>
+<pre><code>- &#9675; #1 queued · queued work · thread (none) · tree (none) · PR none
+- &#9679; #2 running · running work · thread T-live · tree (none) · PR none · LIVE, and a SPAWN into its tree is refused until this run ends
+- &#9678; #3 ready · ready work · thread (none) · tree (none) · PR none · READY unknown · its pull request is open and mergeable · behind main: unknown
+- &#9208; #4 parked (manual) · parked work · thread (none) · tree (none) · PR none · PARKED, and a SPAWN carrying this id is refused until it is unparked: waiting on review
+- ? #7 unknown (paused) · a word from a newer panel · …</code></pre>
+<p><small>Same glyphs, same words, same order as before this change; the unknown line sits after parked and before the
+no-wave foot line.</small></p>
+
+<h3 style="font-size:13px;color:#f0f6fc;margin:18px 0 6px;">c. The gates</h3>
+<table>
+  <thead><tr><th>command</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><th><code>node --test test/queue-state-vocabulary.test.js</code></th><td><span class="ok">5 tests, 5 pass</span></td></tr>
+    <tr><th><code>node --test</code> over <code>assistant-queue</code>, <code>waves-lane</code>, <code>waves-fold</code>, <code>wave-evidence</code>, <code>assistant-queue-ui</code></th><td><span class="ok">190 tests, 190 pass, 0 fail</span></td></tr>
+    <tr><th><code>npm run test:changed</code> <small>(the fix commit's own selection)</small></th><td><span class="ok">13 files, 208 tests, exit 0</span></td></tr>
+    <tr><th><code>npm run test:changed</code> <small>(with the version bump in the diff: package.json selects the whole repo)</small></th><td><span class="warn">92 files, 1 failed</span> - <code>test/queue-sweep-backoff.test.js</code>, <code>ReferenceError: assistantStateHome is not defined</code>, in the test's own <code>sliceRegion</code> harness. <strong>Inherited, proved</strong>: the same file run in a <code>git archive</code> of <code>origin/main</code> (<code>f0659a9a</code>) fails identically, before any of this row's changes.</td></tr>
+    <tr><th><code>npm run verify:row-chips</code></th><td><span class="ok">181 checks, 0 failed</span> (two runs; a first cold-paint run read two pixel checks red and the next two read them green)</td></tr>
+  </tbody>
+</table>
+
+<h2>6. What this row does not own, and names instead</h2>
+<p>Three more copies of the same fall-through are outside this row's files. None is fixed here; each is a live-run file,
+so the debt is named rather than touched:</p>
+<ul>
+  <li><code>public/board/queue-detail.js:998</code> - the <strong>pane's own</strong> counts line, built from the same
+  <code>counts</code> object. It prints the five old segments and will not show the <code>unknown</code> bucket until it
+  is taught, so the tab's line and the digest's line can still differ for an unknown row. The bucket now exists in the
+  payload it reads; only the segment is missing.</li>
+  <li><code>routes/initiatives-read.js:206-215</code> - the initiatives strip counts five states with its own
+  <code>if/else</code> chain. A row outside the six is in none of those five, and <code>abandoned</code> is not counted
+  there either.</li>
+  <li><code>test/queue-sweep-backoff.test.js:585</code> (its <code>paneFor</code> / <code>sliceRegion</code> harness,
+  used at <code>:637</code>) - the one red <code>test:changed</code> reads. The harness evals a sliced region of
+  <code>public/assistant.js</code> and the slice does not reach <code>assistantStateHome</code>, which is defined at
+  <code>public/assistant.js:360</code> but read from inside the region. Inherited: the identical
+  <code>ReferenceError</code> is proved in a <code>git archive</code> of <code>origin/main</code> (<code>f0659a9a</code>),
+  and row 1781's report named the same finding. Not this row's file, so it is named rather than touched.</li>
+  <li><code>public/core/waves-lane.js:119</code> (and <code>:352</code>, <code>:401</code>) - the lane's
+  <code>MEMBER_STATES</code> has its own <code>: "queued"</code> fallback for a member state and a lane state, and
+  <code>lib/wave-lanes.js:104-110</code> folds a lane whose members are all unknown to the word <code>queued</code>. A
+  member now reaches that pane as its own word (this row's change), so the pane is the next layer to look at.</li>
+</ul>
+<p>One comment was corrected in <code>lib/assistant/queue.js:123-127</code>, a comment-only change: the store's note said
+an unknown word is absent "from every count", and that stopped being true the moment this row gave it a bucket.</p>
+</main>
+</body>
+</html>

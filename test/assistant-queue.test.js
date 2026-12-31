@@ -1141,14 +1141,22 @@ test("a seventh state word survives a real queue file read, and is never counted
   assert.equal(read.tasks.length, 2, "both rows are read");
   assert.equal(read.tasks[1].state, "paused", "the word survives the read byte for byte");
   assert.notEqual(read.tasks[1].state, "queued", "and the store did not launder it into waiting work");
-  // WHAT THE WORD IS NOT: not one of the six, so it is not open, has no bucket, and no count claims it. The row is
-  // inert until a person moves it, which is the quarantine - explicit, readable, and claiming no state.
+  // WHAT THE WORD IS NOT: not one of the six, so it is not open, has no sort bucket, and no STATE claim is made about
+  // it. It is COUNTED, though, under its own name (queue row 1784): a row the total carries and no bucket explains is
+  // the counts line disagreeing with itself, so `unknown` is a bucket of its own. The row is inert until a person moves
+  // it, which is the quarantine - explicit, readable, and claiming no state.
   assert.equal(isTaskState(read.tasks[1].state), false, "the store knows it does not know this word");
   assert.equal(TASK_OPEN.includes(read.tasks[1].state), false, "an unknown row is not counted as open work");
-  assert.equal(TASK_BUCKET[read.tasks[1].state], undefined, "and it sits in no state's bucket");
+  assert.equal(TASK_BUCKET[read.tasks[1].state], undefined, "and it sits in no state's sort bucket");
   const counts = queueCounts(read.tasks);
   assert.equal(counts.queued, 1, "only the row that says queued is counted queued");
+  assert.equal(counts.unknown, 1, "the seventh word is counted under its own name, not filed as waiting work");
   assert.equal(counts.total, 2, "both rows are still in the total, so nothing disappeared from the counts either");
+  assert.equal(
+    ["queued", "running", "ready", "parked", "done", "abandoned", "notice", "unknown"].reduce((n, k) => n + counts[k], 0),
+    counts.total,
+    "and the buckets sum to the total the line prints",
+  );
 });
 
 test("no door persists a state word the store does not know, and a refused write stores nothing", () => {
