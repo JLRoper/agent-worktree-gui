@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.83.4">
+<title>The reaper asks the gateway whose child it is (2026-12-31)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; --bad:#e08c8c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .ok { color: var(--accent); }
+  .bad { color: var(--bad); }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .callout.good { border-left-color: var(--accent); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  a { color: #9ecbff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The reaper asks the gateway whose child it is</h1>
+  <p class="sub">Frozen at the state this run measured, 2026-12-31. Queue row 1716, branch <code>20261230_2114_ASSISTANT-3_reaperStandDown</code>, measured against base <code>4361425e</code> (origin/main) with package version 3.83.4. A later main is a new report, never an edit to this one.</p>
+
+  <h2>The rule, and where it is written once</h2>
+  <div class="callout">
+    <p>A run is alive only when the <strong>gateway</strong> says so. A process that mentions the tree is not evidence on its own: it is that run's work only while the gateway still holds the run, an <strong>orphan</strong> of a terminated run when the gateway has no record of it (or names it ended), and an <strong>unattributed</strong> child when the gateway cannot be asked at all. The reaper acts on that verdict by name, and never says <code>reap stood down</code> for a process nobody has said is live.</p>
+  </div>
+  <table>
+    <tr><th>Piece</th><th>Where</th><th>What it decides</th></tr>
+    <tr><td>Three verdicts, one per answer</td><td><code>lib/tree-liveness.js:106</code> <code>gatewayLiveness()</code></td><td><code>alive</code> / <code>dead</code> / <code>unanswered</code>, each with the sentence a record can quote (<code>lib/tree-liveness.js:40</code> names the words once)</td></tr>
+    <tr><td>A child filed under the verdict</td><td><code>lib/tree-liveness.js:143</code> <code>attributeChildren()</code></td><td><code>live</code> only for a run the gateway holds; <code>orphans</code> for a terminated run; <code>unattributed</code> when nobody answered</td></tr>
+    <tr><td>A still tree is still a stall</td><td><code>lib/jobs.js:9282</code></td><td><code>still</code> counts <code>live</code> children only - an orphan is not work and is not a reason to wait</td></tr>
+    <tr><td>The authority rides with the read</td><td><code>lib/jobs.js:9731</code></td><td>the verdict comes from the SAME status read that refused the hold, so one request answers both</td></tr>
+    <tr><td>The bounded wait</td><td><code>lib/jobs.js:9367</code> <code>orphanWaitFor()</code>, 60s at <code>lib/jobs.js:595</code></td><td>a gateway that cannot be asked buys one minute (four 15s passes), said once; then the reap goes ahead and the child is left, named</td></tr>
+    <tr><td>The decision, out loud</td><td><code>lib/jobs.js:9410</code> <code>decideOrphans()</code></td><td>leave (default) or kill (reader's opt-in, <code>lib/jobs.js:1442</code>), each with what it costs; kill is refused while another live run holds the tree</td></tr>
+    <tr><td>The card says it</td><td><code>lib/jobs.js:9827</code></td><td><code>reaped.orphans</code> plus one console line and one panel-log line per orphan, the same sentence in both</td></tr>
+    <tr><td>The tree is released by the reap</td><td><code>lib/jobs.js:9819</code></td><td>the run's ledger entry goes when the panel decides the run is over, so an unattributable process holds nothing</td></tr>
+  </table>
+
+  <h2>The case as it was measured, replayed against both builds</h2>
+  <p>The instrument is a replay harness that imports the shipped store (<code>lib/jobs.js</code>) and states the gateway and the tree read as fixtures: a run the gateway answers 404 on, a <code>node.exe</code> lander child whose command line names the tree, a console silent for 30m, a budget spent. The same harness was run against a <code>git archive</code> of base <code>4361425e</code> and against this branch. Nothing is killed in either run: the kill seam is injected.</p>
+  <p class="muted">In the quoted lines below, <code>&lt;root&gt;</code> stands for the project root on the machine that ran the harness, elided so this page carries no folder a reader cannot open.</p>
+
+  <table>
+    <tr><th>Reading</th><th>Base 4361425e</th><th>This branch</th></tr>
+    <tr><td>A before: the card's chip</td><td class="ok">quiet and past its budget</td><td class="ok">quiet and past its budget</td></tr>
+    <tr><td>A before: the tree it holds</td><td class="ok">held by the ledger</td><td class="ok">held by the ledger</td></tr>
+    <tr><td>A after: runs reaped in ONE pass</td><td class="bad">0</td><td class="ok">1</td></tr>
+    <tr><td>A after: the chip</td><td class="bad">quiet</td><td class="ok">reaped</td></tr>
+    <tr><td>A after: the tree</td><td class="bad">still held by the ledger</td><td class="ok">released</td></tr>
+    <tr><td>A after: the card's own sentence</td><td class="bad">empty (the reap never happened)</td><td class="ok">the ORPHAN sentence, quoted below</td></tr>
+    <tr><td>A after: the panel log names it</td><td class="bad">no line</td><td class="ok"><code>orphan left: pid 36980, node.exe ...</code></td></tr>
+    <tr><td>A after: the decision on the record</td><td class="bad">nothing recorded</td><td class="ok"><code>left</code>, with the cost of leaving</td></tr>
+    <tr><td>A after: stood down instead?</td><td class="bad">yes - the defect</td><td class="ok">no</td></tr>
+    <tr><td>A: killed anything?</td><td class="ok">0</td><td class="ok">0</td></tr>
+    <tr><td>B: runs reaped while the gateway holds the run</td><td class="ok">0</td><td class="ok">0</td></tr>
+    <tr><td>B: the card stays live</td><td class="ok">running</td><td class="ok">running</td></tr>
+    <tr><td>B: the answer it relied on</td><td class="bad">none - a command line alone</td><td class="ok"><code>the gateway says run run_7bb89d14 is running, its clock last moved 2026-12-31T02:26:40.602Z</code></td></tr>
+    <tr><td>B: the stand-down sentence</td><td class="bad">names the child, not the authority</td><td class="ok">leads with the gateway's answer</td></tr>
+    <tr><td>B: called an orphan?</td><td class="ok">no</td><td class="ok">no</td></tr>
+    <tr><td>C: the run with no child is still reaped</td><td class="ok">1</td><td class="ok">1</td></tr>
+    <tr><td>C: its sentence</td><td class="ok">its tree was still: no live child ...</td><td class="ok">its tree was still: no live child ...</td></tr>
+    <tr><td>C: named an orphan?</td><td class="ok">no</td><td class="ok">no</td></tr>
+    <tr><td>C: took a wait?</td><td class="ok">none</td><td class="ok">none</td></tr>
+  </table>
+  <p><strong>11/19 readings hold against the base; 19/19 hold against this branch.</strong> The eight that differ are the row.</p>
+
+  <h3>1. The exact case: run terminated, child still holding the tree</h3>
+  <p>The card's own sentence, copied from the reap record of the green run:</p>
+  <pre>reaped: nothing on the run's stream for 30m 00s (the 10m 00s quiet window) and the run is 90m 00s old, past its 5400s budget; its tree was still for a run the gateway no longer holds: nothing written under it since the window opened; the gateway has no record of run run_7bb89d14 (HTTP 404) - so an ORPHAN of the terminated run - pid 36980, node.exe (node &lt;root&gt;/tools/land-pr-command.mjs 1744 --tree &lt;root&gt;/.worktrees/20261230_1844_ASSISTANT-3_stampOwner): left it running: the reaper did not start it and cannot prove no other live run or the reader owns it (leaving costs a busy tree directory on Windows; killing costs a process nobody can attribute)</pre>
+  <p>The panel log line, the same sentence for the process itself:</p>
+  <pre>run job-the-measured-orphan: &#8674; orphan left: pid 36980, node.exe (node &lt;root&gt;/tools/land-pr-command.mjs 1744 --tree &lt;root&gt;/.worktrees/20261230_1844_ASSISTANT-3_stampOwner) - the gateway has no record of run run_7bb89d14 (HTTP 404), so it cannot be doing this run's work; left it running: the reaper did not start it and cannot prove no other live run or the reader owns it (leaving costs a busy tree directory on Windows; killing costs a process nobody can attribute)</pre>
+  <p>On the base the same card, in the same pass, wrote nothing and <code>reap stood down</code> again: the two hours of standing down this row measured, reproduced.</p>
+
+  <h3>2. The legitimate case: a live run's child mid-test is NOT reaped, and the answer it rested on is named</h3>
+  <p>Same child, same tree, gateway answering <code>running</code> with a clock older than the panel's last sighting (so the row 1022 hold does not fire and the tree is the deciding evidence):</p>
+  <pre>reap stood down: the run's tree is still being worked in - the gateway says run run_7bb89d14 is running, its clock last moved 2026-12-31T02:26:40.602Z, so a child naming the tree can be that run's work, and a child has the tree on its command line (pid 36980, node.exe, probed at 2026-12-31T03:06:40.605Z): node &lt;root&gt;/tools/land-pr-command.mjs 1744 --tree &lt;root&gt;/.worktrees/20261230_1844_ASSISTANT-3_stampOwner</pre>
+  <p>The base's sentence for the identical card begins at the comma: <code>a child has the tree on its command line (pid 36980 ...)</code> and says nothing about who said the run was alive. That is the defect, stated in one sentence: the stand-down rested on a command line.</p>
+
+  <h3>3. A run with no child: unchanged</h3>
+  <p><code>reaped: ... its tree was still: no live child and nothing written under it since the window opened</code> - identical on both builds, no orphan named, no wait taken. The rule moves nothing for a card that had no process to attribute.</p>
+
+  <h3>4. The chip, before and after</h3>
+  <table>
+    <tr><th></th><th>Base</th><th>This branch</th></tr>
+    <tr><td>Before the pass</td><td><code>quiet</code>, <code>overBudget: true</code>, card <code>running</code></td><td><code>quiet</code>, <code>overBudget: true</code>, card <code>running</code></td></tr>
+    <tr><td>After the pass</td><td><code>quiet</code> - unchanged, card still <code>running</code></td><td><code>reaped</code>, card <code>interrupted</code>, and the readout carries the orphan sentence</td></tr>
+    <tr><td>The tree record</td><td>still held</td><td>released in the same pass</td></tr>
+  </table>
+
+  <h2>What the alternative costs, and why leaving is the default</h2>
+  <div class="callout">
+    <p><strong>Leaving</strong> (the default) costs a busy tree directory on Windows: a process whose working directory is in the tree keeps it busy, so a re-cut may need a new tree. What it buys is the whole point of the row: the card is reaped, the row can go back to queued, and the tree record is released, so a process nobody can attribute holds nothing.</p>
+    <p><strong>Killing</strong> is the reader's choice, per panel config (<code>orphanPolicy: "kill"</code>): one <code>taskkill /T /F</code> on the pid, irreversible, and it takes whatever that pid started. It is refused while ANOTHER live run holds the same tree, because the process that command line names can be that run's child - the test at <code>test/reaper-tree-liveness.test.js:335</code> pins the refusal.</p>
+    <p><strong>Waiting</strong> is what an unanswerable gateway gets: 60 seconds, said once, then the reap goes ahead and the child is left, named. Standing down for ever was the two hours, and reaping on an attribution nobody made is the false reap row 1112 measured.</p>
+  </div>
+
+  <h2>What was run</h2>
+  <table>
+    <tr><th>Command</th><th>Answer</th></tr>
+    <tr><td><code>node --test test/reaper-tree-liveness.test.js</code></td><td>18 tests, 18 pass, 0 fail</td></tr>
+    <tr><td><code>npm run verify:reaper-gateway</code></td><td>10/10 readings hold - the row 1022 hold, the lost-stream read and the wedged-run reap are untouched</td></tr>
+    <tr><td>the replay harness, this branch</td><td>19/19 readings hold</td></tr>
+    <tr><td>the replay harness, base <code>4361425e</code></td><td>11/19 readings hold, and the eight that do not are the defect</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>the fast gate, with the landing checks</td></tr>
+  </table>
+
+  <h2>What this page does not claim</h2>
+  <ul>
+    <li>Nothing here is a live process table read: the tree read is a fixture stating one child, so the proof cannot depend on what the machine happened to be running. The measured case's own command line is in the run's card and the panel log on the machine that saw it.</li>
+    <li>The kill path is proved through an injected killer, so no <code>taskkill</code> was run against a real pid.</li>
+    <li>The wait window is proved by passing the sweep a <code>now</code> past the deadline, not by waiting 60 seconds.</li>
+  </ul>
+</main>
+</body>
+</html>

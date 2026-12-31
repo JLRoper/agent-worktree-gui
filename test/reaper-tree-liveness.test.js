@@ -1,4 +1,5 @@
-// THE REAPER READS THE TREE, AND SIZES THE BUDGET BY KIND (queue row 1116).
+// THE REAPER READS THE TREE, AND SIZES THE BUDGET BY KIND (queue row 1116), AND THE GATEWAY SAYS WHOSE CHILD IS WHOSE
+// (queue row 1716).
 //
 // MEASURED: row 1112's first run was stopped at 30m05s with "nothing on the run's stream for 1020s (the 600s quiet
 // window) and the run was past its 1800s budget", while the tree's own file mtimes read 09:13, 09:16, 09:17, 09:18 and
@@ -6,16 +7,29 @@
 // STREAM, not the work. And six of the last seven turnover runs were past 1800s, so the budget itself was too small for
 // the kind of work a turnover row is.
 //
+// MEASURED AGAIN, and the other way round, 2026-12-31 on run 7bb89d14: two runs the 00:43 panel bounce killed kept a
+// running chip for two hours, and the reaper printed `reap stood down` for a `node.exe` whose command line still named
+// the tree - the DEAD run's own lander child, parent gone, no event stream. So a process is not evidence of life: the
+// gateway is, and the same status read that refuses a hold (queue row 1022) decides what a child means.
+//
 // The contract these cases pin:
 //
 //   1. a run with a LIVE CHILD in its tree is not reaped at the quiet window, even past budget, and the exemption is
-//      journaled once per run naming the child;
+//      journaled once per run naming the child AND the gateway's own answer it rests on;
 //   2. a run whose tree was WRITTEN inside the window is not reaped, and the journal names the path;
 //   3. a run whose tree is genuinely still and whose stream is silent IS reaped, and its sentence names the tree
-//      evidence (no live child, no write, the newest file);
+//      evidence (no live child, no write, the newest file) - unchanged by row 1716, because there is no child to
+//      attribute;
 //   4. a turnover job with no stated budget reads 5400 and an implementation job 3600, while a job with no kind at all
 //      keeps the panel's 1800;
-//   5. a stated budget still wins over the kind's default.
+//   5. a stated budget still wins over the kind's default;
+//   6. THE QUEUE ROW 1716 CASE: a run the gateway has no record of, whose dead child still holds the tree, is REAPED,
+//      the child is named as an ORPHAN, and the decision (leave, by default) is on the card and in the record - never
+//      `reap stood down`;
+//   7. `orphanPolicy: "kill"` kills it instead, through an injected killer, saying what it cost - and is refused while
+//      another live run holds the same tree;
+//   8. a gateway that cannot be asked reaps NOTHING on a child nobody can attribute: it says it could not tell, and
+//      after the bounded window it reaps and LEAVES the child.
 //
 // Steps are short and every case is a direct file: `node --test test/reaper-tree-liveness.test.js`.
 import assert from "node:assert/strict";
@@ -23,8 +37,18 @@ import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { Jobs } from "../lib/jobs.js";
-import { liveChildren, namesTree, newestWriteInTree, treeLiveness } from "../lib/tree-liveness.js";
+import { Jobs, orphanSentenceOf } from "../lib/jobs.js";
+import {
+  attributeChildren,
+  gatewayLiveness,
+  liveChildren,
+  namesTree,
+  newestWriteInTree,
+  RUN_ALIVE,
+  RUN_DEAD,
+  RUN_UNANSWERED,
+  treeLiveness,
+} from "../lib/tree-liveness.js";
 import { RUN_BUDGET_BY_KIND } from "../lib/run-budget.js";
 
 // lib/jobs.js reads the Hermes store for a card's title and stats; keep it out of the reader's own state.
@@ -33,11 +57,30 @@ process.env.HERMES_HOME = await mkdtemp(path.join(os.tmpdir(), "wtgui-tree-live-
 const MIN = 60_000;
 const THREAD = "wtgui-a-long-command-worker-4b7e12";
 const answer = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const notFound = (body = { error: "not_found" }) => answer(body, 404);
+
+// The gateway's status document as `GET /v1/runs/<id>` answers it, `updated_at` in epoch SECONDS. `stale` is the shape
+// that reaches the tree read: the gateway still HOLDS the run but its clock has not moved since the panel last heard
+// it, so the hold (queue row 1022) does not fire and the tree evidence is what decides.
+const runDoc = ({ status = "running", updatedAt = (Date.now() - 40 * MIN) / 1000, lastEvent = "tool.completed" } = {}) => ({
+  object: "hermes.run",
+  run_id: "run_long_command_1",
+  status,
+  updated_at: updatedAt,
+  created_at: updatedAt - 3600,
+  last_event: lastEvent,
+});
 
 // A panel watching one card in a real (empty) tree, with the gateway stubbed. `treeRead` is what the reaper's tree
-// question is answered with: absent means the REAL read (lib/tree-liveness.js), with the process table stated empty so
-// no case here depends on what this machine happens to be running.
-async function panel(t, { config = {}, card = {}, treeRead = undefined } = {}) {
+// question is answered with (absent means the REAL read, with the process table stated empty so no case here depends on
+// what this machine happens to be running). `gateway` is the runs API's answer: a document, `"unreachable"`, or a
+// function of the url - default `runDoc()` with a frozen clock, which is the case where the tree decides.
+//
+// `bootSettle: false` IS PART OF THE HARNESS: the panel's boot backstop (lib/jobs/tree-record.js `settleBootRuns`) fires
+// 1.5s after load and asks the gateway about every live card it can see, so a sweep slower than that (a real process
+// table read is seconds on this host) would have `unknown` written over the card mid-case by a different subject.
+// `childProbeFor` states the child's own probe instead of reading this machine's table.
+async function panel(t, { config = {}, card = {}, treeRead = undefined, gateway = undefined, orphanPolicy = undefined, killPidFor = undefined } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-tree-live-"));
   const tree = path.join(dir, "the-tree");
   await writeFile(path.join(dir, "seed.txt"), "seed\n");
@@ -45,12 +88,28 @@ async function panel(t, { config = {}, card = {}, treeRead = undefined } = {}) {
   await mkdir(tree, { recursive: true });
   const logs = [];
   const calls = [];
+  const killed = [];
   const jobs = new Jobs({
     config: {
       jobsFile: path.join(dir, "jobs.json"),
       apiServer: { url: "http://gateway.test", key: "test-key" },
       jobMaxRuntimeSeconds: 7200,
       defaultCwd: dir,
+      bootSettle: false,
+      orphanPolicy,
+      childProbeFor: async (pid, { child = null } = {}) => ({
+        pid: Number(pid),
+        exists: child?.exists === false ? false : true,
+        name: String((child && child.name) || "node.exe"),
+        commandLine: String((child && child.commandLine) || ""),
+        at: new Date().toISOString(),
+      }),
+      killPidFor:
+        killPidFor ||
+        (async (pid) => {
+          killed.push(Number(pid));
+          return { ok: true, how: "taskkill /T /F (stub)" };
+        }),
       treeLivenessFor: treeRead === undefined ? async ({ tree: where, since }) => treeLiveness({ tree: where, since, rows: [] }) : treeRead,
       ...config,
     },
@@ -60,9 +119,17 @@ async function panel(t, { config = {}, card = {}, treeRead = undefined } = {}) {
   });
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method || "GET" });
-    if (String(url).endsWith("/stop")) return answer({ ok: true });
-    if (String(url).endsWith("/v1/capabilities")) return answer({ features: {}, version: "test" });
+    const href = String(url);
+    calls.push({ url: href, method: init.method || "GET" });
+    if (href.endsWith("/stop")) return answer({ ok: true });
+    if (href.endsWith("/v1/capabilities")) return answer({ features: {}, version: "test" });
+    if (/\/v1\/runs\/[^/]+$/.test(href)) {
+      if (typeof gateway === "function") return gateway(href, init);
+      if (gateway === "unreachable") return Promise.reject(new Error("connect ECONNREFUSED 127.0.0.1:1"));
+      if (gateway === "gone") return notFound();
+      if (gateway === "no-verdict") return answer({ ok: true });
+      return answer(gateway || runDoc());
+    }
     return answer({ ok: true });
   };
   t.after(async () => {
@@ -70,6 +137,11 @@ async function panel(t, { config = {}, card = {}, treeRead = undefined } = {}) {
     for (const key of ["titleSweep", "approvalSweep", "approvalReconcile", "statsTimer", "persistTimer"]) {
       if (jobs[key]) clearInterval(jobs[key]);
       if (jobs[key]) clearTimeout(jobs[key]);
+    }
+    for (const j of jobs.jobs.values()) {
+      clearInterval(j.poller);
+      clearTimeout(j.timer);
+      clearInterval(j.statsTimer);
     }
     await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
@@ -90,15 +162,26 @@ async function panel(t, { config = {}, card = {}, treeRead = undefined } = {}) {
     ...card,
   };
   jobs.jobs.set(job.id, job);
-  return { jobs, job, logs, calls, dir, tree };
+  return { jobs, job, logs, calls, killed, dir, tree };
 }
 
 const stops = (calls) => calls.filter((c) => c.url.endsWith("/stop") && c.method === "POST");
 
+// THE MEASURED ORPHAN: a lander child, its run gone from the gateway, the tree on its command line. The path is
+// written relative because the real one carried this machine's drive root, and tools/absolute-paths.mjs refuses a
+// line a reader cannot open - the shape that matters here is `--tree <a worktree>`, not whose disk it was on.
+const LANDER = {
+  pid: 36980,
+  name: "node.exe",
+  startedAt: "2026-12-31T00:44:12.000Z",
+  commandLine:
+    "node tools/land-pr-command.mjs 1744 --tree .worktrees/20261230_1844_ASSISTANT-3_stampOwner",
+};
+
 // ---------------------------------------------------------------------------------------------
-// 1. a live child in the tree: work, not a stall
+// 1. a live child in the tree, for a run the gateway still holds: work, not a stall
 // ---------------------------------------------------------------------------------------------
-test("a run with a live child in its tree is not reaped at the quiet window, even past budget", async (t) => {
+test("a live run's child mid-test is not reaped, and the stand-down quotes the gateway's own answer", async (t) => {
   const { jobs, job, logs, calls } = await panel(t, {
     treeRead: async () => ({ live: [{ pid: 4242, name: "node.exe", startedAt: new Date(Date.now() - 20 * MIN).toISOString() }], fresh: null }),
   });
@@ -109,8 +192,16 @@ test("a run with a live child in its tree is not reaped at the quiet window, eve
   assert.equal(stops(calls).length, 0, "the gateway was never asked to stop it");
   assert.equal(job.treeExempt?.live?.[0]?.pid, 4242, "the exemption records the child it saw");
   assert.match(job.treeExempt.reason, /pid 4242/, "and the record names it");
+  // THE AUTHORITY IT RELIED ON (queue row 1716), quoted from the same read that refused the hold: without this the
+  // stand-down rests on a command line again, which is the defect the case above this one measured.
+  assert.equal(job.treeExempt?.gateway?.verdict, "alive", "the stand-down records the gateway's verdict");
+  assert.match(job.treeExempt.gateway.why, /the gateway says run run_long_command_1 is running/, "and quotes its words");
+  // The clock rides between the two halves when the gateway has one, so the halves are asserted rather than the whole
+  // sentence: a reader re-checks the run a minute later by `updated_at`, which "running" alone cannot answer.
+  assert.match(job.treeExempt.reason, /the gateway says run run_long_command_1 is running(, its clock last moved [^,]+,)? so a child naming the tree can be that run's work/, "the sentence leads with the authority");
   assert.ok(logs.some((l) => l.startsWith(`run ${job.id}: reap stood down`) && /pid 4242/.test(l)), "the journal names the child");
   assert.ok(!job.reaped, "and no reap record was written");
+  assert.ok(!job.reaped?.orphans, "nothing was called an orphan");
 });
 
 test("the exemption is journaled once per run, not once per sweep tick", async (t) => {
@@ -141,7 +232,7 @@ test("a run whose tree was written inside the window is not reaped, and the jour
 });
 
 // ---------------------------------------------------------------------------------------------
-// 3. a genuinely still tree: still a stall, and the sentence now says so
+// 3. a genuinely still tree with NO child: still a stall, and the sentence still says so - unchanged
 // ---------------------------------------------------------------------------------------------
 test("a quiet run whose tree is still IS reaped, and its sentence names the tree evidence", async (t) => {
   const { jobs, job, tree } = await panel(t);
@@ -159,6 +250,10 @@ test("a quiet run whose tree is still IS reaped, and its sentence names the tree
   assert.equal(job.termination?.by, "reaper");
   assert.ok(job.termination?.treeStill?.tree, "the termination carries the tree it read");
   assert.match(job.summary?.completion?.reason || jobs.summary(job).completion?.reason || "", /its tree was still/, "and the card's own sentence says it too");
+  // A RUN WITH NO CHILD AT ALL IS UNCHANGED (queue row 1716, case 3): no orphan is named because none was read.
+  assert.equal(job.reaped?.orphans, undefined, "no orphan is recorded on a card that had no child");
+  assert.ok(!/ORPHAN/.test(job.error), "and the sentence says nothing about an orphan");
+  assert.equal(job.orphanWait, null, "and no wait was taken");
 });
 
 test("a card with no tree is reaped without claiming a tree it did not read", async (t) => {
@@ -169,7 +264,131 @@ test("a card with no tree is reaped without claiming a tree it did not read", as
 });
 
 // ---------------------------------------------------------------------------------------------
-// 4. the budget, sized by kind
+// 4. THE QUEUE ROW 1716 CASE: the dead run's child is an ORPHAN, and the reaper acts on it
+// ---------------------------------------------------------------------------------------------
+test("a run the gateway has no record of is reaped, and its dead child is NAMED as an orphan, not stood down for", async (t) => {
+  const { jobs, job, logs, calls, killed } = await panel(t, {
+    gateway: "gone",
+    treeRead: async () => ({ live: [LANDER], fresh: null }),
+  });
+  // The chip state BEFORE: a live card whose stream has been silent past the window and past its budget.
+  const before = jobs.summary(job).stuck;
+  assert.equal(before?.state, "quiet", "before: the card reads quiet");
+  assert.equal(before?.overBudget, true, "before: and past its budget");
+  assert.equal(job.status, "running", "before: and it is still wearing a running chip");
+  // The row's own tree hold, written the way a POST writes it: this is what blocks a re-cut until it is released.
+  jobs.noteRunHold(job);
+  assert.ok(jobs.runLedger.entryFor(job.runId), "before: the run's tree is held by the ledger");
+
+  const reaped = await jobs.sweepStalledRuns({ now: Date.now() });
+
+  // AFTER: reaped in one pass, the chip gone, the tree free, and the child named.
+  assert.equal(reaped.length, 1, "ONE pass reaps it - the two hours of standing down are the defect");
+  assert.equal(job.status, "interrupted", "after: the running chip is gone");
+  // THE CHIP, AFTER: the quiet readout that was on the card before is gone and a `reaped` readout stands in its place,
+  // carrying the reason a reader needs - the same record `stuckOf` has always drawn for a reaped card.
+  const after = jobs.summary(job).stuck;
+  assert.equal(after?.state, "reaped", "after: the card reads reaped, not quiet");
+  assert.match(after?.reason || "", /ORPHAN of the terminated run/, "and the readout carries the orphan it left");
+  assert.equal(jobs.runLedger.entryFor(job.runId), null, "after: the tree is released, so a re-cut or a re-issue can happen");
+  assert.equal(job.reapHeld, null, "no hold was taken");
+  assert.equal(job.orphanWait, null, "no wait was taken: the gateway answered (404)");
+  assert.equal(job.reaped?.gateway?.known, false, "the record says what the gateway answered");
+  assert.equal(job.termination?.treeStill?.gateway?.verdict, "dead", "and the verdict the tree read was made against");
+
+  // NOT `reap stood down`: the sentence says ORPHAN, names the pid and the command line, and says what was done.
+  assert.match(job.error, /the gateway has no record of run run_long_command_1 \(HTTP 404\)/, `the reason quotes the gateway: ${job.error}`);
+  assert.match(job.error, /ORPHAN of the terminated run/, "and names the process an orphan");
+  assert.match(job.error, /pid 36980, node\.exe/, "by pid and name, never a bare pid");
+  assert.match(job.error, /land-pr-command\.mjs/, "and by the command line a reader can re-check");
+  assert.ok(!/reap stood down/.test(logs.join("\n")), "the reaper did NOT stand down");
+  assert.ok(logs.some((l) => /orphan left: pid 36980/.test(l)), `the journal names the orphan and the action: ${logs.join(" | ")}`);
+  assert.ok(job.lines.some((l) => /orphan left: pid 36980/.test(l.text || "")), "and so does the card's own console");
+
+  // THE DECISION, MADE OUT LOUD AND RECORDED (leave is the default, and it says what it costs).
+  const orphan = job.reaped?.orphans?.[0];
+  assert.equal(orphan?.pid, 36980);
+  assert.equal(orphan?.action, "left", "the default policy leaves it");
+  assert.match(orphan?.why || "", /left it running: the reaper did not start it/, "and the record states the cost of leaving");
+  assert.match(orphan?.why || "", /busy tree directory on Windows/, "including the price of the default");
+  assert.equal(orphan?.exists, true, "and the probe beside it says whether the pid was still there");
+  assert.equal(orphan?.startedBeforeLastEvent, true, "corroboration: it started before the last thing the panel heard");
+  assert.deepEqual(killed, [], "nothing was killed: the default does not kill");
+  assert.equal(stops(calls).length, 1, "the gateway was still asked to stop the run it no longer has");
+});
+
+test("orphanPolicy kill kills the orphan through ONE kill, and says what that choice costs", async (t) => {
+  const { jobs, job, killed, logs } = await panel(t, {
+    gateway: "gone",
+    orphanPolicy: "kill",
+    treeRead: async () => ({ live: [LANDER], fresh: null }),
+  });
+  const reaped = await jobs.sweepStalledRuns({ now: Date.now() });
+  assert.equal(reaped.length, 1);
+  assert.deepEqual(killed, [36980], "exactly one kill, on the orphan's own pid");
+  assert.equal(job.reaped?.orphans?.[0]?.action, "killed");
+  assert.match(job.reaped.orphans[0].why, /killed it \(taskkill \/T \/F \(stub\)\)/, "the record says how");
+  assert.match(job.error, /killed it/, "and the card's sentence says it was killed");
+  assert.ok(logs.some((l) => /orphan killed: pid 36980/.test(l)), "the journal says killed, not left");
+});
+
+test("the kill policy is refused while ANOTHER live run holds the same tree", async (t) => {
+  const { jobs, job, tree, killed } = await panel(t, {
+    gateway: "gone",
+    orphanPolicy: "kill",
+    treeRead: async () => ({ live: [LANDER], fresh: null }),
+  });
+  // A second live run in the same tree is a collision the panel permits; the process this command line names can be
+  // THAT run's child, so the kill is refused and says why.
+  jobs.jobs.set("job-the-other-one", {
+    id: "job-the-other-one",
+    thread: "wtgui-the-other-run-aaaaaa",
+    runId: "run_the_other_one",
+    status: "running",
+    prompt: "the other run in the same tree",
+    cwd: tree,
+    startedAt: new Date().toISOString(),
+    lastEventAt: Date.now(),
+    lines: [],
+  });
+  const reaped = await jobs.sweepStalledRuns({ now: Date.now() });
+  assert.equal(reaped.length, 1, "the dead run is still reaped");
+  assert.deepEqual(killed, [], "but nothing was killed");
+  assert.equal(job.reaped?.orphans?.[0]?.action, "left");
+  assert.match(job.reaped.orphans[0].why, /another live run \(job-the-other-one\) holds the same tree/, "and the refusal names the run");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 5. the gateway cannot be asked: nothing reaped on an attribution nobody made
+// ---------------------------------------------------------------------------------------------
+test("a gateway that cannot be asked reaps nothing on a child nobody can attribute - it says it could not tell", async (t) => {
+  const { jobs, job, logs } = await panel(t, {
+    gateway: "unreachable",
+    treeRead: async () => ({ live: [{ ...LANDER, pid: 9696 }], fresh: null }),
+  });
+  const first = await jobs.sweepStalledRuns({ now: Date.now() });
+  assert.deepEqual(first, [], "nothing is reaped while the child cannot be attributed");
+  assert.equal(job.status, "running", "the card keeps its chip");
+  assert.equal(jobs.summary(job).orphanWait?.pids?.[0], 9696, "the card carries the wait and the pid");
+  assert.match(job.orphanWait.reason, /the gateway could not be asked about run run_long_command_1/, "naming the gateway's failure");
+  assert.match(job.orphanWait.reason, /cannot be attributed to the run/, "and why nothing was done");
+  assert.equal(logs.filter((l) => l.startsWith(`run ${job.id}: reap waited`)).length, 1, "said once, not once per pass");
+  // A SECOND pass inside the window: still nothing, and no second line.
+  assert.deepEqual(await jobs.sweepStalledRuns({ now: Date.now() + 15_000 }), []);
+  assert.equal(logs.filter((l) => l.startsWith(`run ${job.id}: reap waited`)).length, 1, "the wait is journaled once");
+  // THE WINDOW EXPIRES: the gateway never answered, so the pass reaps and LEAVES the child, named. This is the bound
+  // that separates "cannot tell, ask again" from the two-hour silent stand-down.
+  const later = await jobs.sweepStalledRuns({ now: Date.now() + 61_000 });
+  assert.equal(later.length, 1, "after the bounded window the reap happens");
+  assert.equal(job.status, "interrupted");
+  assert.equal(job.orphanWait, null, "and the wait is spent");
+  assert.equal(job.reaped?.orphans?.[0]?.pid, 9696);
+  assert.equal(job.reaped.orphans[0].action, "left", "left, because no kill policy was asked for");
+  assert.match(job.error, /ORPHAN of the terminated run/, "the process is still named, as what it is");
+});
+
+// ---------------------------------------------------------------------------------------------
+// 6. the budget, sized by kind
 // ---------------------------------------------------------------------------------------------
 test("a turnover job with no stated budget reads 5400 and an implementation job 3600", async (t) => {
   const { jobs, tree, job } = await panel(t);
@@ -213,8 +432,42 @@ test("the quiet chip reads the kind's budget, so the card and the reap agree", a
 });
 
 // ---------------------------------------------------------------------------------------------
-// 5. the module's own reads: the second half of the evidence, without a process table
+// 7. the module's own reads: the gateway's verdict, the child attribution, and the tree walk
 // ---------------------------------------------------------------------------------------------
+test("the gateway's answer becomes one of three verdicts, and each quotes its own evidence", () => {
+  assert.equal(gatewayLiveness({ reachable: true, known: true, status: "running", updatedAt: 1 }).verdict, RUN_ALIVE);
+  assert.match(gatewayLiveness({ reachable: true, known: true, status: "running", updatedAt: 1, runId: "run_1" }).why, /the gateway says run run_1 is running/);
+  // A run it NAMES as ended is dead: nothing can be doing its work.
+  assert.equal(gatewayLiveness({ reachable: true, known: true, status: "failed" }).verdict, RUN_DEAD);
+  assert.equal(gatewayLiveness({ reachable: true, known: true, status: "unknown" }).verdict, RUN_DEAD, "the gateway's own unknown word is not life");
+  // A run it has NO RECORD OF is dead, and that is the shape the measured case answered.
+  assert.equal(gatewayLiveness({ reachable: true, known: false, http: 404, runId: "run_1" }).verdict, RUN_DEAD);
+  assert.match(gatewayLiveness({ reachable: true, known: false, http: 404, runId: "run_1" }).why, /no record of run run_1 \(HTTP 404\)/);
+  // No answer is not a verdict in either direction.
+  assert.equal(gatewayLiveness({ reachable: false, error: "connect ECONNREFUSED" }).verdict, RUN_UNANSWERED);
+  assert.equal(gatewayLiveness({ reachable: true, known: null, status: 500 }).verdict, RUN_UNANSWERED);
+  assert.match(gatewayLiveness({ reachable: false, error: "connect ECONNREFUSED", runId: "run_1" }).why, /could not be asked about run run_1/);
+});
+
+test("a child is filed by the verdict: live only for a run the gateway holds, an orphan for one it does not", () => {
+  const child = { pid: 7, name: "node.exe" };
+  assert.deepEqual(attributeChildren([child], RUN_ALIVE).live, [child], "alive: the child counts as work");
+  assert.deepEqual(attributeChildren([child], RUN_ALIVE).orphans, [], "and is not an orphan");
+  assert.deepEqual(attributeChildren([child], RUN_DEAD).live, [], "dead: the child is not work");
+  assert.deepEqual(attributeChildren([child], RUN_DEAD).orphans, [child], "it is an orphan");
+  assert.deepEqual(attributeChildren([child], RUN_UNANSWERED).unattributed, [child], "unanswered: nobody said whose it is");
+  assert.deepEqual(attributeChildren([], RUN_DEAD), { live: [], orphans: [], unattributed: [] });
+});
+
+test("the orphan's sentence names the pid, the command line and the decision, and nothing when there is none", () => {
+  assert.equal(orphanSentenceOf([]), "", "no orphans, no sentence");
+  const said = orphanSentenceOf([{ pid: 36980, name: "node.exe", commandLine: "node tools/land-pr-command.mjs 1744", action: "left", why: "left it running" }]);
+  assert.match(said, /an ORPHAN of the terminated run/);
+  assert.match(said, /pid 36980, node\.exe/);
+  assert.match(said, /land-pr-command\.mjs 1744/);
+  assert.match(said, /left it running/);
+});
+
 test("a command line names a tree in either separator form, and a short path never matches", () => {
   assert.equal(namesTree("node /work/.worktrees/row-1/lib/x.js", "/work/.worktrees/row-1"), true);
   assert.equal(namesTree("git -C \\work\\.worktrees\\row-1 status", "/work/.worktrees/row-1/"), true);
