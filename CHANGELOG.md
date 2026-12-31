@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.89.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.89.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1597 releases from v0.1.0 (2026-10-20) to v3.89.7 (2026-12-31), 4517 commits listed between the tags. The landing's own version bump
+1598 releases from v0.1.0 (2026-10-20) to v3.89.8 (2026-12-31), 4520 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.89.8 — 2026-12-31 · 3 commits
+
+[`0f19039`](https://github.com/JLRoper/agent-worktree-gui/commit/0f19039b942a0ee4537af3ed82d11298c8b0f6ee) · [compare v3.89.7...v3.89.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.89.7...v3.89.8)
+
+### Fixed
+
+- fix: Ctrl+B is answered from a single-line input and a select, refused only in a textarea or a contenteditable (row 1774) ([`8c1899f`](https://github.com/JLRoper/agent-worktree-gui/commit/8c1899fe1aa7d2b69969249263eb33efa95fb128))
+
+### Docs & tests
+
+- docs: render the changelog - 1597 releases ([`9f1519d`](https://github.com/JLRoper/agent-worktree-gui/commit/9f1519d45c1c6ab32c75582286bda39b38833060))
+- docs: the row 1774 browser proof and the settings-keys answer as a report ([`772a3a3`](https://github.com/JLRoper/agent-worktree-gui/commit/772a3a3e7d0136f8984073e11b4be76eaee11a2b))
 
 ## v3.89.7 — 2026-12-31 · 4 commits
 
