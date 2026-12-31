@@ -24,6 +24,13 @@
 //
 // The third rule is the one this row is about: a route that exits 0 after a landing command must be a route that
 // landed the PR, or it is a route that says why it did not.
+//
+// MERGED IS NOT THE LANDING (queue row 1753), one night later. A worker passed its ROW id where a PR number goes, the
+// number resolved to another branch's pull request that was already merged, and both the tool and this route said
+// MERGED. So the read-back is no longer enough on its own: the route watches the tool's own output for the two lines
+// that make a landing - its merge announcement and the lineage proof behind it (`the merge carries this branch`) - and
+// it will not print "landed" for a merge it cannot see carrying the branch. A pull request the tool reports as already
+// MERGED before the call is answered as a run that merged nothing, which is what it is.
 
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -34,11 +41,27 @@ import { ghRunner, ghView, parseArgs } from "./land-pr.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TOOL = path.join(HERE, "land-pr.mjs");
 
+// THE TWO LINES A LANDING LEAVES, named once here because the tool's output is the only proof this route can carry
+// across the process boundary. The merge announcement says this run merged; the lineage proof says the commit that
+// landed contains this branch. Neither is inferred from an exit code, and both are printed by tools/land-pr.mjs.
+export const MERGED_LINE = "land-pr: merged - PR #";
+export const CARRY_LINE = "land-pr: the merge carries this branch - ";
+
 const short = (oid) => String(oid || "").slice(0, 7);
 
 // The verdict, as a decision over facts, so the failure shape is pinned without a repository or a network. `pr` is
-// what the read-back returned (see readPullRequest in land-pr.mjs); `readError` is why there was no read at all.
-export function npmRouteVerdict({ toolExit = 0, toolSaid = 0, judge = false, help = false, pr = null, readError = null } = {}) {
+// what the read-back returned (see readPullRequest in land-pr.mjs); `readError` is why there was no read at all;
+// `merged` and `carry` are whether the tool's own output carried each of the two lines above.
+export function npmRouteVerdict({
+  toolExit = 0,
+  toolSaid = 0,
+  judge = false,
+  help = false,
+  pr = null,
+  readError = null,
+  merged = false,
+  carry = false,
+} = {}) {
   if (help) return { code: toolExit, line: null };
   if (readError) {
     // A tool that already named its own refusal does not need this route to repeat it; a tool that exited 0 has
@@ -77,12 +100,57 @@ export function npmRouteVerdict({ toolExit = 0, toolSaid = 0, judge = false, hel
     };
   }
   const at = pr.mergeCommit ? ` at ${short(pr.mergeCommit)}` : "";
-  return { code: 0, line: `land-pr: the npm route landed - PR #${pr.number} is MERGED${at}` };
+  // A PULL REQUEST MERGED BEFORE THE RUN IS A RE-RUN, NOT A LANDING. The tool says so in its own words and exits 0 when
+  // the steps it owed are in place; this route must not turn that into "the npm route landed".
+  if (!merged) {
+    return {
+      code: 0,
+      line:
+        `land-pr: the npm route merged nothing - PR #${pr.number} was already MERGED${at} before this call; ` +
+        "the tool's own lines above say which steps it finished, and no landing is claimed here",
+    };
+  }
+  // MERGED IS NOT THE LANDING: without the tool's lineage proof, a MERGED read on a number is exactly the shape row
+  // 1753 was filed for, and it is refused in words rather than echoed as success.
+  if (!carry) {
+    return {
+      code: 1,
+      line:
+        `land-pr: the tool announced a merge, but its output carries no lineage proof - PR #${pr.number} reads MERGED${at}, ` +
+        "and a MERGED state is not a landing; push the branch and open a new PR, or run node tools/land-pr.mjs " +
+        `${pr.number} in the tree that owns it to see what it refuses`,
+    };
+  }
+  return { code: 0, line: `land-pr: the npm route landed - PR #${pr.number} is MERGED${at}, and the merge carries this branch (the tool's lineage proof)` };
 }
 
 // Run the tool as a child and forward every byte of it. A pipe with a listener on each stream (rather than
 // `stdio: "inherit"`) is what lets this command know whether the run said anything at all - the silence above is
 // not a guess - and forwarding each chunk as it arrives keeps the output live and in order for the reader.
+//
+// IT ALSO WATCHES FOR THE TWO LINES THAT MAKE A LANDING (queue row 1753). A line can be split across two chunks, so
+// the last few characters of the previous chunk are kept and each chunk is searched with them in front: a matcher
+// that read chunks alone would miss the proof it is here to require. The window is bounded and the scan is one
+// `includes` per chunk, so a landing that prints a megabyte costs nothing.
+const WATCH_TAIL = 120;
+
+// The watcher itself, exported so the split-line case is pinned without a pipe: a proof split across two chunks is the
+// one way this reading can silently fail, and a test that has to race a process to prove it proves nothing.
+export function lineWatcher() {
+  let tail = "";
+  const seen = { merged: false, carry: false };
+  return {
+    watch(chunk) {
+      const text = `${tail}${String(chunk)}`;
+      if (text.includes(MERGED_LINE)) seen.merged = true;
+      if (text.includes(CARRY_LINE)) seen.carry = true;
+      tail = text.slice(-WATCH_TAIL);
+      return { ...seen };
+    },
+    seen: () => ({ ...seen }),
+  };
+}
+
 export function runTool(argv, { onSpawn } = {}) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [TOOL, ...argv], {
@@ -91,17 +159,20 @@ export function runTool(argv, { onSpawn } = {}) {
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
     });
     let said = 0;
+    const lines = lineWatcher();
     child.stdout.on("data", (d) => {
       said += d.length;
+      lines.watch(d.toString("utf8"));
       process.stdout.write(d);
     });
     child.stderr.on("data", (d) => {
       said += d.length;
+      lines.watch(d.toString("utf8"));
       process.stderr.write(d);
     });
     if (onSpawn) onSpawn(child);
-    child.on("error", (e) => resolve({ code: 1, said, error: e && e.message ? e.message : String(e) }));
-    child.on("close", (code) => resolve({ code: code == null ? 1 : code, said }));
+    child.on("error", (e) => resolve({ code: 1, said, ...lines.seen(), error: e && e.message ? e.message : String(e) }));
+    child.on("close", (code) => resolve({ code: code == null ? 1 : code, said, ...lines.seen() }));
   });
 }
 
@@ -115,7 +186,16 @@ async function runCli(argv) {
     return;
   }
   const ran = await runTool(argv);
-  const facts = { toolExit: ran.error ? 1 : ran.code, toolSaid: ran.said, judge: Boolean(opt.check), help: Boolean(opt.help) };
+  const facts = {
+    toolExit: ran.error ? 1 : ran.code,
+    toolSaid: ran.said,
+    judge: Boolean(opt.check),
+    help: Boolean(opt.help),
+    // WHAT THE TOOL ITSELF SAID IT DID (queue row 1753): its merge announcement, and the lineage proof behind it. Both
+    // are read off the output it just printed, never inferred from an exit code.
+    merged: Boolean(ran.merged),
+    carry: Boolean(ran.carry),
+  };
   if (ran.error) {
     console.error(`land-pr: the landing could not be started - ${ran.error}; nothing was landed`);
   }

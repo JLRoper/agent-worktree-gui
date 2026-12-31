@@ -38,6 +38,17 @@
 // thing worse than a stale changelog is a merge that cannot be followed by its render, because then nobody owns
 // the render.
 //
+// THE NUMBER IS A PULL REQUEST, NOT A QUEUE ROW (queue row 1753). Row ids and PR numbers share one integer space, and a
+// run passed its ROW id to `npm run land:pr`: number 1741 was a different branch's pull request, already merged, and
+// the lander read it, said MERGED, opened nothing, and only failed later on a tree proof that reads like a puzzle. Four
+// things now make that shape impossible to mistake for a landing. The first line printed names the pull request's own
+// title and head, so a wrong number is visible before anything else. The plan refuses a pull request whose head is not
+// this tree's branch - naming both - unless this tree was CUT FROM that head, which the head commit's ancestry proves.
+// A pull request merged BEFORE the call says so and reports no landing, because a run that merged nothing must never be
+// read as one that did. And after the merge the lineage is required, not assumed: the merge commit must contain the
+// local tip, or the tree proof must carry the branch when a rebase or a squash re-created the commits, and a merge that
+// carries neither fails loudly as `MERGED but does not carry this branch` with the remedy in the same sentence.
+//
 // TWO ORDERING DEFECTS ON A MOVED BASE (queue row 1596, bugs #9 and #10). A refusal that runs before the step that
 // would settle it strands the landing, and both of these did. The CONFLICTING check came BEFORE the alignment, so a
 // branch whose base moved over its version bump could never reach the rewrite that removes exactly that disagreement:
@@ -334,6 +345,10 @@ export function readPullRequest(json) {
   return {
     number: view.number ?? null,
     url: view.url || null,
+    // THE PULL REQUEST'S OWN NAME (queue row 1753). A number alone cannot tell a worker whose pull request it is, and
+    // the first line this command prints names the title and the head so a number read off the wrong list is visible
+    // before anything is merged.
+    title: view.title || null,
     state,
     merged: state === "MERGED",
     mergeCommit: view.mergeCommit && view.mergeCommit.oid ? String(view.mergeCommit.oid) : null,
@@ -344,12 +359,49 @@ export function readPullRequest(json) {
   };
 }
 
+// ---------- the number is a pull request, not a queue row (queue row 1753) ----------
+//
+// A ROW ID AND A PR NUMBER SHARE ONE INTEGER SPACE, and that collision already cost a night's work. A run finished row
+// 1741's work as c9f29de1 and called `npm run land:pr -- 1741` with its ROW id where a pull request number goes.
+// Number 1741 was a different pull request - another branch's, already merged - and the lander read it, said it was
+// MERGED, opened nothing, and only failed later on a tree proof that reads like a puzzle rather than a refusal. A
+// lander that prints MERGED on somebody else's pull request teaches every worker to close a row that never landed.
+//
+// So the FIRST question the plan asks is whether the pull request belongs to this tree at all. Two shapes are this
+// tree's own landing, and nothing else is:
+//
+//   - the tree is checked out ON the pull request's head branch (the ordinary landing run); or
+//   - the tree was CUT FROM that head - the panel's landing branch, `wtgui/<phrase>` - which is proved by the head
+//     commit being an ancestor of this tree's HEAD **and** the head not already being in the base. The second half is
+//     what the first real reproduction taught: a pull request merged an hour ago fast-forwards main to its own head,
+//     so every checkout at main "contains" it, and ancestry alone would wave the collision straight through.
+//
+// That read needs git, so the caller makes it and the decision stays pure: the refusal is pinned by
+// test/land-pr.test.js with no repository at all.
+//
+// A pull request whose head is neither is refused by name, before its state, its base or GitHub's mergeability is
+// judged - every sentence below would otherwise be about the wrong pull request.
+export function prHeadRefusal({ pr = null, branch = null, headIsAncestor = false, headLanded = false, base = null } = {}) {
+  if (!pr || !pr.head) return null; // the host named no head branch: there is nothing to compare
+  if (branch && branch === pr.head) return null; // this tree IS the pull request's branch
+  if (headIsAncestor && !headLanded) return null; // cut from that head, which is not already landed: a landing branch of its own
+  return {
+    code: "head",
+    why:
+      `PR #${pr.number} is head ${pr.head}, this tree is on ${branch || "a detached HEAD"}, so ${pr.number} does not name ` +
+      `this branch's pull request${pr.title ? ` (PR #${pr.number} is "${pr.title}")` : ""}` +
+      `${headLanded ? `; its head is already in ${base || "the base"}, so it is somebody else's landed pull request, not a branch this tree carries` : ""}` +
+      `; a queue row id is not a pull request number - run this command in the tree checked out on ${pr.head}, or pass the ` +
+      `number of THIS branch's own pull request`,
+  };
+}
+
 // The decision, every input named. It is made before anything is merged, so `why` is also the reason nothing was
 // touched. The inputs are the pull request, its target and the route - NEVER the primary checkout (bug 20, rows 1626
 // and 1632). A checkout's dirty files, its staged index and the branch it happens to be on are facts about that
 // checkout; the landing renders and stages in a scratch clone of its own (`openLandingTree`), so none of them can
 // decide whether a pull request may land. `primaryStanding` is what reports them, in a line that is not a refusal.
-export function landPrPlan({ pr, base, method = "rebase" }) {
+export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false }) {
   // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
   // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
   // rebase route replays it, which is what GitHub's own rebase would produce).
@@ -361,6 +413,10 @@ export function landPrPlan({ pr, base, method = "rebase" }) {
   if (!pr || !pr.state) {
     return { action: "refuse", code: "no-pr", why: "gh did not report a pull request - nothing to land" };
   }
+  // THE PULL REQUEST MUST BE THIS TREE'S, and that is asked first (queue row 1753). A number that names another
+  // branch's pull request is the wrong number, and CLOSED, base and mergeability would all be sentences about it.
+  const stranger = prHeadRefusal({ pr, branch, headIsAncestor, headLanded, base });
+  if (stranger) return { action: "refuse", code: stranger.code, why: stranger.why };
   if (pr.state === "CLOSED") {
     return { action: "refuse", code: "closed", why: `PR #${pr.number} is CLOSED, not MERGED - there is nothing to land; reopen it, or open a new pull request` };
   }
@@ -398,7 +454,16 @@ export function landPrPlan({ pr, base, method = "rebase" }) {
   // landing now happens in the lander's own scratch clone, so what is left is the fast-forward OFFERED at the end,
   // which the primary's own state may decline without the landing being any less finished.
   if (pr.merged) {
-    return { action: "skip-merge", why: `PR #${pr.number} is already MERGED${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""} - only the version, the render and the tag are left` };
+    // ALREADY MERGED BEFORE THIS CALL IS NOT A LANDING (queue row 1753). The passenger of the row-id collision was
+    // exactly this: a pull request that read MERGED because somebody else merged it earlier tonight, reported as if
+    // this run had landed it. The action stays `skip-merge`, because a genuine re-run does have the version, the
+    // render and the tag still to do, but the sentence says what is true and the final verdict refuses to call it a
+    // landing: the pull request was merged BEFORE this call, and this run merges nothing.
+    return {
+      action: "skip-merge",
+      code: "already-merged",
+      why: `PR #${pr.number} was already MERGED before this call${pr.mergeCommit ? ` at ${pr.mergeCommit.slice(0, 7)}` : ""} - this run merges nothing and reports no landing; only the version, the render and the tag are left`,
+    };
   }
   const { mergeable, mergeStateStatus } = mergeRead(pr);
   return {
@@ -439,6 +504,79 @@ export function verifyMergedTree({ mergedTree, tipTree, expectedTree, tipCommit,
       `the merged tree ${short(mergedTree)} is neither the branch tip ${short(tipCommit)}` +
       (expectedTree ? ` nor the merge of ${base} and it (${short(expectedTree)})` : "") +
       ` - the landing dropped or changed content, so it cannot be reported as finished`,
+  };
+}
+
+// THE MERGE MUST CONTAIN THIS BRANCH, and "MERGED" is not that claim (queue row 1753). A pull request state is a fact
+// about a NUMBER on the host; whether the commit that landed was this tree's work is a fact git can answer, and it was
+// not being asked. The collision it cost: a run merged nothing, read another branch's PR as MERGED, and its tree proof
+// failed with two blob ids and no remedy, which is the shape a tired worker closes a row on.
+//
+// So the answer is one of three, and the first two are a line a reader can quote:
+//
+//   ancestor  `git merge-base --is-ancestor <tip> <merged>` said the merge contains this branch's tip. The strongest
+//             answer, and the ordinary one when the branch was aligned onto the base and the host fast-forwarded.
+//   tree      the tip is NOT in the merge's ancestry - a rebase or a squash RE-CREATES the commits, so it never is -
+//             and the tree proof carries the branch instead: the merged tree is byte-identical to the tip's tree, or
+//             the tree of a merge between the base and it. The line says which, because the two are different proofs.
+//   neither   MERGED but does not carry this branch: the one refusal this row exists to print, with the remedy in the
+//             same sentence, and never as success.
+//
+// `treeWhy` is the tree proof's own sentence when it passed (see verifyMergedTree); the caller passes it so the two
+// proofs are never re-worded into a third.
+export function mergeCarriesBranch({
+  tipCommit = null,
+  mergedCommit = null,
+  branch = null,
+  ancestor = false,
+  treeCarried = false,
+  treeWhy = null,
+  treeFailure = null,
+  base = null,
+} = {}) {
+  const at = short(mergedCommit);
+  if (!mergedCommit || !tipCommit) {
+    return {
+      ok: false,
+      via: "none",
+      why: `there is no merge commit and no branch tip to compare, so MERGED cannot be called this branch's landing`,
+    };
+  }
+  // A TREE PROOF THAT FAILED IS NOT OUTWEIGHED BY ANCESTRY: a merge commit can contain the branch's tip as a parent and
+  // still resolve its content away, which is what the tree proof exists to catch. The failure sentence is the row's,
+  // with the tree proof's own finding in it and the remedy after it.
+  if (treeFailure) {
+    return {
+      ok: false,
+      via: "none",
+      why:
+        `MERGED but does not carry this branch: ${treeFailure}${branch ? ` (${branch})` : ""} - push ${branch || "the branch"} and open a new PR; ` +
+        `nothing was fast-forwarded or rendered, and this is not a landing`,
+    };
+  }
+  if (ancestor) {
+    return {
+      ok: true,
+      via: "ancestor",
+      why: `the merge carries this branch - ${at} contains ${short(tipCommit)} (git merge-base --is-ancestor), and this tree is on ${branch || "its own branch"}`,
+    };
+  }
+  if (treeCarried) {
+    return {
+      ok: true,
+      via: "tree",
+      why:
+        `the merge carries this branch - git merge-base --is-ancestor says ${short(tipCommit)} is not in ${at}'s ancestry, which is what a rebase or a squash leaves, ` +
+        `and the tree proof carries it instead: ${treeWhy || "the merged tree is the branch tip's"}`,
+    };
+  }
+  return {
+    ok: false,
+    via: "none",
+    why:
+      `MERGED but does not carry this branch: the merge at ${at} does not contain ${short(tipCommit)}${branch ? ` (${branch})` : ""}` +
+      `${base ? ` and it is not the tree of ${base} merged with it` : ""} - push ${branch || "the branch"} and open a new PR; ` +
+      `nothing below this point ran, and this is not a landing`,
   };
 }
 
@@ -1391,6 +1529,9 @@ export const VERSION_STEP = "the version and the changelog entry";
 // The tree the post-merge half runs in (bug 20). It is a step because a merge with no tree to finish it in is a landing
 // with three steps still owed, and the record has to say which one stopped.
 export const LANDING_TREE_STEP = "the landing's own tree";
+// The merge's lineage: does the commit that landed contain this branch (queue row 1753). It is a step so a failed one
+// is a FAILED line with the remedy, and never a landing with three green steps beside it.
+export const CARRY_STEP = "the merge's lineage";
 
 // One step's line. DONE is decided by the state the step exists to produce, never by its command's exit code, and
 // the line says both when they disagree: a renderer that committed and pushed and then failed over the anchor has
@@ -1409,16 +1550,24 @@ export function stepLine(step = {}) {
 // The verdict, built from the steps: DONE only when every step's state is in place. A step still owed is a state a
 // person must fix, so that is what the run exits non-zero for - never for a merge that happened and a step that
 // completed - and the line names the step and what is left instead of calling the landing failed.
-export function landingVerdict({ number = null, mergeCommit = null, via = null, steps = [] } = {}) {
+//
+// TWO FACTS GATE THE SUCCESS LINE (queue row 1753), because a verdict is the one sentence a worker quotes back:
+//   - `carry` is the merge's own lineage proof (mergeCarriesBranch). A failed one is never turned into a landing, and
+//     the sentence is its own, so the remedy is the one that proof wrote.
+//   - `merged` says whether THIS RUN merged. A pull request that was already MERGED before the call is a re-run that
+//     finished an owed render, not a landing, and calling it "PR #n landed" is the overclaim that cost a night.
+export function landingVerdict({ number = null, mergeCommit = null, via = null, steps = [], carry = null, merged = true } = {}) {
   const owed = steps.filter((s) => !s.done);
   const at = mergeCommit ? ` at ${short(mergeCommit)}` : "";
   const squash = via === "squash" ? " via squash" : "";
+  if (carry && carry.ok === false) {
+    return { ok: false, line: `land-pr: no landing is reported - ${carry.why}` };
+  }
   if (owed.length) {
     const each = owed.map((s) => `${s.name}${s.said ? ` (${s.said})` : ""}${s.left ? ` - ${s.left}` : ""}`);
     return {
       ok: false,
-      line:
-        `land-pr: merged, but ${owed.length === 1 ? "one step is" : `${owed.length} steps are`} still to do - PR #${number} is MERGED${at}${squash}: ` +
+      line: `land-pr: ${merged ? "merged" : "PR was already MERGED before this call"}, but ${owed.length === 1 ? "one step is" : `${owed.length} steps are`} still to do - PR #${number} is MERGED${at}${squash}: ` +
         `${each.join("; ")}. The merge cannot be undone, and every step not named here is complete.`,
     };
   }
@@ -1426,6 +1575,15 @@ export function landingVerdict({ number = null, mergeCommit = null, via = null, 
   const check = done.find((s) => s.name === CHECK_STEP);
   const tag = done.find((s) => s.name === TAG_STEP && s.version && s.commit);
   const count = check && check.count != null ? check.count : null;
+  if (!merged) {
+    return {
+      ok: true,
+      line:
+        `land-pr: done - PR #${number} was already MERGED${at} before this call, so this run merged nothing; ` +
+        `the version, the render and the tag it owed are in place, changelog --check reads current${count === null ? "" : ` - ${count} releases`}` +
+        (tag ? `, tag v${tag.version} at ${String(tag.commit).slice(0, 7)}` : ""),
+    };
+  }
   return {
     ok: true,
     line:
@@ -2072,7 +2230,9 @@ const USAGE = [
   "  The landing is decided by the branch, the pull request and the remote: the POST-MERGE HALF RUNS IN A SCRATCH CLONE",
   "  the tool cuts for itself, so the primary checkout's dirty files and staged index cannot refuse a landing and are",
   "  never written by one. The primary is offered a fast-forward at the end, when its own tree is in the way of nothing.",
-  "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
+  "  <pr>        the pull request number or URL; omit it for the pull request of the current branch. A number is a",
+  "              pull request number and NEVER a queue row id: the first line names the PR's title and head, and a",
+  "              number whose head is not this tree's branch is refused by name before anything is merged",
   "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus, the primary checkout and the",
   "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
   "              current, not done when the render is owed. Touch nothing",
@@ -2094,7 +2254,7 @@ export function ghView(gh, pr) {
     "view",
     ...(pr ? [String(pr)] : []),
     "--json",
-    "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus",
+    "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title",
   ];
   return readPullRequest(gh(args));
 }
@@ -2248,6 +2408,32 @@ function main(argv) {
           : null;
   let tipCommit = readTip();
   let tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
+  // WHOSE PULL REQUEST THIS IS, SAID FIRST (queue row 1753). The number is the one input a tired worker gets wrong, and
+  // a row id and a PR number share one integer space. The title and the head are printed before anything else is read
+  // about it, so a number taken off the wrong list is visible in the first line instead of after a merge.
+  console.log(
+    `land-pr: ${opt.pr ? `number ${opt.pr} resolves to` : "no number was given, so this is"} PR #${pr.number}${pr.title ? ` "${pr.title}"` : ""}, ` +
+      `head ${pr.head || "(none)"}, base ${pr.base || "(none)"}, ${pr.state || "unknown"} - this tree is on ${branchName || "a detached HEAD"}`,
+  );
+  // THE HEAD THAT PROVES A LANDING BRANCH OF THIS TREE'S OWN (queue row 1753): a tree cut FROM the pull request's head
+  // (the panel's `wtgui/<phrase>`) is this pull request's landing even though it is not checked out on it, and the head
+  // commit being an ancestor of this tree's HEAD is what says so. A pull request from another branch answers no here,
+  // which the plan refuses by name before anything is merged.
+  const headTip = pr.headCommit && gitHas(root, `${pr.headCommit}^{commit}`)
+    ? pr.headCommit
+    : headRef && gitHas(root, `${headRef}^{commit}`)
+      ? gitOk(root, ["rev-parse", headRef])
+      : null;
+  // ...AND THE TREE'S OWN HEAD IS WHAT "CUT FROM IT" IS MEASURED AGAINST, never `tipCommit`: when this tree is not on the
+  // pull request's branch, `readTip` returns the PULL REQUEST's head, and asking whether that head is an ancestor of
+  // itself answers yes for every number in the repository. The first reproduction against a real merged PR caught
+  // exactly that, with the guard waving through a pull request that was not this tree's.
+  const treeHead = gitOk(root, ["rev-parse", "HEAD"]);
+  const headIsAncestor = Boolean(headTip && treeHead && isAncestor(root, headTip, treeHead));
+  // ...AND WHETHER THAT HEAD IS ALREADY LANDED. A pull request merged by fast-forward leaves its head in main, so a
+  // checkout at main "contains" it; a head the base already carries is somebody else's finished work, never a branch to
+  // cut from, and the second half of the proof refuses it.
+  const headLanded = Boolean(headTip && isAncestor(root, headTip, baseRef));
   const { count: tracked, lines: dirtyLines } = trackedChanges(primary);
   const remoteKnown = Boolean(gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]));
   const ahead = remoteKnown ? Number(git(primary, ["rev-list", "--count", `${baseRef}..HEAD`]) || 0) : 0;
@@ -2324,7 +2510,7 @@ function main(argv) {
     return alignAt;
   };
 
-  let plan = landPrPlan({ pr, base, method: opt.method });
+  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
   // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
@@ -2507,6 +2693,10 @@ function main(argv) {
     console.error(`land-pr: refused - ${plan.why}`);
     return 1;
   }
+  // A PULL REQUEST MERGED BEFORE THIS CALL IS NAMED AS SUCH (queue row 1753), before the version, the render and the tag
+  // run: those are a landing's owed half, not evidence of a merge this run made, and the sentence says so once here and
+  // again in the final verdict.
+  if (plan.action === "skip-merge") console.log(`land-pr: ${plan.why}`);
 
   // A STRANDED CLAIM IS REPAIRED BY THE VERSION STEP, NOT REFUSED (row 1577). The old rule assumed the landing's
   // anchor was the branch's own claim; it is now written at the commit that declares the number, so a claim the
@@ -2722,7 +2912,7 @@ function main(argv) {
       }
       tipCommit = first.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
       if (plan.action === "refuse") {
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -2802,6 +2992,9 @@ function main(argv) {
   salvage = readSalvagePlan(root, baseRef, tipCommit);
 
   let mergedVia = null;
+  // THE MERGE'S LINEAGE PROOF (queue row 1753), held where `finish()` can read it: it is set from the tree proof below,
+  // and the final verdict refuses to be a landing when it failed, however green the steps beside it are.
+  let carry = null;
   // THE SALVAGE FOLD. One commit of machine provenance must not land as its own commit: it is folded into the
   // commit that follows it, on the branch, before the merge. The routes that cannot fold here all squash instead,
   // which collapses the branch to one commit and keeps the subject off the base just the same: an explicit
@@ -2810,7 +3003,7 @@ function main(argv) {
   const useSquash = () => {
     console.log(`land-pr: landing with --squash --admin instead, so the branch lands as one commit and no salvage subject reaches ${base}`);
     opt.method = "squash";
-    plan = landPrPlan({ pr, base, method: opt.method });
+    plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
   };
   if (salvage.folds.length || salvage.alone.length || salvage.merges.length) {
     if (pr.merged) {
@@ -2850,7 +3043,7 @@ function main(argv) {
         );
         return 1;
       }
-      plan = landPrPlan({ pr, base, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
       if (plan.action === "refuse") {
         console.error(`land-pr: the fold was pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -2938,7 +3131,7 @@ function main(argv) {
       } catch {
         /* the merge below names its own reason */
       }
-      plan = landPrPlan({ pr, base, method: opt.method });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
       // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
       // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
       // merge of the new base and the re-aligned branch was clean.
@@ -3072,15 +3265,24 @@ function main(argv) {
   // Past the merge the record says so: a tree left behind by a kill from here on belongs to a landing whose merge
   // cannot be undone, and a reader needs to know that before anything else about the leftover.
   setLandingPhase(landingTree, "after");
-  console.log(
-    `land-pr: merged - PR #${pr.number} is MERGED${mergeCommit ? ` at ${short(mergeCommit)} (merge commit ${mergeCommit})` : ""}${mergedVia === "squash" ? " via squash" : ""}`,
-  );
+  // A MERGE IS ANNOUNCED ONLY WHEN THIS RUN MADE ONE (queue row 1753). A pull request that was already MERGED before
+  // the call prints its own line instead: the same words for both shapes is what let a run that merged nothing read as
+  // a landing, and the reader has to be able to tell them apart from the first line after the merge block.
+  if (mergedVia) {
+    console.log(
+      `land-pr: merged - PR #${pr.number} is MERGED${mergeCommit ? ` at ${short(mergeCommit)} (merge commit ${mergeCommit})` : ""}${mergedVia === "squash" ? " via squash" : ""}`,
+    );
+  } else {
+    console.log(
+      `land-pr: no merge is made by this run - PR #${pr.number} was already MERGED${mergeCommit ? ` at ${short(mergeCommit)}` : ""} before this call; only the steps this landing still owes run below`,
+    );
+  }
 
   // The landing's own record. `finish()` is the only place the exit code is decided: 0 when every step's state is in
   // place, 1 when one is not, and never 1 for a merge that happened and a step that completed.
   const steps = [];
   const finish = () => {
-    const verdict = landingVerdict({ number: pr.number, mergeCommit, via: mergedVia, steps });
+    const verdict = landingVerdict({ number: pr.number, mergeCommit, via: mergedVia, steps, carry, merged: mergedVia !== null });
     if (verdict.ok) console.log(verdict.line);
     else console.error(verdict.line);
     return verdict.ok ? 0 : 1;
@@ -3128,13 +3330,24 @@ function main(argv) {
     const differs = proof.ok
       ? []
       : (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean);
+    // WHAT THE TREE PROOF PROVED, kept as two locals so the lineage proof below QUOTES it instead of re-wording it: a
+    // second spelling of "the merge carried the branch" is how two gates end up disagreeing. `treeFailure` is the
+    // proof's own finding when it failed - evidence printed above, and the substance of the lineage sentence below.
+    let treeCarried = false;
+    let treeWhy = proof.why;
+    let treeFailure = null;
     if (proof.ok) {
+      treeCarried = true;
       console.log(`land-pr: ${proof.why}`);
     } else if (landingOwnedDelta(differs)) {
       // THE DELTA A MOVED BASE LEAVES IS THE ONE THIS LANDING REWRITES (queue row 1593). Both paths named here are
       // written from the merged history by the version step and the render below, so stopping on them is what left
       // PR #1664's announced number unwritten. The run continues, and says which files the base moved under it and
       // which steps correct them - so a reader can tell this from a green proof that nothing was checked.
+      treeCarried = true;
+      treeWhy =
+        `the merged tree ${short(mergedTree)} differs from the branch tip ${short(tipCommit)} only in the files this landing writes ` +
+        `(${differs.map(plainDash).join("; ")}), which the version step and the render rewrite from the merged history`;
       console.log(
         `land-pr: the merged tree ${short(mergedTree)} differs from the branch tip ${short(tipCommit)} only in the files this landing writes ` +
           `(${differs.map(plainDash).join("; ")}), because ${baseRef} moved after the branch was aligned; the version step and the render ` +
@@ -3148,20 +3361,42 @@ function main(argv) {
       // delta path by path; a path the merge really dropped still stops the landing here, by name.
       const resolved = resolveMovedBase({ root: primary, baseRef, tipCommit, mergedCommit: mergeCommit, mergedTree });
       if (resolved.ok) {
+        treeCarried = true;
+        treeWhy = resolved.why;
         console.log(`land-pr: ${resolved.why}`);
       } else {
         // The tree comparison's own sentence is kept beside the resolved one: the first says what was compared, the
         // second names the path the merge lost, and a reader needs both to tell a moved base from a dropped file.
+        // They are EVIDENCE now, not the verdict: the verdict is the lineage sentence below, which names the remedy.
+        treeFailure = resolved.why || proof.why;
         console.error(`land-pr: ${proof.why}`);
+        if (resolved.why && resolved.why !== proof.why) console.error(`land-pr: ${resolved.why}`);
         for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
-        return stopAt({
-          name: "the tree proof",
-          done: false,
-          said: resolved.why || proof.why,
-          left: `inspect the merge at ${short(mergeCommit)}: it did not carry the branch whole, and nothing was fast-forwarded or rendered`,
-        });
       }
     }
+    // 1b. THE LINEAGE PROOF (queue row 1753): does the commit that landed CONTAIN this branch? git answers the
+    //     ancestry half - the merge commit must contain the local tip - and a rebase or a squash, which re-creates the
+    //     commits, is carried by the tree proof above instead. When NEITHER carries it, this is the sentence: the row's
+    //     own, with the remedy in it, and never a "merged, one step left" that reads as a landing with a chore.
+    carry = mergeCarriesBranch({
+      tipCommit,
+      mergedCommit: mergeCommit,
+      branch: branchName || pr.head,
+      ancestor: isAncestor(primary, tipCommit, mergeCommit),
+      treeCarried,
+      treeWhy,
+      treeFailure,
+      base: baseRef,
+    });
+    if (!carry.ok) {
+      return stopAt({
+        name: CARRY_STEP,
+        done: false,
+        said: carry.why,
+        left: `push ${branchName || pr.head || "this branch"} and open a new PR; nothing was fast-forwarded or rendered`,
+      });
+    }
+    console.log(`land-pr: ${carry.why}`);
   }
 
   // 2. THE LANDING'S OWN TREE (bug 20, rows 1626 and 1632). Everything below - the version write, the render, the tag

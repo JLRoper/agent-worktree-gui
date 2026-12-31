@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { invokedAsScript, npmRouteVerdict } from "../tools/land-pr-command.mjs";
+import { invokedAsScript, lineWatcher, npmRouteVerdict, CARRY_LINE, MERGED_LINE } from "../tools/land-pr-command.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const COMMAND = path.join(ROOT, "tools", "land-pr-command.mjs");
@@ -53,9 +53,67 @@ test("a run whose PR cannot be read back is not called a success either", () => 
 });
 
 test("a landed PR is answered with the merge, and exit 0", () => {
-  const v = npmRouteVerdict({ toolExit: 0, toolSaid: 400, pr: view({ state: "MERGED", merged: true, mergeCommit: "abc1234def" }) });
+  const v = npmRouteVerdict({
+    toolExit: 0,
+    toolSaid: 400,
+    pr: view({ state: "MERGED", merged: true, mergeCommit: "abc1234def" }),
+    merged: true,
+    carry: true,
+  });
   assert.equal(v.code, 0);
-  assert.match(v.line, /the npm route landed - PR #7 is MERGED at abc1234/);
+  assert.match(v.line, /the npm route landed - PR #7 is MERGED at abc1234, and the merge carries this branch \(the tool's lineage proof\)/);
+});
+
+// MERGED IS NOT THE LANDING (queue row 1753). The read-back says the number is merged; only the tool's own lineage line
+// says the commit that landed contains this branch. A route that answers success on the first fact alone is the route
+// that reported a landing for another branch's already-merged pull request.
+test("a MERGED read with no lineage proof behind it is refused, not reported as a landing", () => {
+  const v = npmRouteVerdict({
+    toolExit: 0,
+    toolSaid: 400,
+    pr: view({ number: 1741, state: "MERGED", merged: true, mergeCommit: "c7fceba5aa11" }),
+    merged: true,
+    carry: false,
+  });
+  assert.equal(v.code, 1, "a MERGED state without the lineage proof must not exit 0");
+  assert.match(v.line, /the tool announced a merge, but its output carries no lineage proof - PR #1741 reads MERGED at c7fceba/);
+  assert.match(v.line, /a MERGED state is not a landing/);
+  assert.doesNotMatch(v.line, /the npm route landed/);
+});
+
+// A pull request merged BEFORE the run is a re-run that finished an owed render, and the route says so rather than
+// borrowing the tool's MERGED word for a landing of its own.
+test("a pull request merged before the run is answered as a run that merged nothing", () => {
+  const v = npmRouteVerdict({
+    toolExit: 0,
+    toolSaid: 900,
+    pr: view({ state: "MERGED", merged: true, mergeCommit: "abc1234def" }),
+    merged: false,
+  });
+  assert.equal(v.code, 0, "a re-run whose own steps are green is not a failure");
+  assert.match(v.line, /the npm route merged nothing - PR #7 was already MERGED at abc1234 before this call/);
+  assert.match(v.line, /no landing is claimed here/);
+  assert.doesNotMatch(v.line, /the npm route landed/);
+});
+
+// The one way the reading can miss its own proof is a line split across two chunks, so the stitch is pinned directly.
+test("the watcher reads a proof that arrives split across two chunks, and never reads one it did not see", () => {
+  const lines = lineWatcher();
+  assert.deepEqual(lines.seen(), { merged: false, carry: false });
+  const carry = "land-pr: the merge carries this branch - c7fceba contains 961d828 (git merge-base --is-ancestor)";
+  // The cut is INSIDE the prefix, which is the only split that can be missed: a split after it would leave the prefix
+  // whole in the first chunk and the proof would be found anyway.
+  const cut = 20;
+  lines.watch(carry.slice(0, cut));
+  assert.equal(lines.seen().carry, false, "half a line is not a proof");
+  lines.watch(carry.slice(cut));
+  assert.equal(lines.seen().carry, true, "the halves are one line");
+  assert.equal(lines.seen().merged, false, "a lineage line is not a merge announcement");
+  lines.watch(`land-pr: merged - PR #1741 is MERGED at c7fceba\n`);
+  assert.equal(lines.seen().merged, true);
+  // The prefixes are the tool's own, exported so the two files cannot drift into different spellings.
+  assert.ok(MERGED_LINE.startsWith("land-pr: merged - PR #"));
+  assert.ok(CARRY_LINE.startsWith("land-pr: the merge carries this branch - "));
 });
 
 test("a tool that refused keeps its own code, and its own line is the reason", () => {
@@ -158,18 +216,42 @@ test("the route refuses the silent no-op: exit 0 from the tool, PR still OPEN, e
   }
 });
 
-test("the route lands when its tool does: the PR reads MERGED and the answer is the merge", async () => {
-  // A stand-in that answers the way the real tool does after a landing, with its own line; the stand-in gh then
-  // reports the PR MERGED to the route's read-back.
-  const dir = routeBox('console.log("land-pr: merged - PR #7 is MERGED at abc1234");\nprocess.exit(0);\n', {
-    number: 7,
-    state: "MERGED",
-    mergeCommit: { oid: "abc1234def5678" },
-  });
+test("the route lands when its tool does: the PR reads MERGED and the answer is the merge and its lineage", async () => {
+  // A stand-in that answers the way the real tool does after a landing, with its own two lines - the merge and the
+  // lineage proof behind it; the stand-in gh then reports the PR MERGED to the route's read-back.
+  const dir = routeBox(
+    'console.log("land-pr: merged - PR #7 is MERGED at abc1234");\n' +
+      'console.log("land-pr: the merge carries this branch - abc1234 contains 961d828 (git merge-base --is-ancestor)");\n' +
+      "process.exit(0);\n",
+    {
+      number: 7,
+      state: "MERGED",
+      mergeCommit: { oid: "abc1234def5678" },
+    },
+  );
   try {
     const r = await runRoute(dir, ["7", "--gh-script", path.join(dir, "fake-gh.mjs")]);
     assert.equal(r.status, 0, r.text);
-    assert.match(r.text, /the npm route landed - PR #7 is MERGED at abc1234/);
+    assert.match(r.text, /the npm route landed - PR #7 is MERGED at abc1234, and the merge carries this branch/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// THE ROW-1753 SHAPE AT THE ROUTE: a tool that announces MERGED and proves nothing. The read-back agrees the number is
+// merged, and that is exactly the trap - the route must not answer success for a landing it cannot see carrying the
+// branch, so it exits 1 and names what is missing.
+test("the route refuses a MERGED the tool never proved: a merge announcement with no lineage line", async () => {
+  const dir = routeBox('console.log("land-pr: merged - PR #1741 is MERGED at c7fceba");\nprocess.exit(0);\n', {
+    number: 1741,
+    state: "MERGED",
+    mergeCommit: { oid: "c7fceba5aa11" },
+  });
+  try {
+    const r = await runRoute(dir, ["1741", "--gh-script", path.join(dir, "fake-gh.mjs")]);
+    assert.equal(r.status, 1, r.text);
+    assert.match(r.text, /the tool announced a merge, but its output carries no lineage proof - PR #1741 reads MERGED at c7fceba/);
+    assert.doesNotMatch(r.text, /the npm route landed/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
