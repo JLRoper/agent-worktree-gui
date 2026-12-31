@@ -281,8 +281,13 @@ test("reduced motion holds a static single dot and a label, and starts no march"
 });
 
 test("the stylesheet reuses the pulse idiom's one rule and adds no media query", () => {
-  const media = cssRaw.match(/@media \(prefers-reduced-motion: reduce\)/g) || [];
-  assert.equal(media.length, 2, "the two that were there: nothing new to turn off");
+  // THE MARCH'S OWN SHEET, NOT THE WHOLE CONCATENATION (row 1714). The subject is console.css reusing the pulse
+  // idiom's rule and adding no motion switch of its own. Counting blocks across every linked sheet made another
+  // surface's reduced-motion block (feedback.css's flash ring, row 1613) read as the march's third - a new sheet's
+  // rule is not this case's business, and a count over the concatenation cannot tell them apart.
+  const consoleCss = read("public/console.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const media = consoleCss.match(/@media \(prefers-reduced-motion: reduce\)/g) || [];
+  assert.equal(media.length, 1, "the one the pulse had: the march adds nothing new to turn off");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.live-pulse \.pulse-dot \{ animation: none; \} \}/);
   assert.match(css, /@keyframes livepulse/);
   assert.match(css, /\.live-pulse \.pulse-dot \.is-offscreen|\.live-pulse \.pulse-dot\.is-offscreen/);

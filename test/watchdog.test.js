@@ -212,8 +212,14 @@ test("the completion gate: a clean push sets pushedAt, an errored one does not",
       toolTimings: [],
       schedulePersist() {},
     };
+    // THE RECEIVER IS THE CLASS, NOT A HAND-BUILT STUB (row 1714). `noteToolDone` counts the call through
+    // `this.countToolCall` at its one push site (queue row 1636), so a fake `this` carrying only `schedulePersist`
+    // made the case throw `this.countToolCall is not a function` - a fixture that had drifted from the method it
+    // stands in for. Inheriting the real prototype keeps the stand-in faithful however noteToolDone's own
+    // bookkeeping grows, and `schedulePersist` is the only arm of it a fixture may not want to run.
+    const receiver = Object.assign(Object.create(Jobs.prototype), { schedulePersist() {} });
     Jobs.prototype.noteToolDone.call(
-      { schedulePersist() {} },
+      receiver,
       job,
       { tool: "terminal", tool_call_id: "call-1", event: "tool.completed", error },
     );

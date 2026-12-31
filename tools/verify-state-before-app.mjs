@@ -3,7 +3,12 @@
 //
 //   node tools/verify-state-before-app.mjs
 //
-// HARNESS: LIVE GATE
+// HARNESS: MEASUREMENT (not a gate - it has no `verify:*` script, and the wiring is owed: queue row 1714).
+//
+// WHY IT IS NOT DECLARED A LIVE GATE YET. It landed (row 1718) carrying `HARNESS: LIVE GATE` and no npm script, and
+// test/harness.test.js refuses that - a gate the landing set cannot run is a rumour. It is owed a
+// `verify:state-before-app` entry in package.json (the root manifest was held by a live run when this was fixed);
+// when that script lands, restore the LIVE GATE declaration here.
 //
 // WHAT IT PROVES. public/index.html loads public/board/bugs.js (line 1644) and public/turns.js (line 2071) BEFORE
 // public/app.js (line 2409), which is the file that declares the page's shared `state`, and public/assistant.js (line

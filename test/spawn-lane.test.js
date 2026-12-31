@@ -410,7 +410,12 @@ test("a lane refusal still stands when the row's own tree carries unlanded commi
   run(tree, "commit", "-q", "--allow-empty", "-m", "unlanded one");
   run(tree, "commit", "-q", "--allow-empty", "-m", "unlanded two");
 
-  const out = await ask(p, { task: next.id, tree, project: "" });
+  // A REAL PRE-FLIGHT NAMES THE PROJECT IT IS ASKING FOR (row 1714). The query used to leave `project` empty here and
+  // let the tree's own path resolve it, but this tree stands in a repository BESIDE the fixture project, so nothing
+  // resolved and the lane was skipped for want of a project to scope the live rows to - the case then read ok on a
+  // file a live follower held. The panel's own pre-flight always sends the project; the lane is a fact about the two
+  // ROWS' files, and the project is what tells it which rows are the same board.
+  const out = await ask(p, { task: next.id, tree, project: "proj" });
   assert.equal(out.status, 200);
   assert.equal(out.body.ok, false, "the lane still refuses: a second worker on the file is the defect the lane exists for");
   assert.equal(out.body.checks[0].check, "lane");
