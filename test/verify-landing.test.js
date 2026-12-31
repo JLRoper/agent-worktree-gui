@@ -164,17 +164,23 @@ test("the pre-flight verdict has no merge to read, and is still red for a failin
   assert.match(red.reds[0].message, /test\/x\.test\.js FAILS/);
 });
 
-test("a row names a PR in three shapes, and a bare row number is not one", () => {
+test("a row names the PR it LANDED in two shapes, and neither a bare row number nor a number quoted in prose is one", () => {
   assert.deepEqual(namedPr({ reviewPr: "owner/repo#77" }), { pr: 77, from: "reviewPr", ref: "owner/repo#77", repo: "owner/repo" });
   assert.equal(namedPr({ selfLanded: { pr: 78, state: "MERGED" } }).pr, 78);
   assert.equal(namedPr({ selfLanded: { pr: 78, state: "MERGED", repo: "owner/repo" } }).repo, "owner/repo");
-  assert.equal(namedPr({ detail: "LANDED: PR #79 MERGED at version 3.4.0" }).pr, 79);
+  // THE DEFECT THIS RULE ENDS (queue row 1735): a PR number quoted in the row's prose is NOT the row's own landing.
+  // Row 1718's detail cites PR #37 - an open run-branch PR - as the evidence of a defect, and the gate refused its done
+  // for a missing receipt for #37 while its own PR 86 was MERGED and green.
+  assert.equal(namedPr({ detail: "LANDED: PR #79 MERGED at version 3.4.0" }), null, "a PR quoted in the detail is not the row's own landing");
   assert.equal(namedPr({ reason: "behind row #1576 and #1580" }), null, "a bare hash on this board is a queue row, not a PR");
   assert.equal(namedPr({ title: "no pull request here" }), null);
 });
 
 test("the done needs a green POST-merge receipt, a pre-flight alone is not enough, and the reader is never blocked", () => {
-  const row = { id: 1576, title: "LANDING: build the verifier", detail: "PR #4242 MERGED at 3.52.0" };
+  // THE ROW RECORDS THE PR IT LANDED (queue row 1735): the gate keys on `selfLanded`/`reviewPr`/a receipt stamped
+  // with the row's id, never on a `PR #n` quoted in the prose - a brief quotes PRs for evidence as often as for its own
+  // landing, and row 1718 was refused for a missing receipt for the #37 its detail cited as a defect.
+  const row = { id: 1576, title: "LANDING: build the verifier", detail: "PR #4242 MERGED at 3.52.0", selfLanded: { pr: 4242, state: "MERGED" } };
   assert.equal(doneReceiptRefusal({ row, by: "reader", receipts: [] }), null, "a person closing their own board is not a claim about a test run");
 
   const noPr = doneReceiptRefusal({ row: { id: 9, title: "research: read the reaper", reason: "answered, nothing to land" }, by: "assistant-3", receipts: [] });
@@ -882,7 +888,7 @@ test("ONE test run per landing: the pre-flight runs the touched test on the reba
 
     // THE DOOR: the pre-flight alone does not close the row, the post-merge receipt does.
     const panel = await doorPanel(t, stateDir);
-    const row = panel.add({ title: "LANDING: the clean one", detail: `PR #${PR_NUMBER} MERGED at 1.1.0` });
+    const row = panel.add({ title: "LANDING: the clean one", detail: `PR #${PR_NUMBER} MERGED at 1.1.0`, selfLanded: { runId: "job-1", pr: PR_NUMBER, state: "MERGED" } });
     const allowed = await panel.call({ assistantId: "assistant-1", action: "state", id: row.id, state: "done", by: "assistant-3", reason: "green receipt" });
     assert.equal(allowed.status, 200, `a green post-merge receipt lets the done through, got ${allowed.status} ${JSON.stringify(allowed.payload)}`);
     assert.equal(panel.row(row.id).state, "done");
@@ -907,7 +913,7 @@ test("a planted red is a RED pre-flight and exit 1, and the queue REFUSES the do
     assert.equal(readReceipt(stateDir, PR_NUMBER).ok, false);
 
     const panel = await doorPanel(t, stateDir);
-    const row = panel.add({ title: "LANDING: the planted red", detail: `PR #${PR_NUMBER} MERGED at 1.1.0` });
+    const row = panel.add({ title: "LANDING: the planted red", detail: `PR #${PR_NUMBER} MERGED at 1.1.0`, selfLanded: { runId: "job-1", pr: PR_NUMBER, state: "MERGED" } });
     const refused = await panel.call({ assistantId: "assistant-1", action: "state", id: row.id, state: "done", by: "assistant-3", reason: "landed" });
     assert.equal(refused.status, 400, `the done must be refused, got ${refused.status} ${JSON.stringify(refused.payload)}`);
     assert.match(String(refused.payload.error), /landing receipt is RED/);
@@ -1023,12 +1029,12 @@ test("the reader is never blocked, and a row that names a different PR still nee
     run(box, box.prJson(TOUCHED, merge), stateDir, "post");
     const panel = await doorPanel(t, stateDir);
 
-    const other = panel.add({ title: "LANDING: another PR", detail: "PR #5150 MERGED" });
+    const other = panel.add({ title: "LANDING: another PR", detail: "PR #5150 MERGED", selfLanded: { runId: "job-1", pr: 5150, state: "MERGED" } });
     const byReader = await panel.call({ assistantId: "assistant-1", action: "state", id: other.id, state: "done", by: "reader", reason: "closing by hand" });
     assert.equal(byReader.status, 200, `the reader is never blocked, got ${byReader.status} ${JSON.stringify(byReader.payload)}`);
     assert.equal(panel.row(other.id).state, "done");
 
-    const third = panel.add({ title: "LANDING: no receipt at all", detail: "PR #5151 MERGED" });
+    const third = panel.add({ title: "LANDING: no receipt at all", detail: "PR #5151 MERGED", selfLanded: { runId: "job-1", pr: 5151, state: "MERGED" } });
     const refused = await panel.call({ assistantId: "assistant-1", action: "state", id: third.id, state: "done", by: "assistant-3", reason: "claiming" });
     assert.equal(refused.status, 400);
     assert.match(String(refused.payload.error), /no landing receipt/);
@@ -1147,11 +1153,11 @@ test("two repositories' same-numbered PRs write two receipts, and a green in one
     const receipts = readReceipts(stateDir);
     // THE DOOR, SCOPED BY REPOSITORY: owner-a's row closes on its own green; owner-b's row is refused on its own red;
     // a row that names no repository is refused as ambiguous rather than handed another repository's green.
-    assert.equal(doneReceiptRefusal({ row: { id: 41, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts, repo: "owner-a/repo" }), null);
-    const refusedB = doneReceiptRefusal({ row: { id: 42, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts, repo: "owner-b/repo" });
+    assert.equal(doneReceiptRefusal({ row: { id: 41, selfLanded: { pr: 4242 } }, by: "assistant-3", receipts, repo: "owner-a/repo" }), null);
+    const refusedB = doneReceiptRefusal({ row: { id: 42, selfLanded: { pr: 4242 } }, by: "assistant-3", receipts, repo: "owner-b/repo" });
     assert.equal(refusedB.ok, false);
     assert.match(refusedB.error, /landing receipt is RED/);
-    const ambiguous = doneReceiptRefusal({ row: { id: 43, detail: "PR #4242 MERGED" }, by: "assistant-3", receipts });
+    const ambiguous = doneReceiptRefusal({ row: { id: 43, selfLanded: { pr: 4242 } }, by: "assistant-3", receipts });
     assert.equal(ambiguous.ok, false);
     assert.match(ambiguous.error, /owner-a\/repo and owner-b\/repo/);
     assert.match(ambiguous.error, /--repo-key/);

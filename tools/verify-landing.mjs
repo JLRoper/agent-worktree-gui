@@ -101,8 +101,8 @@
 //   npm run verify:landing -- <pr> --post          force the post-merge proof
 //   npm run verify:landing -- <pr> --json          the receipt itself on stdout, nothing else
 //   npm run verify:landing -- <pr> --row 1576      stamp the queue row the receipt belongs to
-//   npm run verify:landing -- <pr> --repo <path>   the repo to verify (default: the one this runs in)
-//   npm run verify:landing -- <pr> --repo-key <o/r> the repository the receipt is keyed by (default: the PR's url, then origin)
+//   npm run verify:landing -- <pr> --repo <path>   the repo to verify AND the checkout the PR is read in (default: the one this runs in)
+//   npm run verify:landing -- <pr> --repo-key <o/r> the repository the receipt is keyed by and the PR is read from (default: the PR's url, then origin)
 //   npm run verify:landing -- <pr> --no-fetch      do not fetch the base first
 //   npm run verify:landing -- <pr> --timeout 600   per-test-file bound, in seconds (default 600)
 //   npm run verify:landing -- <pr> --budget 900    the whole test phase's bound, in seconds (default 900)
@@ -123,7 +123,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANDING_OWNED_PATHS, RECEIPT_SCHEMA, landingOwnedWhy, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, writeReceipt } from "../lib/landing-receipt.js";
+import { LANDING_OWNED_PATHS, RECEIPT_SCHEMA, landingOwnedWhy, normaliseRepoName, readReceipt, readReceipts, repoKeyOfTree, repoKeyOfUrl, resolveStateDir, sameRepo, writeReceipt } from "../lib/landing-receipt.js";
 import { BOX_RECORD_KIND, boxOwnerStatus } from "./landing-scratch-owner.mjs";
 import { VERIFY_BOX_FAMILY, boxRoots, ownScratch, scratchInventory, shortRoot } from "./landing-own-scratch.mjs";
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
@@ -1166,12 +1166,26 @@ export function normalisePr(raw) {
 export const PR_JSON_FIELDS = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,files";
 
 function ghRunner(opt = {}) {
-  if (!opt.gh) return (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000 });
-  return (args) => execFileSync(process.execPath, [opt.gh, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000 });
+  // THE CHECKOUT THE READ RUNS IN (queue row 1735). `gh` resolves `pr view` against the repository of the directory it
+  // runs in, so a verifier started from the panel checkout used to read the PANEL's PR of that number however the
+  // brief had named the repository: two RED receipts were written against agent-worktree-gui's #86 and #37 while the
+  // landing was IA/n8n-workflow's. `cwd` is the checkout being verified (`--repo`, else the current directory).
+  const cwd = opt.cwd || undefined;
+  if (!opt.gh) return (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000, cwd });
+  return (args) => execFileSync(process.execPath, [opt.gh, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000, cwd });
 }
 
-export function readPr(gh, pr) {
-  const out = gh(["pr", "view", String(pr), "--json", PR_JSON_FIELDS]);
+/**
+ * Read one PR record. `repo` is a repository this run NAMED (`--repo-key`) and is passed to `gh` as `--repo`, so a run
+ * started in another checkout still reads the repository the brief named (queue row 1735); `cwd` is the checkout the
+ * read runs in, so `--repo <path>` is honoured too. Both are optional, and a run that names neither reads exactly the
+ * PR it always did.
+ */
+export function readPr(gh, pr, { repo = null, cwd = null } = {}) {
+  const named = normaliseRepoName(repo);
+  const args = ["pr", "view", String(pr), "--json", PR_JSON_FIELDS];
+  if (named) args.push("--repo", named);
+  const out = gh(args, cwd ? { cwd } : undefined);
   return normalisePr(JSON.parse(out));
 }
 
@@ -2512,10 +2526,32 @@ export function verifyLanding({
   const redsEarly = [];
   let record = null;
   // THE REPOSITORY THE RECEIPT IS KEYED BY (queue row 1563). The record's own url is the strongest answer; the
-  // checkout's origin is next; --repo-key overrides both for a clone whose remote is a filesystem path (a fixture) or
-  // for a repo that keeps its PRs on another host.
+  // checkout's origin is next; --repo-key names it for a clone whose remote is a filesystem path (a fixture) or for a
+  // repository that keeps its PRs on another host - but it is not an override of a checkout that names another
+  // repository, because the files compared here come from the checkout (see the refusal below).
   const source = String(prSource || "auto").trim().toLowerCase();
-  const namedRepo = normaliseRepoName(repoKey) || repoKeyOfTree(root) || null;
+  // THE REPOSITORY THIS RUN NAMES, AND THE CHECKOUT IT IS STANDING IN (queue row 1735). `--repo-key` is the caller
+  // naming the repository the PR lives in; the checkout's origin is the next evidence. When both name one and they
+  // disagree, NOTHING is read and nothing is written: every blob this tool compares comes from the checkout, so a
+  // receipt keyed to another repository would be a red or a green about a repository no file of which was read - which
+  // is how a run from the panel checkout wrote two RED receipts against agent-worktree-gui's #86 and #37 for a brief
+  // that named IA/n8n-workflow. The refusal names both, and the flag that settles it.
+  const explicitRepo = normaliseRepoName(repoKey);
+  const originRepo = repoKeyOfTree(root);
+  if (explicitRepo && originRepo && !sameRepo(explicitRepo, originRepo)) {
+    return {
+      ok: false,
+      code: 2,
+      error:
+        `--repo-key names ${explicitRepo} but the checkout ${root} is ${originRepo} (its origin), and a receipt keyed to one ` +
+        `repository cannot compare another's files - nothing was read and no receipt was written. Run it from the ${explicitRepo} ` +
+        `checkout (--repo <path> to that checkout, which is also the directory the pull request is read in), or pass ` +
+        `--repo-key ${originRepo} for the repository this checkout really is`,
+      receipt: null,
+      path: null,
+    };
+  }
+  const namedRepo = explicitRepo || originRepo || null;
   if (prJson) {
     try {
       record = normalisePr({ ...JSON.parse(readFileSync(prJson, "utf8")), source: "file" });
@@ -2544,7 +2580,7 @@ export function verifyLanding({
       record = got.record;
     } else {
       try {
-        record = readPr(gh || ghRunner({}), pr);
+        record = readPr(gh || ghRunner({}), pr, { repo: explicitRepo, cwd: root });
       } catch (e) {
         // `gh` reads GitHub only. A checkout whose PR lives on Bitbucket is read natively when the token is set, and
         // the fallback is said out loud rather than hidden behind gh's error.
@@ -2559,6 +2595,24 @@ export function verifyLanding({
         }
       }
     }
+  }
+  // THE RECORD MUST BELONG TO THE REPOSITORY THIS RUN NAMED (queue row 1735). gh answers for the checkout it ran in and
+  // a stand-in answers whatever it was built to; when the answer names another repository than the one this run named,
+  // the receipt would be keyed to a repository whose files were never read. Refused by name, with both repositories in
+  // the sentence, rather than written as a red about the wrong PR.
+  const recordNumber = record.number || Number(pr) || null;
+  if (namedRepo && record.repo && !sameRepo(record.repo, namedRepo)) {
+    return {
+      ok: false,
+      code: 2,
+      error:
+        `the pull request read for PR #${recordNumber ?? "<n>"} belongs to ${record.repo}, not to ${namedRepo}, which is the repository this run ` +
+        `named - the receipt would be keyed to ${namedRepo} while every file it compared came from ${record.repo}, so nothing was written. ` +
+        `Run it from the ${namedRepo} checkout (--repo <path>, which is also the directory the PR is read in), or pass --repo-key ${record.repo} ` +
+        `if this checkout is the one the receipt is for`,
+      receipt: null,
+      path: null,
+    };
   }
   const number = record.number || Number(pr) || null;
   if (!number) return { ok: false, code: 2, error: "no pull request number was given and the record names none", receipt: null, path: null };
@@ -3219,7 +3273,11 @@ const USAGE = [
   "      plus mergeCommit for a post-merge proof. gh's own field list, when a file is produced from it, is:",
   `      ${PR_JSON_FIELDS}`,
   "  THE REPOSITORY THAT KEYS THE RECEIPT. --repo-key <owner/repo> names it; otherwise the PR record's url, then the",
-  "      checkout's origin. The receipt is <stateDir>/landing-receipts/pr-<n>-<owner>-<repo>.json, and pr-<n>.json",
+  "      checkout's origin. The PR itself is READ FROM IT TOO: gh runs in the checkout being verified and is handed",
+  "      --repo when the flag is set, so a run started in another checkout reads the repository the brief named. A",
+  "      --repo-key that disagrees with the checkout's origin, or a record that comes back naming another repository,",
+  "      is REFUSED by name with both repositories in the sentence rather than written as a receipt about the wrong",
+  "      PR (queue row 1735). The receipt is <stateDir>/landing-receipts/pr-<n>-<owner>-<repo>.json, and pr-<n>.json",
   "      only for a run whose repository could not be read; a legacy pr-<n>.json is read when its url names the same",
   "      repository.",
   "  THE PAGES IN A REPOSITORY WITH NO VERSION. The release line is read from package.json, composer.json, pom.xml,",
