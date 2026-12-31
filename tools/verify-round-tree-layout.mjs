@@ -29,11 +29,12 @@ import path from "node:path";
 
 import { loadPlaywright, withBrowser } from "./browser.mjs";
 import { ROOT, git, slash, startPanel, waitFor } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const PANEL_ROOT = path.resolve(opt("--root", ROOT));
-const SHOTS = path.resolve(opt("--shots", path.join(ROOT, "ledger", "verify", "round-tree-layout")));
+const SHOTS = path.resolve(opt("--shots", captureDir("round-tree-layout", "ledger/verify/round-tree-layout")));
 
 let checks = 0;
 let failures = 0;

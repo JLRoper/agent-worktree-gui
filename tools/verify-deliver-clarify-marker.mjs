@@ -41,9 +41,10 @@ import { startPanel } from "./panel-testkit.mjs";
 import { Deliverables } from "../lib/deliverables.js";
 import { ClarifyHistory } from "../lib/clarify-history.js";
 import { Jobs } from "../lib/jobs.js";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SHOT_DIR = process.env.PANEL_SHOT_DIR || path.join(HERE, "..", "ledger", "verify", "deliver-clarify-marker");
+const SHOT_DIR = process.env.PANEL_SHOT_DIR || captureDir("deliver-clarify-marker", "ledger/verify/deliver-clarify-marker");
 
 let checks = 0;
 let failures = 0;

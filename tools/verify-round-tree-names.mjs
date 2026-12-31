@@ -32,6 +32,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright } from "./browser.mjs";
 import { ROOT, freePort, git, slash, waitFor } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 let checks = 0;
 let failures = 0;
@@ -218,8 +219,8 @@ const rows = async () => {
 };
 const byTail = (list, tail) => list.find((row) => slash(row.path).endsWith(`/${tail}`)) || null;
 
-// ---- the capture path: inside the repo, because the temp dir goes away ---------------------------------------------
-const shotDir = path.join(ROOT, "ledger", "verify", "round-tree-names");
+// ---- the capture path: inside the repo, because the temp dir goes away, and out of the tracked tree (row 1751) ----
+const shotDir = captureDir("round-tree-names", "ledger/verify/round-tree-names");
 mkdirSync(shotDir, { recursive: true });
 const shotFile = path.join(shotDir, "chart.png");
 

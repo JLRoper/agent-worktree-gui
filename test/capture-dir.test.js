@@ -81,24 +81,24 @@ test("the sandbox line tells the reader how to publish, and the published line s
 
 // THE TOOLS THAT RESOLVE THROUGH THE ONE AUTHORITY. Every one of these wrote a TRACKED path by default before this
 // change; the list is by name so that dropping the helper from one of them fails here rather than quietly returning
-// to the defect. It is longer than the row's own seventeen because the same shape was in docs/assets and in bare
-// docs/reports folders as well - 57 tools, measured by reading every tool that calls screenshot().
+// to the defect. It is longer than the row's own seventeen because the same shape was in docs/assets, in bare
+// docs/reports folders and in ledger/verify as well - 61 tools, measured by reading every tool that calls screenshot().
 const CONVERTED = [
   "capture-assistant-chip", "capture-docked-console", "capture-header-stats", "capture-initiatives-card-controls",
   "capture-initiatives-redesign", "capture-latency-chip", "capture-orphan-group", "capture-turnover-released",
   "capture-turn-pool", "capture-wave-lane-options", "css-split-review", "probe-wave-lane-scaling",
   "verify-approval-summary", "verify-assistant-search-all", "verify-assistant-search-keys",
   "verify-assistant-search-order", "verify-assistant-search-scroll", "verify-block-layer", "verify-board-table-sheet",
-  "verify-bugs-page-promote", "verify-bugs-slice", "verify-clarify-card-base", "verify-clarify-card-caret",
-  "verify-clarify-card-link", "verify-clarify-card-links", "verify-clarify-card-look", "verify-clarify-cards",
-  "verify-clarify-expired-card", "verify-clarify-hotkey", "verify-clarify-links", "verify-clarify-reask",
-  "verify-clarify-reask-line", "verify-clarify-shape", "verify-collision-card-fixes", "verify-command-audit",
-  "verify-console-turn-sheet", "verify-copy-full-name", "verify-dock-corner", "verify-empty-band", "verify-focus-walk",
-  "verify-hot-agent-header", "verify-hot-agent-search", "verify-initiative-links", "verify-initiative-note-card",
-  "verify-initiative-notes", "verify-initiatives-search", "verify-initiative-tags", "verify-legend",
-  "verify-links-sort", "verify-permissions-history", "verify-prompt-tab", "verify-search-popover",
-  "verify-skills-search-chord", "verify-turnover-branches", "verify-turnover-chart", "verify-two-thread-row",
-  "verify-wave-lane-counts",
+  "verify-bugs-page-promote", "verify-bugs-slice", "verify-chart-turnover-cut", "verify-clarify-card-base",
+  "verify-clarify-card-caret", "verify-clarify-card-link", "verify-clarify-card-links", "verify-clarify-card-look",
+  "verify-clarify-cards", "verify-clarify-expired-card", "verify-clarify-hotkey", "verify-clarify-links",
+  "verify-clarify-reask", "verify-clarify-reask-line", "verify-clarify-shape", "verify-collision-card-fixes",
+  "verify-command-audit", "verify-console-turn-sheet", "verify-copy-full-name", "verify-deliver-clarify-marker",
+  "verify-dock-corner", "verify-empty-band", "verify-focus-walk", "verify-hot-agent-header", "verify-hot-agent-search",
+  "verify-initiative-links", "verify-initiative-note-card", "verify-initiative-notes", "verify-initiatives-search",
+  "verify-initiative-tags", "verify-legend", "verify-links-sort", "verify-permissions-history", "verify-prompt-tab",
+  "verify-round-tree-layout", "verify-round-tree-names", "verify-search-popover", "verify-skills-search-chord",
+  "verify-turnover-branches", "verify-turnover-chart", "verify-two-thread-row", "verify-wave-lane-counts",
 ];
 
 // THE EXCEPTIONS, and why each one has to keep writing where it writes. An entry is the shape a tool takes when its
@@ -117,15 +117,17 @@ test("the converted tools are real, and every one of them imports the one author
     assert.match(src, /from "\.\/capture-dir\.mjs"/, `tools/${name}.mjs must import capture-dir.mjs, not build its own path`);
     assert.match(src, /captureDir\(/, `tools/${name}.mjs must resolve its capture directory through captureDir()`);
   }
-  assert.equal(CONVERTED.length, 57, "the converted set is the measured 57: raise this with the tool you converted");
+  assert.equal(CONVERTED.length, 61, "the converted set is the measured 61: raise this with the tool you converted");
 });
 
 // THE ROT GATE. A capture tool's destination is whatever line builds it - OUT, OUTDIR, SHOT, SHOTS, SHOT_DIR,
-// shotsDir, outDir, out - and the defect was that such a line could name a docs path directly. This reads every tool
-// that screenshots and refuses one, so the next capture tool cannot reintroduce the dirty tree without failing here.
-const DESTINATION = /^\s*(?:const|let|var)\s+(?:OUT|OUTDIR|OUT_DIR|SHOT|SHOTS|SHOT_DIR|SHOTS_DIR|shots|shotsDir|outDir|out)\b/m;
+// shotsDir, outDir, out, shotDir - and the defect was that such a line could name a TRACKED path directly. This reads
+// every tool that screenshots and refuses one, so the next capture tool cannot reintroduce the dirty tree without
+// failing here. The roots are the tracked trees a capture tool has been found writing into: docs/ and ledger/.
+const DESTINATION = /^\s*(?:const|let|var)\s+(?:OUT|OUTDIR|OUT_DIR|SHOT|SHOTS|SHOT_DIR|SHOTS_DIR|shots|shotsDir|shotDir|outDir|out)\b/m;
+const TRACKED_ROOTS = ["docs", "ledger"];
 
-test("no capture tool outside the exception list builds a tracked docs destination by hand", () => {
+test("no capture tool outside the exception list builds a tracked destination by hand", () => {
   const dir = path.join(TREE, "tools");
   const offenders = [];
   for (const name of readdirSync(dir).filter((n) => n.endsWith(".mjs")).sort()) {
@@ -133,7 +135,7 @@ test("no capture tool outside the exception list builds a tracked docs destinati
     if (!src.includes("screenshot(")) continue;
     for (const [index, line] of src.split("\n").entries()) {
       if (!DESTINATION.test(line)) continue;
-      if (!line.includes("docs")) continue;
+      if (!TRACKED_ROOTS.some((root) => line.includes(root))) continue;
       if (line.includes("captureDir(")) continue;
       if (Object.hasOwn(KEEPS_TRACKED, `tools/${name}`)) continue;
       offenders.push(`tools/${name}:${index + 1}: ${line.trim()}`);
@@ -142,7 +144,7 @@ test("no capture tool outside the exception list builds a tracked docs destinati
   assert.deepEqual(
     offenders,
     [],
-    `a capture writes into the tracked docs tree by default - resolve it through captureDir(topic, publish) from ` +
+    `a capture writes into a tracked tree by default - resolve it through captureDir(topic, publish) from ` +
       `tools/capture-dir.mjs, or record the exception in KEEPS_TRACKED with its reason:\n${offenders.join("\n")}`,
   );
 });
