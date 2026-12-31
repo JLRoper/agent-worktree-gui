@@ -2304,6 +2304,21 @@
     return Boolean(host && (host.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(host.tagName)));
   }
 
+  // Ctrl+B's host test, and a NARROWER question than inTextField's (queue row 1774). A chord is refused only where the
+  // reader can be holding a DRAFT the chord would destroy: a textarea and a contenteditable, and no other host. Those
+  // two can hold the only copy of words - a reply, a prompt, a brief - and opening the bug tracker over them can
+  // destroy what nothing else remembers. A single-line input (text, search, number, password, url or email) and a
+  // select hold a VALUE, which the page does not clear, so the chord is answered there; the reader overruled the older
+  // rule that treated every field as writing.
+  function inDraftHost(node) {
+    const el = node && node.nodeType === 1 ? node : null;
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === "TEXTAREA") return true;
+    const host = el.closest?.("textarea, [contenteditable]");
+    return Boolean(host && (host.isContentEditable || host.tagName === "TEXTAREA"));
+  }
+
   // ---- what arrives from the server ------------------------------------------------------------
 
   function applyAssistant(data) {
@@ -12511,16 +12526,19 @@
       e.stopPropagation();
       return;
     }
-    // Ctrl+B IS THE BUG TRACKER'S KEY (queue row 1763). Pressed with the caret OUTSIDE every writing host it opens the
-    // global Bugs page with the caret already in that page's text box, so one chord and a word narrows every project's
-    // list. A caret in an input, a textarea, a select or a contenteditable is the reader WRITING, so the chord is
-    // swallowed there and does nothing else - refused AFTER the default is taken, because the browser's own Ctrl+B is
-    // the bookmarks bar and it must not open on top of a press this panel has answered. `!e.repeat` is Ctrl+P's guard:
-    // a held key lands one page, and a second discrete press only puts the caret back in the box, leaving what it
-    // holds. No modifiers beyond Ctrl, so Ctrl+Shift+B stays the browser's own.
+    // Ctrl+B IS THE BUG TRACKER'S KEY (queue rows 1763 and 1774). A press opens the global Bugs page with the caret
+    // already in that page's text box, so one chord and a word narrows every project's list. IT IS ANSWERED FROM A
+    // SINGLE-LINE FIELD TOO, and from a select: a text, search, number, password, url or email input holds a value the
+    // page does not clear, and a caret there is not a draft the reader loses. THE REFUSAL IS TWO HOSTS AND NO OTHERS -
+    // a textarea and a contenteditable, where a draft lives that opening a page can destroy - so the rule the older
+    // comment asserted (every field is writing) is overruled, and the reader who is writing in a composer or a prompt
+    // keeps that chord to the field. The default is taken BEFORE either test, refused or not: the browser's own Ctrl+B
+    // is the bookmarks bar and it must never open on top of a press this panel has answered. `!e.repeat` is Ctrl+P's
+    // guard: a held key lands one page, and a second discrete press only puts the caret back in the box, leaving what
+    // it holds. No modifiers beyond Ctrl, so Ctrl+Shift+B stays the browser's own.
     if (!e.repeat && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "b" || e.key === "B" || e.code === "KeyB")) {
       e.preventDefault();
-      if (inTextField(e.target) || inTextField(document.activeElement)) return;
+      if (inDraftHost(e.target) || inDraftHost(document.activeElement)) return;
       // The page's own door, reached the way public/board/bugs.js reaches `openBugPage`: a page whose script did not
       // load must leave the chord doing nothing rather than throwing inside the panel's keydown.
       if (typeof openBugPageToSearch === "function") openBugPageToSearch();
