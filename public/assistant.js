@@ -12502,6 +12502,21 @@
       e.stopPropagation();
       return;
     }
+    // Ctrl+B IS THE BUG TRACKER'S KEY (queue row 1763). Pressed with the caret OUTSIDE every writing host it opens the
+    // global Bugs page with the caret already in that page's text box, so one chord and a word narrows every project's
+    // list. A caret in an input, a textarea, a select or a contenteditable is the reader WRITING, so the chord is
+    // swallowed there and does nothing else - refused AFTER the default is taken, because the browser's own Ctrl+B is
+    // the bookmarks bar and it must not open on top of a press this panel has answered. `!e.repeat` is Ctrl+P's guard:
+    // a held key lands one page, and a second discrete press only puts the caret back in the box, leaving what it
+    // holds. No modifiers beyond Ctrl, so Ctrl+Shift+B stays the browser's own.
+    if (!e.repeat && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "b" || e.key === "B" || e.code === "KeyB")) {
+      e.preventDefault();
+      if (inTextField(e.target) || inTextField(document.activeElement)) return;
+      // The page's own door, reached the way public/board/bugs.js reaches `openBugPage`: a page whose script did not
+      // load must leave the chord doing nothing rather than throwing inside the panel's keydown.
+      if (typeof openBugPageToSearch === "function") openBugPageToSearch();
+      return;
+    }
     // Ctrl+P and Ctrl+Shift+P ARE THE FOCUS WALK'S (queue row 1606), and they OVERRIDE the browser's print dialog:
     // both are refused for the default and reported handled, so no print preview can open on top of a press that
     // moved the caret. Ctrl+P walks one stop FURTHER BACK through the ledger, Ctrl+Shift+P walks forward toward the
