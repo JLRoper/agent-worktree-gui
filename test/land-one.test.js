@@ -172,6 +172,9 @@ function copyTools(dest) {
     "land-pr.mjs",
     "report-landing-version.mjs",
     "verify-landing.mjs",
+    // The box stamp verify-landing.mjs imports for the sweep's box judgment (queue row 1698): a fixture without it
+    // dies at module resolution before the landing can refuse anything.
+    "landing-scratch-owner.mjs",
     "land.mjs",
     "changelog.mjs",
     "changelog-scope.mjs",
@@ -187,6 +190,10 @@ function copyTools(dest) {
   }
   mkdirSync(path.join(dest, "lib"), { recursive: true });
   writeFileSync(path.join(dest, "lib", "landing-receipt.js"), readFileSync(path.join(ROOT, "lib", "landing-receipt.js"), "utf8").split(CR + LF).join(LF), "utf8");
+  // THE FOURTH IMPORT (row 1720, found red here on 2026-12-31): land-pr.mjs imports `lib/spawn-target.js` to find the
+  // tree that owns a branch, and this fixture copied only the receipt. The landing died at step 9 with
+  // ERR_MODULE_NOT_FOUND, which is this list's defect and not the landing's.
+  writeFileSync(path.join(dest, "lib", "spawn-target.js"), readFileSync(path.join(ROOT, "lib", "spawn-target.js"), "utf8").split(CR + LF).join(LF), "utf8");
 }
 
 // The stand-in host. `pr view` answers with the state file (and says "no pull request" until `pr create` has run),

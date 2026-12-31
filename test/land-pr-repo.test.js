@@ -23,10 +23,14 @@ import { createHash } from "node:crypto";
 import { conflictedPaths, primaryCheckout, rederivedAlignNeed } from "../tools/land-pr.mjs";
 import { inheritedLanding } from "../tools/verify-version-tags.mjs";
 import { readTakeover } from "../tools/land-version.mjs";
+import { openProvingBox, retireProvingBox } from "../tools/landing-scratch-owner.mjs";
 import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
+// THE KIT'S OWN NAME, on every box it cuts (queue row 1698): the sweep judges a box's stamp by the command line of
+// the pid that cut it, and this is the string that line carries.
+const KIT = "land-pr-repo.test.js";
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title";
 
 // A landing-time report page: the field is the whole claim, and it names the release that carries the page.
@@ -169,6 +173,8 @@ function copyTools(dest) {
   // (tools/verify-landing.mjs, row 1576), which imports report-landing-version.mjs and
   // lib/landing-receipt.js. Both are copied beside it for the same reason. `lib/spawn-target.js` is the third (queue
   // row 1720): the tree that holds a branch is looked up there, and it carries no panel imports of its own.
+  // `landing-scratch-owner.mjs` is the fourth (queue row 1698): verify-landing.mjs imports it for the box stamp, so a
+  // fixture without it dies at import - the exact shape this list exists to prevent.
   const lib = ["landing-receipt.js", "spawn-target.js"];
   const root = [
     "land.mjs",
@@ -183,6 +189,7 @@ function copyTools(dest) {
     "version-number.mjs",
     "report-landing-version.mjs",
     "verify-landing.mjs",
+    "landing-scratch-owner.mjs",
     "land-version.mjs",
     "version.mjs",
   ];
@@ -586,24 +593,17 @@ function boxAt(dir) {
     // The same landing, run from the tree that does NOT hold the head branch: the measured shape of row 1720.
     runCut: (...args) => runLanding(cut, stateFile, args),
     // A killed child can still hold a handle in the tree for a moment; a temp directory that will not delete is
-    // not a test failure, but a test that fails on it would hide the one that matters.
-    done: () => {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        try {
-          rmSync(dir, { recursive: true, force: true });
-          return;
-        } catch (e) {
-          if (attempt === 4) return;
-        }
-      }
-    },
+    // not a test failure, but a test that fails on it would hide the one that matters. THE RETIRE CLEARS THE STAMP
+    // TOO (queue row 1698): a box removed without its sidecar leaves a record beside nothing, which is the one
+    // leftover the sweep then has to explain.
+    done: () => retireProvingBox(dir, { force: true }),
   };
 }
 
 // The one repository every base test is a copy of. `extra` here is only the build-time kind: salvage (a machine
 // commit in the middle of the branch) and otherLanding (a concurrent landing that took the number).
 async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-"));
+  const dir = openProvingBox("wtgui-land-pr-", { kit: KIT, extra: { note: "the template every base test copies" } });
   const bare = path.join(dir, "origin.git");
   const work = path.join(dir, "work");
   const linked = path.join(dir, "linked");
@@ -853,12 +853,10 @@ let templatePromise = null;
 function template() {
   if (!templatePromise) {
     templatePromise = buildSandbox().then((box) => {
+      // THE TEMPLATE IS THE ONE BOX WITH NO TEST TO RETIRE IT, so its stamp is the only thing that outlives a kill.
+      // A completed run removes it here; a killed one leaves a box the sweep can prove dead by this pid (row 1698).
       process.on("exit", () => {
-        try {
-          rmSync(box.dir, { recursive: true, force: true });
-        } catch {
-          /* a template left in the temp directory is not worth a failed run */
-        }
+        retireProvingBox(box.dir, { force: true });
       });
       return box.dir;
     });
@@ -870,7 +868,7 @@ function template() {
 // stand-in host that answers for THIS copy (its own state file and its own call log).
 async function sandbox(view = { state: "OPEN", mergeCommit: null }, extra = {}) {
   const tpl = await template();
-  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-land-pr-"));
+  const dir = openProvingBox("wtgui-land-pr-", { kit: KIT, extra: { note: "a test's own copy of the template" } });
   cpSync(tpl, dir, { recursive: true });
   for (const rel of FIXTURE_PATHS) {
     const file = path.join(dir, rel);

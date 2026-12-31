@@ -41,6 +41,9 @@ const TOOLS = [
   "version.mjs",
   "report-landing-version.mjs",
   "verify-landing.mjs",
+  // The box stamp verify-landing.mjs imports for the sweep's box judgment (queue row 1698): a fixture without it
+  // dies at module resolution before the landing can refuse anything.
+  "landing-scratch-owner.mjs",
   "land-version.mjs",
 ];
 const BUILD_TIMEOUT_MS = 60_000;
@@ -150,6 +153,9 @@ function copyTools(dest) {
   mkdirSync(path.join(dest, "lib"), { recursive: true });
   for (const f of TOOLS) writeFileSync(path.join(dest, "tools", f), readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join("\n"), "utf8");
   writeFileSync(path.join(dest, "lib", "landing-receipt.js"), readFileSync(path.join(ROOT, "lib", "landing-receipt.js"), "utf8").split(CR + LF).join("\n"), "utf8");
+  // THE FOURTH IMPORT (row 1720, found red here on 2026-12-31): land-pr.mjs imports `lib/spawn-target.js` to find the
+  // tree that owns a branch, and this fixture copied only the receipt.
+  writeFileSync(path.join(dest, "lib", "spawn-target.js"), readFileSync(path.join(ROOT, "lib", "spawn-target.js"), "utf8").split(CR + LF).join("\n"), "utf8");
 }
 
 const PKG = (version) => `{\n  "name": "sandbox",\n  "version": "${version}",\n  "private": true,\n  "scripts": {\n    "land:pr": "node tools/land-pr-command.mjs"\n  }\n}\n`;
@@ -308,10 +314,13 @@ test(
       assert.equal(two.status, 0, twoText);
       assert.match(twoText, /land-pr: the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main \(1\.1\.0\)/, twoText);
       assert.match(twoText, /land-pr: step the version and the changelog entry: done - wrote 1\.2\.0 into package\.json; 1 entry placed in CHANGELOG\.md under v1\.2\.0; v1\.2\.0 is tagged at [0-9a-f]{7}/, twoText);
-      // THE LANDING NEEDED NO REBASE, read off the LANDING's own lines: the receipt's proof line names the rebase it
-      // ran to prove the content ("0/0 touched tests pass on the rebase of the branch onto <base>"), so its own
-      // vocabulary is not this assertion's subject.
-      assert.doesNotMatch(twoText.replace(/^landing-receipt:.*$/gm, ""), /CONFLICT|not mergeable|rebase/i, twoText);
+      // THE LANDING NEEDED NO REBASE, read off the LANDING's own lines: two of the lander's lines name a rebase as the
+      // thing the landing was proved AGAINST - the receipt's proof line ("0/0 touched tests pass on the rebase of the
+      // branch onto <base>") and the lineage proof ("...is not in <sha>'s ancestry, which is what a rebase or a squash
+      // leaves"). Row 1698 added the second one, so both are excluded BY PREFIX and nothing else is: a lander that
+      // says it rebased, or that its branch is not mergeable, on any other line still fails here.
+      const landedLines = twoText.replace(/^(?:landing-receipt:|land-pr: the merge carries this branch).*$/gm, "");
+      assert.doesNotMatch(landedLines, /CONFLICT|not mergeable|rebase/i, twoText);
 
       // ONE NUMBER AT THE TIP, in both places that carry it.
       assert.equal(JSON.parse(git(box.work, ["show", "main:package.json"])).version, "1.2.0");
