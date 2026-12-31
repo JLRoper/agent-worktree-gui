@@ -31,6 +31,9 @@ import { Assistant } from "../lib/assistant.js";
 import { Waves } from "../lib/waves.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import {
+  TASK_BUCKET,
+  TASK_OPEN,
+  TASK_STATES,
   addTask,
   adoptTask,
   currentThread,
@@ -38,6 +41,7 @@ import {
   decorateTasks,
   editTask,
   intersectingFiles,
+  isTaskState,
   linkTaskRun,
   parseReviewPr,
   pickTask,
@@ -1098,10 +1102,79 @@ test("the digest is empty for an empty queue, and clamps a silly size", () => {
   assert.equal(lines.filter((l) => l.startsWith("- ○")).length, 20);
 });
 
-test("pickTask drops a row with no id or no title, and falls an unknown state back to queued", () => {
+test("pickTask keeps a stored state word it does not know, and reads an absent one as the schema's default", () => {
   assert.equal(pickTask({ title: "no id" }), null);
   assert.equal(pickTask({ id: 1 }), null);
-  assert.equal(pickTask({ id: 1, title: "x", state: "bogus" }).state, "queued");
+  // THE WORD ON DISK IS THE WORD HANDED BACK (queue row 1781). A seventh state is neither laundered into `queued` nor
+  // renamed to anything else: it comes back exactly as it was stored, which is what lets the pane draw
+  // `unknown (paused)` and quote the word instead of filing the row among the work waiting its turn.
+  assert.equal(pickTask({ id: 1, title: "x", state: "paused" }).state, "paused");
+  assert.equal(pickTask({ id: 1, title: "x", state: "  paused  " }).state, "paused", "trimmed, and still itself");
+  assert.notEqual(pickTask({ id: 1, title: "x", state: "paused" }).state, "queued", "never laundered into waiting work");
+  // NO WORD AT ALL is the schema's own default: nothing was written there for a read to preserve or to rewrite, and
+  // `addTask` writes that same word for every row the panel files (measured 2026-12-31: 605 live rows, none without).
+  assert.equal(pickTask({ id: 1, title: "x" }).state, "queued");
+  assert.equal(pickTask({ id: 1, title: "x", state: "" }).state, "queued");
+  // ...and the six still read as themselves, one by one.
+  for (const word of TASK_STATES) assert.equal(pickTask({ id: 1, title: "x", state: word }).state, word, word);
+});
+
+test("a seventh state word survives a real queue file read, and is never counted or settled as queued", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-queue-seventh-"));
+  t.after(() => removeTempDir(dir));
+  const file = path.join(dir, "queue.json");
+  // A HAND-WRITTEN FILE, which is the only way such a row arrives: `add` and `state` both refuse the word (the next
+  // test), so a file is what a future state, a script's typo or a downgrade looks like on disk.
+  writeFileSync(
+    file,
+    `${JSON.stringify({
+      version: 1,
+      nextId: 4,
+      tasks: [
+        { id: 1, title: "waiting work", state: "queued" },
+        { id: 2, title: "the seventh word", state: "paused" },
+      ],
+    }, null, 1)}\n`,
+    "utf8",
+  );
+  const read = readQueueFile(file);
+  assert.equal(read.tasks.length, 2, "both rows are read");
+  assert.equal(read.tasks[1].state, "paused", "the word survives the read byte for byte");
+  assert.notEqual(read.tasks[1].state, "queued", "and the store did not launder it into waiting work");
+  // WHAT THE WORD IS NOT: not one of the six, so it is not open, has no bucket, and no count claims it. The row is
+  // inert until a person moves it, which is the quarantine - explicit, readable, and claiming no state.
+  assert.equal(isTaskState(read.tasks[1].state), false, "the store knows it does not know this word");
+  assert.equal(TASK_OPEN.includes(read.tasks[1].state), false, "an unknown row is not counted as open work");
+  assert.equal(TASK_BUCKET[read.tasks[1].state], undefined, "and it sits in no state's bucket");
+  const counts = queueCounts(read.tasks);
+  assert.equal(counts.queued, 1, "only the row that says queued is counted queued");
+  assert.equal(counts.total, 2, "both rows are still in the total, so nothing disappeared from the counts either");
+});
+
+test("no door persists a state word the store does not know, and a refused write stores nothing", () => {
+  // ADD: a payload naming a state that is not what a filed row becomes is refused by name, not overwritten in silence.
+  assert.throws(
+    () => addTask([], { title: "x", state: "paused" }),
+    (e) => e.code === "queue-state" && /"paused" is not one of the queue's states/.test(e.message),
+    "an unknown word never reaches a file through add",
+  );
+  assert.throws(
+    () => addTask([], { title: "x", state: "done" }),
+    (e) => e.code === "queue-state" && /a new row is filed queued, not done/.test(e.message),
+    "a known word add cannot honour is refused too, rather than dropped",
+  );
+  assert.equal(addTask([], { title: "x", state: "queued" }).task.state, "queued", "the word it DOES file is honoured");
+  // STATE: the one door that writes a state refuses the word, so a read never has to rewrite one.
+  const list = [pickTask({ id: 4, title: "the seventh word", state: "paused" })];
+  assert.throws(() => setTaskState(list, 4, "paused"), (e) => e.code === "queue-state" && /unknown task state/.test(e.message));
+  assert.equal(list[0].state, "paused", "the refused write left the row's own word exactly where it was");
+  const moved = setTaskState(list, 4, "queued");
+  assert.equal(moved.changed, true, "and the reader can move it into a real state");
+  assert.equal(moved.task.state, "queued", "which is the door the row leaves quarantine through");
+  // MOVE: a hand-over carries the row's own word (a move is not a new claim about the world) and does not rewrite it
+  // on the way, so a queue that carries an unknown row does not lose it by handing it to another assistant.
+  const adopted = adoptTask([], pickTask({ id: 2, title: "the seventh word", state: "paused" }));
+  assert.equal(adopted.task.state, "paused", "the moved row still says what it said");
 });
 
 // ---- a Move writes BOTH files ------------------------------------------------------------------------------

@@ -84,6 +84,25 @@
 .as-qpane .as-task-state.is-parked { color: #e0b341; background: #2a2418; border-color: #4a3d1f; }
 .as-qpane .as-task-state.is-ready { color: #8fd0c8; background: #122422; border-color: #244a44; }
 .as-qpane .as-task-state.is-done { color: #6fcf97; background: #12261a; border-color: #244a35; }
+/* THE TWO WORDS THE CHIP COULD NOT DRAW (queue row 1781). The pane draws all six of the store's state words, and rows
+   1779 and 1780 gave it two more things to say - ABANDONED, work a person dropped, and UNKNOWN, a word outside the six
+   that the store now preserves instead of laundering into queued - and neither word had a rule here. Both therefore
+   drew the base face above: `--dim` ink on no background, which is exactly the face a QUEUED row draws, so dropped work
+   and unheard-of work looked like work waiting its turn. Only the word, the mark and the sentence under the head
+   carried the difference; the colour now carries it too, and only those two rows move: every other state word draws
+   the same three values it drew before this rule pair.
+
+   NEITHER RULE INVENTS A PALETTE. `abandoned` wears this sheet's RED chip family, the one `.as-task-tally.is-over`
+   already draws a 9px pill in below: the same family the row's own sentence under the head is written in (var(--red),
+   public/panes.css `.as-task-note.is-bad`), in the lighter #ff9c94 a 9px pill needs to stay legible on the dark fill.
+   A closed row that never landed is drawn in the red the sheet keeps for "this is not going", and the STALE flag on a
+   running row wears the same triple on purpose: both say the row is not going by itself, and the word, the mark and
+   the sentence are what say which of the two it is. `unknown` wears the VIOLET triple the board's own `.chip.live` and
+   `.sig-hermes` (public/board-table.css) put on a row that belongs to none of the usual families: unheard-of rather
+   than pending, and not an alarm either - it is a word nobody here wrote. The grey is left to the two words that
+   really do mean waiting. */
+.as-qpane .as-task-state.is-abandoned { color: #ff9c94; background: var(--red-bg); border-color: #57262a; }
+.as-qpane .as-task-state.is-unknown { color: #c8a6ff; background: var(--violet-bg); border-color: #3b2d5c; }
 /* THE TITLE IS ONE LINE (queue row 1302, superseding row 1290's wrapping block). `flex: 1 1 auto` gives it the head's
    remaining width, `min-width: 0` lets it go under its own content width instead of pushing the row sideways,
    `white-space: nowrap` keeps it on one line, and `overflow: hidden` with `text-overflow: ellipsis` puts the ellipsis
