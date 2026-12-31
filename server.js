@@ -227,6 +227,11 @@ import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/tu
 import { FRESH_BASE_CHOICES, FRESH_BASE_LABELS, applyFreshBaseChoice } from "./lib/fresh-base.js";
 import { BASE_REF_KIND_LABELS, LOCAL_TURNOVER_KIND } from "./lib/base-ref-kind.js";
 import { TURNOVER_PATH, createProjectTurnoverRoutes } from "./routes/project-turnover.js";
+// The sweep's two doors as one route (routes/sweep-branches.js, queue row 1719): the dry run the project header's press
+// draws - every treeless branch with the proof beside it, in the CLI's own lines - and the second press that removes
+// pile 1 after re-measuring it. The rule and the apply loop are lib/sweep-landed-branches.js, shared with
+// tools/sweep-landed-branches.mjs, so the board and the command cannot disagree about a branch.
+import { SWEEP_PATH, createSweepBranchRoutes } from "./routes/sweep-branches.js";
 // The cleanup chip's one route (routes/project-cleanup.js): POST /api/projects/:id/cleanup, a dry run that returns
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
@@ -5090,6 +5095,26 @@ const PREFIX_MOUNTS = [
   // The turnover prefix (routes/project-turnover.js): the branch a project's work rolls up into, drawn in the project
   // settings and read by every cut. Same writer, same transport, its own path.
   { prefix: TURNOVER_PATH, handles: createProjectTurnoverRoutes({ getConfig: () => config, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites, deleteBranch: deleteTurnoverBranchFor, log }) },
+  // The sweep prefix (routes/sweep-branches.js): GET is the dry run the project header's press draws, POST is that
+  // plan's press. The live-run evidence is this panel's own run cards - the same read the container facts use - so a
+  // branch a live run holds is kept here exactly as it is kept when the tool is pointed at the panel's /api/jobs.
+  {
+    prefix: SWEEP_PATH,
+    handles: createSweepBranchRoutes({
+      getConfig: () => config,
+      registry,
+      sendJson,
+      readBody,
+      authorised,
+      log,
+      git: gitIn,
+      liveTrees: () =>
+        (jobs.list() || [])
+          .filter((j) => j && isLiveJobStatus(j.status))
+          .map((j) => jobTreePath(j))
+          .filter(Boolean),
+    }),
+  },
   // The collision prefix (routes/collisions.js): every pair the panel knows about with its evidence, the reader's
   // "bring this to me", and the ruling that both assistants are told about. The book, the sweep and the queue write
   // are this file's, so the handler is resolved per request (see `collisionsHandle` above).

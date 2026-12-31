@@ -381,6 +381,13 @@ function chipsHtml(name) {
   // worktree are a count of branches, and the rows kept for an agent after git stopped listing a tree are a count of
   // absences: each is its own capsule with its own sentence, and neither is folded into the number above.
   if (trees.containers) out.push(`<span class="chip" title="${esc(trees.containerSay)}">${trees.containerLabel}</span>`);
+  // THE SWEEP'S PRESS SITS BESIDE THE COUNT IT CLEANS UP (queue row 1719). The capsule above is the number the reader
+  // acted on ("34 turnover branches with no tree") and until this row nothing on the panel could do anything about it:
+  // the sweep was `npm run sweep:branches` and nothing else, so the only reader who could use it was one who remembered
+  // a command. The press opens the dry run's own lines; the bar's second press is the only thing that removes a ref, and
+  // opening this one removes nothing. A project with no container rows draws nothing at all - the count is not there to
+  // be answered.
+  if (trees.containers) out.push(sweepPressHtml(name));
   if (trees.stale) out.push(`<span class="chip warn" title="${esc(trees.staleSay)}">${trees.staleLabel}</span>`);
   // NOTHING IS PUSHED FOR THE CHART'S FOLD (queue row 1388): the rows this chart is holding back are the last clause of
   // `trees.say` above, so a project whose chart is collapsed still says how many of its trees are below the top N - on
@@ -1329,6 +1336,169 @@ function closeTurnoverBar(name) {
   closeBar(name, "turnover");
   repaintBars(name);
   refreshTurnoverChip(name);
+}
+
+// ---- the sweep's press: the dry run's own lines, and the second press that removes what they named (queue row 1719) --
+//
+// THE PRESS THE COUNT NEVER HAD. The head line's chip says "N turnover branches with no tree", and until this row the
+// only thing that could clean that up was `npm run sweep:branches` in a terminal - so the number was a fact the reader
+// could do nothing about from the surface that showed it. The press beside the chip opens THIS bar:
+//
+//   1. opening it is a DRY RUN. It asks the panel's own route (GET /api/sweep/branches?project=<name>), which measures
+//      every local head of the project's checkout and answers with the lines `npm run sweep:branches` prints - verbatim,
+//      produced by the same lib/sweep-landed-branches.js `planLines` the command prints from. Nothing is removed, and the
+//      bar says so on its own line.
+//   2. THE SECOND PRESS IS THE SWEEP. The `remove N branches` control posts the plan the dry run answered with, and the
+//      route re-measures every row before it removes it (a branch whose tip moved is refused by name). The answer's own
+//      lines replace the plan's, so the reader reads what happened in the same words.
+//
+// WHAT IT CANNOT DO, because the rule is the server's and the tool's: it cannot remove a branch a worktree stands on, a
+// live run holds, or whose tree has uncommitted changes; it never touches backup/, salvage/ or keep/; it never pushes,
+// never deletes a remote ref and never removes a worktree. The bar's list is the proof per branch, and its kept lines
+// are the refusals shown verbatim.
+function sweepBarOpen(name) {
+  return barsOf(name).includes("sweep");
+}
+
+/** The press in the chip strip, drawn under the container count: one control, and its sentence is what it will and will
+ *  not do. A project with no container rows draws nothing - the chip this press answers is not on the line. */
+function sweepPressHtml(name) {
+  const open = sweepBarOpen(name);
+  const title =
+    `sweep the local branches of ${name} that have no tree and whose work has landed: this opens the DRY RUN, every branch it measured with the fact that decided it, in the words npm run sweep:branches prints - and NOTHING is removed until you press the bar's remove control. It refuses a branch a worktree stands on, one a live run holds, and one whose tree has uncommitted changes; it never touches backup/, salvage/ or keep/, never pushes, never deletes a remote ref and never removes a worktree.`;
+  return `<button type="button" class="btn-sweep${open ? " is-open" : ""}" data-sweep-project="${esc(name)}" aria-expanded="${open ? "true" : "false"}" aria-controls="sweep-bar-${esc(name)}" title="${esc(title)}">sweep...</button>`;
+}
+
+/** The bar's one sentence: what the plan measured and whether anything has been removed. */
+function sweepBarLine(name, bar) {
+  if (!bar) return `${name}: the dry run has not run`;
+  if (bar.busy && !bar.lines?.length) return `${name}: measuring every local head of the checkout...`;
+  const counts = bar.counts || null;
+  if (!counts) return String(bar.line || "").trim();
+  const removed = Number.isFinite(Number(bar.result?.removed)) ? Number(bar.result.removed) : null;
+  const refused = Number.isFinite(Number(bar.result?.refused)) ? Number(bar.result.refused) : null;
+  const tail = removed === null ? "nothing has been removed" : `removed ${removed}, refused ${refused}`;
+  return `${name}: ${counts.total} local heads read, ${counts.deletable} removable now (pile 1), ${counts.pile2} work the base does not have, ${counts.kept} kept by a fact, ${counts.awaiting} awaiting your decision - ${tail}.`;
+}
+
+/** The bar: the plan as the command prints it, the counts, and the one control that can remove anything. */
+function sweepBarHtml(name) {
+  const bar = state.sweepBar && state.sweepBar.project === name ? state.sweepBar : null;
+  const busy = bar?.busy ? " disabled" : "";
+  const plan = bar?.plan && Array.isArray(bar.plan.rows) ? bar.plan : null;
+  const pressable = plan ? plan.rows.filter((r) => r.deletable === "sweep") : [];
+  const lines = Array.isArray(bar?.lines) ? bar.lines : [];
+  // THE LINES ARE THE CLI'S, ONE FOR ONE, and the block is one <pre> so its textContent IS the command's output: a gate
+  // compares the whole block with the lines the route answered, which is what "exactly as the CLI prints it" means.
+  const planText = lines.length ? lines.join("\n") : "the dry run has not answered yet";
+  const removeLabel = pressable.length
+    ? `remove ${pressable.length} branch${pressable.length === 1 ? "" : "es"}`
+    : bar?.result
+      ? "nothing left to remove"
+      : "nothing to remove";
+  const title = pressable.length
+    ? `remove the ${pressable.length} pile-1 branch${pressable.length === 1 ? "" : "es"} the dry run above named: each one is re-measured first, and a branch whose tip moved, or whose files no longer match the base, is refused by name. LOCAL refs only - it never pushes, never deletes a remote ref and never removes a worktree.`
+    : "the dry run named no branch this press would remove - nothing is lost by leaving it unpressed";
+  return `<div class="host-form sweep-form" id="sweep-bar-${esc(name)}" data-sweep-bar="${esc(name)}">
+      <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-sweep-status>${esc(sweepBarLine(name, bar))}</span>
+      <pre class="sweep-plan" data-sweep-plan>${esc(planText)}</pre>
+      <span class="sweep-actions">
+        <button type="button" class="sweep-remove" data-sweep-apply="${esc(name)}" title="${esc(title)}"${busy}${pressable.length ? "" : " disabled"}>${esc(removeLabel)}</button>
+        <button type="button" data-sweep-close="${esc(name)}" title="close the sweep - nothing is removed by closing it">close</button>
+        <span class="sweep-hint dimmer" data-sweep-hint>opening this bar removed nothing; the press on the left re-measures every row before it removes one, and the base and the audit are the command's own.</span>
+      </span>
+    </div>`;
+}
+
+async function toggleSweepBar(name) {
+  if (sweepBarOpen(name)) {
+    closeSweepBar(name);
+    return;
+  }
+  state.sweepBar = { project: name, busy: true, error: false, line: "", lines: [], plan: null, counts: null, result: null };
+  openBar(name, "sweep");
+  repaintBars(name);
+  try {
+    const res = await apiFetch(`/api/sweep/branches?project=${encodeURIComponent(name)}`, {}, { timeoutMs: 120000 });
+    const out = await res.json().catch(() => ({}));
+    if (state.sweepBar?.project !== name) return;
+    if (!res.ok || out.ok === false) {
+      state.sweepBar = {
+        ...state.sweepBar,
+        busy: false,
+        error: true,
+        line: out.error || `the dry run could not be read (HTTP ${res.status})`,
+        lines: Array.isArray(out.lines) ? out.lines : [],
+      };
+      repaintBar(name, "sweep");
+      return;
+    }
+    state.sweepBar = {
+      ...state.sweepBar,
+      busy: false,
+      error: false,
+      line: "",
+      lines: Array.isArray(out.lines) ? out.lines : [],
+      plan: out.plan && Array.isArray(out.plan.rows) ? out.plan : null,
+      counts: out.counts || null,
+      result: null,
+    };
+    repaintBar(name, "sweep");
+  } catch (e) {
+    if (state.sweepBar?.project !== name) return;
+    state.sweepBar = { ...state.sweepBar, busy: false, error: true, line: `the dry run could not be read: ${e.message}` };
+    repaintBar(name, "sweep");
+  }
+}
+
+function closeSweepBar(name) {
+  if (state.sweepBar?.project === name) state.sweepBar = null;
+  closeBar(name, "sweep");
+  repaintBars(name);
+}
+
+/** THE SECOND PRESS. The plan the dry run answered with goes back verbatim; the route re-measures every row, and the
+ *  answer's own lines replace the plan's so the reader reads what happened rather than what was proposed. */
+async function pressSweepBranches(name) {
+  const bar = state.sweepBar && state.sweepBar.project === name ? state.sweepBar : null;
+  if (!bar || !bar.plan || bar.busy) return false;
+  const plan = bar.plan;
+  state.sweepBar = { ...bar, busy: true, error: false };
+  repaintBar(name, "sweep");
+  try {
+    const res = await apiFetch(
+      "/api/sweep/branches",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: name, plan }) },
+      { timeoutMs: 180000 },
+    );
+    const out = await res.json().catch(() => ({}));
+    if (state.sweepBar?.project !== name) return false;
+    const ok = res.ok && out.ok !== false;
+    state.sweepBar = {
+      ...state.sweepBar,
+      busy: false,
+      error: !ok,
+      line: ok ? "" : out.error || `the press answered HTTP ${res.status}`,
+      lines: Array.isArray(out.lines) && out.lines.length ? out.lines : state.sweepBar.lines,
+      counts: state.sweepBar.counts,
+      result: { removed: Number(out.removed) || 0, refused: Number(out.refused) || 0, held: Number(out.held) || 0 },
+      // THE PLAN IS SPENT: every row was re-measured against the checkout as it is now, so pressing the same plan again
+      // would be a second question to a checkout that has moved. A refused row (a moved tip) still needs a fresh dry run.
+      plan: null,
+    };
+    repaintBar(name, "sweep");
+    if (typeof showBanner === "function") {
+      showBanner(`${name}: sweep removed ${Number(out.removed) || 0} branches, refused ${Number(out.refused) || 0} - the lines above are each row's own.`);
+    }
+    // The refs changed under the board: ask for the snapshot rather than wait for the next scan.
+    if (typeof resync === "function") void resync();
+    return ok;
+  } catch (e) {
+    if (state.sweepBar?.project !== name) return false;
+    state.sweepBar = { ...state.sweepBar, busy: false, error: true, line: `the press answered: ${e.message}` };
+    repaintBar(name, "sweep");
+    return false;
+  }
 }
 
 // ONE save. Every row is read BEFORE the repaint that shows "saving" (a paint rebuilds the rows from state, so reading
@@ -2748,6 +2918,7 @@ function barHtml(name, kind) {
   if (kind === "board") return boardBarHtml(name);
   if (kind === "cleanup") return cleanupBarHtml(name);
   if (kind === "bugs") return bugsBarHtml(name);
+  if (kind === "sweep") return sweepBarHtml(name);
   return "";
 }
 
@@ -2759,6 +2930,7 @@ function barSelector(kind) {
   if (kind === "landing") return "[data-landing-bar]";
   if (kind === "cleanup") return "[data-cleanup-bar]";
   if (kind === "bugs") return "[data-bugs-bar]";
+  if (kind === "sweep") return "[data-sweep-bar]";
   return "[data-board-bar]";
 }
 
