@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -50,6 +50,12 @@ test("readPullRequest reduces gh's view to the facts the landing judges, GitHub'
     { number: 7, state: "OPEN", merged: false, mergeCommit: null, base: "main" },
   );
   assert.equal(open.headCommit, "abc1234def");
+  // The pull request's own name is carried (queue row 1753): the first line the lander prints is the title and the head,
+  // so a number read off the wrong list is visible. A view with no title is not given one.
+  assert.equal(open.title, null);
+  const named = readPullRequest('{"number":1741,"state":"MERGED","title":"fix: a card claims no room for the approvals dock","headRefName":"20261230_2130_ASSISTANT-2_approvalsDock","baseRefName":"main"}');
+  assert.equal(named.title, "fix: a card claims no room for the approvals dock");
+  assert.equal(named.head, "20261230_2130_ASSISTANT-2_approvalsDock");
   assert.deepEqual(mergeRead(open), { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" });
 
   const merged = readPullRequest({ number: 7, state: "MERGED", mergeCommit: { oid: "abc1234def" }, baseRefName: "main" });
@@ -287,8 +293,114 @@ test("GitHub's own mergeable answer decides the plan: MERGEABLE proceeds, CONFLI
 test("an already-merged PR skips the merge and leaves only the version, the render and the tag", () => {
   const merged = landPrPlan({ ...ok, pr: { number: 7, state: "MERGED", base: "main", merged: true, mergeCommit: "abc1234def" } });
   assert.equal(merged.action, "skip-merge");
-  assert.match(merged.why, /already MERGED at abc1234/);
+  // A PULL REQUEST MERGED BEFORE THE CALL IS NOT A LANDING (queue row 1753): the sentence names when it was merged and
+  // that this run merges nothing, so a reader cannot quote it back as a fresh landing.
+  assert.equal(merged.code, "already-merged");
+  assert.match(merged.why, /PR #7 was already MERGED before this call at abc1234/);
+  assert.match(merged.why, /this run merges nothing and reports no landing/);
   assert.match(merged.why, /only the version, the render and the tag are left/);
+});
+
+// THE ROW-1753 COLLISION, pinned where it is decided: row ids and PR numbers share one integer space, so a number is
+// asked whose pull request it is before its state, its base or its mergeability is judged.
+test("a pull request whose head is another branch is refused by name, and nothing about it is judged", () => {
+  const rowId = {
+    number: 1741,
+    title: "fix: a card claims no room for the approvals dock",
+    state: "MERGED",
+    merged: true,
+    mergeCommit: "c7fceba5aa11",
+    base: "main",
+    head: "20261230_2130_ASSISTANT-2_approvalsDock",
+  };
+  const branch = "20261231_0028_ASSISTANT-3_deadClarifyChip";
+  const plan = landPrPlan({ pr: rowId, base: "main", branch });
+  assert.equal(plan.action, "refuse");
+  assert.equal(plan.code, "head");
+  assert.match(plan.why, /PR #1741 is head 20261230_2130_ASSISTANT-2_approvalsDock, this tree is on 20261231_0028_ASSISTANT-3_deadClarifyChip/);
+  assert.match(plan.why, /a queue row id is not a pull request number/);
+  assert.match(plan.why, /PR #1741 is "fix: a card claims no room for the approvals dock"/);
+  // The old sentences are never reached: this is not a CLOSED refusal and not a skip-merge.
+  assert.doesNotMatch(plan.why, /CLOSED, not MERGED/);
+  assert.doesNotMatch(plan.why, /already MERGED before this call/);
+  assert.equal(landPrPlan({ pr: rowId, base: "main", branch: undefined }).code, "head", "a detached tree cannot claim it either");
+  // THE REAL REPRODUCTION: this tree is cut from main AFTER #1741 landed, so that pull request's head IS in this tree's
+  // history. Ancestry alone waved it through on the first run against the real PR, which is why "not already landed" is
+  // the second half of the proof.
+  const atMain = landPrPlan({ pr: rowId, base: "main", branch: "20261231_0207_ASSISTANT-3_landerGuard", headIsAncestor: true, headLanded: true });
+  assert.equal(atMain.code, "head");
+  assert.match(atMain.why, /its head is already in main, so it is somebody else's landed pull request/);
+});
+
+test("a landing branch cut from the pull request's head is this pull request's landing, and one cut from anywhere else is not", () => {
+  const pr = { number: 7, state: "OPEN", merged: false, base: "main", head: "feature", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" };
+  // The panel cuts a landing run into `wtgui/<phrase>` from the PR's own head (queue row 1720): the head is an ancestor
+  // of that tree's HEAD, and the landing is this pull request's.
+  assert.equal(landPrPlan({ ...ok, pr, branch: "wtgui/somewhere", headIsAncestor: true }).action, "merge");
+  // The same tree shape for a pull request it was not cut from is the collision this row is about.
+  assert.equal(landPrPlan({ ...ok, pr, branch: "wtgui/somewhere", headIsAncestor: false }).code, "head");
+  // ...and a head the base already carries is somebody else's finished work, never a branch to cut from.
+  assert.equal(landPrPlan({ ...ok, pr, branch: "wtgui/somewhere", headIsAncestor: true, headLanded: true }).code, "head");
+  // A gh answer that names no head branch cannot be judged, and the plan is not made stricter than its facts.
+  assert.equal(landPrPlan({ ...ok, pr: { ...pr, head: null }, branch: "wtgui/somewhere" }).action, "merge");
+});
+
+// THE MERGE'S LINEAGE (queue row 1753): ancestry is the strongest answer, the tree proof carries a rebase or a squash,
+// and neither is a refusal whose remedy is in the same sentence.
+test("the merge's lineage is proved by ancestry when it can be, by the tree when a rebase re-created the commits, and refused with the remedy otherwise", () => {
+  const v = { tipCommit: "961d8284aaa", mergedCommit: "c7fceba5bbb", branch: "feature", base: "origin/main" };
+
+  const ancestor = mergeCarriesBranch({ ...v, ancestor: true });
+  assert.equal(ancestor.ok, true);
+  assert.equal(ancestor.via, "ancestor");
+  assert.match(ancestor.why, /the merge carries this branch - c7fceba contains 961d828 \(git merge-base --is-ancestor\)/);
+
+  const tree = mergeCarriesBranch({ ...v, treeCarried: true, treeWhy: "the merged tree 3ab57aa8 is byte-identical to the branch tip 961d828" });
+  assert.equal(tree.ok, true);
+  assert.equal(tree.via, "tree");
+  assert.match(tree.why, /961d828 is not in c7fceba's ancestry, which is what a rebase or a squash leaves/);
+  assert.match(tree.why, /byte-identical to the branch tip/);
+
+  const stranger = mergeCarriesBranch({ ...v, branch: "20261231_0028_ASSISTANT-3_deadClarifyChip" });
+  assert.equal(stranger.ok, false);
+  assert.match(stranger.why, /^MERGED but does not carry this branch/);
+  assert.match(stranger.why, /push 20261231_0028_ASSISTANT-3_deadClarifyChip and open a new PR/);
+  assert.match(stranger.why, /this is not a landing/);
+
+  // With no tip there is nothing to claim: the answer is not a quiet yes.
+  assert.equal(mergeCarriesBranch({ mergedCommit: v.mergedCommit }).ok, false);
+
+  // A TREE PROOF THAT FAILED OUTWEIGHS ANCESTRY: a merge commit can contain the tip and still resolve its content away,
+  // and the sentence then names the path the merge lost and the remedy, in one line.
+  const dropped = mergeCarriesBranch({ ...v, ancestor: true, treeFailure: "the merge of origin/main and 961d828 dropped or changed lib/capability.js" });
+  assert.equal(dropped.ok, false);
+  assert.match(dropped.why, /^MERGED but does not carry this branch: the merge of origin\/main and 961d828 dropped or changed lib\/capability\.js \(feature\)/);
+  assert.match(dropped.why, /push feature and open a new PR/);
+});
+
+// A verdict is the sentence a worker quotes back, so it may not call a run that merged nothing a landing, and a failed
+// lineage may not be turned green by three green steps beside it.
+test("the final verdict never reports a landing for a run that merged nothing, and refuses on a failed lineage", () => {
+  const steps = [
+    { name: CHECK_STEP, done: true, count: 2 },
+    { name: TAG_STEP, done: true, version: "1.1.0", commit: "abcdef12345" },
+  ];
+  const landed = landingVerdict({ number: 7, mergeCommit: "abc1234def", via: "rebase", steps });
+  assert.match(landed.line, /^land-pr: done - PR #7 landed at abc1234/);
+
+  const resumed = landingVerdict({ number: 7, mergeCommit: "abc1234def", via: null, steps, merged: false });
+  assert.equal(resumed.ok, true);
+  assert.match(resumed.line, /done - PR #7 was already MERGED at abc1234 before this call, so this run merged nothing/);
+  assert.doesNotMatch(resumed.line, /landed/);
+
+  const owedResume = landingVerdict({ number: 7, mergeCommit: "abc1234def", via: null, steps: [{ name: RENDER_STEP, done: false, said: "the file is stale" }], merged: false });
+  assert.equal(owedResume.ok, false);
+  assert.match(owedResume.line, /PR was already MERGED before this call, but one step is still to do/);
+  assert.doesNotMatch(owedResume.line, /^land-pr: merged,/);
+
+  const refused = landingVerdict({ number: 1741, mergeCommit: "c7fceba5aa11", via: "rebase", steps, carry: { ok: false, why: "MERGED but does not carry this branch: x" } });
+  assert.equal(refused.ok, false);
+  assert.match(refused.line, /^land-pr: no landing is reported - MERGED but does not carry this branch/);
 });
 
 test("the tree proof accepts byte identity with the branch tip, accepts the base-plus-tip merge when the base moved, and refuses anything else", () => {

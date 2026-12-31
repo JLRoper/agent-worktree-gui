@@ -27,7 +27,7 @@ import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } 
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
-const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus";
+const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title";
 
 // A landing-time report page: the field is the whole claim, and it names the release that carries the page.
 function reportPage(claim, body = "the page this landing carries") {
@@ -1133,6 +1133,34 @@ test("the npm route refuses a run that exited non-zero and said nothing at all",
   }
 });
 
+test("a number that names another branch's already-merged pull request is refused by name, and nothing is merged (row 1753)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  // THE ROW'S OWN SHAPE, in a sandbox: a run passes its ROW id where a PR number goes, and the number resolves to a
+  // different pull request that another branch has already merged. The head is a branch this tree was not cut from, so
+  // the refusal names both and nothing about that pull request is judged - no base, no mergeability, no merge.
+  // The head sha is one this clone does not carry and whose branch it never fetched, which is the honest shape of
+  // somebody else's pull request: nothing here can stand in for it.
+  const box = await sandbox({
+    state: "MERGED",
+    mergeCommit: null,
+    headRefName: "20261230_1531_ASSISTANT-3_emptyBand",
+    headRefOid: "abcdef0123456789abcdef0123456789abcdef01",
+  });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    // The first line names whose pull request the number is, before anything else is read about it.
+    assert.match(text, /land-pr: number 7 resolves to PR #7, head 20261230_1531_ASSISTANT-3_emptyBand/, text);
+    assert.match(text, /land-pr: refused - PR #7 is head 20261230_1531_ASSISTANT-3_emptyBand, this tree is on feature/, text);
+    assert.match(text, /a queue row id is not a pull request number/, text);
+    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a wrong number sends no merge");
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+  } finally {
+    box.done();
+  }
+});
+
 test("--check refuses a CONFLICTING PR by the field it read, before any merge is attempted", { timeout: TEST_TIMEOUT_MS }, async () => {
   for (const [mergeable, mergeStateStatus, want] of [
     ["CONFLICTING", "DIRTY", /refused - PR #7 is CONFLICTING against main \(mergeable CONFLICTING\)/],
@@ -1418,8 +1446,10 @@ test("a squash that did not carry the branch is refused before the checkout move
     assert.equal(r.status, 1, text);
     assert.match(text, /the merged tree [0-9a-f]{7} is neither the branch tip [0-9a-f]{7} nor the merge of origin\/main and it \([0-9a-f]{7}\)/);
     assert.match(text, /differs: M\s+package\.json/);
-    assert.match(text, /land-pr: merged, but one step is still to do - PR #7 is MERGED at [0-9a-f]{7}( via squash)?: the tree proof/);
-    assert.match(text, /it did not carry the branch whole, and nothing was fast-forwarded or rendered/);
+    // THE VERDICT IS THE LINEAGE SENTENCE (queue row 1753): a merge that carries neither the tip nor the tree is not
+    // reported as "merged with one step left", and the remedy is in the same line.
+    assert.match(text, /land-pr: step the merge's lineage: FAILED - MERGED but does not carry this branch/);
+    assert.match(text, /push feature and open a new PR; nothing was fast-forwarded or rendered/);
     assert.doesNotMatch(text, /land-pr: done/);
 
     // Nothing was fast-forwarded, rendered or tagged: the proof runs before the checkout moves.
@@ -1921,9 +1951,11 @@ test("a merge that dropped a path the branch carries still refuses, and names th
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.notEqual(r.status, 0, text);
 
-    // THE MERGE HAPPENED - it cannot be undone - and the proof refused it by the path it lost.
+    // THE MERGE HAPPENED - it cannot be undone - and the proof refused it by the path it lost. The step that refuses is
+    // the lineage one (queue row 1753), and its sentence carries the path and the remedy.
     assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, text);
-    assert.match(text, /the tree proof/, text);
+    assert.match(text, /the merge's lineage/, text);
+    assert.match(text, /MERGED but does not carry this branch/, text);
     assert.match(text, /dropped or changed lib\/capability\.js/, text);
     assert.match(text, /nothing was fast-forwarded or rendered/, text);
 
