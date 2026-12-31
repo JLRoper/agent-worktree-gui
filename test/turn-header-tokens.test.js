@@ -74,6 +74,10 @@ const headSrc = sliceBetween(
   "// ---- the reply handle's chip",
   "function inlinePrompt(turn, inline) {",
 );
+// THE PAGE'S STATE, THROUGH ITS OWN DOOR. turnHead asks turnState() for the pinned set rather than reading `state`
+// bare (the file loads before public/app.js declares it), so the accessor travels WITH the slice: a harness that
+// bound only `state` failed here with "turnState is not defined" while the shipped page was intact.
+const stateAccessorSrc = sliceBetween(turns, "let turnStateHold = null;", "// ---- end the page's state, read through one door", "public/turns.js");
 const fmtTokSrc = sliceBetween(statsRow, "function fmtTok(n) {", "// A ten-cell meter", "public/board/stats-row.js");
 const figuresSrc = sliceBetween(turnWords, "function isWaiting(j) {", "// A minimized card is a head and one line");
 const elapsedSrc = sliceBetween(domFormat, "function elapsed(j) {", "// Row order inside a project");
@@ -93,7 +97,7 @@ try {
     "sessionReplacedHtml",
     "gatewayProfileChipHtml",
     "inlinePrompt",
-    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${headSrc}\nreturn { turnHead, replyTurnChipHtml, turnStateText, fmtTok, signedTok, turnTokens, turnCallCount, turnTokensTitle, elapsed };`,
+    `${elapsedSrc}\n${liveSrc}\n${fmtTokSrc}\n${figuresSrc}\n${stateAccessorSrc}\n${headSrc}\nreturn { turnHead, replyTurnChipHtml, turnStateText, fmtTok, signedTok, turnTokens, turnCallCount, turnTokensTitle, elapsed };`,
   )({ pinnedTurns: new Set() }, esc, (id) => id, () => "", () => "", () => "", () => "");
 } catch (err) {
   pageError = String((err && err.message) || err);

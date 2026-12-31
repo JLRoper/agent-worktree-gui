@@ -30,9 +30,11 @@
 //
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move)
 //
-//   state                     conversations and turnSeqOf read state.jobs; turnKey, turnIsOpen and toggleTurn hand
-//                             it to the fold book; turnHead reads state.pinnedTurns; turnPeekLine reads
-//                             state.jobLines.
+//   state                     NEVER read bare. Conversations and turnSeqOf read `jobs`; turnKey, turnIsOpen and
+//                             toggleTurn hand the object to the fold book; turnHead reads `pinnedTurns`; turnPeekLine
+//                             reads `jobLines`; the turn-view latch reads `turnView` and `turnViewFrame`. Every one of
+//                             those goes through turnState() below, which answers the page's own state when app.js has
+//                             declared it and this module's hold when it has not.
 //   esc                       every chip and every head this file builds.
 //   CSS.escape                toggleTurn's console lookup and refreshTurnPeek's peek lookup.
 //   setScroll                 toggleTurn puts a turn it just opened at its newest line.
@@ -49,6 +51,37 @@
 // loads, and neither switch is called until a card renders. public/app.js re-exports these names on
 // window.WMApp.turns.
 
+// ---- the page's state, read through one door ---------------------------------------------------
+// public/app.js DECLARES `state` and public/index.html loads this file BEFORE it, so every read of `state` in this
+// file can land before that declaration has run - and on a page served while the panel restarts, app.js can fail to
+// load at all, where it never runs. That read threw `Uncaught ReferenceError: state is not defined` from the reader's
+// wheel listener below (client.log 2026-12-31T00:41:42.696Z, turns.js:864). So the name is read HERE and nowhere
+// else: the page's own state when it exists, and a hold of this module's own when it does not.
+//
+// The hold carries the initial values app.js's literal gives the fields this file reads, so a card drawn on a page
+// with no app.js takes the same branches an empty board does rather than a different one. On the normal path the
+// accessor answers the page's own object, so every write below still lands on `state` itself.
+let turnStateHold = null;
+function turnState() {
+  if (typeof state !== "undefined" && state && typeof state === "object") return state;
+  if (!turnStateHold) {
+    turnStateHold = {
+      jobs: new Map(),
+      pinnedTurns: new Set(),
+      jobLines: new Map(),
+      codeBoxOpen: new Set(),
+      // The two books turnIsOpen hands to the fold book (public/core/turn-fold.js reads state.turnOpen and
+      // state.turnPage out of whatever object it is given), so that call cannot throw either.
+      turnOpen: new Map(),
+      turnPage: new Map(),
+      turnView: { on: false, thread: null, turnId: "", at: 0 },
+      turnViewFrame: 0,
+    };
+  }
+  return turnStateHold;
+}
+// ---- end the page's state, read through one door ------------------------------------------------
+
 // ---- conversations ------------------------------------------------------------
 // Every turn of one thread is a separate CLI process, but they are one conversation: group
 // them so the card reads top to bottom and the reply box continues the same session.
@@ -60,7 +93,7 @@ const turnOrder = (a, b) =>
 
 function allConversations() {
   const groups = new Map();
-  for (const j of state.jobs.values()) {
+  for (const j of turnState().jobs.values()) {
     const key = j.thread || j.id;
     const arr = groups.get(key) || [];
     arr.push(j);
@@ -97,7 +130,7 @@ function conversations() {
 // The number a turn is drawn under (see `turnHead`): its place in the thread by the clock. The one-second clock tick
 // rewrites a running head's text in place, so it has to agree with the render or the label jumps a second later.
 function turnSeqOf(j) {
-  const turns = [...state.jobs.values()].filter((x) => (x.thread || x.id) === (j.thread || j.id));
+  const turns = [...turnState().jobs.values()].filter((x) => (x.thread || x.id) === (j.thread || j.id));
   turns.sort(turnOrder);
   const i = turns.findIndex((x) => x.id === j.id);
   return i < 0 ? j.turn || "?" : i + 1;
@@ -118,18 +151,19 @@ function turnKey(turn, copy = "") {
 // turn and no rule of its own. The pinned copy of a turn keeps its own open state (`pin:<id>`), so unfolding it never
 // unfolds the original in the page - and a pinned turn starts folded.
 function turnIsOpen(conv, turn, copy = "") {
-  return wtTurnFold.isOpen(state, turn, conv.latest.id, copy);
+  return wtTurnFold.isOpen(turnState(), turn, conv.latest.id, copy);
 }
 
 function toggleTurn(key) {
   // The pinned duplicate toggles under its own key, so it opens and closes independently of the turn
   // it was cloned from.
-  const turn = state.jobs.get(wtTurnFold.idOf(key));
+  const page = turnState();
+  const turn = page.jobs.get(wtTurnFold.idOf(key));
   if (!turn) return;
   const conv = conversations().find((c) => c.thread === (turn.thread || turn.id));
   if (!conv) return;
   const copy = wtTurnFold.isPinCopy(key) ? wtTurnFold.PIN : "";
-  const open = wtTurnFold.toggle(state, turn, conv.latest.id, copy);
+  const open = wtTurnFold.toggle(page, turn, conv.latest.id, copy);
   renderConversation(conv.thread);
   // A turn that was just opened should show its newest lines, not its first line.
   if (open) {
@@ -401,7 +435,7 @@ function turnHead(turn, index, open, copy = "", inline = false) {
   // repeat (a restarted board showed two "turn 6" and two "turn 7" in one card), while `index` is the turn's place in
   // the clock-ordered list that the pager already counts ("turns 5–7 of 7").
   const label = `turn ${index + 1}`;
-  const pinned = state.pinnedTurns.has(turn.id);
+  const pinned = turnState().pinnedTurns.has(turn.id);
   const state_ = turnStateText(turn);
   // The figures' words ride the state text, not the head: hovering the numbers says what they are, while hovering
   // the rest of the head still says collapse or expand. Empty for a turn with no usage, so nothing is added there.
@@ -448,7 +482,7 @@ function turnAttachmentsHtml(turn) {
 //
 // The module is asked at call time, and a page without it draws the plain line: nothing here may be the reason a
 // card comes back blank.
-function commandCardHtml(line, key, open = state.codeBoxOpen) {
+function commandCardHtml(line, key, open = turnState().codeBoxOpen) {
   const mod = globalThis.wtAssistantCommand;
   if (!mod || typeof mod.cardHtml !== "function") return "";
   return mod.cardHtml(line, { key, open });
@@ -470,7 +504,7 @@ function firstSentence(text) {
 }
 
 function turnPeekLine(turn) {
-  const lines = state.jobLines.get(turn.id) || turn.lines || [];
+  const lines = turnState().jobLines.get(turn.id) || turn.lines || [];
   if (!lines.length) return null;
   const running = turnLive(turn);
   if (running) {
@@ -752,22 +786,25 @@ function turnViewDelta(view, rect, { tail = false, margin = TURN_VIEW_MARGIN } =
 }
 
 function armTurnView(thread, turnId) {
-  state.turnView = turnViewNext(state.turnView, "arm", { thread, turnId, now: Date.now() });
-  return state.turnView;
+  const page = turnState();
+  page.turnView = turnViewNext(page.turnView, "arm", { thread, turnId, now: Date.now() });
+  return page.turnView;
 }
 
 function standDownTurnView() {
-  const pin = state.turnView;
+  const page = turnState();
+  const pin = page.turnView;
   if (!pin || !pin.on) return null;
   cancelTurnViewFrame();
-  state.turnView = turnViewNext(pin, "stand", { now: Date.now() });
-  return state.turnView;
+  page.turnView = turnViewNext(pin, "stand", { now: Date.now() });
+  return page.turnView;
 }
 
 function cancelTurnViewFrame() {
-  if (state.turnViewFrame) {
-    cancelAnimationFrame(state.turnViewFrame);
-    state.turnViewFrame = 0;
+  const page = turnState();
+  if (page.turnViewFrame) {
+    cancelAnimationFrame(page.turnViewFrame);
+    page.turnViewFrame = 0;
   }
 }
 
@@ -829,7 +866,8 @@ function revealTurnInView(turnId, { card = null, tail = false } = {}) {
 // One line arrived for a turn: while a submit's pin names it, keep its tail in view - one frame later, because
 // recordJobLine asks this before drawJobLine puts the line in the console, in the same task.
 function followPinnedTurn(turn) {
-  const pin = state.turnView;
+  const page = turnState();
+  const pin = page.turnView;
   if (!pin || !pin.on) return false;
   const id = turn && turn.id ? String(turn.id) : "";
   if (!id || (pin.turnId && id !== pin.turnId)) return false;
@@ -837,10 +875,10 @@ function followPinnedTurn(turn) {
     standDownTurnView();
     return false;
   }
-  if (state.turnViewFrame) return true;
-  state.turnViewFrame = requestAnimationFrame(() => {
-    state.turnViewFrame = 0;
-    const held = state.turnView;
+  if (page.turnViewFrame) return true;
+  page.turnViewFrame = requestAnimationFrame(() => {
+    page.turnViewFrame = 0;
+    const held = page.turnView;
     if (!held || !held.on || !held.turnId) return;
     if (!turnElementOf(held.turnId)) {
       // The card left the page (a fold, a cleared job): there is nothing left to keep in view.
@@ -861,7 +899,8 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
     document.addEventListener(
       ev,
       () => {
-        if (state.turnView && state.turnView.on) standDownTurnView();
+        const page = turnState();
+        if (page.turnView && page.turnView.on) standDownTurnView();
       },
       { capture: true, passive: true },
     );
