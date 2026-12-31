@@ -204,6 +204,7 @@ test("the ceiling is a minute, not four, and the startup cost is logged", () => 
   assert.match(source, /^SLOW_STARTUP_SECONDS = 8$/m, "a startup over 8 s is logged even on a pass that finishes");
   assert.match(source, /^DID_NOT_RUN = 3$/m, "the did-not-run code is the launcher's own");
   assert.match(source, /^REAP_SECONDS = 5$/m, "the wait for a killed pwsh's output is bounded too");
+  assert.match(source, /the process took %s ms to appear, so the pass cost %s ms in all/, "a slow spawn is named, not hidden in a total");
   assert.match(source, /PANEL-WATCHDOG-FIRST-GET/, "the launcher parses the check's startup marker");
   // 60 s is a fifth of the five-minute cycle and about four times the check's worst honest pass.
   assert.ok(60 < 300 / 2, "the ceiling leaves most of the cycle free");
