@@ -102,7 +102,15 @@ const clarifyHist = {
   // card the popup lists is a card the console has, keyed by its prompt id. `reasked` is the store's own re-ask
   // records (identity + `reask`), which the console folds a card with: the turn record never learns about a press,
   // so this is the only copy both surfaces can read.
-  cards: { open: [], unplaced: [], reasked: [], at: 0 },
+  cards: { open: [], late: [], unplaced: [], reasked: [], at: 0 },
+  // THE COUNTED SET, ON SCREEN (queue row 1741). A press on a project header's "N waiting on you" chip opens this
+  // popup on EXACTLY the cards that chip counted: `scope` names the project, `scopeRows` is the array the chip read
+  // (cards.open, filtered to that project) and `scopeLate` is how many more of that project's cards are no longer
+  // waiting (the run ended, or the cap passed). The list draws `scopeRows` and nothing else, so the chip's number and
+  // the rows a reader can count in the popup are the same set by construction, not by two servers agreeing.
+  scope: "",
+  scopeRows: [],
+  scopeLate: 0,
   fourDirections: null, // the route's count of cards that offered all four directions in the last week
   folds: new Set(),  // the seqs whose attempts the reader has opened, kept across the 5s repaint
   reasking: new Set(), // the seqs whose re-ask is in flight, so a repaint under the press cannot send twice
@@ -231,6 +239,12 @@ function clarifyHistoryPopEl() {
       e.preventDefault();
       return clarifyHistorySearchClear();
     }
+    // THE PROJECT SCOPE'S OWN WAY OUT (queue row 1741). A list opened from a header chip draws exactly the cards that
+    // chip counted; this press puts the whole history back, with the same clear the search box's x makes.
+    if (t.closest?.("[data-ch-scopeclear]")) {
+      e.preventDefault();
+      return clarifyHistorySearchClear({ focus: false });
+    }
     // A CHOICE IS AN ANSWER. It comes before the row's press: the button sits INSIDE the row, and a press on it must
     // answer the card, not merely open the turn the row is about.
     const pick = t.closest?.(".ch-choice[data-chanswer]");
@@ -282,6 +296,12 @@ function clarifyHistoryPopEl() {
     const box = e.target?.closest?.("[data-ch-search]");
     if (!box) return;
     clarifyHist.search = String(box.value ?? "");
+    // A QUERY IS ABOUT THE WHOLE HISTORY. The list may be showing one project's counted cards (the header chip's
+    // press); the moment the reader types, that scope is dropped and the words search the store, so a narrowed list is
+    // never a project's list narrowed twice with nothing saying so.
+    clarifyHist.scope = "";
+    clarifyHist.scopeRows = [];
+    clarifyHist.scopeLate = 0;
     // A new query DRAWS one page again, never the whole list a previous Show all left standing; the rows already read
     // are still held, so pressing the cap again redraws them without a second request.
     clarifyHist.limit = 0;
@@ -337,6 +357,7 @@ function chStateWord(state) {
   if (state === "answered") return { word: "answered", cls: "ch-mark-answered", why: "the reader chose one of this card's choices" };
   if (state === "replied") return { word: "replied", cls: "ch-mark-replied", why: "the answer landed as a reply on the asking thread" };
   if (state === "closed") return { word: "closed", cls: "ch-mark-closed", why: "the question went away with no answer - the reason is under it" };
+  if (state === "expired") return { word: "expired", cls: "ch-mark-closed", why: "the card's own cap passed with no answer - the window it stated when it was asked has run out, so it is not waiting on anybody" };
   if (state === "late") return { word: "late", cls: "ch-mark-late", why: "the turn that asked has ended, and an answer still continues it" };
   return { word: "unanswered", cls: "ch-mark-open", why: "the card is still parked on its turn and can be answered from here" };
 }
@@ -556,7 +577,9 @@ function clarifyHistoryRowHtml(entry, index) {
   // top says what state the card is in, as a word. A row the read resolved as LATE is state "open" on the record (the
   // card is still answerable) and says so in the band, because "unanswered" alone would hide that the turn has ended.
   const band = entry.late && state === "open" ? "late" : state;
-  const head = `${chBandHtml(entry, band)}${chHeadingHtml(entry)}`;
+  const capBand =
+    state === "closed" && /^(expired|timed out)$/i.test(String(entry.closedWhy || "").trim()) ? "expired" : "";
+  const head = `${chBandHtml(entry, capBand || band)}${chHeadingHtml(entry)}`;
   const foot = chMetaHtml(entry);
   if (state === "answered") {
     const answer = C.answerText(entry) || "(no answer recorded)";
@@ -671,8 +694,13 @@ function paintClarifyHistory() {
   // words keep, and the cap applies to THAT: the footer's "showing N of M" counts the narrowed list, and the number
   // beside the box counts the records that matched rather than the rows the cap chose to draw. The store's own total
   // stays on the head's count, so a query can never pass off the narrowed list as all that exists.
-  const rows = clarifyHist.entries;
-  const store = clarifyHist.total || rows.length;
+  // THE PROJECT SCOPE DRAWS THE COUNTED ARRAY (queue row 1741). While `scope` holds a project, the list is
+  // `scopeRows` - the very cards the header chip counted - and the store's own total is not what this list is: a
+  // footer reading "showing 3 of 137" under a chip that said 3 would be the disagreement this exists to end.
+  const scope = String(clarifyHist.scope || "").trim();
+  const scoped = Boolean(scope);
+  const rows = scoped ? clarifyHist.scopeRows : clarifyHist.entries;
+  const store = scoped ? clarifyHist.scopeRows.length : clarifyHist.total || rows.length;
   // A READ THAT HAS NOT LANDED IS NOT AN EMPTY STORE. `reading` is true until a read COMPLETES, and only a completed
   // read with nothing in it may print the empty store's sentence: the panel's badge can say one question is waiting
   // while this popup is still reading, and "no question was ever asked" under that badge is a lie.
@@ -702,13 +730,22 @@ function paintClarifyHistory() {
   // THE STORE HOLDS ROWS THIS POPUP HAS NOT READ. Said in the footer and in the no-match sentence, so a search that
   // finds nothing in the page cannot pass itself off as a search of everything.
   const unread = store > rows.length;
+  // THE SCOPE'S OWN SENTENCES (queue row 1741). A list that was opened to show a project's counted cards says so in one
+  // line - the number it prints IS the number the chip printed, and the press on it puts the whole history back. A
+  // project with nothing waiting says exactly that, instead of borrowing the empty store's sentence ("no question has
+  // ever been asked"), which would be false on a panel with 137 rows behind it.
+  const scopeLine = scoped
+    ? `<div class="ch-none" data-ch-scope="${chEsc(scope)}">${chEsc(scope)}: ${store} card${store === 1 ? "" : "s"} waiting on you - exactly the set the header's chip counted${clarifyHist.scopeLate ? ` · ${clarifyHist.scopeLate} more for this project ${clarifyHist.scopeLate === 1 ? "is" : "are"} no longer waiting (the run ended or the cap passed)` : ""} <button type="button" class="ch-retry" data-ch-scopeclear>show the whole history</button></div>`
+    : "";
   if (!store && failed) {
     list.innerHTML = `${warmLine}<div class="ch-none is-error">${chEsc(clarifyHist.error)} ${retry}</div>`;
   } else if (reading) {
     // The head's count says "reading…" too; this is the line where the empty sentence would have been printed.
     list.innerHTML = `${warmLine}<div class="ch-none is-reading">reading the clarify history…</div>`;
   } else if (!store) {
-    list.innerHTML = `${warmLine}<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
+    list.innerHTML = scoped
+      ? `${warmLine}${scopeLine}`
+      : `${warmLine}<div class="ch-none">No clarify question has been asked on this panel yet.</div>`;
   } else if (!matching.length) {
     // A NARROWED EMPTY LIST IS NOT AN EMPTY STORE. The questions exist and one query is hiding them, so the sentence
     // names the query and the way back is a press on the block rather than a hint somewhere else. A page that has not
@@ -716,25 +753,35 @@ function paintClarifyHistory() {
     const where = unread ? ` in the newest ${rows.length} of ${store} (Show all reads the rest)` : "";
     list.innerHTML = `${warmLine}${failedLine}<div class="ch-none">no clarify question matches "${chEsc(query.trim())}"${chEsc(where)} <button type="button" class="ch-retry" data-ch-searchclear>Clear the search</button></div>`;
   } else {
-    list.innerHTML = `${warmLine}${failedLine}${cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("")}`;
+    list.innerHTML = `${warmLine}${failedLine}${scopeLine}${cap.rows.map((e, i) => clarifyHistoryRowHtml(e, i)).join("")}`;
   }
   // The total is the STORE's (or the narrowed match count), so a page cap can never make the count smaller than what
   // exists.
   const shown = failed && !store ? 0 : cap.shown;
   // "no questions yet" over a store that holds sixty is the lie a narrowed-empty list must not print, so the footer
   // says what actually happened instead of borrowing the empty store's sentence.
-  foot.textContent = reading
-    ? "reading…"
-    : failed && !store
-      ? ""
-      : narrowed && !held
-        ? unread
-          ? `no match in the newest ${rows.length} of ${store}`
-          : `no match for "${clipText(query, 40)}"`
-        : C.footText(shown, held);
-  more.hidden = !(held > shown && !(failed && !store));
+  foot.textContent = scoped
+    ? `showing all ${store} waiting in ${scope}`
+    : reading
+      ? "reading…"
+      : failed && !store
+        ? ""
+        : narrowed && !held
+          ? unread
+            ? `no match in the newest ${rows.length} of ${store}`
+            : `no match for "${clipText(query, 40)}"`
+          : C.footText(shown, held);
+  // A SCOPED LIST HAS NOTHING MORE TO LOAD: it is the whole counted set, so "show all N" would promise rows from a
+  // different question (the store's) than the one the press asked.
+  more.hidden = scoped ? true : !(held > shown && !(failed && !store));
   if (!more.hidden) more.textContent = `show all ${held}`;
-  count.textContent = clarifyHist.loading ? "reading…" : store ? `${store} question${store === 1 ? "" : "s"}` : "";
+  count.textContent = scoped
+    ? `${store} waiting`
+    : clarifyHist.loading
+      ? "reading…"
+      : store
+        ? `${store} question${store === 1 ? "" : "s"}`
+        : "";
   // THE HEAD'S SECOND COUNT, AS A CONTROL (queue row 1675). What was asked while this list has been open is not a row
   // and does not become one on its own - the list is frozen - so it is said here, beside the badge that carries the
   // same cards, and the press INSERTS them: `clarifyHistoryIncludeNew` splices the counted rows into their place and
@@ -804,7 +851,9 @@ function chPaintSearch(pop, matched, total) {
       /* a browser that refuses the range leaves the caret where it is */
     }
   }
-  if (clear) clear.disabled = !query.trim();
+  // A SCOPED LIST'S x IS ENABLED WITH AN EMPTY BOX: the press clears the project scope (the list goes back to the
+  // store), which is the one way out of a list the reader did not type their way into (queue row 1741).
+  if (clear) clear.disabled = !query.trim() && !String(clarifyHist.scope || "").trim();
   if (count) count.textContent = chSearchCountText(matched, total, query, Array.isArray(clarifyHist.entries) ? clarifyHist.entries.length : 0);
 }
 
@@ -813,6 +862,11 @@ function chPaintSearch(pop, matched, total) {
 function clarifyHistorySearchClear({ focus = true } = {}) {
   clarifyHist.search = "";
   clarifyHist.limit = 0;
+  // A SEARCH IS THE WHOLE HISTORY'S, not the counted set's: clearing the box clears the project scope with it, so the
+  // list under a cleared box is the store again rather than a project's cards with no word saying why (row 1741).
+  clarifyHist.scope = "";
+  clarifyHist.scopeRows = [];
+  clarifyHist.scopeLate = 0;
   paintClarifyHistory();
   if (focus) clarifyHistoryPopEl().querySelector("[data-ch-search]")?.focus({ preventScroll: true });
 }
@@ -993,7 +1047,7 @@ function clarifyCardSig() {
       })
       .sort()
       .join(",");
-  return `${ids(clarifyHist.cards.open)}|${ids(clarifyHist.cards.unplaced)}|${reask(clarifyHist.cards.reasked)}`;
+  return `${ids(clarifyHist.cards.open)}|${ids(clarifyHist.cards.late)}|${ids(clarifyHist.cards.unplaced)}|${reask(clarifyHist.cards.reasked)}`;
 }
 
 function clarifyCardsApply(body) {
@@ -1001,6 +1055,10 @@ function clarifyCardsApply(body) {
   const before = clarifyCardSig();
   clarifyHist.cards = {
     open: clarifyCardList(body.open),
+    // THE CARDS A RUN LEFT BEHIND (queue row 1741). `open` is the cards WAITING on the reader - the project header's
+    // chip counts exactly this list - and `late` is the ones whose asking run has ended: still answerable as a reply,
+    // never a wait. An absent list keeps the one already held, the same rule `unplaced` follows below.
+    late: Array.isArray(body.late) ? clarifyCardList(body.late) : clarifyHist.cards.late,
     // A PAGED READ OMITS THE LEFTOVERS ON PURPOSE (routes/clarify-history.js): they are one object per old row, and a
     // page that shipped every one of them would be the whole store by the back door. Their feed is the console's own
     // `?cards=1` read, so an absent list keeps the one already held instead of clearing the console's cards for a tick.
@@ -1010,13 +1068,21 @@ function clarifyCardsApply(body) {
     reasked: clarifyCardList(body.reasked),
     at: Date.now(),
   };
+  // A POPUP OPENED FROM A PROJECT CHIP DRAWS THE ARRAY THE CHIP COUNTED. That array just moved - a card answered, a
+  // run ended, a cap passed - so the list is recomputed from it rather than left as the copy the press read.
+  if (typeof chScopeSync === "function") chScopeSync();
   // A RECEIPT THE STORE HAS NOT WRITTEN YET IS STILL AN ANSWER. An open card this popup has already answered is not
   // waiting on anybody: it leaves the answerable list here too (so the console drops its box on the same paint), and
   // the count follows the list rather than the store's stale number. Once the route stops listing that card as open,
   // the store has caught up and the local receipt is dropped.
   const receipts = clarifyHist.localAnswered;
   if (receipts && receipts.size) {
-    clarifyHist.cards = { ...clarifyHist.cards, open: clarifyHist.cards.open.filter((c) => !receipts.has(clarifyCardId(c))) };
+    clarifyHist.cards = {
+      ...clarifyHist.cards,
+      open: clarifyHist.cards.open.filter((c) => !receipts.has(clarifyCardId(c))),
+      // A late card this popup has answered is not answerable any more either: the box goes on the same paint.
+      late: clarifyCardList(clarifyHist.cards.late).filter((c) => !receipts.has(clarifyCardId(c))),
+    };
     if (Array.isArray(body.open)) {
       const listed = new Set(clarifyCardList(body.open).map(clarifyCardId));
       for (const id of [...receipts.keys()]) if (!listed.has(id)) receipts.delete(id);
@@ -1050,10 +1116,14 @@ function clarifyCardsApply(body) {
   return true;
 }
 
-/** The answerable cards for one thread: what the console draws when a turn has no place for them. */
+/** The answerable cards for one thread: what the console draws when a turn has no place for them. A card whose run
+ *  ended is ANSWERABLE and not WAITING, so it is drawn here too - the console's own box is the late-answer door - which
+ *  is why this reads both lists. The project chip and the header count read `cards.open` alone (row 1741). */
 function clarifyOpenCards(thread) {
   const t = String(thread || "").trim();
-  return clarifyCardList(clarifyHist.cards.open).filter((c) => String(c.thread || "").trim() === t);
+  return [...clarifyCardList(clarifyHist.cards.open), ...clarifyCardList(clarifyHist.cards.late)].filter(
+    (c) => String(c.thread || "").trim() === t,
+  );
 }
 
 /**
@@ -1089,12 +1159,18 @@ function clarifyUnplacedCards(thread) {
 function clarifyCardsAnswered(requestId) {
   const rid = String(requestId || "").trim();
   if (!rid) return false;
-  const before = clarifyHist.cards.open;
-  const open = before.filter((c) => clarifyCardId(c) !== rid);
-  if (open.length === before.length) return false;
-  clarifyHist.cards = { ...clarifyHist.cards, open };
+  const before = clarifyCardList(clarifyHist.cards.open).length + clarifyCardList(clarifyHist.cards.late).length;
+  const open = clarifyHist.cards.open.filter((c) => clarifyCardId(c) !== rid);
+  // A late card answered from the console leaves that list on the same paint, so the popup's late section cannot
+  // offer a press the console already took.
+  const lateHeld = clarifyCardList(clarifyHist.cards.late);
+  const dropped = lateHeld.some((c) => clarifyCardId(c) === rid);
+  const late = lateHeld.filter((c) => clarifyCardId(c) !== rid);
+  if (!dropped && open.length === clarifyHist.cards.open.length) return false;
+  clarifyHist.cards = { ...clarifyHist.cards, open, late };
+  if (typeof chScopeSync === "function") chScopeSync();
   setClarifyPending(open.length);
-  return true;
+  return before !== open.length + late.length;
 }
 
 async function clarifyHistoryRefreshCount() {
@@ -1170,6 +1246,11 @@ function clarifyHistoryOpen({ focus = true } = {}) {
   // it are the press they were before.
   clarifyHist.limit = 0;
   clarifyHist.newSince = 0;
+  // A PLAIN OPEN IS THE WHOLE HISTORY. The project chip's press sets its own scope AFTER this call, so clearing here
+  // can never wipe the press's own filter (queue row 1741).
+  clarifyHist.scope = "";
+  clarifyHist.scopeRows = [];
+  clarifyHist.scopeLate = 0;
   // THE OPEN PAINTS FROM MEMORY, BEFORE ANY HISTORY READ. The count tick already holds the newest page as the light
   // summary (`clarifyHist.warm`), so the list is drawn from THAT on this same call; the page read that follows
   // reconciles those rows in place. A cold panel - no tick has landed yet - keeps the old behaviour and says it is
@@ -1228,6 +1309,10 @@ function clarifyHistoryClose({ focus = false } = {}) {
   // line joins the list: close and open again, and it is a row.
   clarifyHist.frozen = null;
   clarifyHist.newSince = 0;
+  // A CLOSED POPUP HOLDS NO SCOPE: the next open is the whole history unless a chip's press sets one.
+  clarifyHist.scope = "";
+  clarifyHist.scopeRows = [];
+  clarifyHist.scopeLate = 0;
   pop.hidden = true;
   document.getElementById("btn-clarify")?.setAttribute("aria-expanded", "false");
   document.getElementById("btn-clarify")?.classList.remove("is-open");
@@ -1322,20 +1407,47 @@ function clarifyHistoryIncludeNew() {
   return true;
 }
 
-// THE ATTENTION CHIP'S LANDING. The project header's "N waiting on you" chip counts the clarify questions still
-// waiting for an answer in that project (public/board-scaffold.js `clarifyWaitingFor`), so its press has to raise this
-// popup ON THOSE ROWS: the project goes into the search box - the popup's own filter, the one the reader types into -
-// and the caret lands at its end, exactly where the Ctrl+Y opener leaves it. An open popup is not cleared first: the
-// press sets the one filter it is about.
+// THE ATTENTION CHIP'S LANDING, AND THE ONE ARRAY BEHIND BOTH NUMBERS (queue row 1741). The project header's
+// "N waiting on you" chip counts the clarify cards this project is WAITING on (public/board-scaffold.js
+// `clarifyWaitingFor`, over `cards.open`), so its press has to raise this popup ON THOSE CARDS - the same array, filtered
+// to the same project - rather than on a text search that happens to match some rows. The search box is left EMPTY and
+// the list is drawn from `scopeRows`: a row on screen is a card the chip counted, so the number on the chip and the rows
+// a reader can count here cannot disagree. The box's x, Escape, a typed query or the scope line's own press puts the
+// whole history back, and the line says how many more of the project's cards are no longer waiting (their run ended, or
+// their cap passed) so a card that stopped being counted is still reachable.
+function clarifyScopeRowsFor(project) {
+  const name = String(project || "").trim();
+  if (!name) return [];
+  return clarifyCardList(clarifyHist.cards.open).filter((c) => String(c.project || "") === name);
+}
+
+function clarifyScopeLateFor(project) {
+  const name = String(project || "").trim();
+  if (!name) return 0;
+  return clarifyCardList(clarifyHist.cards.late).filter((c) => String(c.project || "") === name).length;
+}
+
+/** Recompute the scoped list from the cards just read. The count moved under the popup, so the list does too. */
+function chScopeSync() {
+  if (!String(clarifyHist.scope || "").trim()) return false;
+  clarifyHist.scopeRows = clarifyScopeRowsFor(clarifyHist.scope);
+  clarifyHist.scopeLate = clarifyScopeLateFor(clarifyHist.scope);
+  if (clarifyHist.open) paintClarifyHistory();
+  return true;
+}
+
 function clarifyHistoryOpenProject(project) {
   const name = String(project || "").trim();
-  if (name) {
-    clarifyHist.search = name;
-    const box = clarifyHistoryPopEl().querySelector("[data-ch-search]");
-    if (box) box.value = name;
-  }
   if (!clarifyHist.open) clarifyHistoryOpen({ focus: false });
-  else paintClarifyHistory();
+  clarifyHist.scope = name;
+  clarifyHist.scopeRows = clarifyScopeRowsFor(name);
+  clarifyHist.scopeLate = clarifyScopeLateFor(name);
+  // The count tick's own read is what the scope is computed from, and it runs on the same 4 s clock the chip does: a
+  // press that lands before the first tick has landed asks for one now rather than drawing an empty list as a fact.
+  if (!clarifyHist.cards.at) void clarifyHistoryRefreshCount();
+  clarifyHist.search = "";
+  clarifyHist.limit = 0;
+  paintClarifyHistory();
   clarifyHistoryOpenSearch();
 }
 

@@ -4,18 +4,57 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.85.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1578 releases from v0.1.0 (2026-10-20) to v3.85.7 (2026-12-31), 4459 commits listed between the tags. The landing's own version bump
+1581 releases from v0.1.0 (2026-10-20) to v3.85.10 (2026-12-31), 4468 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.10 — 2026-12-31 · 3 commits
+
+[`df150db`](https://github.com/JLRoper/agent-worktree-gui/commit/df150db7a1c81de7861e447dd5777cfa125c270f) · [compare v3.85.9...v3.85.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.9...v3.85.10)
+
+### Changed
+
+- refactor: the merge probe's async twin lives beside the probe it mirrors (row 1731) ([`8eada97`](https://github.com/JLRoper/agent-worktree-gui/commit/8eada971800745dca551b7eebe015882a65619ad))
+
+### Docs & tests
+
+- docs: render the changelog - 1580 releases ([`090d093`](https://github.com/JLRoper/agent-worktree-gui/commit/090d09322c61ebbc980490fe075e731a20b9890f))
+- docs: the page that promised the fold-back says it is done (row 1731) ([`402992e`](https://github.com/JLRoper/agent-worktree-gui/commit/402992e0025087f2fc605ac6166740c8d471b1b8))
+
+## v3.85.9 — 2026-12-31 · 4 commits
+
+[`6b7adf5`](https://github.com/JLRoper/agent-worktree-gui/commit/6b7adf5367a4e99c1c49e75e17dd5f8b1bbd8b52) · [compare v3.85.8...v3.85.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.8...v3.85.9)
+
+### Fixed
+
+- fix: the preamble names the one-row read, with the row's own id in it (row 1749) ([`054944f`](https://github.com/JLRoper/agent-worktree-gui/commit/054944fa7dc226a608501c18b8830975faebd1f1))
+- fix: one runner for the prune and the reaper, and three test fakes that stop calling a spawn failure exit 1 ([`0c6552d`](https://github.com/JLRoper/agent-worktree-gui/commit/0c6552d8c87c5d2bd2f0d0e6988cf29c484aeee8))
+
+### Docs & tests
+
+- docs: render the changelog - 1579 releases ([`b4cbfb2`](https://github.com/JLRoper/agent-worktree-gui/commit/b4cbfb2110b15cedcca05792df2162bf23bd600e))
+- docs: render the changelog - 1579 releases ([`edafde9`](https://github.com/JLRoper/agent-worktree-gui/commit/edafde916cff31963f33e820963dd9c71dd37baa))
+
+## v3.85.8 — 2026-12-31 · 2 commits
+
+[`5fac462`](https://github.com/JLRoper/agent-worktree-gui/commit/5fac4620d0589239ecfa66228df8257019bde982) · [compare v3.85.7...v3.85.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.7...v3.85.8)
+
+### Fixed
+
+- fix: a green gate run says what it inherited, one line per gate (row 1721) ([`932d2bf`](https://github.com/JLRoper/agent-worktree-gui/commit/932d2bfa8086defbbfdae20053a9ed7a26ac7047))
+
+### Docs & tests
+
+- docs: render the changelog - 1578 releases ([`8159100`](https://github.com/JLRoper/agent-worktree-gui/commit/8159100c54efabcc268c693e94d65fabde5f732f))
 
 ## v3.85.7 — 2026-12-31 · 3 commits
 

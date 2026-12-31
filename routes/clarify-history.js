@@ -440,6 +440,11 @@ export function createClarifyHistoryRoutes({
       const body = {};
       if (wantsCards) {
         body.open = one.cardsOpen.map(rename);
+        // THE CARDS A RUN LEFT BEHIND (queue row 1741). `open` is the cards WAITING on the reader - the list the
+        // project header's chip counts and the popup's counted set - and `late` is the cards whose asking run has
+        // ended: still answerable as a reply on the thread that asked, and never counted as a wait. They travel
+        // apart so a surface can never advertise a dead question as if a run were stopped at it.
+        body.late = (one.late || []).map(rename);
         body.unplaced = one.unplaced.map(rename);
         // The store's re-ask records: the console folds a card with one of these to a single line, and the same
         // record is what the popup's row draws. One read, both surfaces.
@@ -479,6 +484,8 @@ export function createClarifyHistoryRoutes({
       // The console's two lists, from this same read: the cards still answerable and the leftovers it draws with
       // their turn named. A surface that lists a card and one that draws it never read two different answers.
       open: out.open.map(rename),
+      // The cards whose run ended: answerable late, never a wait. Beside `open`, never inside it (row 1741).
+      late: out.late.map(rename),
       ...(whole ? { unplaced: out.unplaced.map(rename) } : {}),
       // The same store re-ask records the console's own `cards=1` read carries, so a popup press folds the turn card
       // on the same paint (the popup's read applies these).

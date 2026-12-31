@@ -485,15 +485,21 @@ function tallyChipHtml(tally) {
   );
 }
 
-// The clarify half of the attention chip: the questions this project is still waiting on. The source is the page's own
-// live read of /api/clarify/history?cards=1 (public/clarify-history.js) - every open card carries the `project` it was
-// asked from, written at ask time by lib/jobs.js - so this reads a list the page already keeps current (a 4 s tick and
-// every job frame) and never fires a second fetch of its own.
+// The clarify half of the attention chip: the questions this project is still WAITING on. The source is the page's own
+// live read of /api/clarify/history?cards=1 (public/clarify-history.js) - every card that is waiting carries the
+// `project` it was asked from, written at ask time by lib/jobs.js - so this reads a list the page already keeps current
+// (a 4 s tick and every job frame) and never fires a second fetch of its own.
+//
+// WAITING, NOT MERELY LISTED (queue row 1741). The route puts a card in `open` only while it is waiting - its asking
+// run is live, its cap has not passed, it is not queued behind another card - and a card whose run has ended rides in
+// `late` instead, answerable as a reply and never counted here. The `waiting !== false` guard is the second half of
+// the same rule: a payload from an older build has no such field and its cards count as they always did, while a card
+// that says it is not waiting can never be counted however it arrived.
 function clarifyWaitingFor(name) {
   const cards = typeof clarifyHist !== "undefined" ? clarifyHist?.cards?.open : null;
   if (!Array.isArray(cards)) return 0;
   const want = String(name || "");
-  return cards.filter((c) => String(c?.project || "") === want).length;
+  return cards.filter((c) => String(c?.project || "") === want && c?.waiting !== false).length;
 }
 
 // The one chip that says a human is needed here, and where pressing it goes. `words.surface` is what the press opens;
