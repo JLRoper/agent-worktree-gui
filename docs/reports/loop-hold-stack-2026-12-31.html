@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="landing-version" content="3.87.1">
+<meta name="landing-version" content="3.88.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Row 1758 - the hold that named 1 percent of itself, and the frames that name it</title>
 <style>
@@ -51,7 +51,7 @@
 <p class="lede">Row 1758: the live panel held its one event loop for 710 ms, the hold detector credited a 7 ms phase with it, and the static bundle scan missed the same deadline three times in 23 seconds. This page is what the panel now measures, the frames it printed for real holds of 518 to 570 ms, and the measured answer to the row's own hypothesis - that a large response was being serialised on the loop.</p>
 
 <div class="meta">
-  <div><b>Frozen at:</b> build <code>3.86.1</code> (the version the live panel served at <code>2026-12-31T08:03:13Z</code>), with this branch's sampler on top. The branch was cut from <code>3.86.1</code>, the base now reads <code>3.87.0</code>, and this landing carries <code>3.87.1</code>.</div>
+  <div><b>Frozen at:</b> build <code>3.86.1</code> (the version the live panel served at <code>2026-12-31T08:03:13Z</code>), with this branch's sampler on top. The branch was cut from <code>3.86.1</code>, the base now reads <code>3.87.0</code>, and this landing carries <code>3.88.0</code> (a minor: a new readout and a new deadline behaviour).</div>
   <div><b>Measured:</b> the live panel on port 7331 (its own diagnostics, its own log at <code>.wag/logs</code>), one sandbox panel booted from this branch on a copy of that board's state, and two in-process rigs that time the panel's own serialisers.</div>
   <div><b>What ran:</b> <code>node --test test/loop-lag-stack.test.js test/build-version-hold-deadline.test.js</code> (10 of 10 green), <code>node --test test/build-version-deadline.test.js</code> (4 of 4, unchanged), <code>npm run verify:landing-gates</code> (PASS, 8 of 8 readings), <code>npm run verify:row-chips</code> (181 checks, 0 failed).</div>
   <div><b>Not run:</b> <code>npm run test:changed</code> (116 files, 13 to 22 minutes) and <code>npm run test:full</code>. The change is four source files, one of them a wiring line per file; the focused suites above and the landing gates are what was read.</div>
