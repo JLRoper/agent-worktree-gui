@@ -28,6 +28,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
+import { Waves } from "../lib/waves.js";
 import { createQueueRoutes } from "../routes/assistant-queue.js";
 import {
   addTask,
@@ -1577,19 +1578,32 @@ function queueTransport(assistant) {
 
 // One Assistant over a temp state directory, with the two collaborators a read needs: the job records it may judge a
 // row against, and no board.
-async function panelAssistant(t, prefix, { jobs = [] } = {}) {
+//
+// `waveIds` gives the panel a REAL wave store holding those ids (queue row 1766): both queue doors ask that store
+// before a write names a wave, so a test about a row joining one needs the store the panel would have, not a fixture
+// that only spells an id.
+async function panelAssistant(t, prefix, { jobs = [], waveIds = [] } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
   let made = null;
   t.after(() => removeTempDir(dir, made));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
+  let waves = null;
+  if (waveIds.length) {
+    waves = new Waves({ file: path.join(dir, "logs", "waves.json"), log: () => {} });
+    for (const [i, id] of waveIds.entries()) {
+      const made = waves.create({ initiativeId: "init_route", id, title: `wave ${i + 1}`, by: "reader" });
+      assert.equal(made.ok, true, made.error);
+    }
+  }
   made = new Assistant({
     config: { jobsFile: path.join(dir, "jobs.json"), assistantFile },
     jobs: { list: () => jobs, firstOfThread: () => null, create: async (body) => ({ id: "job-1", ...body }) },
     getProjects: () => [],
+    waves,
     onLog: () => {},
   });
-  return { dir, assistant: made };
+  return { dir, assistant: made, waves };
 }
 
 test("a row filed by another assistant lands queued in the target's queue, naming the filer and owning nobody", async (t) => {
@@ -1876,7 +1890,7 @@ test("a parked row's reason and detail are replaced through the route, and the h
 // `members` array in the same body is REFUSED BY NAME (queue row 1201) - a 400 that says so, rather than a 200 over a
 // write that never happened, which is what let a caller believe it had joined one.
 test("the queue route's edit writes, leaves and clears a card's wave, and `members` is refused by name", async (t) => {
-  const { dir, assistant } = await panelAssistant(t, "wtgui-queue-wave-route-");
+  const { dir, assistant } = await panelAssistant(t, "wtgui-queue-wave-route-", { waveIds: ["wave_01", "wave_02"] });
   assistant.queueMutate("assistant-1", "add", { title: "join a wave" }, { by: "reader" });
   const route = queueTransport(assistant);
 
@@ -1904,6 +1918,68 @@ test("the queue route's edit writes, leaves and clears a card's wave, and `membe
   // The FILE agrees: the route's answer is a write, and the window's next read comes off this document.
   const onDisk = JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8")).tasks[0];
   assert.equal(onDisk.waveId, null);
+});
+
+// ---- the route's ADD honours a wave, and it is the door the page's own form posts through (queue row 1766) ----
+// An add that carried a wave id used to be answered 200 with `waveId: null` and no error at all: the field was
+// accepted and dropped, so every wave under-reported its own members and could read ready or done while work filed for
+// it was in flight. The three cases below are the ones that defect makes possible, driven through the ROUTE - the same
+// door the panel's Add task form posts to - and the edit door is asked the same unknown id so both doors agree.
+test("the queue route's add attaches a wave, refuses an unknown id with nothing created, and still files a wave-less row", async (t) => {
+  const { dir, assistant } = await panelAssistant(t, "wtgui-queue-add-wave-", { waveIds: ["wave_01", "wave_02"] });
+  const route = queueTransport(assistant);
+  const stored = () => JSON.parse(readFileSync(path.join(dir, "assistants", "assistant-1", "queue.json"), "utf8")).tasks;
+
+  // CASE 1: the wave the caller names is ON the row that comes back, beside the initiative its wave names.
+  const filed = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "add", title: "join a wave as it is filed", wave: "wave_01" } });
+  assert.equal(filed.status, 200, JSON.stringify(filed.payload));
+  assert.equal(filed.payload.task.waveId, "wave_01", "the add answer carries the wave the row joined");
+  assert.equal(filed.payload.task.initiativeId, "init_route", "and the initiative that wave names, in the same write");
+  assert.equal(stored()[0].waveId, "wave_01", "the file agrees with the answer");
+  assert.equal(filed.payload.suggest, undefined, "a row filed WITH a wave is offered no candidates: there is no gap to show");
+
+  // The STORED id is the one the wave lane folds its members from, so the row is in the wave's own member list from
+  // the first read after the write - not only in the answer that wrote it.
+  assert.deepEqual(
+    assistant.waves.waveById("wave_01") ? [stored()[0].waveId] : [],
+    ["wave_01"],
+    "the wave the store holds is the id the row now carries",
+  );
+
+  // CASE 1b: the create path reads BOTH names the doors spell, so `waveId` - the name the row stores - is not a
+  // second way to be silently dropped.
+  const byId = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "add", title: "filed by waveId", waveId: "wave_02" } });
+  assert.equal(byId.status, 200, JSON.stringify(byId.payload));
+  assert.equal(byId.payload.task.waveId, "wave_02", "`waveId` in an add attaches exactly as `wave` does");
+
+  // CASE 2: an id the store does not hold REFUSES the add by name, and NO row is created - the answer to a filing
+  // that cannot attach is not a row outside its wave.
+  const before = stored().length;
+  const refused = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "add", title: "a row no wave can hold", wave: "wave_nope" } });
+  assert.equal(refused.status, 400, JSON.stringify(refused.payload));
+  assert.match(String(refused.payload.error), /wave_nope/, "the refusal names the wave it was given");
+  assert.equal(stored().length, before, "nothing was created");
+  assert.equal(stored().some((row) => row.title === "a row no wave can hold"), false);
+
+  // THE SAME ID AT THE EDIT DOOR: refused by name too, and the row is left exactly as it was, so the two doors answer
+  // one way about a wave nobody can show.
+  const moved = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "edit", id: filed.payload.task.id, wave: "wave_nope" } });
+  assert.equal(moved.status, 400, JSON.stringify(moved.payload));
+  assert.match(String(moved.payload.error), /wave_nope/);
+  assert.equal(stored()[0].waveId, "wave_01", "a refused edit leaves the row in the wave it had");
+
+  // CASE 3: a row filed with NO wave is untouched by the rule, and it is still offered the candidates the wave chip
+  // presses - the ordinary filing this door has always served.
+  const plain = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "add", title: "a row with no wave" } });
+  assert.equal(plain.status, 200, JSON.stringify(plain.payload));
+  assert.equal(plain.payload.task.waveId, null, "an add that names no wave files one with none");
+  assert.ok(plain.payload.suggest, "and it is still offered the candidates for its project");
+
+  // Two names that disagree is a caller who has not decided which wave the row is for: refused, nothing written.
+  const mixed = await route.call({ method: "POST", body: { assistantId: "assistant-1", action: "add", title: "two waves", wave: "wave_01", waveId: "wave_02" } });
+  assert.equal(mixed.status, 400, JSON.stringify(mixed.payload));
+  assert.match(String(mixed.payload.error), /wave_02[\s\S]*wave_01/, "the refusal names both ids it was given");
+  assert.equal(stored().some((row) => row.title === "two waves"), false, "and nothing was created");
 });
 
 test("a tree the disk no longer has is decorated as gone, and the digest says so", () => {

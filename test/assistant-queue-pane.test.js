@@ -49,7 +49,7 @@ const view = (extra = {}) => ({
 // The page's own region, run against the six things it asks of the page: a host per pane, the tab record, the fetch,
 // and three no-ops. `queueInflight` is returned so a test can await the read a paint started instead of guessing at a
 // timer — the same map the painter's single-flight guard reads.
-function pane({ read }) {
+function pane({ read, post = async () => ({}), onErr = () => {} }) {
   const hosts = new Map();
   const calls = [];
   const state = { assistant: { assistantId: "assistant-1" }, assistantView: { subTab: "queue", assistant: "assistant-1" } };
@@ -86,7 +86,7 @@ function pane({ read }) {
     "activeSessionId",
     "isAssistant",
     `${region}
-return { renderAssistantQueue, loadQueue, queuePaneState, queueStateHtml, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf, queueWindowIds, queueWindowRows, queueSorted, queueMoreHtml, queueCatalogue, queuePipelineOffering, queueStageMap, fillQueueStages };`,
+return { renderAssistantQueue, loadQueue, queueAct, queuePaneState, queueStateHtml, queueCache, queueInflight, queueJobs, queueShown, queueWindowOf, queueWindowIds, queueWindowRows, queueSorted, queueMoreHtml, queueCatalogue, queuePipelineOffering, queueStageMap, fillQueueStages };`,
   )(
     esc,
     () => ["assistant-1", "assistant-2"],
@@ -102,8 +102,8 @@ return { renderAssistantQueue, loadQueue, queuePaneState, queueStateHtml, queueC
     state,
     apiFetch,
     () => {},
-    () => {},
-    async () => ({}),
+    onErr,
+    post,
     () => null,
     () => "assistant-1",
     (id) => ["assistant-1", "assistant-2"].includes(String(id)),
@@ -494,4 +494,66 @@ test("a paint over a warm cache draws its rows and says refreshing until the ans
   await api.queueInflight.get("assistant-1");
   assert.doesNotMatch(host().innerHTML, /data-as-qrefreshing/, "the answer's own repaint clears the mark");
   assert.equal(calls, 2, "two paints that asked, two reads - the answer repaints without force");
+});
+
+// ---- the Add task form's wave, and the press that sends it (queue row 1766) ------------------------------
+// The pane's filing form had no wave field at all, so the one door a reader presses could not file a row into a wave:
+// the row landed with no membership and its wave never counted the work. Three things are pinned here, because a form
+// field nobody reads is the same lie the route used to tell: the markup carries it, the PRESS reads it, and the body it
+// posts names it under `wave` - the field the row's edit door takes and the one the digest's one-press payload prints.
+test("the Add task form carries a wave field, and the add press posts it as `wave`", () => {
+  const { api, host, calls } = pane({ read: async () => reply({ queue: view(), assistant: {} }) });
+  api.renderAssistantQueue("assistant-1", true);
+  assert.match(host().innerHTML, /id="as-qwave-1"/, "the filing form has a wave field");
+  assert.match(host().innerHTML, /maxlength="120" id="as-qwave-1"|id="as-qwave-1"[^>]*maxlength="120"/, "capped at the id's own length");
+  assert.equal(calls.length, 1, "drawing the form owes no extra read");
+
+  // The press is the page's delegated handler in public/assistant.js: it reads the field by the id the form renders and
+  // spreads the id into the add body only when the reader typed one.
+  const handler = assistant.slice(assistant.indexOf('if (action === "add")'), assistant.indexOf('if (action === "reassign")'));
+  assert.match(handler, /as\$\(`as-qwave-\$\{n\}`\)/, "the press reads the same id the form renders");
+  assert.match(handler, /\.\.\.\(String\(waveEl\?\.value \|\| ""\)\.trim\(\) \? \{ wave: String\(waveEl\.value\)\.trim\(\) \} : \{\}\)/, "and sends it as `wave`, only when it was typed");
+  assert.match(handler, /queueAct\(own, "add", \{/, "through the pane's one write path");
+});
+
+// THE SAME THREE CASES THROUGH THE PAGE'S OWN WRITE PATH, so the form and a script that posts the route answer the
+// same: an add that names a wave posts it and caches the row that came back attached; an add naming a wave the store
+// does not hold posts it, is refused, shows the refusal and writes nothing into the cache; an add with no wave posts a
+// body with no wave key at all.
+test("the page's add press posts the wave it was given and surfaces the route's refusal for one it cannot attach", async () => {
+  const posted = [];
+  const errors = [];
+  const { api } = pane({
+    read: async () => reply({ queue: view(), assistant: {} }),
+    onErr: (id, text) => errors.push({ id, text }),
+    post: async (url, body) => {
+      posted.push({ url, body });
+      if (String(body.wave || "") === "wave_nope") {
+        throw new Error('no wave "wave_nope" in this panel\'s wave store, so the id would be written onto a row no member list holds - the row was not filed');
+      }
+      const task = { id: posted.length, title: body.title, state: "queued", waveId: body.wave || null, files: [] };
+      return { ok: true, action: "add", task, queue: view({ tasks: [task], counts: { queued: 1 } }) };
+    },
+  });
+
+  const attached = await api.queueAct("assistant-1", "add", { title: "join the wave as it is filed", wave: "wave_01" });
+  assert.equal(posted[0].url, "/api/assistant/queue", "the press posts the queue's own route");
+  assert.equal(posted[0].body.wave, "wave_01", "carrying the wave the reader typed");
+  assert.equal(attached.task.waveId, "wave_01", "and the row that comes back is the attached one");
+  assert.equal(api.queueCache.get("assistant-1").view.tasks[0].waveId, "wave_01", "which the pane caches for the next paint");
+
+  const refused = await api.queueAct("assistant-1", "add", { title: "a row no wave can hold", wave: "wave_nope" });
+  assert.equal(posted[1].body.wave, "wave_nope", "the refusal is the route's own, not the form's guess");
+  assert.equal(refused, null, "a refused add answers nothing to draw");
+  assert.equal(errors.length, 1, "and the pane says why");
+  assert.match(errors[0].text, /wave_nope/, "naming the wave it was given");
+  assert.equal(
+    (api.queueCache.get("assistant-1").view?.tasks || []).some((t) => t.title === "a row no wave can hold"),
+    false,
+    "and no row is drawn as filed: the refused add wrote nothing into the pane",
+  );
+
+  const plain = await api.queueAct("assistant-1", "add", { title: "the ordinary filing" });
+  assert.equal("wave" in posted[2].body, false, "an add with no wave sends no wave key at all");
+  assert.equal(plain.task.waveId, null);
 });

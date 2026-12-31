@@ -13,7 +13,8 @@
 //   CLEAR      an edit that clears the wave clears the derived initiative, and the card draws the muted chip with the
 //              reason that says why; an edit that does not touch `wave` leaves the field alone;
 //   MISSING    a wave the store does not hold, or an initiative its map does not hold, draws NO chip - never a chip
-//              naming a piece of work nobody can open;
+//              naming a piece of work nobody can open - and a WRITE naming such a wave is refused by name (queue row
+//              1766), so no row can be filed or moved outside the wave it says it belongs to;
 //   UNION      a task held by a tree AND a wave resolves both, de-duplicated, in the store's position order.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -126,13 +127,17 @@ test("add with a waveId stores the wave's initiative in the same write", async (
   );
 });
 
-test("add with a wave the store does not hold writes null, and stores no guessed initiative", async (t) => {
+test("add with a wave the store does not hold is REFUSED, so no row claims a wave nobody can resolve", async (t) => {
+  // Queue row 1766: a filing that names a wave it cannot attach is not written. The row that used to be created here
+  // carried `wave_ghost` and no initiative - it named a wave no member list would ever fold, which is how a wave comes
+  // to under-report its own members. The refusal names the id and mints nothing.
   const dir = tmp(t, "add-ghost");
   const assistant = await assistantWith({ dir });
-  const added = assistant.queueMutate("assistant-1", "add", { title: "a wave nobody wrote", waveId: "wave_ghost" }, { by: "reader" });
-  assert.equal(added.task.waveId, "wave_ghost", "the id is kept as written");
-  assert.equal(added.task.initiativeId, null);
-  assert.deepEqual(assistant.queueView("assistant-1").tasks[0].initiatives, []);
+  const before = assistant.queueView("assistant-1").tasks.length;
+  const refused = assistant.queueMutate("assistant-1", "add", { title: "a wave nobody wrote", waveId: "wave_ghost" }, { by: "reader" });
+  assert.equal(refused.ok, false, "the add is refused rather than filed outside its wave");
+  assert.match(String(refused.error), /wave_ghost/, "by the name it was given");
+  assert.equal(assistant.queueView("assistant-1").tasks.length, before, "and nothing was created");
 });
 
 test("edit with a wave sets the initiative, clearing the wave clears it, and a title edit leaves it alone", async (t) => {

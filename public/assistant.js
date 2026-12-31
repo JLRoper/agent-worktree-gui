@@ -11731,6 +11731,12 @@
       const titleEl = as$(`as-qtitle-${n}`);
       const detailEl = as$(`as-qdetail-${n}`);
       const filesEl = as$(`as-qfiles-${n}`);
+      // THE WAVE THE ROW JOINS AS IT IS FILED (queue row 1766). The form used to have no wave field at all, so the one
+      // door a reader presses could not file a row into a wave: the row landed with no membership and the wave's own
+      // member list never counted the work. The id is sent under `wave`, the field the row's edit door takes and the
+      // one the digest prints, and the route refuses an id the wave store does not hold by name rather than filing a
+      // row outside the wave it names.
+      const waveEl = as$(`as-qwave-${n}`);
       // THE ROW'S RUN BUDGET (queue row 915): the field the add door has carried since the row could name one. Read as
       // text here, refused by the route with the sentence that says what was wrong - so the check lives in ONE place
       // (lib/run-budget.js) and this form cannot disagree with a script posting the same number.
@@ -11763,6 +11769,9 @@
           detail: String(detailEl?.value || "").trim(),
           files: String(filesEl?.value || "").trim(),
           owner: own,
+          // Sent only when the reader typed one: an empty field is the row naming NO wave, which is the ordinary case,
+          // not an empty id the route would have to refuse.
+          ...(String(waveEl?.value || "").trim() ? { wave: String(waveEl.value).trim() } : {}),
           // Sent only when the reader typed one: an empty field is the row naming NO budget, which is the panel
           // default, not a zero the route would have to refuse.
           ...(String(budgetEl?.value || "").trim() ? { budget: String(budgetEl.value).trim() } : {}),
