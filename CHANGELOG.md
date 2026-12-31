@@ -4,18 +4,52 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1614 releases from v0.1.0 (2026-10-20) to v3.92.3 (2026-12-31), 4560 commits listed between the tags. The landing's own version bump
+1617 releases from v0.1.0 (2026-10-20) to v3.92.6 (2026-12-31), 4567 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.6 — 2026-12-31 · 3 commits
+
+[`46e3cf9`](https://github.com/JLRoper/agent-worktree-gui/commit/46e3cf9030048caab79a88d2f70bc3316e66fbea) · [compare v3.92.5...v3.92.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.5...v3.92.6)
+
+### Fixed
+
+- fix: a killed watchdog launcher says "the check did not run", not a panel fault (row 1801) ([`9dbddf8`](https://github.com/JLRoper/agent-worktree-gui/commit/9dbddf82cda46d5b6a439441478d8200518543d0))
+
+### Docs & tests
+
+- docs: render the changelog - 1616 releases ([`1573da0`](https://github.com/JLRoper/agent-worktree-gui/commit/1573da076a4c503b673429bf4039d0f4f9aeefe2))
+- docs: the watchdog report names the version this landing writes ([`a5c62fa`](https://github.com/JLRoper/agent-worktree-gui/commit/a5c62fa6f17d4ba2339825e307d79a473fe44b73))
+
+## v3.92.5 — 2026-12-31 · 2 commits
+
+[`e82f6e2`](https://github.com/JLRoper/agent-worktree-gui/commit/e82f6e27c56c11b8c01ad595c1e2a0d2773169a3) · [compare v3.92.4...v3.92.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.4...v3.92.5)
+
+### Docs & tests
+
+- docs: render the changelog - 1615 releases ([`3bf9cbe`](https://github.com/JLRoper/agent-worktree-gui/commit/3bf9cbe0108661ba4a2f8502014ee58b985a7981))
+- docs: row 1629's proof - the crash in two arms, the maps bounded, the heap flat over a day ([`2aad8e9`](https://github.com/JLRoper/agent-worktree-gui/commit/2aad8e96f60d1b5d39d2dea7aea8a5728c4a5e4b))
+
+## v3.92.4 — 2026-12-31 · 2 commits
+
+[`e544f51`](https://github.com/JLRoper/agent-worktree-gui/commit/e544f517f669552b309b40f4aba0d1ca86396b8b) · [compare v3.92.3...v3.92.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.3...v3.92.4)
+
+### Fixed
+
+- fix: a refused or failed SPAWN cuts nothing, and an implementation run never stands at the root (row 1799) ([`6328009`](https://github.com/JLRoper/agent-worktree-gui/commit/6328009f404de278c1e6b2c595ddd21be71a6a25))
+
+### Docs & tests
+
+- docs: render the changelog - 1614 releases ([`4acf968`](https://github.com/JLRoper/agent-worktree-gui/commit/4acf96884dec8921271d313361f38ec884110bb7))
 
 ## v3.92.3 — 2026-12-31 · 5 commits
 

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.92.3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1738 - the cut refuses for a busy head tree fifteen minutes early: a stamp is a hint, not a fact - 2026-12-31</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1738 - the cut refuses for a busy head tree fifteen minutes early: a stamp is a hint, not a fact</h1>
+<p class="sub">
+Frozen at agent-worktree-gui <b>3.92.3</b>, base <code>origin/main</code> at <code>4acf9688</code>, branch
+<code>20261231_1223_ASSISTANT-3_headTreeCut</code>, 2026-12-31. Every number and every quote below was printed on this
+host by the tool named beside it: a probe against a real git repository, the panel's own
+<code>GET /api/state</code> snapshot, and <code>node --test</code>.
+</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">ok: true</b><span>the cut's answer for a busy head tree, before this change (all three probe cases)</span></div>
+  <div class="card"><b class="ok">head_tree_busy</b><span>the same cut after, naming job and thread and the tree to start in</span></div>
+  <div class="card"><b>900 s</b><span>the panel's own freshness floor for a project's rows (<code>projectStaleSeconds</code>)</span></div>
+  <div class="card"><b>0.44 ms</b><span>what the re-check costs: one lock file read (0.429 ms) plus one pass over 88 in-memory jobs (0.014 ms)</span></div>
+</div>
+
+<h2>1. What the reader was looking at</h2>
+<p>
+A landing started in one tree and aimed at a pull request whose head branch another tree holds has one cheap route
+(the tree that owns the branch, written in place) and one expensive one (a ref rewrite). The lander decides between
+them <em>after</em> its pre-flight - ten to fifteen minutes in - and a run that is really blocked on that decision
+reads as a stuck run. Queue row 1738 asked for the same question at the cut.
+</p>
+<p>
+The trap in answering it is the evidence. The board keeps a per-tree record of what is happening there
+(<code>live</code>, <code>liveWhy</code>, <code>lastAliveAt</code>, <code>scannedAt</code>), written by the scan, and
+a project whose rows have not been read for <code>projectStaleSeconds</code> is due a re-read
+(<code>lib/scheduler.js:217</code>, <code>config.example.json:12</code> - both say <code>900</code>, fifteen
+minutes). A cut that refuses on that record turns a tree that has been <em>idle</em> for a quarter of an hour into a
+line the reader is told to wait on for a run that already ended. The record is a hint that buys a re-check. It is
+never the fact that ends the line.
+</p>
+
+<h2>2. Reproduced first, quoted</h2>
+<p>
+The probe (<code>probe-head-tree.mjs</code>, run from this tree and from a <code>git archive</code> of the base commit)
+builds a real repository with two linked worktrees, stands a real job in the tree that holds the landing's head
+branch, and asks the real route for a cut in the free tree. Three cases: the head tree busy now; that run ended but
+the board's record of it fifteen minutes old; and the same record with an unreadable job store.
+</p>
+<h3>Before - the base commit <code>4acf9688</code></h3>
+<pre>{"case":"A busy head tree, live job in the store","ok":true,"code":null,"reason":null,"remedy":null,"headTree":null}
+{"case":"B idle 15 min: record says busy, job store holds nothing","ok":true,"code":null,"reason":null,"remedy":null,"headTree":null}
+{"case":"C the same record, job store unreadable","ok":true,"code":null,"reason":null,"remedy":null,"headTree":null}</pre>
+<p class="bad">
+The cut said <code>ok</code> in all three. A busy head tree was discovered at the lander, fifteen minutes later - the
+cost row 1738 exists for.
+</p>
+<h3>After - this branch</h3>
+<pre>{"case":"A busy head tree, live job in the store","ok":false,"code":"head_tree_busy",
+ "reason":"the tree that holds the head branch wtgui/feature-abc123, &lt;repo&gt;/.worktrees/20261231_1042_ASSISTANT-3_feature, has a live run in it (job job-live-head on thread wtgui-feature-writer-ab12cd, running) - a landing started anywhere else would have to re-align that branch from under a working tree",
+ "remedy":"wait for job job-live-head on thread wtgui-feature-writer-ab12cd to end, or start the cut in that tree instead (SPAWN IN &lt;repo&gt;/.worktrees/20261231_1042_ASSISTANT-3_feature), which lands the branch where it already is"}
+
+{"case":"B idle 15 min: record says busy, job store holds nothing","ok":true,"code":"head_tree_free",
+ "reason":"the board's record of a run in the tree that holds the head branch wtgui/feature-abc123, &lt;repo&gt;/.worktrees/20261231_1042_ASSISTANT-3_feature, is 15 min old and the job store no longer holds it, so the tree is free and the cut takes the line",
+ "remedy":"write the cut as it is: a recorded busy state buys a re-check at the cut, it never ends a line"}
+
+{"case":"C the same record, job store unreadable","ok":false,"code":"head_tree_unreadable",
+ "reason":"the job store could not be read at the cut, and the board's record of a run in the tree that holds the head branch wtgui/feature-abc123, &lt;repo&gt;/.worktrees/20261231_1042_ASSISTANT-3_feature, is 15 min old (panel-agent(1) editing lib/a.js), so the tree is refused on a record nobody could re-check",
+ "remedy":"re-run the pre-flight when the job store answers: the record buys a re-check at the cut, and an unreadable re-check is not evidence that the tree is free"}</pre>
+<p class="ok">
+The refusal arrives at the cut with the live job's id and thread. The quarter-hour-old record opens the line and says
+what it was. The record that cannot be re-checked keeps its refusal and carries its age.
+</p>
+
+<h2>3. How old the record actually gets, measured</h2>
+<p>
+<code>projectStaleSeconds</code> is the promise that a project's rows are never older than fifteen minutes
+(<code>lib/scheduler.js:217</code>: <code>projectStaleSeconds: 900</code>; <code>config.example.json:12</code>:
+<code>"projectStaleSeconds": 900</code>; the floor itself at <code>lib/scheduler-lifecycle.js:415</code> and
+<code>lib/scheduler-passes.js:246</code>). That is the worst case a stamp can be. The snapshot below is what the live
+panel answered at <code>2026-12-31T17:28:37Z</code> (<code>GET /api/state</code>):
+</p>
+<table>
+  <tr><th>Reading</th><th>Value</th><th>What it says</th></tr>
+  <tr><td>projects in the snapshot</td><td>140 declared, 41 with a <code>lastScanAt</code></td><td>the board the answer is drawn from</td></tr>
+  <tr><td>oldest project read</td><td>5.0 min (<code>python-ruleset</code>)</td><td>this board was hot tonight; 0 projects past 10 min, 0 past 15</td></tr>
+  <tr><td>per-row cadence (<code>pollSeconds</code>)</td><td>30, 90, 180 s</td><td>a busy tree is re-read far more often than the floor</td></tr>
+  <tr><td>rows whose record says <code>live: true</code></td><td>6 board-wide</td><td>the stamps a naive cut would refuse on</td></tr>
+  <tr><td>...of those, with no live job in the store</td><td>1 - the <code>agent-worktree-gui</code> checkout itself, <code>liveWhy: "files"</code></td><td>the shape in one line: record busy, store empty</td></tr>
+</table>
+<p class="note warnbox">
+The honest limit of this sample: at 17:28 no tree on this board was fifteen minutes stale, so the fifteen is measured
+from the configured floor, not from an observed hour-old row. What the observation does show is the mismatch the fix
+is about - one tree whose record said a run was there while the job store held nothing in it - at 0.1 minutes rather
+than 15.
+</p>
+
+<h2>4. Where the judgement lives</h2>
+<table>
+  <tr><th>Piece</th><th>File:line</th><th>What it does</th></tr>
+  <tr><td>the judgement</td><td><code>lib/spawn-target.js:365</code> <code>headTreeBusy</code></td><td>live job first, then the tree's own lock, then an unreadable re-check (refuses, with the age), then a stale record (a note, with the age)</td></tr>
+  <tr><td>the record, reduced</td><td><code>lib/spawn-target.js:302</code> <code>recordedBusyOf</code></td><td><code>live</code>, <code>lastAliveAt</code>, <code>scannedAt</code>, <code>liveWhy</code> - the hint and its age</td></tr>
+  <tr><td>the tree's own lock</td><td><code>lib/spawn-target.js:314</code> <code>treeLockOf</code></td><td>reads <code>&lt;tree&gt;/.git</code> to its gitdir and then <code>locked</code>, which is what <code>git worktree lock</code> writes</td></tr>
+  <tr><td>who holds the branch</td><td><code>lib/spawn-target.js:116</code> <code>treeOnBranch</code></td><td>the same resolver the lander asks (<code>tools/land-pr.mjs:2598</code>), so the two answers agree by construction</td></tr>
+  <tr><td>the route's step</td><td><code>routes/assistant-spawn-check.js:96</code> <code>headTreeStep</code></td><td>one worktree list read, one lock read, one pass over <code>jobs.list()</code>, one pass over the board's rows</td></tr>
+  <tr><td>the answer</td><td><code>routes/assistant-spawn-check.js:163</code> <code>withHeadTree</code></td><td>a refusal stops the line; a note rides in reason/remedy with <code>ok</code> left true; <code>headTree</code> carries the fields</td></tr>
+  <tr><td>the line form</td><td><code>routes/assistant-spawn-check.js:231</code></td><td>a dry-run SPAWN line gets the same check, off the tree it resolved</td></tr>
+</table>
+<p>
+The answer carries the machine-readable half as <code>headTree</code>:
+<code>{branch, path, code, judgedBy, locked, live:{id,runId,thread,status}, recorded:{at,minutes,why}}</code> - so a
+caller reads the job id rather than parsing a sentence.
+</p>
+
+<h2>5. What the re-check costs, and how it is capped</h2>
+<ul>
+  <li><b>One</b> project worktree list, which the resolver already pays for when the line names a tree by name or branch.</li>
+  <li><b>One</b> <code>stat</code> + <b>one</b> <code>readFile</code> of the head tree's lock file. Measured on this host: 0.429 ms per call, 200 calls.</li>
+  <li><b>One</b> pass over the job store the panel already holds in memory: 0.014 ms over the 88 jobs the store held at <code>17:28</code>. No git child, no remote call, no runs-API round trip.</li>
+  <li>Cap: one worktree list and one lock read per request, and no retry. A read that throws is <em>nobody could tell</em> and adds nothing - it is never turned into an empty list that reads as "free".</li>
+</ul>
+
+<h2>6. The four proofs</h2>
+<table>
+  <tr><th>Asked for</th><th>Proved by</th><th>Result</th></tr>
+  <tr>
+    <td>the reproduction, before and after</td>
+    <td>the probe above, run against <code>git archive</code> of <code>4acf9688</code> and against this branch</td>
+    <td class="ok">before <code>ok:true</code> x3; after refused / allowed / refused</td>
+  </tr>
+  <tr>
+    <td>an idle-for-15-minutes tree now starting</td>
+    <td>probe case B; <code>test/spawn-head-tree.test.js</code> "an idle-for-fifteen-minutes head tree now starts"</td>
+    <td class="ok">line taken, note says <code>is 15 min old and the job store no longer holds it</code></td>
+  </tr>
+  <tr>
+    <td>a genuinely busy tree still refused, with the live job's id and thread quoted</td>
+    <td>probe case A; <code>test/spawn-head-tree.test.js</code> "a busy head tree is refused AT THE CUT"</td>
+    <td class="ok"><code>job job-live-head on thread wtgui-feature-writer-ab12cd, running</code></td>
+  </tr>
+  <tr>
+    <td>a stamp that cannot be re-checked still refusing, with its age in the sentence</td>
+    <td>probe case C; <code>test/spawn-head-tree.test.js</code> "a head tree whose record cannot be re-checked still refuses"</td>
+    <td class="ok"><code>is 15 min old ... refused on a record nobody could re-check</code></td>
+  </tr>
+</table>
+<p>
+<code>node --test test/spawn-head-tree.test.js</code>: <b>16 tests, 16 pass, 0 fail</b> (3.5 s). Two of them are about
+what the answer must <em>not</em> do: a branch no tree holds leaves the answer exactly as it was, and an unreadable
+worktree list adds nothing rather than guessing.
+</p>
+
+<h2>7. Limits, stated rather than hidden</h2>
+<ul>
+  <li><b>Which branch.</b> The head branch is the one the query names with <code>branch=</code>, or the named tree's own
+  branch. A tree that owns the branch it is on has no second holder, so a landing cut elsewhere must name the branch
+  it is landing. Teaching the SPAWN caller to pass it is a change in the caller, not in these two files, and is named
+  as owed in the close.</li>
+  <li><b>Which repository.</b> The worktree list is the asking row's project, so a branch held by a tree of another
+  project is not asked. That is the same scope every other check at the cut uses.</li>
+  <li><b>A record with no time on it.</b> Said as <code>with no time on it</code> rather than an invented number, and
+  still refused: a stamp with no age is worse evidence than one with an age, not better.</li>
+</ul>
+
+<footer>
+Written in the turnover tree <code>20261231_1223_ASSISTANT-3_headTreeCut</code> for queue row 1738, against
+<code>origin/main</code> at <code>4acf9688</code> (3.92.3). Files: <code>lib/spawn-target.js</code>,
+<code>routes/assistant-spawn-check.js</code>, <code>test/spawn-head-tree.test.js</code>. Nothing else in the repository was
+changed by this landing.
+</footer>
+
+</main>
+</body>
+</html>
