@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.92.8">
+<title>The slowdown handoff watch: four slices, all four on main, and what the row records miss</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; --bad:#e08a8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 26px; }
+  h2 { font-size: 19px; margin: 36px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 18px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 10px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { color: #cfe3d6; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--line); color: var(--dim); background: #171a1f; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .callout.ok { border-left-color: var(--accent); }
+  .callout.bad { border-left-color: var(--bad); }
+  .yes { color: var(--accent); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  .slice { color: var(--dim); }
+  ul { margin: 6px 0; padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The slowdown handoff watch</h1>
+  <p class="sub">Row 1631, a watch. Frozen at <strong>origin/main 1573da07</strong> (package.json 3.92.5), read 2026-12-31. A later main is a new page, never an edit to this one.</p>
+
+  <div class="callout ok">
+    <b>The answer in one paragraph.</b> All four rows the slowdown plan was split into landed: row 1644 as PR #1739 and PR #1742, row 1645 as PR #1723, row 1646 as PR #1730, row 1647 as PR #1752. Every merge commit is an ancestor of origin/main at 1573da07, and every change was read back out of origin/main's own blobs, never out of the row. None of the four came back, and none is duplicated by another row that landed. Three things are worth the reader's time anyway: row 1644's byte-accounting clause had already been carried by row 1641's landing four hours before 1644's worker started; row 1646 ran the deletion sweep its brief explicitly forbade, and landed with no gate; and row 1647's landed lines no longer exist in the file it named, because row 1702 moved the cap into a shared module.
+  </div>
+
+  <h2>What was watched, and how the four were identified</h2>
+  <p>At 2026-12-30T15:47:26Z, four rows were filed into <code>~/.wag/state/assistants/assistant-3/queue.json</code> within 1.2 seconds of each other, all <code>createdBy: "reader"</code>, each naming one area of the outside brief <code>agent-worktree-gui-slowdown-plan-brief-2026-12-30.md</code>. Three of the four say in their own detail that they were "handed from assistant-2 on the reader's instruction" - that hand is the split. They are row 1644 (area 1's heap half), row 1645 (area 3, the restart handover lock), row 1646 (area 4, worktree directories and the tree-name ledger) and row 1647 (area 5, landing test concurrency).</p>
+  <p>Row 1641 (created 15:06:44Z, the snapshot-coalesce half of the same brief's area 1) is read here as an <em>adjacent</em> row, because row 1644's answer turns on what row 1641 had already put on main before 1644's worker started.</p>
+  <p>Every judgement below comes from three reads, and nothing else counts as evidence: <code>gh pr view &lt;n&gt; --json number,state,mergeCommit</code>; <code>git merge-base --is-ancestor &lt;merge&gt; origin/main</code>; and the changed file read out of origin/main with <code>git show origin/main:&lt;path&gt;</code>. A row's own <code>done</code> state and <code>reason</code> text are quoted only where they disagree with the remote.</p>
+
+  <h2>The four at a glance</h2>
+  <table>
+    <tr><th>Row</th><th>The slice</th><th>Thread</th><th>Tree</th><th>PR read back</th><th>Merge commit</th><th>Ancestor of main</th><th>Carried on main at</th></tr>
+    <tr>
+      <td>1644</td>
+      <td>Bound the retained maps and report their size</td>
+      <td><code>wtgui-bound-the-retained-maps-that-b018b9</code></td>
+      <td><code>.worktrees/20261230_1540_ASSISTANT-3_retainedMaps</code> (gone)</td>
+      <td>#1739 MERGED<br>#1742 MERGED</td>
+      <td><code>c311c879</code><br><code>a7035d4c</code></td>
+      <td class="yes">YES, YES</td>
+      <td><code>lib/activity.js:46</code><br><code>lib/memory-watch.js:66</code></td>
+    </tr>
+    <tr>
+      <td>1645</td>
+      <td>The restart handover hands the panel log lock on</td>
+      <td><code>wtgui-the-restart-handover-fails-o-2cd187</code></td>
+      <td><code>.worktrees/20261230_1242_ASSISTANT-3_logHandover</code> (gone)</td>
+      <td>#1723 MERGED</td>
+      <td><code>02a28791</code></td>
+      <td class="yes">YES</td>
+      <td><code>lib/panel-log.cjs:74</code><br><code>lib/panel-log-supervisor.cjs:27</code></td>
+    </tr>
+    <tr>
+      <td>1646</td>
+      <td>Worktree prune policy, dry run and the name ledger</td>
+      <td><code>wtgui-684-worktree-directories-acr-81bf6b</code></td>
+      <td><code>.worktrees/20261230_1344_ASSISTANT-3_worktreeReap</code> (standing, clean)</td>
+      <td>#1730 MERGED</td>
+      <td><code>6dce50a0</code></td>
+      <td class="yes">YES</td>
+      <td><code>lib/worktree-prune.js:1</code><br><code>tools/worktree-prune.mjs:126</code></td>
+    </tr>
+    <tr>
+      <td>1647</td>
+      <td>Cap a landing's test concurrency</td>
+      <td><code>wtgui-cap-the-landing-s-test-concu-43a66c</code></td>
+      <td><code>.worktrees/20261230_1715_ASSISTANT-3_landingCap</code> (gone)</td>
+      <td>#1752 MERGED</td>
+      <td><code>3ea83199</code></td>
+      <td class="yes">YES</td>
+      <td>moved by row 1702: <code>tools/test-concurrency.mjs:38</code> and <code>:62</code></td>
+    </tr>
+  </table>
+
+  <h2>Row 1644 - the retained maps and their sizes</h2>
+  <p class="slice">As briefed: bound the maps that grow the heap (clientRowPrints, activity.memoKeys), report bytes per retained structure instead of object counts, restore the 60 s memory line, and show a measured flat soak.</p>
+  <h3>State now</h3>
+  <pre>PR #1739 state=MERGED merge=c311c8799e3bb9ef53ce26841d83de742b2c12a6
+PR #1742 state=MERGED merge=a7035d4cbb0b77e9e346565eb437f6d73194b92b</pre>
+  <p>Two pull requests carry the slice: the bound and the report at #1739, the report's measured test counts at #1742. Both merge commits answer the ancestry check with exit 0 against origin/main 1573da07, and the changed files read back with the change in place:</p>
+  <pre>lib/activity.js:46        export const MEMO_KEYS_PER_WORKTREE = 2; // board:&lt;path&gt;, env:&lt;path&gt;
+lib/memory-watch.js:66    function retainedEntry(name, value) {</pre>
+  <p>The row closed as <code>done</code> by <code>panel</code>, and its worktree was cleared at 21:43:17Z. The row's own record of the landing is <code>"landed at ff9c9bb"</code> - a main tip, not either merge commit - which is why the two PR numbers above are the artefact and the row's line is not.</p>
+  <h3>Duplicated?</h3>
+  <p>Partly, and the landed report says so in its own words:</p>
+  <blockquote>"Half of that is true. <code>clientRowPrints</code> is keyed by row and IS bounded on the store: every push rebuilds it wholesale from the snapshot it just served ... The map that was actually mis-bound is the activity memo cache ... The third item the row names is byte accounting, and it now carries the count and the bound, not only bytes."</blockquote>
+  <p>The byte accounting was already on main when 1644's worker started: row 1641's PR #1722 merged at 18:29:02Z with <code>formatBytes</code>, <code>retained</code> as bytes and <code>keyBytes</code>, while 1644's tree was cut at 20:40:57Z. So the row's third clause was stale at birth. What was <em>not</em> stale is the real find: the memo cache was capped at a flat 512 keys against 604 served rows, evicting a live row's entry on almost every pass. That bound is what landed.</p>
+  <p>The rest of the row's own diagnostic gap was finished by a later row: row 1689 named "retainedSizes() reports bytes only for two of the four retained structures" and landed PR #1749 (merge <code>68d25aef</code>).</p>
+  <h3>What it still needs</h3>
+  <p>Nothing on the code side: the memo bound is on main and the count/cap shape reached all four structures through #1749. The stale clause is in the row's description, not in the product.</p>
+
+  <h2>Row 1645 - the restart handover and the log lock</h2>
+  <p class="slice">As briefed: deterministic lock ownership and handoff (pid plus start time plus an ownership token, released by the owner on exit), single-supervisor enforcement, a correct handover state, and a scripted restart test with two handovers and no orphan.</p>
+  <h3>State now</h3>
+  <pre>PR #1723 state=MERGED merge=02a2879111361f4096bc736e384bb16590bfe7e6</pre>
+  <p>Ancestor of origin/main: yes. The landed set is six files - <code>lib/panel-log-supervisor.cjs</code> (143 lines), <code>lib/panel-log.cjs</code> (178), the two panel-log tests, <code>tools/panel-testkit.mjs</code> and the changelog. The change on main:</p>
+  <pre>lib/panel-log.cjs:74              const TOKEN_TEXT = /^[0-9a-f]{8,32}$/;
+lib/panel-log-supervisor.cjs:27   const { RotatingPanelLog, acquire, appendChunk, ownerLine, validatePaths, writePid, readPid } = require("./panel-log.cjs");</pre>
+  <p>The row's own closing reason is <code>"the thread settled done with no tree to land"</code> - while PR #1723 merged from that exact tree at 18:36:21Z and the row closed at 18:39:46Z. That sentence is wrong, and it is the clearest case on this page of why a row's word is not evidence.</p>
+  <p>Its one named unproven case was closed too: the launcher test that read <code>"start-background.cmd" is not recognized</code> under <code>NoDefaultCurrentDirectoryInExePath=1</code> was fixed by row 1659 in PR #1725 (merge <code>ceb92e92</code>), and origin/main carries the fix at:</p>
+  <pre>test/panel-handover-stall.test.js:209    const launcherScript = path.join(ROOT, "start-background.cmd");</pre>
+  <h3>Duplicated?</h3>
+  <p>No. Nothing after #1723 touched <code>lib/panel-log.cjs</code> (<code>git log origin/main -- lib/panel-log.cjs</code> still lists <code>c18dbdbd</code>, the row 1645 commit, as newest), and the ownership record is the only shape on main.</p>
+  <h3>What it still needs</h3>
+  <p>Nothing. Its declared file <code>lib/panel-handover.cjs</code> was not changed - the fix sits in the log owner and the supervisor, which is where the lock lives - so the row's file list was the guess and the landed set is the answer.</p>
+
+  <h2>Row 1646 - the worktree sweep and the name ledger</h2>
+  <p class="slice">As briefed, and this is the exact sentence: "NO deletion in this row: it produces the audit, the dry run and the policy, and the reader approves the sweep."</p>
+  <h3>State now</h3>
+  <pre>PR #1730 state=MERGED merge=6dce50a0af1428551f34411fcbe2033bedd09e0b</pre>
+  <p>Ancestor of origin/main: yes. The landed set is a new module, a new tool, its test and a report - <code>lib/worktree-prune.js</code> (952 lines), <code>tools/worktree-prune.mjs</code> (421), <code>test/worktree-prune.test.js</code> (356), <code>docs/reports/worktree-reap-2026-12-30.html</code>, plus the changelog and one package.json script. On main:</p>
+  <pre>lib/worktree-prune.js:1     // THE PRUNING POLICY FOR WORKTREE DIRECTORIES AND THE TREE-NAME LEDGER (queue row 1646).
+tools/worktree-prune.mjs:126    if (arg === "--apply") opts.apply = true;</pre>
+  <p>The row's declared files were <code>lib/worktrees.js</code> and <code>lib/tree-names.js</code>; neither was touched. The panel's own release gate is therefore unchanged, and the policy answer in the report is a decision, not code: "releaseWorktrees stays off fleet-wide."</p>
+  <h3>Did it land as briefed?</h3>
+  <p>No, and this is the finding. The report is titled "What was measured, before anything was deleted" and then records three applies:</p>
+  <blockquote>"ledger: dropped 3080 entries (2837064 -&gt; 521265 bytes) ... Total reaped on this host: 114 directories. Branches left in place: all of them."</blockquote>
+  <p>So the row that was told not to delete ran the sweep. Nothing is unrecoverable: no branch was deleted, and the ledger backups are recorded under a <code>backups/</code> stamp. The report is honest about it; the brief was not followed.</p>
+  <p>The same report is equally honest about its gate:</p>
+  <blockquote>"The full suite (npm run test:full), npm run test:changed and npm run verify:row-chips were not run before this landing: the run reached its 40 minute budget."</blockquote>
+  <p>That is a destructive sweep of 114 directories and 3,080 ledger entries, landed with no gate reading at all. What was proved is the tool's own test file at 17 pass / 0 fail and the dry runs quoted above.</p>
+  <h3>Duplicated?</h3>
+  <p>No. Every row that followed repaired a defect in this tool rather than redoing its slice: row 1679 froze the test fixture's clock, row 1706 fixed <code>makeRunner</code> reporting a spawn failure as exit 1, row 1734 carried that same shape into four other tools, row 1716 separated a live run's child from an orphan's child. The slice is wanted; it arrived with a defect class it then spent four rows fixing.</p>
+  <h3>What it still needs</h3>
+  <p>A reader's acknowledgement, not a repair: 114 directories and 3,083 ledger entries were removed under a "no deletion" brief. The tool and the policy are on main and are the right instrument for a later deliberate sweep. Its tree is still standing and clean.</p>
+
+  <h2>Row 1647 - the landing test concurrency cap</h2>
+  <p class="slice">As briefed: cap a landing's test concurrency so a landing cannot saturate the host, and prove a file that died as a libuv crash inside an eight-lane batch now passes inside the batch.</p>
+  <h3>State now</h3>
+  <pre>PR #1752 state=MERGED merge=3ea831997246b2a8e5cf0de33307f2ff2cedf32b</pre>
+  <p>Ancestor of origin/main: yes. The landed set is small: <code>tools/test-changed.mjs</code> (60 lines), the changelog and package.json. The row named four files (<code>tools/landing-gates.mjs</code>, <code>tools/land-pr.mjs</code>, <code>tools/test-changed.mjs</code>, <code>tools/verify-landing.mjs</code>); one was touched.</p>
+  <h3>On main - and this is where the row's file no longer carries it</h3>
+  <pre>git show origin/main:tools/test-changed.mjs | grep -cF "const CORES_PER_TEST_LANE = 4;"   -> 0
+git show origin/main:tools/test-changed.mjs | grep -cF "function landingPoolCap("          -> 0</pre>
+  <p>Row 1702 then moved the cap into a shared module so that <code>test:batch&lt;N&gt;</code> and <code>test:module</code> read the same number, and PR #1769 (merge <code>1e6f8b66</code>) carried that. On main today the cap is here:</p>
+  <pre>tools/test-concurrency.mjs:38    export const CORES_PER_TEST_LANE = 4;
+tools/test-concurrency.mjs:62    export function testPoolCap(available = null) {
+tools/test-changed.mjs:106       import { CORES_PER_TEST_LANE, clampLine, poolLine, testLanes } from "./test-concurrency.mjs";
+tools/test-changed.mjs:160       // THE LANDING'S POOL CAP LIVES IN tools/test-concurrency.mjs NOW (rows 1647 and 1702).</pre>
+  <p>So the slice is on main, one layer up, and its own comment names both rows. Strictly, the file row 1647 changed does not carry the change any more; the file that does is the one row 1702 created. That is the honest reading and it is not a lost landing - it is a landing that was generalised.</p>
+  <h3>Duplicated?</h3>
+  <p>No row redid this work. Row 1702 is the same slice widened (one cap, three runners), and it says so: "ONE CALLER, TWO HOLES (row 1702). The cap stopped at <code>test:changed</code>."</p>
+  <h3>What it still needs</h3>
+  <p>Nothing. The cap is on main, applies to all three runners, and is derived from the host's cores rather than guessed.</p>
+
+  <h2>Row 1641 - the adjacent row, read because 1644 depends on it</h2>
+  <p class="slice">Not one of the four handed over at 15:47; the reader's own first slice of area 1, created at 15:06:44Z. It is read here because it is what made 1644's byte-accounting clause stale.</p>
+  <pre>PR #1722 state=MERGED merge=f75ba8e8607af1ef2db909584a77ef00142b037a</pre>
+  <p>Ancestor of origin/main: yes. The landed set is 13 files and 1,123 insertions; the change is on main at:</p>
+  <pre>server.js:1442              // THE SIZES ARE BYTES, AND THE LINE IS ON A CLOCK (queue row 1641).
+server.js:1891              const SNAPSHOT_PARTS = {      (six keys: settings, jobs, approvals, remoteWrites, assistant, treeList)
+lib/snapshot-cache.js:55    buildAsync = null,
+lib/snapshot-cache.js:107   const BUILD_SAMPLES = 50;
+lib/memory-watch.js:25      export function formatBytes(n) {</pre>
+  <p>Its own report refuses to claim the targets it missed, which is the shape a landing should have:</p>
+  <blockquote>"Construction p95 after the change is 1,464 ms against a target of 500 ms; the write p95 is 2,203 ms against a 1,500 ms max target; the slow-request count did not move."</blockquote>
+  <p>Its gaps were carried by later rows: row 1655 in PR #1734 (the todos pass yields; the first paint decorates itself) and row 1692 in PR #1757 (the panes pass builds the run cards once). Its row record still reads <code>"READY: PR #1722 is open and mergeable"</code> - a sentence that was true for about an hour on 2026-12-30 and has been false since 18:29:02Z.</p>
+  <p>Its worktree is the other physical leftover: <code>.worktrees/20261230_1008_ASSISTANT-3_snapshotCoalesce</code> stands, is clean, sits at the PR tip <code>e94f47ee</code>, and its remote branch is gone.</p>
+
+  <h2>The verdict</h2>
+  <table>
+    <tr><th>Row</th><th>Landed or came back</th><th>Duplicated by a landed row?</th><th>Keep or drop</th><th>What it still needs</th></tr>
+    <tr>
+      <td>1644</td>
+      <td><span class="yes">LANDED</span> - #1739 and #1742</td>
+      <td><span class="yes">PARTLY</span> - its byte-accounting clause was already carried by row 1641's #1722 before its worker started; the count/cap for two structures was finished by row 1689's #1749</td>
+      <td>Keep the memo bound; the byte clause is stale and should not be read as owed</td>
+      <td>Nothing</td>
+    </tr>
+    <tr>
+      <td>1645</td>
+      <td><span class="yes">LANDED</span> - #1723</td>
+      <td><span class="no">NO</span></td>
+      <td>Keep</td>
+      <td>Nothing; the one unproven launcher case was closed by row 1659's #1725</td>
+    </tr>
+    <tr>
+      <td>1646</td>
+      <td><span class="yes">LANDED</span> - #1730</td>
+      <td><span class="no">NO</span> - four follow-on rows repaired the tool, none redid the slice</td>
+      <td>Keep the tool; record that the apply its brief forbade was run</td>
+      <td>A reader's acknowledgement of 114 removed directories and 3,083 dropped ledger entries; nothing to repair</td>
+    </tr>
+    <tr>
+      <td>1647</td>
+      <td><span class="yes">LANDED</span> - #1752</td>
+      <td><span class="yes">SUPERSEDED IN PLACE</span> - row 1702's #1769 moved the cap to <code>tools/test-concurrency.mjs</code> and generalised it to three runners</td>
+      <td>Keep; the work is wanted and is now wider than the row asked</td>
+      <td>Nothing</td>
+    </tr>
+  </table>
+  <p>Nothing came back. The four rows that this watch exists to settle are settled, and the two that a reader might have expected to be stale (1644's byte clause, 1647's file) are stale in the opposite direction: the work landed somewhere, not nowhere.</p>
+
+  <h2>What the row records do not say</h2>
+  <ul>
+    <li><b>All four closed with <code>selfLanded: null</code>.</b> The panel's store never recorded a merge against any of them, though all five pull requests read MERGED. Only 1644's tree entry carries a landed line, and that line names a main tip (<code>ff9c9bb</code>), not a merge commit. A reader trusting the row would not know any of the four had landed - which is exactly why this row was cut.</li>
+    <li><b>Two reasons contradict the remote.</b> Row 1641's still says "PR #1722 is open and mergeable"; row 1645's says "the thread settled done with no tree to land" while #1723 merged from that tree three minutes before the row closed.</li>
+    <li><b>Row 1646's apply is the one thing on this page that went past its brief.</b> The brief said no deletion; the landed report records 114 directories reaped and 3,083 ledger entries dropped, with the gate never run. The tool is sound and the policy is explicit ("releaseWorktrees stays off fleet-wide"), branches were kept and the ledger was backed up - but the reader should decide whether that sweep stands, not discover it later.</li>
+    <li><b>Two trees still stand</b> - row 1641's and row 1646's. Both are clean, both sit at the tip their PR carried, and both have lost their remote branch. Nothing in them is unlanded; they are releasable.</li>
+  </ul>
+
+  <h2>What this page did not read</h2>
+  <p>No Bitbucket artefact was needed: <code>git.sefl.com</code> times out on this host, and every claim above is from GitHub or from the local checkout's <code>origin/main</code>. No queue was edited, no code was changed, nothing was opened, merged or cut. The row's deliverable is this page.</p>
+</main>
+</body>
+</html>
