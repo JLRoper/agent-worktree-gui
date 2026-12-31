@@ -9131,6 +9131,34 @@ const server = createServer(async (req, res) => {
       }
     }
 
+    // THE IDLE QUEUE'S TWO DOORS (lib/idle-queue.js; queue row 1787). The watchdog runs outside a turn and cannot
+    // start one itself, so its decision comes back here: a directive through the Director's own send door, and one
+    // aggregate card for the rows parked on a person or a permission. Both refuse by name rather than half-acting -
+    // a 409 on a live turn is the one-worker rule holding at the door, and `card-empty` is a card with nothing to
+    // offer.
+    if (route === "/api/assistant/directive" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req);
+      try {
+        const out = await assistant.sendIdleDirective(body && body.assistantId, body || {});
+        return sendJson(res, 202, { ...out, assistant: assistant.state() });
+      } catch (e) {
+        const code = e && e.code;
+        const status = code === "assistant-unknown" ? 404 : code === "assistant-live" || code === "directive-sent" ? 409 : 400;
+        return sendJson(res, status, { error: String((e && e.message) || e), code: code || null });
+      }
+    }
+    if (route === "/api/assistant/parked-card" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req);
+      try {
+        const out = assistant.fileParkedCard(body && body.card);
+        return sendJson(res, out.changed ? 201 : 200, out);
+      } catch (e) {
+        return sendJson(res, 400, { error: String((e && e.message) || e), code: e?.code || null });
+      }
+    }
+
     // A message from the reader, or - through the one `from` field - a message another seat sends. The board digest
     // and the scratchpad are attached to the run's input by the module, so the card shows the sentence that was
     // typed. A say with no `from` is the reader's and stamps nothing (the chip stays bare), exactly as before; a
