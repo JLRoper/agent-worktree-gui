@@ -11,13 +11,16 @@
 //      fold can reach.
 //   3. NO WAVE-STATE FIELD, ANYWHERE. The store refuses one: a record carrying `state` reads without it, and the view
 //      has no field on disk to disagree with the fold. The test reads the raw file back to prove nothing was written.
+//   4. A COMMAND GATE RUNS ITS ARGV (queue row 1701). The one validated check with no evaluator is read now: exit 0
+//      closes the wave, exit 1 holds it open, a command that cannot run or is killed at its bound is an error and not
+//      a failing measurement, no shell is used, and the output is kept somewhere a person can read why.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { Waves, deriveWaveState, readWaveGate, waveView } from "../lib/waves.js";
+import { Waves, deriveWaveState, forgetWaveGateCommands, readWaveGate, waveCommandDir, waveCommandLogFile, waveGateCommandsIdle, waveView } from "../lib/waves.js";
 
 const member = (id, state, over = {}) => ({
   id,
@@ -144,16 +147,179 @@ test("entry gate: met is ready, not met is unentered, unreadable is unknown", ()
 });
 
 test("a check the panel validates but does not evaluate reads unknown, never met", () => {
-  // Every name in the 14 that this slice did not give an evidence read. `main-moved` is read now (by content), so it
-  // is asserted in its own tests below, not here; `file-exists` is read from the tree or the landing commit, and its
-  // read is proved in test/wave-file-exists.test.js.
-  for (const check of ["command", "branch-exists", "pushed", "pr-head", "pr-approved", "pr-comments", "reviewers-exact", "branch-name"]) {
+  // The names with no evaluator yet. `command` is EVALUATED now (queue row 1701) and its own cases are below, so it is
+  // deliberately absent from this list: its absence from the fold is exactly what this case used to pin.
+  for (const check of ["branch-exists", "pushed", "pr-head", "pr-approved", "pr-comments", "reviewers-exact", "branch-name"]) {
     const gate = { check };
     const read = readWaveGate(gate, [member(1, "queued")]);
     assert.equal(read.state, "unknown", `${check} has no evaluator yet`);
     assert.equal(read.met, false, `${check} cannot pass`);
     assert.match(read.why, /no evaluator/);
   }
+  // `command` no longer answers "no evaluator": a gate with no argv is an error about the gate itself.
+  const bare = readWaveGate({ check: "command", argv: [] }, [member(1, "queued")]);
+  assert.equal(bare.state, "unknown");
+  assert.equal(bare.met, false);
+  assert.match(bare.why, /names no argv/);
+  assert.doesNotMatch(bare.why, /no evaluator/);
+});
+
+// ---- the command gate (queue row 1701) ------------------------------------------------------------------------------
+// One read starts the run and answers cannot tell; the memo settles; the next read carries the verdict. That order is
+// the contract (a gate never holds the panel's thread), so every case below is written the same way.
+async function runGate(gate, members) {
+  const first = readWaveGate(gate, members);
+  await waveGateCommandsIdle();
+  return { first, read: readWaveGate(gate, members) };
+}
+
+// A tree of this test's own and a state directory of its own: a gate's output is written under WAG_STATE_DIR, and a test
+// that wrote into the reader's real state directory is a test with a side effect nobody asked for.
+function commandCase(t) {
+  const dir = mkdtempSync(path.join(tmpdir(), "wtgui-waves-command-"));
+  const saved = process.env.WAG_STATE_DIR;
+  process.env.WAG_STATE_DIR = path.join(dir, "state");
+  forgetWaveGateCommands();
+  t.after(() => {
+    if (saved === undefined) delete process.env.WAG_STATE_DIR;
+    else process.env.WAG_STATE_DIR = saved;
+    forgetWaveGateCommands();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, worktree: path.join(dir, ".worktrees", "w1") };
+}
+
+test("exit 0 closes the wave and exit 1 holds it open - the same done members, the same record", async (t) => {
+  const { worktree } = commandCase(t);
+  const members = [member(1, "done", { worktree }), member(2, "done", { worktree }), member(3, "done", { worktree })];
+  const pass = { check: "command", argv: [process.execPath, "-e", "console.log('GATE PASS - all three numbers hold'); process.exit(0)"] };
+
+  const first = readWaveGate(pass, members);
+  assert.equal(first.state, "unknown", "a read never waits for the child it starts");
+  assert.match(first.why, /started it in/);
+  await waveGateCommandsIdle();
+  const read = readWaveGate(pass, members);
+  assert.equal(read.state, "met");
+  assert.equal(read.met, true);
+  assert.match(read.why, /exited 0/);
+  assert.match(read.why, /GATE PASS - all three numbers hold/);
+  // THE DEFECT THIS REPAIRS: every member done, the gate command passes, and the wave reads DONE instead of cannot tell.
+  const closed = waveView({ wave: wave({ exitGate: pass }), members });
+  assert.equal(closed.state, "done");
+  assert.match(closed.stateWhy, /exit gate reads met/);
+
+  const fail = { check: "command", argv: [process.execPath, "-e", "console.log('GATE FAIL - 1 of 3 numbers fail: loop max 2562 ms'); process.exit(1)"] };
+  const held = await runGate(fail, members);
+  assert.equal(held.first.state, "unknown");
+  assert.equal(held.read.state, "unmet");
+  assert.equal(held.read.met, false);
+  assert.match(held.read.why, /exited 1/);
+  assert.match(held.read.why, /GATE FAIL - 1 of 3 numbers fail: loop max 2562 ms/);
+  const drawn = waveView({ wave: wave({ exitGate: fail }), members });
+  assert.notEqual(drawn.state, "done", "the same members, a failing measurement: the wave is not closed");
+  assert.equal(drawn.gates.exit.state, "unmet");
+  // ...and the WAVE's own sentence says why it is open, not that it waits for a press.
+  assert.match(drawn.stateWhy, /its exit gate reads not met/);
+  assert.match(drawn.stateWhy, /GATE FAIL/);
+  // THE CLOSE NOBODY AUTHORED A GATE FOR IS UNCHANGED: these members with no gate still close on their membership.
+  const plain = waveView({ wave: wave({ exitGate: null }), members });
+  assert.equal(plain.state, "done");
+  assert.match(plain.stateWhy, /closes on its membership/);
+  // WHERE THE WHY IS KEPT: one log per (argv, directory) under the panel's state directory, and the sentence names it.
+  const log = waveCommandLogFile({ argv: fail.argv, cwd: waveCommandDir(members).dir });
+  assert.ok(existsSync(log), `the run's output is kept at ${log}`);
+  assert.match(readFileSync(log, "utf8"), /GATE FAIL - 1 of 3 numbers fail: loop max 2562 ms/);
+  assert.ok(held.read.why.includes(log), "the gate's sentence names the file a person can open");
+});
+
+test("a command that cannot run is an error - never a pass, never a failing measurement", async (t) => {
+  const { worktree } = commandCase(t);
+  const members = [member(1, "done", { worktree })];
+  const missing = { check: "command", argv: ["no-such-tool-wag-1701", "--gate"] };
+  const first = readWaveGate(missing, members);
+  assert.equal(first.state, "unknown", "the read that starts it cannot tell either");
+  await waveGateCommandsIdle();
+  const read = readWaveGate(missing, members);
+  assert.equal(read.state, "unknown");
+  assert.equal(read.met, false, "a command that never ran must not pass");
+  assert.equal(read.cannotTell, true, "the panel's error word is cannot tell - it is not a failing measurement");
+  assert.match(read.why, /could not be run/);
+  assert.match(read.why, /ENOENT/);
+  const drawn = waveView({ wave: wave({ exitGate: missing }), members });
+  assert.notEqual(drawn.state, "done");
+  assert.equal(drawn.gates.exit.state, "unknown");
+
+  // THE ROW'S OWN MEASUREMENT: npm is a .cmd on Windows and a shell-free runner gets ENOENT for it, which is why W17's
+  // stored argv is the node form. The sentence says so rather than leaving a reader to guess.
+  if (process.platform === "win32") {
+    const npm = { check: "command", argv: ["npm", "run", "verify:latency", "--", "--gate"] };
+    const npmRun = await runGate(npm, members);
+    assert.equal(npmRun.read.state, "unknown");
+    assert.match(npmRun.read.why, /ENOENT/);
+    assert.match(npmRun.read.why, /\.cmd/);
+  }
+});
+
+test("a run killed at its bound, and a code the gate cannot place, are both errors", async (t) => {
+  const { worktree } = commandCase(t);
+  const members = [member(1, "done", { worktree })];
+  const slow = { check: "command", argv: [process.execPath, "-e", "setTimeout(() => {}, 30000)"] };
+  readWaveGate(slow, members, null, { timeoutMs: 400 });
+  await waveGateCommandsIdle();
+  const killed = readWaveGate(slow, members, null, { timeoutMs: 400 });
+  assert.equal(killed.state, "unknown");
+  assert.equal(killed.met, false);
+  assert.match(killed.why, /killed by the runner/);
+  assert.match(killed.why, /its bound is 400 ms/);
+  assert.match(killed.why, /no exit code was left/);
+  // The fold agrees, read through the SAME bound: an unmeasurable gate cannot close a wave. (A second bound would be a
+  // second run, which is the whole point of the memo's key.)
+  const held = deriveWaveState({ wave: wave({ exitGate: slow }), members, readGate: (gate, list, evidence) => readWaveGate(gate, list, evidence, { timeoutMs: 400 }) });
+  assert.notEqual(held.state, "done");
+
+  // 2 is the tool's own REFUSED ("nothing is claimed") and 3 is outside the vocabulary: neither is a failing
+  // measurement, and neither may pass.
+  for (const [code, said] of [[2, "GATE REFUSED - no panel answered /api/diagnostics"], [3, ""]]) {
+    const odd = { check: "command", argv: [process.execPath, "-e", `console.log(${JSON.stringify(said)}); process.exit(${code})`] };
+    const run = await runGate(odd, members);
+    assert.equal(run.read.state, "unknown", `exit ${code} is not a measurement`);
+    assert.equal(run.read.met, false);
+    assert.match(run.read.why, new RegExp(`exited ${code}`));
+    assert.match(run.read.why, /nothing is claimed/);
+  }
+});
+
+test("a verdict older than the freshness bound is refreshed, and is still quoted while the refresh runs", async (t) => {
+  const { worktree } = commandCase(t);
+  const members = [member(1, "done", { worktree })];
+  const gate = { check: "command", argv: [process.execPath, "-e", "process.exit(0)"] };
+  await runGate(gate, members);
+  assert.equal(readWaveGate(gate, members, null, { ttlMs: 60_000 }).state, "met");
+  // A zero bound makes every verdict stale: the read answers what it measured AND starts one refresh.
+  const stale = readWaveGate(gate, members, null, { ttlMs: 0 });
+  assert.equal(stale.state, "met", "a stale verdict is quoted, never withdrawn");
+  assert.match(stale.why, /freshness bound/);
+  await waveGateCommandsIdle();
+  const again = readWaveGate(gate, members, null, { ttlMs: 60_000 });
+  assert.equal(again.state, "met");
+  assert.doesNotMatch(again.why, /freshness bound/);
+});
+
+test("a command runs in the project root its members' trees sit under, and refuses to guess", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "wtgui-waves-root-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = dir.replace(/\\/g, "/");
+  // Two members, two trees, ONE root: the root is where the wave's project lives, not either member's branch.
+  assert.equal(waveCommandDir([member(1, "done", { worktree: `${root}/.worktrees/a` }), member(2, "done", { worktree: `${root}/.worktrees/b` })]).dir, root);
+  // No tree named: cannot tell, and the sentence says why.
+  assert.match(waveCommandDir([member(1, "done", { worktree: null })]).why, /no member names a tree/);
+  // Two projects: cannot tell rather than picking one, and both are named.
+  const two = waveCommandDir([member(1, "done", { worktree: `${root}/.worktrees/a` }), member(2, "done", { worktree: "/elsewhere/proj/.worktrees/b" })]);
+  assert.equal(two.dir, undefined);
+  assert.match(two.why, /2 project roots/);
+  assert.match(two.why, /elsewhere\/proj/);
+  // A root that is gone: cannot tell, never a run in a directory that is not there.
+  assert.match(waveCommandDir([member(1, "done", { worktree: `${root}-gone-1701/.worktrees/a` })]).why, /does not exist/);
 });
 
 test("the row-fact checks answer from the row, with cannot-tell apart from not-met", () => {
