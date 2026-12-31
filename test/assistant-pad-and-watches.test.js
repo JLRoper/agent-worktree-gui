@@ -319,27 +319,60 @@ const esc = (v) =>
 const sessionById = (id) => ({ id, name: id === "assistant-1" ? "Assistant #1" : "Assistant #2" });
 
 // The watches region: two panes, one per assistant, each drawn for its OWN session.
+// THE HELPERS THE HARNESSES HAND IN, AS A LIST AND A TABLE (row 1730). The pane's bodies are eval'd out of the
+// page, so a name they read from the page's own scope has to arrive as a parameter: a helper the page starts
+// handing in and this list does not is a ReferenceError inside the eval, not a compile error, and it read as four
+// red tests on main. assistantStateHome is the one that did it - public/assistant.js started handing the watchlist
+// pane the page's state accessor (bug #23) and the harness went on handing the nine helpers it had before that
+// change, so every pane built here threw `assistantStateHome is not defined`.
+const WATCHES_HARNESS = [
+  "state",
+  "as$",
+  "esc",
+  "typingInside",
+  "hostFor",
+  "paneIdFor",
+  "selectedSessionId",
+  "isAssistant",
+  "sessionById",
+  "assistantThreadName",
+  "conversations",
+  "FIRST_ASSISTANT",
+  "assistantStateHome",
+];
+
+// The page's accessor returns `state` when the page has one (row 1718's one accessor, bug #23), so the harness
+// hands the same shape back: one reader for the eval'd body, never a second copy of the state object.
+function watchesValues({ state, hosts, paneIdFor, who }) {
+  return {
+    state,
+    as$: (id) => hosts.get(id) || null,
+    esc,
+    typingInside: () => false,
+    hostFor: (id, sub) => hosts.get(paneIdFor(id, sub)) || null,
+    paneIdFor,
+    selectedSessionId: () => who,
+    isAssistant: (x) => String(x || "").startsWith("assistant-"),
+    sessionById,
+    assistantThreadName: (t) => t,
+    conversations: () => [],
+    FIRST_ASSISTANT: "assistant-1",
+    assistantStateHome: () => state,
+  };
+}
+
 function watchesPane({ who, watches }) {
   const paneIdFor = (id, sub) => (id === "assistant-1" ? `as-${sub}` : `as-${sub}-${id.replace(/^assistant-/, "")}`);
   const hosts = new Map([paneIdFor("assistant-1", "watches"), paneIdFor("assistant-2", "watches")].map((id) => [id, { innerHTML: "", querySelectorAll: () => [] }]));
   const host = hosts.get(paneIdFor(who, "watches"));
   const state = { assistant: { watches }, assistantOpen: true, assistantView: { assistant: who, subTab: "watches" } };
+  const values = watchesValues({ state, hosts, paneIdFor, who });
+  assert.deepEqual(Object.keys(values).sort(), [...WATCHES_HARNESS].sort(), "the harness hands in exactly the names it declares");
   const api = new Function(
-    "state",
-    "as$",
-    "esc",
-    "typingInside",
-    "hostFor",
-    "paneIdFor",
-    "selectedSessionId",
-    "isAssistant",
-    "sessionById",
-    "assistantThreadName",
-    "conversations",
-    "FIRST_ASSISTANT",
+    ...WATCHES_HARNESS,
     `${sliceRegion(page, "watches")}
 return { renderAssistantWatches };`,
-  )(state, (id) => hosts.get(id) || null, esc, () => false, (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who, (x) => String(x || "").startsWith("assistant-"), sessionById, (t) => t, () => [], "assistant-1");
+  )(...WATCHES_HARNESS.map((name) => values[name]));
   api.renderAssistantWatches(true, who);
   return host.innerHTML;
 }
@@ -377,6 +410,41 @@ const PAD_RULES = {
   "assistant-2": [{ id: "r2", text: "ask before writing to a tree another agent owns", by: "reader" }],
 };
 
+// The pad region is the page's own (it never left public/assistant.js), so there is no hand-off call to read the
+// names from: the list below is that call's equivalent, and it carries assistantStateHome for the same reason the
+// watches harness does - the region reads the page's state through it (bug #23), never bare.
+const PAD_HARNESS = [
+  "state",
+  "as$",
+  "esc",
+  "typingInside",
+  "hostFor",
+  "paneIdFor",
+  "selectedSessionId",
+  "activeSessionId",
+  "sessionById",
+  "FIRST_ASSISTANT",
+  "apiFetch",
+  "assistantStateHome",
+];
+
+function padValues({ state, hosts, paneIdFor, who, recordFor, apiFetch }) {
+  return {
+    state,
+    as$: (id) => hosts.get(id) || null,
+    esc,
+    typingInside: () => false,
+    hostFor: (id, sub) => hosts.get(paneIdFor(id, sub)) || null,
+    paneIdFor,
+    selectedSessionId: () => who,
+    activeSessionId: () => who,
+    sessionById: recordFor,
+    FIRST_ASSISTANT: "assistant-1",
+    apiFetch,
+    assistantStateHome: () => state,
+  };
+}
+
 function padPane({ who, notes, pad = null }) {
   const paneIdFor = (id, sub) => (id === "assistant-1" ? `as-${sub}` : `as-${sub}-${id.replace(/^assistant-/, "")}`);
   const hosts = new Map([paneIdFor("assistant-1", "pad"), paneIdFor("assistant-2", "pad")].map((id) => [id, { innerHTML: "" }]));
@@ -388,21 +456,13 @@ function padPane({ who, notes, pad = null }) {
     calls.push(url);
     return Promise.resolve({ ok: true, json: async () => pad });
   };
+  const values = padValues({ state, hosts, paneIdFor, who, recordFor, apiFetch });
+  assert.deepEqual(Object.keys(values).sort(), [...PAD_HARNESS].sort(), "the harness hands in exactly the names it declares");
   const api = new Function(
-    "state",
-    "as$",
-    "esc",
-    "typingInside",
-    "hostFor",
-    "paneIdFor",
-    "selectedSessionId",
-    "activeSessionId",
-    "sessionById",
-    "FIRST_ASSISTANT",
-    "apiFetch",
+    ...PAD_HARNESS,
     `${sliceRegion(page, "scratchpad")}
 return { renderAssistantPad, padInflight };`,
-  )(state, (id) => hosts.get(id) || null, esc, () => false, (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who, () => who, recordFor, "assistant-1", apiFetch);
+  )(...PAD_HARNESS.map((name) => values[name]));
   api.renderAssistantPad(true, who);
   return { host, calls, api };
 }
@@ -455,4 +515,32 @@ test("the routes and the two presses carry the assistant id", () => {
   assert.match(server, /assistant\.notesPayloadFor\(q\.get\("assistantId"\)/, "and the read takes an assistantId");
   assert.match(page, /asPost\("\/api\/assistant\/notes", \{ text, assistantId: who \}\)/, "the Pad tab's save posts it");
   assert.match(page, /asPost\("\/api\/assistant\/watch", \{ thread, title, minutes, assistantId: frameSessionId\(\) \}\)/, "so does the watch form");
+});
+
+// THE HARNESSES AGAINST THE PAGE (row 1730). The two panes above are driven out of the page's own source, and a
+// name the page hands (or reads) that a harness does not is not a compile error here: it is a ReferenceError the
+// first time a test builds a pane, which is how four tests in this file sat red on main with the page correct.
+// public/assistant.js's hand-off call is the one place that says what the watchlist pane is given, so the harness
+// is read against it rather than against a copy of the list kept here.
+test("each harness hands its pane every name the page supplies", () => {
+  const handoff = /window\.WMApp\.assistantWatches\(\{([\s\S]*?)\n  \}\);/.exec(page);
+  assert.ok(handoff, "public/assistant.js hands the watchlist pane one object, and this test reads it");
+  const handedIn = handoff[1]
+    .split("\n")
+    .map((line) => line.replace(/\r$/, "").trim())
+    .filter((line) => line && !line.startsWith("//"))
+    .map((line) => line.replace(/,$/, "").trim());
+  assert.deepEqual(
+    handedIn,
+    ["selectedSessionId", "hostFor", "paneIdFor", "typingInside", "sessionById", "isAssistant", "assistantThreadName", "FIRST_ASSISTANT", "assistantStateHome"],
+    "the page hands the watchlist pane these nine helpers",
+  );
+  for (const name of handedIn) {
+    assert.ok(WATCHES_HARNESS.includes(name), `the watches harness hands in ${name}, which the page gives the pane`);
+  }
+  // The pad is the page's own region and has no hand-off call, so the claim is the other half of the same
+  // contract: the region reads the page's state through the accessor, and the harness carries that accessor.
+  assert.match(sliceRegion(page, "scratchpad"), /assistantStateHome\(\)/, "the pad reads the page's state through the accessor");
+  assert.ok(PAD_HARNESS.includes("assistantStateHome"), "and the pad harness hands the accessor in");
+  assert.ok(WATCHES_HARNESS.includes("assistantStateHome"), "and so does the watches harness");
 });
