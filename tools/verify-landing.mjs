@@ -129,6 +129,15 @@ import { VERIFY_BOX_FAMILY, boxRoots, ownScratch, scratchInventory, shortRoot } 
 import { REPORT_DIR, checkReportVersions } from "./report-landing-version.mjs";
 
 const SHORT = (sha) => String(sha || "").slice(0, 7);
+
+// A duration a reader can compare at a glance (queue row 1768): milliseconds for a git read, seconds for a phase, and
+// minutes only when a phase is really minutes - which is the whole point of printing it.
+const timeWords = (ms) => {
+  const n = Math.max(0, Number(ms) || 0);
+  if (n < 1000) return `${Math.round(n)} ms`;
+  if (n < 60_000) return `${(n / 1000).toFixed(1)} s`;
+  return `${Math.floor(n / 60_000)}m ${Math.round((n % 60_000) / 1000)}s`;
+};
 const lines = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 // THE PER-FILE TEST BOUND, AND WHY IT IS 600 AND NOT 300 (queue row 1573).
@@ -2518,6 +2527,17 @@ export function verifyLanding({
 } = {}) {
   const at = now();
   const say = (line) => onLine(line);
+  // THE RECEIPT MEASURES ITSELF (queue row 1768): a landing's cost was quoted as "about ten minutes" with nothing in
+  // the receipt saying where the minutes went, which is why the first fix considered was the wrong one. Each phase is
+  // timed from the end of the previous one, the segments are written into the receipt as `timing`, and the printed
+  // receipt names them. A phase that did not run is absent rather than zero, so the line never claims a step that the
+  // phase did not take.
+  const clock = { started: Date.now(), at: Date.now(), phases: [] };
+  const lap = (phase) => {
+    const t = Date.now();
+    clock.phases.push({ phase, ms: t - clock.at });
+    clock.at = t;
+  };
   const root = repo || repoRootOf(process.cwd());
   if (!root || !existsSync(root)) {
     return { ok: false, code: 2, error: "not inside a git repository, and no --repo was named", receipt: null, path: null };
@@ -2601,6 +2621,7 @@ export function verifyLanding({
   // the receipt would be keyed to a repository whose files were never read. Refused by name, with both repositories in
   // the sentence, rather than written as a red about the wrong PR.
   const recordNumber = record.number || Number(pr) || null;
+  lap("pr-record");
   if (namedRepo && record.repo && !sameRepo(record.repo, namedRepo)) {
     return {
       ok: false,
@@ -2634,6 +2655,7 @@ export function verifyLanding({
     });
     if (fetched.status !== 0) redsEarly.push(`the fetch of ${remote}/${base} failed - ${String((fetched.stderr || "").trim().split("\n")[0] || "git fetch failed")}`);
   }
+  lap("fetch");
   if (!gitOk(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`])) {
     return { ok: false, code: 2, error: `${baseRef} cannot be read in ${root}, so nothing at main can be compared`, receipt: null, path: null };
   }
@@ -2665,7 +2687,9 @@ export function verifyLanding({
   } catch (e) {
     say(`landing-receipt: the stale-box sweep could not run - ${String((e && e.message) || e).split(String.fromCharCode(10))[0]}`);
   }
+  lap("sweep");
   const previous = readReceipt(state, number, repoName);
+  lap("receipt-read");
   // The base the receipt names is the one the tests were run against: reading it AFTER a merge would name the merge
   // commit itself, and a reader comparing "base tested" with "merge parent" would then be comparing a commit with
   // itself. `main_commit` is what main reads now; `base_commit` is what the pre-flight rebased onto.
@@ -2716,6 +2740,7 @@ export function verifyLanding({
       // belongs to the run before this one. `git` answers null on failure, so this never invents a base.
       baseCommit = git(root, ["rev-parse", baseRef]) || mainCommit;
       const rebased = rebaseOnto({ repo: root, tip, baseRef, timeoutS: Math.max(60, Math.min(timeoutS, budgetS)) });
+      lap("rebase");
       try {
         if (!rebased.ok) {
           // THE RED NAMES THE FILE, NOT ONLY THE COMMIT (bug 20, requirement 2; queue row 1632). "Could not apply
@@ -2780,6 +2805,7 @@ export function verifyLanding({
       } finally {
         if (rebased && rebased.dir) dropWorktree(root, rebased);
       }
+      lap("tests");
     }
   }
 
@@ -2869,6 +2895,7 @@ export function verifyLanding({
   }
 
   // ---- the tests after the merge: reused when the merge carries the tested tree, re-run when main moved ----
+  lap("file-compare");
   if (mode === "post" && record.merged) {
     if (testFiles.length) {
       const mergeTree = record.mergeCommit ? git(root, ["rev-parse", `${record.mergeCommit}^{tree}`]) : null;
@@ -2918,11 +2945,13 @@ export function verifyLanding({
   }
 
   // ---- (d) the pages, through the rule's own tool ----
+  lap("post-tests");
   // Judged at the BASE'S TIP, not at the merge commit: the landing's number is written one commit above the merge
   // (row 1577), so the merge commit declares the number the landing raised FROM. The tip's first tag that ships the
   // page is the release that carries it, which is the comparison the rule wants.
   const tipRef = git(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]) || record.mergeCommit;
   const reports = mode === "post" ? judgeReports({ repo: root, pagePaths: record.files, mergeCommit: record.mergeCommit, base: baseRef, ref: tipRef, noReleaseLine }) : { judged: false, ok: true, pages: [], findings: [], why: "the page's release is read after the merge, when the release tag exists" };
+  lap("reports");
 
   const verdict = landingVerdict({ pr: record, files, tests, reports, phase: mode, comparand });
   for (const why of redsEarly) verdict.reds.unshift({ kind: mode === "pre" ? "rebase" : "git", path: null, message: why });
@@ -2932,6 +2961,10 @@ export function verifyLanding({
   const receipt = {
     schema: RECEIPT_SCHEMA,
     phase: mode,
+    // WHERE THE MINUTES WENT (queue row 1768), measured by this run rather than inferred by the next reader: the
+    // segments between the receipt's own laps, in the order they ran, plus the wall time to here. The test files' own
+    // milliseconds are in `tests[].ms`, so a phase that is the touched tests can be seen as exactly that.
+    timing: { total_ms: Date.now() - clock.started, phases: clock.phases },
     row: Number(row) > 0 ? Math.trunc(Number(row)) : (previous && Number(previous.row) > 0 ? Number(previous.row) : null),
     pr: number,
     // THE REPOSITORY AND THE NUMBER ARE THE KEY (queue row 1563): `pr-79.json` was one file for every repository's
@@ -3071,6 +3104,21 @@ export function receiptLines(result, { max = 12 } = {}) {
         ? `no touched file is content to compare - all ${exclusions.length} are the landing's own`
         : `${r.counts.files_ok}/${compared} files identical${resolvedCount ? ` (${resolvedWord})` : ""}${exclusions.length ? `, ${exWord} excluded by name` : ""}`;
   lines.push(`${head}${r.row ? ` (row ${r.row})` : ""} - ${where}: ${filesPart}, ${r.counts.tests_ok}/${r.counts.tests} tests green${Number(r.counts.tests_fallback || 0) > 0 ? ` (${r.counts.tests_fallback} on the FALLBACK runner)` : ""}`);
+  // WHERE THE MINUTES WENT (queue row 1768), from this receipt's own clock: the phases in the order they ran, and -
+  // when this run really ran the tests - the touched file that took most of the tests phase. A receipt written before
+  // `timing` existed simply has no line; nothing is invented for it.
+  const tm = r.timing && Array.isArray(r.timing.phases) && r.timing.phases.length ? r.timing : null;
+  if (tm) {
+    const parts = tm.phases.map((p) => `${p.phase} ${timeWords(p.ms)}`);
+    const ran = !r.test_reused && Number(r.test_runs || 0) > 0 ? (r.tests || []).filter((t) => Number(t.ms) > 0) : [];
+    const largest = ran.slice().sort((a, b) => Number(b.ms) - Number(a.ms))[0];
+    const testNote = largest
+      ? ` (of the tests phase, ${largest.path} is ${timeWords(largest.ms)} of ${timeWords(ran.reduce((sum, t) => sum + Number(t.ms), 0))})`
+      : "";
+    lines.push(
+      `landing-receipt: time - ${timeWords(tm.total_ms)} measured in ${tm.phases.length} phase${tm.phases.length === 1 ? "" : "s"}: ${parts.join(", ")}${testNote}`,
+    );
+  }
   const rows = [];
   for (const f of r.files) {
     // A FILE PROVED BY THE THREE-WAY APPLY SAYS SO IN THE TABLE (bug 21): `ok` alone would hide that whole-file
@@ -3089,7 +3137,7 @@ export function receiptLines(result, { max = 12 } = {}) {
     const why = t.matched ? `, matched by ${t.matched}` : "";
     const rule = t.runner_rule ? `, ${t.runner_fallback ? "FALLBACK runner - " : "runner - "}${t.runner_rule}` : "";
     const verdict = t.ok ? "ok" : t.failure_kind === "runner" ? "RED (runner mismatch)" : "RED";
-    rows.push(`  test  ${t.path}  ${counts}  ${verdict}  ${how}${why}${rule}${r.test_reused ? " (reused)" : ""}`);
+    rows.push(`  test  ${t.path}  ${counts}${Number(isFinite(Number(t.ms)) && Number(t.ms) > 0) ? `  ${timeWords(t.ms)}` : ""}  ${verdict}  ${how}${why}${rule}${r.test_reused ? " (reused)" : ""}`);
   }
   if (r.reports && r.reports.judged) {
     const claims = r.reports.claims || [];

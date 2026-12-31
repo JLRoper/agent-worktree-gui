@@ -199,7 +199,7 @@ import {
   RECORD_SCHEMA,
   releasedAt,
 } from "./land-version.mjs";
-import { landingOwnedPaths, resolveStateDir } from "../lib/landing-receipt.js";
+import { acquireLandingLane, landingOwnedPaths, resolveStateDir } from "../lib/landing-receipt.js";
 import { treeOnBranch, worktreeRows } from "../lib/spawn-target.js";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
@@ -295,12 +295,13 @@ export function conflictedPaths({ root, base, tip }) {
 // ---------- the pure half: what is this landing ----------
 
 export function parseArgs(argv) {
-  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false, method: "rebase", admin: false, sweep: true };
+  const opt = { pr: null, base: "main", remote: null, check: false, fetch: true, gh: null, help: false, method: "rebase", admin: false, sweep: true, laneWaitS: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--check") opt.check = true;
     else if (a === "--base") opt.base = String(argv[(i += 1)] || "");
     else if (a === "--remote") opt.remote = String(argv[(i += 1)] || "");
+    else if (a === "--lane-wait") opt.laneWaitS = Number(argv[(i += 1)] || "");
     else if (a === "--no-fetch") opt.fetch = false;
     // The landing prompt names the route it wants: `npm run land:pr -- <n> --squash --admin`. Every merge this
     // command makes already carries --admin, and the flag is accepted so that prompt runs as written instead of
@@ -2255,6 +2256,10 @@ const USAGE = [
   "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
   "              current, not done when the render is owed. Touch nothing",
   "  --base      the base branch this landing lands (default main)",
+  "  --lane-wait the seconds this landing waits for a sibling landing on the same repository to release the landing",
+  "              lane, before refusing (default 1800). One landing at a time: the lane is taken before the version is",
+  "              chosen and released after the tag and the render, so a sibling cannot move origin/main under a receipt",
+  "              that is being proved. The proof itself is unchanged - a base moved by anything else is still re-proved",
   "  --no-sweep  do not reap the scratch trees a finished or killed landing left in the temp root before this run",
   "              starts; the sweep takes only what a record attributes to a process that is gone, and is on by default",
 ];
@@ -2422,10 +2427,20 @@ let landedMerge = null;
 // has to find it after main() has returned - or after it never returned at all.
 let primaryGuardAtExit = null;
 
-// Every exit path, including a crash: the landing tree is removed and the primary's index is proved to be the index
-// this run found. Synchronous on purpose - an exit handler cannot await anything.
+// THE LANDING LANE THIS RUN HOLDS (queue row 1768), module-level for the same reason: every exit path - a refusal
+// after the lane was taken, a crash, a signal - has to release it, or the next landing waits for a holder that is
+// gone. `release()` is idempotent and only removes a record that names this process.
+let landingLaneAtExit = null;
+
+// Every exit path, including a crash: the landing tree is removed, the lane is released, and the primary's index is
+// proved to be the index this run found. Synchronous on purpose - an exit handler cannot await anything.
 function settleTheRun() {
   removeLandingTrees();
+  if (landingLaneAtExit) {
+    const released = landingLaneAtExit.release();
+    if (!released.ok) console.error(`land-pr: ${released.why}`);
+    landingLaneAtExit = null;
+  }
   if (!primaryGuardAtExit) return;
   const settled = primaryGuardAtExit.settle();
   primaryGuardAtExit = null;
@@ -2515,15 +2530,10 @@ function main(argv) {
   }
   const baseRef = `${remote}/${base}`;
 
-  if (opt.fetch) {
-    try {
-      git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
-    } catch (e) {
-      console.error(`land-pr: could not fetch ${remote} - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
-      return 2;
-    }
-  }
-
+  // THE PULL REQUEST IS READ BEFORE THE BASE IS FETCHED (queue row 1768): whether the lane is needed is decided by
+  // `pr.merged`, and the lane has to be held BEFORE this run reads origin/main, or a landing that waited for the lane
+  // would align its branch and choose its number from a base it fetched while a sibling still held it - which is the
+  // same moved-base conflict one layer up. The read is a host call and does not depend on the fetch.
   const gh = ghRunner(opt);
   let pr;
   try {
@@ -2532,6 +2542,49 @@ function main(argv) {
     console.error(`land-pr: gh could not read the pull request - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
     return 2;
   }
+
+  // WHERE THE LANDING'S OWN RECORD LIVES, and the key the lane serialises. Both are reads that do not depend on the
+  // base, so they are taken here, before anything about origin/main is read under the lane.
+  const stateDir = resolveStateDir(process.env);
+  const repoId = repoKey(primary);
+
+  // THE LANDING LANE (queue row 1768), TAKEN HERE - BEFORE THE FETCH, THE NUMBER AND THE ALIGNMENT. A receipt rebases
+  // the branch onto origin/main and runs the touched tests there, which takes minutes; a sibling landing that merges
+  // inside that window moves the base, and the lander's own re-read then re-aligns and pays for a fresh receipt - or
+  // worse, refuses over a landing-owned file the sibling's render moved (measured on row 1742: tag surgery and a hand
+  // resolved package.json conflict). One lane per repository, held from here until the merge, the tag and the render
+  // are done, is what stops that without weakening anything the receipt proves: the lane decides WHEN this landing
+  // runs, never WHAT is proved. A base moved by anything else is still detected and still re-proved. A holder that died
+  // is broken by name; a live one is waited for, bounded. `--check` and a PR a previous run already merged merge
+  // nothing, so neither takes the lane.
+  let laneHeld = null;
+  if (!opt.check && !pr.merged) {
+    const lane = acquireLandingLane({
+      stateDir,
+      repo: repoId,
+      tree: primary,
+      pr: pr.number,
+      base: baseRef,
+      waitMs: Number.isFinite(opt.laneWaitS) && opt.laneWaitS >= 0 ? opt.laneWaitS * 1000 : undefined,
+      onLine: (line) => console.log(line),
+    });
+    if (!lane.ok) {
+      console.error(`land-pr: refused - ${lane.error}`);
+      return 1;
+    }
+    laneHeld = lane;
+    landingLaneAtExit = lane;
+  }
+
+  if (opt.fetch) {
+    try {
+      git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
+    } catch (e) {
+      console.error(`land-pr: could not fetch ${remote} - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
+      return 2;
+    }
+  }
+  if (laneHeld) laneHeld.touch("base read");
 
   const primaryBranch = gitOk(primary, ["symbolic-ref", "--short", "-q", "HEAD"]);
   // The tree proof's comparanda, read BEFORE anything moves: the PR's head sha when this clone carries it, its
@@ -2693,13 +2746,11 @@ function main(argv) {
   // `node tools/version.mjs suggest` reads. The number above the target's, and where the entry sits, come from
   // origin/main at the moment of the merge. A re-run reads the level back out of the landing's own record, because
   // by then the branch has been aligned and carries no bump to read.
-  const stateDir = resolveStateDir(process.env);
   const baseVersion = versionFromRef(primary, baseRef);
   const branchVersion = tipCommit ? versionFromRef(root, tipCommit) : null;
   const tagRead = remoteVersionTags(primary, remote);
   const cutBase = tipCommit ? gitOk(root, ["merge-base", tipCommit, baseRef]) : null;
   const cutVersion = cutBase ? versionFromRef(root, cutBase) : null;
-  const repoId = repoKey(primary);
   const recorded = readRecord(stateDir, pr.number, repoId);
   // WHAT BLOCKS A NUMBER: only a number whose tag names a commit the TARGET carries. A tag another branch claimed
   // and has not landed is a draft, and the target's own line must not wait for it - that lane renumbers by the same
@@ -3232,6 +3283,7 @@ function main(argv) {
     // The phase a KILLED landing would be found in: the pre-flight is the ten to fifteen minutes of a landing with no
     // output, and it is where the bound that kills one fires. The record says so, so a leftover tree explains itself.
     setLandingPhase(landingTree, "preflight");
+    if (landingLaneAtExit) landingLaneAtExit.touch("pre-flight");
     // THE LANDING RECEIPT'S PRE-FLIGHT (queue row 1576), and the only test run this landing pays for. It rebases the
     // branch onto current origin/main in a THROWAWAY worktree that is never pushed, runs the touched test files there
     // whole (bounded, counts printed), records the tested sha and tree, and discards the worktree. That content is
@@ -3326,6 +3378,7 @@ function main(argv) {
       // the only thing the stand-in supplies is the pull request's record.
       const preflight = landingReceiptStep({ repo: primary, remote, base, pr: pr.number, phase: "pre", fetch: false, gh: opt.gh ? gh : null, timeoutS: RECEIPT_FILE_BOUND_S, budgetS: RECEIPT_BUDGET_S });
       for (const line of preflight.lines) console.log(line);
+      if (landingLaneAtExit) landingLaneAtExit.touch(`pre-flight proved${round ? ` (re-alignment ${round})` : ""}`);
       // A RED PRE-FLIGHT REFUSES THE MERGE HERE, BEFORE THE BASE IS READ AGAIN (queue row 1601, bug #15). The
       // receipt is the proof of the content main would carry; a red one - the branch that no longer rebases cleanly,
       // a touched test that failed, a receipt that could not be produced at all - is an unconditional refusal.
@@ -3367,6 +3420,7 @@ function main(argv) {
     console.log(
       `land-pr: the merge is on ${baseRef} at ${short(mergedBase)}${provedBase ? `, the base the receipt proved (${short(provedBase)})` : ""}`,
     );
+    if (landingLaneAtExit) landingLaneAtExit.touch("merge");
     if (opt.method === "squash") {
       // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
       // asked for, so a refusal is reported as a refusal and nothing is retried behind their back.
@@ -3439,6 +3493,7 @@ function main(argv) {
   // Past the merge the record says so: a tree left behind by a kill from here on belongs to a landing whose merge
   // cannot be undone, and a reader needs to know that before anything else about the leftover.
   setLandingPhase(landingTree, "after");
+  if (landingLaneAtExit) landingLaneAtExit.touch("post-merge");
   // A MERGE IS ANNOUNCED ONLY WHEN THIS RUN MADE ONE (queue row 1753). A pull request that was already MERGED before
   // the call prints its own line instead: the same words for both shapes is what let a run that merged nothing read as
   // a landing, and the reader has to be able to tell them apart from the first line after the merge block.
@@ -3829,6 +3884,14 @@ function main(argv) {
   const settled = guard.settle();
   if (settled.restored) console.log(`land-pr: ${settled.why}; the next landing cannot be blocked by this one`);
   else if (settled.drifted) console.log(`land-pr: ${settled.why}`);
+
+  // THE LANE IS RELEASED BEFORE THE VERDICT (queue row 1768): the merge, the tag and the render are done, so the next
+  // landing may start - and the line that says so is printed where a reader looks for it, not after the last word.
+  if (landingLaneAtExit) {
+    const freed = landingLaneAtExit.release();
+    if (!freed.ok) console.error(`land-pr: ${freed.why}`);
+    landingLaneAtExit = null;
+  }
 
   return finish();
 }
