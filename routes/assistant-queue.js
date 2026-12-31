@@ -28,6 +28,15 @@
 //                                                The cursor is `<the row's own stamp>~<its id>` - the head's answer
 //                                                carries the first one as `page.next` - or a row id on its own. A page
 //                                                read carries no assistant state and no digest, exactly like a head.
+//
+// THE ONE-ROW READ IS THE DOOR A BRIEF'S "read row N first" NEEDS, AND THIS IS ITS NAME (queue row 1735). Every brief
+// cut on this board opens with that sentence and none of them said where the row is read, so a worker guessed
+// `GET /api/queue`, got a 404 from a path no build ever served, and closed with "I never read row 1711's text". No
+// second door is wanted: `?row=<n>` over this prefix already answers title, detail, reason, files, state, thread,
+// runId and notes for ONE row, and carries no assistant state. Two refusals keep a caller from missing that. The
+// guessed path is answered by server.js with a 404 whose body names this prefix and the one-row recipe, and a `?row=`
+// sent without `assistantId` is a 400 naming the parameter - it used to fall through to the list form and answer the
+// whole board (2,631,956 bytes measured on the live panel) as if the row had been read.
 //   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | continue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
 //                                                `steer` is the ONE action here that writes no queue file: it names a thread (or a jobId)
@@ -155,6 +164,22 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       // for: `?done=<n>&before=<cursor>` answers at most n finished rows under the cursor, drawing fields only, with the
       // store's counts, the cursor for the page below it and how many rows remain.
       const page = pageOf(params);
+      // ONE ROW NEEDS THE QUEUE IT BELONGS TO (queue row 1735). A `row=` sent with no `assistantId` used to fall
+      // straight through to the list form below and answer EVERY queue plus the whole assistant state with 200 -
+      // 2,631,956 bytes measured on the live panel - while the caller asked for one row and nothing in the answer said
+      // it had not been given it. That is exactly the blob the one-row read exists to avoid, so it is refused by name
+      // instead, with the parameter that is missing and a recipe that can be pasted back. A bare `row=` is NEVER
+      // resolved across queues: a row id names a row in one queue only (AGENTS.md), so a join would answer another
+      // assistant's row under this one's name - the refusal says which read names every queue's own id instead.
+      if (rowId && !id) {
+        sendJson(res, 400, {
+          error: `?row=${rowId} names one row and needs the queue it belongs to: send assistantId too, GET ${QUEUE_PATH}?assistantId=<id>&row=${rowId}`,
+          parameter: "assistantId",
+          recipe: `${QUEUE_PATH}?assistantId=<id>&row=${rowId}`,
+          queues: `${QUEUE_PATH} with no assistantId lists every queue, each carrying its own assistantId`,
+        });
+        return true;
+      }
       try {
         // ONE CONTEXT FOR THE WHOLE ANSWER. It is a summary of every job plus an index of every row, and the list form
         // below asks for every assistant's queue - so building it per queue multiplied the same work by the number of
