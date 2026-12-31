@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.92.5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1629 - panel state guard: the crash, the maps and the bytes, proved on 3.92.5</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1629 - panel state guard: the crash, the maps and the bytes</h1>
+<p class="sub">agent-worktree-gui 3.92.5, measured on 2026-12-31 in the turnover tree <code>20261231_1209_KEY-741984_panelStateGuard</code>, base <code>origin/main</code> at <code>3bf9cbe0</code>. Every number and every quote below was printed by a tool on this host in this run: the panel's own client.log and 60 second memory line, a two-arm browser probe, a test run, or the repo's own verifier.</p>
+
+<div class="cards">
+  <div class="card"><b>2 -&gt; 0</b><span>uncaught <code>state is not defined</code> lines out of the page's readers, before and after, in one real browser on the same refused page</span></div>
+  <div class="card"><b>8/8</b><span>the pinning test green; 5 of 8 and 3 of 8 red with each reader file put back at its pre-fix bytes</span></div>
+  <div class="card"><b>19/19</b><span>repo verifier checks green on this tree, one real restart included</span></div>
+  <div class="card"><b>3 -&gt; 0</b><span>high-water crossings of the 1536 MB mark: three on 2026-12-30, none across 858 samples on 2026-12-31</span></div>
+  <div class="card"><b>1126 MB</b><span>worst heapUsed on 2026-12-31 against 1603 MB the day before; every hour returns to 200-423 MB</span></div>
+  <div class="card"><b>0</b><span>lines of production code this landing changes - and why that is the honest answer, below</span></div>
+</div>
+
+<h2>What the row asked for, and where each slice already stood when this tree was cut</h2>
+<p>The row has four items. Three of them were landed by other rows while this one waited 25 hours for a provider failure to clear, and the brief says plainly that slice 2 must not be redone. So this run read the landed commits first and re-derived nothing: it measured what is in the tree, and it says where each piece came from.</p>
+<table>
+  <tr><th>slice</th><th>the row's claim</th><th>where it stands on this base</th></tr>
+  <tr>
+    <td>1. crash</td>
+    <td><code>bugState()</code> and the turn listeners read <code>state</code> before <code>public/app.js</code> declares it</td>
+    <td><span class="ok">landed</span> by <code>da61759b</code> (row 1708) for <code>public/board/bugs.js</code> and <code>public/turns.js</code>, and by <code>5a1961a3</code> / <code>4e980d4f</code> (row 1718) for <code>public/assistant.js</code>. Both readers answer through an accessor - <code>bugStateHome()</code> at <code>public/board/bugs.js:47</code>, <code>turnState()</code> at <code>public/turns.js:64</code> - with a hold that carries app.js's own initial values. <code>test/state-readers-before-app.test.js</code> (8 cases) and <code>tools/verify-state-before-app.mjs</code> (19 checks, real browser, real restart) pin it. Row 1739 wired the npm entry at <code>1b3d6834</code>.</td>
+  </tr>
+  <tr>
+    <td>2. one coalesced build</td>
+    <td>no server.js or <code>lib/snapshot-cache.js</code> coalescing work</td>
+    <td><span class="ok">landed</span> by <code>d02ecfbf</code> (row 1641) and <b>not touched here</b>, on the brief's instruction. Its own report is <code>docs/reports/snapshot-build-3.75.5-2026-12-30.html</code>.</td>
+  </tr>
+  <tr>
+    <td>3a. retained sizes in bytes</td>
+    <td><code>retainedSizes()</code> reported object COUNTS under a message that said bytes</td>
+    <td><span class="ok">landed</span> by <code>d02ecfbf</code> (row 1641): <code>server.js:1447-1530</code> counts bytes for every structure and normalises the three bounded maps to <code>{bytes, count, cap}</code>. <code>68d25aef</code> (row 1689) added the bound to each shape and <code>5758a04f</code> (row 1687) the test that asserts it.</td>
+  </tr>
+  <tr>
+    <td>3b. the 60 s memory line</td>
+    <td>restore <code>process.memoryUsage()</code>: rss, heapUsed, heapTotal, external, arrayBuffers</td>
+    <td><span class="ok">landed</span> by <code>d02ecfbf</code> in <code>lib/memory-watch.js</code>. It is on the clock and it carries a sixth field, the largest v8 heap space.</td>
+  </tr>
+  <tr>
+    <td>3c. bound the maps</td>
+    <td><code>clientRowPrints</code> (669) and <code>activity.memoKeys</code> (634) growing without limit</td>
+    <td><span class="ok">landed</span>: the memo is held to <code>memoCapFor()</code> and <code>boundRowMap()</code> (<code>lib/activity.js:94</code>, <code>:111</code>), and the row-print ledger is bounded by the board's own rows - it is rebased wholesale on every push (<code>server.js:2262-2267</code>). Both read back at or under their cap, with the live figures below.</td>
+  </tr>
+</table>
+
+<div class="note">
+  <p><b>So this landing is a proof, not a second implementation.</b> Writing the same accessors, or the same byte accounting, a second time because a brief was drafted before the other rows landed would have been the redo the brief forbids for slice 2 - the rule reads the same in all three slices. What was missing was the one thing no landed row can supply: a measurement taken on THIS tree, with the crash reproduced before the fix and shown gone after, and a heap record read from the panel's own clock. That is what follows.</p>
+</div>
+
+<h2>Slice 1: the crash, reproduced in a real browser, and gone</h2>
+<p>The recorded shape is a page served while the panel is coming back up: <code>/app.js</code> does not load, so <code>const state</code> is never declared, and the readers the shell loaded earlier run their listeners and their press paths against a name that does not exist. The probe <code>state-arms.mjs</code> boots a sandbox panel from this tree, opens one real Chromium page twice, refuses <code>/app.js</code> on both arms, and serves the two reader files from two different sources: <code>git show da61759b^:public/board/bugs.js</code> and <code>.../public/turns.js</code> for the BEFORE arm, this tree's own bytes for the AFTER arm. Then it presses the three things the log named: <code>bugState()</code>, <code>armTurnView()</code>, and the wheel plus Escape the turn listeners answer.</p>
+<pre>==== BEFORE  origin/main's readers (da61759b^), /app.js refused
+PRESS  bugState(): ReferenceError: state is not defined   armTurnView().turnId: ReferenceError: state is not defined
+CONSOLE  2 line(s) out of the page's readers or any other script
+  READER uncaught: ReferenceError: state is not defined (/turns.js:864:9)
+  READER uncaught: ReferenceError: state is not defined (/board/bugs.js:44:3)
+
+==== AFTER   this tree's readers, /app.js refused
+PRESS  bugState(): true   armTurnView().turnId: turn-9
+CONSOLE  0 line(s) out of the page's readers or any other script</pre>
+<p>The two BEFORE lines land on the same two source positions the panel's own client.log recorded all day: <code>bugs.js:44</code> and <code>turns.js:864</code>. That log holds <b>144</b> <code>state is not defined</code> lines across five restarts, the last of them at <code>2026-12-31T00:41:42.696Z</code> - before row 1708 landed at 01:28Z. There is no line after that timestamp, which is consistent with the fix but on its own proves little: the reader's tab has not re-run the failing path since. The two proofs that do carry weight are the arms above and the pins below.</p>
+
+<h3>The test that pins it is red on the old bytes, with the panel's own sentence</h3>
+<p><code>test/state-readers-before-app.test.js</code> loads the shipped files in the shell's own order into one <code>node:vm</code> context with no <code>state</code> at all, and drives the readers through their real entry points. Put ONE reader file back at its pre-fix bytes and the file goes red; restore it and it is green. Both arms were measured in this tree, with the file restored by <code>git checkout</code> and the tree proved clean afterwards:</p>
+<table>
+  <tr><th>arm</th><th>bytes served</th><th>result</th><th>the sentence it printed</th></tr>
+  <tr><td>bugs.js at its pre-fix bytes</td><td><code>da61759b^:public/board/bugs.js</code></td><td class="bad">5 of 8 fail</td><td><code>+ 'ReferenceError: state is not defined'</code></td></tr>
+  <tr><td>turns.js at its pre-fix bytes</td><td><code>da61759b^:public/turns.js</code></td><td class="bad">3 of 8 fail</td><td><code>+ 'ReferenceError: state is not defined'</code></td></tr>
+  <tr><td>this tree's bytes</td><td>HEAD</td><td class="ok">8 of 8 pass</td><td><span class="muted">no failure</span></td></tr>
+</table>
+<p>The red is not a missing symbol in the harness: the case that fails first is the one that calls <code>bugState()</code> and <code>armTurnView()</code>, and the value it prints beside the failure is the browser's own exception sentence. The three cases that stay green under the bugs.js arm are the float's (<code>public/assistant.js</code>), which is a different file's for a different arm.</p>
+
+<h3>The repo's own verifier, run on this tree, 19 checks and one real restart</h3>
+<pre>$ npm run verify:state-before-app
+PASS  the ordinary page loads with an empty console
+PASS  app.js declared the page's state
+PASS  board/bugs.js reads THAT object, not a copy
+PASS  turns.js reads THAT object, not a copy
+PASS  public/assistant.js published applyAssistant for app.js to call
+PASS  and its own load wrote assistantThread onto the page's state  [panel-assistant]
+PASS  and created assistantOpen, which app.js's literal does not carry  [boolean]
+PASS  and created assistantView the same way  [assistant-1]
+PASS  app.js really did not run on this page
+PASS  public/assistant.js reached its own tail with no app.js and published its entry points
+PASS  and left the rail shut on the hold's own assistantOpen false  [rail true hidden true]
+PASS  bugState() answers a cache with no app.js  [true]
+PASS  and the entry's card draws  [2972 chars]
+PASS  the turn view's latch arms with no app.js  [turn-9]
+CONSOLE  refused /app.js: 1 line(s); this row's readers: 0; other scripts: 0
+PASS  no console or uncaught error out of board/bugs.js, turns.js or the float on the page without app.js
+PASS  and the panel's client.log carries no `state is not defined` from any of them
+RESTART  stopped pid 46188 port 56955 at 2026-12-31T17:16:08.114Z (the stdin door)
+RESTART  booted pid 53684 port 56955, /api/health answered at 2026-12-31T17:16:11.140Z
+PASS  the reload after the restart has an empty console
+PASS  and client.log, read after the restart, carries no `state is not defined`
+CLIENT.LOG  0 line(s) before 2026-12-31T17:16:08.114Z, 0 line(s) after 2026-12-31T17:16:11.140Z
+PASS  and both readers still answer the page's own state after the restart
+PASSED 19 check(s)</pre>
+<p>The line that matters most for the future is <code>other scripts: 0</code>: on a page with no app.js, no script the shell loads still reads <code>state</code> bare. The class this row was named for has no surviving member in the shell today - the two files were the crash, the float was the third, and there is no fourth.</p>
+
+<h2>Slice 3: the maps are bounded, the sizes are bytes, and the heap is flat</h2>
+<h3>The readout, read back from the running panel</h3>
+<p><code>GET /api/diagnostics</code> on the live panel on this host (v3.92.1, the same code path this tree carries) answers the retained map in bytes, with a count and the bound each structure is held to. The two structures the row named are the two that carry a cap, and both are at or under it:</p>
+<pre>"retained": {
+  "activity.memo":     { "bytes": 167296, "count": 701,  "cap": 1454 },
+  "activity.touched":  { "bytes": 62468,  "count": 11,   "cap": 300 },
+  "jobs.store":                          1743948,
+  "jobStatusSeen":                          3698,
+  "jobTreeMisses":                           142,
+  "collisionRegisteredCache":                286,
+  "clientRowPrints":   { "bytes": 6035168, "count": 724, "cap": 724 }
+}
+"memoryWatch": { "thresholdBytes": 1610612736, "warned": false, ... }</pre>
+<p>Two things to read here. <b>A count can no longer be mistaken for a size</b>: the ledger that the old message called <code>clientRowPrints (669)</code> is 6.0 MB over 724 entries, which is a bounded ledger holding one row print per board row - 724 of 724, so exactly at its bound, with nothing stale behind it. And <b>the memo's cap is not a constant picked to look small</b>: <code>cap 1454</code> is <code>memoCapFor()</code> for the 744 live trees this board serves (<code>lib/activity.js:94</code>), and the 701 entries under it are the rows a settled panel reads.</p>
+
+<h3>The 60 second line, on the clock</h3>
+<pre>16:56:44 memory: rss 862 MB heapUsed 319 MB heapTotal 378 MB external 12.1 MB arrayBuffers 4.2 MB largest space old_space 173 MB
+16:57:45 memory: rss 858 MB heapUsed 250 MB heapTotal 291 MB external 10.5 MB arrayBuffers 2.6 MB largest space old_space 168 MB
+16:58:45 memory: rss 905 MB heapUsed 351 MB heapTotal 433 MB external 13.5 MB arrayBuffers 5.6 MB largest space old_space 173 MB
+16:59:45 memory: rss 1011 MB heapUsed 423 MB heapTotal 523 MB external 14.8 MB arrayBuffers 6.2 MB largest space old_space 218 MB</pre>
+<p>Four consecutive samples, one minute apart, out of <code>~/.wag/logs/server.out.log.*</code>. The line the brief says was prototyped and lost is back, and it carries all five of the fields the brief names plus the largest heap space, which is the field that tells a reader whether a climb is leaking objects or holding one big buffer.</p>
+
+<h3>Before: three crossings and a process that died</h3>
+<pre>2026-12-30 10:41:33 warn memory high-water: heapUsed 1569 MB crossed the 1536 MB mark; largest retained structure: clientRowPrints (669)
+2026-12-30 12:54:30 warn memory high-water: heapUsed 1574 MB crossed the 1536 MB mark; largest retained structure: activity.memoKeys (634)
+2026-12-30 14:33:48 warn memory high-water: heapUsed 1603 MB crossed the 1536 MB mark; largest retained structure: clientRowPrints (692)</pre>
+<p>Those are the exact lines the brief quotes as misleading: a bare count where the message says "largest retained structure", so 669 prints could be 40 KB or 40 MB and the one warning a climb produces answered neither. The same day's supervision log records the climb and the exit it ended in: heap 570 MB at 14:07 local to 1390 MB at 14:30 - about 34 MB a minute - and a panel process that exited with code <code>3221226505</code> at 11:09:15Z and was respawned by its supervisor. The memory line did not exist yet that day, which is why the climb is reconstructed from the diagnostics reads rather than from a series.</p>
+
+<h3>After: 858 samples, no crossing, and every hour back at the baseline</h3>
+<p>Sampled from the panel's own 60 second line, one sample per line, over the rotated logs of 2026-12-31 (<code>~/.wag/logs/server.out.log.20261231T*</code>), from 00:00 to 16:59 local. 858 samples. <code>heapUsed</code> min 185 MB, max 1126 MB. Zero lines matching <code>memory high-water</code> in the whole day, against three in 2026-12-30's day. The hourly picture, with each hour's last sample beside its range, is the reason to believe "flat" rather than "not yet":</p>
+<table>
+  <tr><th>hour (local)</th><th>samples</th><th>heapUsed min..max MB</th><th>last sample MB</th></tr>
+  <tr><td>00</td><td>42</td><td>201 .. 598</td><td>241</td></tr>
+  <tr><td>01</td><td>33</td><td>214 .. 306</td><td>214</td></tr>
+  <tr><td>02</td><td>57</td><td>188 .. 524</td><td>232</td></tr>
+  <tr><td>03</td><td>58</td><td>185 .. 633</td><td>228</td></tr>
+  <tr><td>04</td><td>57</td><td>200 .. 343</td><td>200</td></tr>
+  <tr><td>05</td><td>55</td><td>189 .. 503</td><td>239</td></tr>
+  <tr><td>06</td><td>59</td><td>225 .. 358</td><td>281</td></tr>
+  <tr><td>07</td><td>58</td><td>213 .. 767</td><td>334</td></tr>
+  <tr><td>08</td><td>57</td><td>196 .. 776</td><td>240</td></tr>
+  <tr><td>09</td><td>55</td><td>222 .. 694</td><td>316</td></tr>
+  <tr><td>10</td><td>55</td><td>216 .. 1126</td><td>223</td></tr>
+  <tr><td>11</td><td>49</td><td>222 .. 767</td><td>304</td></tr>
+  <tr><td>12</td><td>42</td><td>204 .. 434</td><td>238</td></tr>
+  <tr><td>13</td><td>46</td><td>191 .. 439</td><td>254</td></tr>
+  <tr><td>14</td><td>43</td><td>222 .. 868</td><td>372</td></tr>
+  <tr><td>15</td><td>35</td><td>196 .. 536</td><td>224</td></tr>
+  <tr><td>16</td><td>57</td><td>207 .. 692</td><td>423</td></tr>
+</table>
+<p>Every hour ends between 200 MB and 423 MB. The one 1126 MB sample (hour 10) is followed by an hour whose last sample is 223 MB: the peak is allocated work that is reclaimed, not a ledger that keeps it. That is the shape the threshold is about - a flat heap with a high-water mark below 1.5 GB - and it is not the shape of 2026-12-30, where the only direction was up.</p>
+
+<div class="note warnbox">
+  <p><b>No dedicated two hour soak was run in this turn, and this page does not claim one.</b> What is measured is 16 hours 59 minutes of the reader's live board at one sample a minute - the real fleet (138 projects, hundreds of trees, a tab attached for much of it), not a synthetic load, and not a window this run opened and watched. Restarts happened inside that window, so the honest claim is the range and the return to baseline above, not a single boot's slope. A soak with a fixed load and a fresh boot is still the stronger measurement for a threshold claim; this one is a longer observation of a busier panel, and it is what the 60 second line can answer without inventing load.</p>
+</div>
+
+<h2>Gates run in this tree</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>npm run verify:state-before-app</code></td><td class="ok">PASSED 19 check(s) - ordinary page, a page with app.js refused, one real restart, client.log read across both timestamps</td></tr>
+  <tr><td><code>node --test test/state-readers-before-app.test.js</code></td><td class="ok">8 tests, 8 pass, 0 fail on this tree; 5 fail with bugs.js at its pre-fix bytes, 3 fail with turns.js at its pre-fix bytes</td></tr>
+  <tr><td><code>node --test test/memory-watch.test.js</code></td><td class="ok">green - the warning's byte shape and the line's fields are pinned there</td></tr>
+  <tr><td><code>node --test test/diagnostics-phase-http.test.js</code></td><td class="ok">green - the retained map's names and the <code>{bytes, count, cap}</code> shapes are asserted over HTTP</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="ok">the three tree-wide landing checks and the selected tests, after the report and the version bump were in the tree</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">the row's own verify surface</td></tr>
+</table>
+
+<h2>What this landing changes, and what it deliberately does not</h2>
+<ul>
+  <li><b>Changed:</b> this page, and the version bump that makes it a landing (<code>3.92.5</code>). Nothing else.</li>
+  <li><b>Not changed, on the brief's instruction:</b> <code>server.js</code> and <code>lib/snapshot-cache.js</code> coalescing (row 1641's), the worktree sweeper and the release grant, the landing test concurrency, and no worker-thread rewrite. Untouched, and <code>git diff --stat</code> against the base names only this file.</li>
+  <li><b>Not redone:</b> the accessors, the byte accounting and the bounds. They are on the base, they are pinned by tests, and this run verified them rather than rewriting them.</li>
+  <li><b>Filed, not fixed:</b> nothing new. The one member of the crash class that was still open when row 1708 landed - <code>public/assistant.js:342</code> - was closed by row 1718, and the verifier's <code>other scripts: 0</code> says the shell has no fourth reader reading <code>state</code> bare.</li>
+</ul>
+
+<footer>
+  Frozen at 3.92.5, the version this landing writes. Measured in <code>20261231_1209_KEY-741984_panelStateGuard</code> from base <code>origin/main</code> at <code>3bf9cbe0</code> on 2026-12-31. A later main is a new report, never an edit to this one. The two-arm probe is a scratch harness and is not part of the landing; its transcript above is the record, and the arm it reproduces is the same one <code>docs/reports/state-before-app-2026-12-31.html</code> froze for row 1708.
+</footer>
+
+</main>
+</body>
+</html>
