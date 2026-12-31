@@ -5,8 +5,10 @@
 // the reply box, steering, approvals and the usage readout because it IS one of those cards. This file owns the
 // float around it, the alerts list, the watchlist, the scratchpad and the settings.
 //
-// Loaded as a classic script after app.js, so `state`, `$`, `esc`, `conversations`, `conversationHtml` and the
-// rest of app.js's top-level bindings are in scope. app.js calls exactly one function here: applyAssistant().
+// Loaded as a classic script after app.js, so `$`, `esc`, `conversations`, `conversationHtml` and the rest of app.js's
+// top-level bindings are in scope. `state` is the exception and is NEVER read bare: app.js can fail to load and then the
+// binding never exists, so every read goes through assistantStateHome() below (bug #23). app.js calls exactly one
+// function here: applyAssistant().
 (() => {
   "use strict";
 
@@ -75,10 +77,10 @@
   // Every session the page knows about. Before the first /api/assistant answer there is still Assistant #1 — the
   // panel has always had it, and an empty row until a fetch lands reads as a broken float rather than a slow one.
   function sessionRecords() {
-    const list = state.assistant?.assistants;
+    const list = assistantStateHome().assistant?.assistants;
     return Array.isArray(list) && list.length
       ? list
-      : [{ id: FIRST_ASSISTANT, name: "Assistant #1", threadId: state.assistantThread || "panel-assistant", rules: [] }];
+      : [{ id: FIRST_ASSISTANT, name: "Assistant #1", threadId: assistantStateHome().assistantThread || "panel-assistant", rules: [] }];
   }
   const sessionById = (id) => sessionRecords().find((x) => x.id === String(id || "")) || null;
   const assistantIds = () => sessionRecords().map((x) => x.id);
@@ -89,7 +91,7 @@
   const paneIdFor = (id, sub) => (id === FIRST_ASSISTANT ? `as-${sub}` : `as-${sub}-${String(id).replace(/^assistant-/, "")}`);
   // The session whose tab is on screen (a list tab reads as #1, which is what the float opens on), and that
   // session's own chat or settings pane. Every renderer below asks these two instead of a fixed id.
-  const activeSessionId = () => (isAssistant(state.assistantView?.assistant) ? state.assistantView.assistant : FIRST_ASSISTANT);
+  const activeSessionId = () => (isAssistant(assistantStateHome().assistantView?.assistant) ? assistantStateHome().assistantView.assistant : FIRST_ASSISTANT);
   const hostFor = (id, sub) => document.getElementById(paneIdFor(id, sub));
   // The last session tab the reader was on. A list tab (Alerts, Role, …) is not a session, so the session-owned
   // things — the Role pane's default target, a send from an intro box — fall back to this rather than to #1.
@@ -140,26 +142,27 @@
   // repainted from it. Nothing else assigns the view — a press on either row, a jump from the board and the card's
   // own send all land on the same one, so "where the reader was" has a single author.
   function setView(patch, { render = true } = {}) {
-    const next = { ...state.assistantView, ...patch };
+    const page = assistantStateHome();
+    const next = { ...page.assistantView, ...patch };
     // A TAB ENTERED IS A LIST ENTERED: the Initiatives tab sorts its cards when it is opened (and only then, plus a
     // Refresh and an order switch), so the move is recorded here - the one door every tab change goes through - and
     // the next paint with a document sorts from the store. `initEntry` is the flag the pane's own section declares.
-    if (next.assistant === "initiatives" && state.assistantView.assistant !== "initiatives") initEntryPending = true;
+    if (next.assistant === "initiatives" && page.assistantView.assistant !== "initiatives") initEntryPending = true;
     // An armed hard restart is a question the reader has walked out on: changing tab or tab-pane puts every
     // assistant's Cancel/Confirm pair back to a single button before anything repaints.
-    if (next.subTab !== state.assistantView.subTab || next.assistant !== state.assistantView.assistant) {
+    if (next.subTab !== page.assistantView.subTab || next.assistant !== page.assistantView.assistant) {
       hardRestartArmed.clear();
       deleteArmed.clear();
     }
-    state.assistantView = {
+    page.assistantView = {
       assistant: tabsNow().includes(next.assistant) ? next.assistant : DEFAULT_VIEW.assistant,
       subTab: SUBTABS.includes(next.subTab) ? next.subTab : DEFAULT_VIEW.subTab,
     };
-    writeView(state.assistantView);
+    writeView(page.assistantView);
     // `lastSession` is what a list tab falls back to: the Role pane edits the session the reader last had open.
-    if (isAssistant(state.assistantView.assistant)) lastSession = state.assistantView.assistant;
+    if (isAssistant(page.assistantView.assistant)) lastSession = page.assistantView.assistant;
     if (render) renderAssistant();
-    return state.assistantView;
+    return page.assistantView;
   }
 
   // THE FLOAT'S HEAD, OWED TO A RELEASE. While a console's corner gesture is live, nothing above that console is drawn
@@ -249,7 +252,7 @@
   // the tab on screen — it is that session's Chat and Settings, not a row of the float's — and both of a session's
   // panes follow the one subTab, so a second assistant needs no second row either.
   function paintAssistantTabs() {
-    const view = state.assistantView;
+    const view = assistantStateHome().assistantView;
     syncSessionTabs();
     for (const b of document.querySelectorAll("#as-tabs [data-as-tab]")) {
       b.classList.toggle("is-on", b.dataset.asTab === view.assistant);
@@ -337,17 +340,66 @@
       /* not fatal */
     }
   }
-  // The assistant's own fields on the shared state object. app.js reads assistantThread in three places
-  // (the board excludes it, the reply route is chosen by it, and a missing card is repainted into the float).
-  state.assistant = state.assistant || null;
-  state.assistantThread = state.assistantThread || "panel-assistant";
-  state.assistantOpen = state.assistantOpen ?? readFlag(OPEN_KEY, false);
-  state.assistantView = state.assistantView || readView();
-  // The width the reader last dragged the rail to. Nothing else about the rail is remembered: it is docked, so there
-  // is no position to restore and no size but the column's width. The float has its own record, `assistantFloat`, and
-  // the two are kept apart on purpose — a mode switch is not a reason to lose either one.
-  state.assistantWidth = state.assistantWidth ?? readDockWidth();
-  state.assistantFloat = state.assistantFloat ?? readFloatRect();
+  // ---- the page's state, read through one door ---------------------------------------------------
+  // THE LAST BARE READ OF `state` ON THE PAGE (bug #23). public/app.js DECLARES the page's shared `state`, and the six
+  // lines at the end of this block write the assistant's own fields onto it at this file's own load. The shell loads
+  // this file AFTER app.js on purpose, but a page served while the panel is coming back up can have /app.js fail
+  // outright, and then the binding never exists: client.log 2026-12-31T01:01:58.119Z carries
+  // `Uncaught ReferenceError: state is not defined (assistant.js:342)`, thrown before anything on this surface drew.
+  // So the name is read HERE and nowhere else - the shape public/board/bugs.js (bugStateHome) and public/turns.js
+  // (turnState) took in row 1708: the page's own state when it exists, and a hold of this file's own when it does not.
+  // Load order stops mattering, and no function below reads `state` bare.
+  //
+  // THE HOLD CARRIES app.js's initial values for the fields this file reads, and nothing more. In particular it does
+  // NOT carry assistantOpen, assistantView, assistantWidth or assistantFloat: app.js's literal has no such keys and
+  // the six lines below are what create them, so a page with no app.js runs the same fallbacks an ordinary page runs
+  // instead of taking a different branch. The three localStorage-backed folds (expandedProjects, collapsedRoots,
+  // collapsedFixed) start empty here for the same reason app.js's own empty board does: nothing has been stored that
+  // the page could have read yet.
+  let assistantStateHold = null;
+  function assistantStateHome() {
+    if (typeof state !== "undefined" && state && typeof state === "object") return state;
+    if (!assistantStateHold) {
+      assistantStateHold = {
+        assistant: null,
+        assistantThread: "panel-assistant",
+        assistantThreads: ["panel-assistant"],
+        settings: {},
+        rows: new Map(),
+        projects: new Map(),
+        jobs: new Map(),
+        expanded: new Set(),
+        expandedProjects: new Set(),
+        collapsedRoots: new Set(),
+        collapsedJobs: new Set(),
+        collapsedFixed: new Set(),
+        turnOpen: new Map(),
+        turnPage: new Map(),
+        replyDrafts: {},
+        codeBoxOpen: new Set(),
+        haHit: { thread: null, id: null, until: 0 },
+        haHitTimer: null,
+      };
+    }
+    return assistantStateHold;
+  }
+  // ---- end the page's state, read through one door ------------------------------------------------
+
+  // The assistant's own fields on that object. app.js reads assistantThread in three places (the board excludes it,
+  // the reply route is chosen by it, and a missing card is repainted into the float). ONE RESOLUTION FOR ALL SIX:
+  // they run once, in this one breath, so the object they land on cannot change underneath them.
+  {
+    const page = assistantStateHome();
+    page.assistant = page.assistant || null;
+    page.assistantThread = page.assistantThread || "panel-assistant";
+    page.assistantOpen = page.assistantOpen ?? readFlag(OPEN_KEY, false);
+    page.assistantView = page.assistantView || readView();
+    // The width the reader last dragged the rail to. Nothing else about the rail is remembered: it is docked, so there
+    // is no position to restore and no size but the column's width. The float has its own record, `assistantFloat`, and
+    // the two are kept apart on purpose - a mode switch is not a reason to lose either one.
+    page.assistantWidth = page.assistantWidth ?? readDockWidth();
+    page.assistantFloat = page.assistantFloat ?? readFloatRect();
+  }
 
   // ---- the frame: the docked rail and the floating window -------------------------------------
 
@@ -370,7 +422,7 @@
 
   function dockWidth() {
     const { vw } = viewportBox();
-    return clampDockWidth(state.assistantWidth, vw, zoomScale());
+    return clampDockWidth(assistantStateHome().assistantWidth, vw, zoomScale());
   }
 
   // The rail's geometry: its width, and the height of the window below the topbar. It is ONE of the frame's two
@@ -404,8 +456,8 @@
   // always did. The tab the reader is on therefore no longer decides the frame — it only decides whose content the
   // pane shows — which is why `frameSessionId` is still here: `applyFrame` uses it to notice a tab change and
   // re-place the float for the new pane.
-  const frameSessionId = () => (isAssistant(state.assistantView?.assistant) ? state.assistantView.assistant : lastSession);
-  const dockModeOf = () => (String(state.settings?.dockMode || "") === "floating" ? "floating" : "docked");
+  const frameSessionId = () => (isAssistant(assistantStateHome().assistantView?.assistant) ? assistantStateHome().assistantView.assistant : lastSession);
+  const dockModeOf = () => (String(assistantStateHome().settings?.dockMode || "") === "floating" ? "floating" : "docked");
   const floating = () => dockModeOf() === "floating";
 
   // ---- one-time: the per-assistant frame becomes the panel's one key -------------------------------
@@ -418,18 +470,19 @@
   // server retires every per-assistant key in the same answer, so the map cannot outlive this call.
   let dockAdopted = false;
   function adoptDockFromSettings() {
-    if (dockAdopted || !state.settings || typeof state.settings !== "object") return;
-    if (state.settings.dockMode === "docked" || state.settings.dockMode === "floating") {
+    const page = assistantStateHome();
+    if (dockAdopted || !page.settings || typeof page.settings !== "object") return;
+    if (page.settings.dockMode === "docked" || page.settings.dockMode === "floating") {
       dockAdopted = true;
       return;
     }
-    const legacy = state.assistant && state.assistant.dock;
+    const legacy = page.assistant && page.assistant.dock;
     if (!legacy || typeof legacy !== "object" || !Object.keys(legacy).length) return;
     dockAdopted = true;
     const shown = frameSessionId();
     const value = legacy[shown] === "floating" ? "floating" : "docked";
     // The page's own copy first, so the very first paint draws the frame the reader has been looking at …
-    state.settings = { ...state.settings, dockMode: value };
+    page.settings = { ...page.settings, dockMode: value };
     // … then the write. A failed save leaves `dockAdopted` false and the old map in place, so the next page load
     // tries again rather than pretending the value was carried.
     asPost("/api/settings/general", { dockMode: value, from: shown }).catch(() => {
@@ -448,7 +501,7 @@
     if (!el) return;
     const { vw, vh } = viewportBox();
     const z = zoomScale();
-    const r = state.assistantFloat || null;
+    const r = assistantStateHome().assistantFloat || null;
     const maxW = Math.max(FLOAT_MIN_W, vw - 2 * FLOAT_EDGE);
     const maxH = Math.max(FLOAT_MIN_H, vh - 2 * FLOAT_EDGE);
     const w = Math.max(FLOAT_MIN_W, Math.min(finite(r?.w, Math.round(vw * 0.42)), maxW));
@@ -1439,11 +1492,11 @@
     //    on the old book, once on the new one) restores its own scroll in between and leaves the word where the last
     //    restore put it. One write, one paint.
     const conv = conversationsByThread(hit.thread);
-    if (conv) wtTurnFold.reveal(state, conv.thread, conv.turns, hit.id);
+    if (conv) wtTurnFold.reveal(assistantStateHome(), conv.thread, conv.turns, hit.id);
     // 3. THE ASSISTANT, then the repaint. A hit may belong to an assistant whose tab is not the one on screen, so the
     //    panel moves to that tab; the card that draws the turn is the card that tab owns.
     if (targetId !== activeSessionId()) setView({ assistant: targetId, subTab: "chat" });
-    else if (state.assistantView?.subTab !== "chat") setView({ subTab: "chat" });
+    else if (assistantStateHome().assistantView?.subTab !== "chat") setView({ subTab: "chat" });
     renderAssistantChat(targetId);
     // The popover gets out of the way for a click, and stays for a step (its footer is half the count's promise).
     const pop = as$("as-search-pop");
@@ -1974,10 +2027,11 @@
   // the reader taking the page over, and the amber ring says WHICH TURN, where the card's own flash says which agent.
   function revealHotTurn(hit) {
     if (!hit) return false;
+    const page = assistantStateHome();
     const conv = conversationsByThread(hit.thread);
     if (conv && globalThis.wtTurnFold?.reveal) {
       try {
-        wtTurnFold.reveal(state, conv.thread, conv.turns, hit.id);
+        wtTurnFold.reveal(page, conv.thread, conv.turns, hit.id);
       } catch {
         /* the card falls back to the page it was on */
       }
@@ -1985,10 +2039,10 @@
     // The ring goes into STATE before the card is drawn, so the renderer stamps it on the turn it belongs to and a
     // repaint (opening the row rebuilds the card) carries it rather than dropping a class put on the old element.
     const until = Date.now() + 2600;
-    state.haHit = { thread: hit.thread, id: hit.id, until };
-    clearTimeout(state.haHitTimer);
-    state.haHitTimer = setTimeout(() => {
-      state.haHit = { thread: null, id: null, until: 0 };
+    page.haHit = { thread: hit.thread, id: hit.id, until };
+    clearTimeout(page.haHitTimer);
+    page.haHitTimer = setTimeout(() => {
+      page.haHit = { thread: null, id: null, until: 0 };
       for (const el of document.querySelectorAll(".turn.ha-hit")) el.classList.remove("ha-hit");
     }, 2600);
     const row = typeof hotRowFor === "function" ? hotRowFor(hit.thread) : null;
@@ -1998,9 +2052,9 @@
     // folded card, so there is nothing on screen to ring and the landing is the card's own head.
     else if (typeof revealCard === "function") {
       revealCard("agents");
-      if (state.collapsedFixed?.has?.("agents")) return true;
+      if (page.collapsedFixed?.has?.("agents")) return true;
     }
-    if (state.collapsedJobs?.has?.(hit.thread)) state.collapsedJobs.delete(hit.thread);
+    if (page.collapsedJobs?.has?.(hit.thread)) page.collapsedJobs.delete(hit.thread);
     renderConversation(hit.thread);
     let card = document.querySelector(`.job[data-thread="${CSS.escape(hit.thread)}"]`);
     if (!card && typeof renderJobs === "function") {
@@ -2200,14 +2254,15 @@
     requestAnimationFrame(toFoot);
   }
 
-  function toggleAssistant(open = !state.assistantOpen) {
-    state.assistantOpen = Boolean(open);
-    writeFlag(OPEN_KEY, state.assistantOpen);
+  function toggleAssistant(open = !assistantStateHome().assistantOpen) {
+    const page = assistantStateHome();
+    page.assistantOpen = Boolean(open);
+    writeFlag(OPEN_KEY, page.assistantOpen);
     const el = as$("assistant");
     const btn = as$("btn-assistant");
-    if (el) el.hidden = !state.assistantOpen;
-    if (btn) btn.classList.toggle("is-on", state.assistantOpen);
-    if (state.assistantOpen) {
+    if (el) el.hidden = !page.assistantOpen;
+    if (btn) btn.classList.toggle("is-on", page.assistantOpen);
+    if (page.assistantOpen) {
       applyFrame(true);
       // Opening the float is opening Settings from the reader's point of view: a pair armed before it closed is one
       // Enter away from clearing a conversation, so it starts at rest.
@@ -2259,7 +2314,7 @@
     // old set (observed on a reload with a second assistant: 15 cells under 14 headers, and `fitColumns` refuses to
     // size a table whose header disagrees). One comparison here, and the board repaints whole when the answer moves.
     const ownerBefore = typeof ownerMatters === "function" ? ownerMatters() : false;
-    state.assistant = data;
+    assistantStateHome().assistant = data;
     // The Settings > General sweep block is painted from this payload (public/settings-window.js): one writer
     // for one block, and its painter skips while a number box inside it has focus, so a snapshot cannot take a
     // half-typed number with it.
@@ -2267,11 +2322,11 @@
     // The one-time move of the frame out of this payload and into the panel's own key. Before any paint, so the
     // reader never sees the rail flash where their window was.
     adoptDockFromSettings();
-    if (data.thread) state.assistantThread = data.thread;
+    if (data.thread) assistantStateHome().assistantThread = data.thread;
     // WHICH THREADS ARE THE FLOAT'S. The list is every assistant's CURRENT thread plus the threads a hard restart
     // left behind: those still hold that assistant's transcript, and app.js hides an assistant conversation from the
     // board by this list — a retired thread would otherwise be drawn as an agent's card the moment #1 moved off it.
-    state.assistantThreads = [
+    assistantStateHome().assistantThreads = [
       ...new Set(
         (Array.isArray(data.assistants) && data.assistants.length ? data.assistants : [{ threadId: data.thread }])
           .flatMap((a) => [a.threadId, ...(Array.isArray(a.previousThreads) ? a.previousThreads : [])])
@@ -2286,7 +2341,7 @@
     // card, not only the one on screen — Assistant #2's turn can land while #1 is the tab the reader has open.
     syncSessionTabs();
     for (const rec of sessionRecords()) renderAssistantChat(rec.id);
-    if (state.assistantOpen) renderAssistant();
+    if (assistantStateHome().assistantOpen) renderAssistant();
     // The comparison above, acted on once per flip: the rows and their header are rebuilt together, which is what
     // keeps the owner column's return from leaving a 15-cell row under a 14-cell header.
     if (typeof ownerMatters === "function" && ownerMatters() !== ownerBefore && typeof renderAll === "function") renderAll();
@@ -2300,7 +2355,7 @@
   // assistant's (the same scope its alert count uses), and the board's strip asks for every assistant's — a card
   // waiting for a click is never hidden behind a tab the reader does not have open.
   function spawnCards(who = selectedSessionId()) {
-    return (state.assistant?.alerts || []).filter((a) => a.spawn && typeof a.spawn.prompt === "string" && inAlertScope(a, who));
+    return (assistantStateHome().assistant?.alerts || []).filter((a) => a.spawn && typeof a.spawn.prompt === "string" && inAlertScope(a, who));
   }
   function spawnAge(a) {
     return Date.now() - (Date.parse(a.at) || Date.now());
@@ -2334,7 +2389,7 @@
   function paintSpawnBadge() {
     const el = as$("assistant-spawn-badge");
     if (!el) return;
-    const all = state.assistant?.spawnCards || { open: 0, unstarted: 0 };
+    const all = assistantStateHome().assistant?.spawnCards || { open: 0, unstarted: 0 };
     // The server's numbers are the fallback while its state is the only thing that has arrived (a socket replay of
     // `state` before any tab repainted its list); the page's own list wins as soon as it has rows. Both are read at
     // the scope the float is showing — the selected assistant, or the whole board when its pane is widened to All —
@@ -2422,7 +2477,7 @@
     // ON the pane it lands on, so naming a card opens ITS OWNER's Alerts pane: the owner is a field on the record, and
     // a pane belonging to another assistant would hide exactly the row the reader asked for. Asking for the tab alone
     // lands on the assistant the float is already showing.
-    const card = id ? (state.assistant?.alerts || []).find((a) => a.id === id) : null;
+    const card = id ? (assistantStateHome().assistant?.alerts || []).find((a) => a.id === id) : null;
     const owner = card ? alertOwner(card) : selectedSessionId();
     const target = isAssistant(owner) ? owner : FIRST_ASSISTANT;
     setView({ assistant: target, subTab: "alerts" }, { render: false });
@@ -2485,7 +2540,7 @@
     const btn = as$("btn-aggressive");
     const pill = as$("aggressive-state");
     if (!btn || !pill) return;
-    const agg = state.assistant?.aggressive || {};
+    const agg = assistantStateHome().assistant?.aggressive || {};
     const on = Boolean(agg.on);
     const saved = agg.restore;
     btn.classList.toggle("is-on", on);
@@ -2514,7 +2569,7 @@
       <div class="as-help">The aggressive profile: the assistant wakes on everything, checks every live card and keeps
       pushing until the fleet is waiting on something outside. While it is on it holds the waking, monitoring and acting
       settings; switching it off puts your own values back exactly.</div>`;
-    wrap.querySelector("#btn-aggressive").addEventListener("click", () => setAggressiveMode(!state.assistant?.aggressive?.on));
+    wrap.querySelector("#btn-aggressive").addEventListener("click", () => setAggressiveMode(!assistantStateHome().assistant?.aggressive?.on));
     aggressiveBlockEl = wrap;
     return wrap;
   }
@@ -2577,7 +2632,7 @@
       deferHeadPaint();
       return;
     }
-    const a = state.assistant;
+    const a = assistantStateHome().assistant;
     // Which frame the PANE is drawn in is the panel's setting, and this is the one painter every path already calls:
     // a save, a settings event from another tab and the first snapshot all land here, so it re-frames without a
     // reload. The tab decides whose content is inside the pane, never its shape.
@@ -2634,7 +2689,7 @@
     // the turns only scroll while the reader scrolls them), the rules it follows, the work it carries, or one of the
     // four lists that are its own. Every one of them is painted INTO that session's pane (through paneIdFor), so #2's
     // Alerts is #2's list and never a panel-wide one. Role and Watchdog are the panel's and stay above this.
-    const view = state.assistantView;
+    const view = assistantStateHome().assistantView;
     if (isAssistant(view.assistant)) {
       if (view.subTab === "settings") renderAssistantSettings(view.assistant);
       else if (view.subTab === "queue") renderAssistantQueue(view.assistant);
@@ -2659,7 +2714,7 @@
   const firstBtnId = (id) => (id === FIRST_ASSISTANT ? "btn-as-first" : `btn-as-first-${String(id).replace(/^assistant-/, "")}`);
 
   function assistantIntroHtml(id = FIRST_ASSISTANT) {
-    const off = state.assistant?.enabled === false;
+    const off = assistantStateHome().assistant?.enabled === false;
     const rec = sessionById(id);
     const role = rec?.roleName ? ` It runs the <b>${esc(rec.roleName)}</b> role.` : "";
     // A role with a standing wake says so here: the interval is part of the job, not a hidden setting, and this is
@@ -2734,7 +2789,7 @@
     // turn it stepped to lives on (`searchCardThread`) - normally the same one, and a thread a hard restart left
     // behind in the one case it is not. The pin lives exactly as long as the search: clearSearch forgets it.
     const pinned = searchCardThread && searchCardThread.assistant === id ? searchCardThread.thread : "";
-    const thread = pinned || rec?.threadId || (id === FIRST_ASSISTANT ? state.assistantThread : null);
+    const thread = pinned || rec?.threadId || (id === FIRST_ASSISTANT ? assistantStateHome().assistantThread : null);
     // A different session (or a different tree's chat) on screen clears the follow latch: it belongs to the session
     // it was armed in (board/conversation.js). Only the pane actually on screen can switch it - a repaint of another
     // assistant's card is handed here too, and that is not the reader leaving.
@@ -2875,7 +2930,7 @@
   }
   // The two numbers every Alerts surface shows — the sub-tab's count and its spawn badge, and the header button's own
   // badge — read from ONE scope here, so a number beside the chips cannot disagree with the list under them.
-  function alertCounts(list = state.assistant?.alerts, who = selectedSessionId()) {
+  function alertCounts(list = assistantStateHome().assistant?.alerts, who = selectedSessionId()) {
     const scoped = alertsInScope(list, who);
     return {
       notices: scoped.filter((a) => !a.spawn).length,
@@ -2893,6 +2948,7 @@
   // #jobs — the wrong place — when it is not. Same path the row's own ⧉ badge takes.
   function openAgentThread(thread) {
     if (!thread) return;
+    const page = assistantStateHome();
     // "Open agent" on an assistant's own message lands on THAT assistant's Chat: with two of them, comparing the
     // thread against #1's alone would open the wrong tab.
     const session = sessionRecords().find((s) => s.threadId === thread);
@@ -2903,14 +2959,14 @@
     const conv = conversations().find((c) => c.thread === thread);
     const owner = conv?.latest?.ownerPath || conv?.first?.ownerPath || null;
     const want = normPath(owner || "").toLowerCase();
-    const row = want ? [...state.rows.values()].find((r) => normPath(r.path).toLowerCase() === want) : null;
+    const row = want ? [...page.rows.values()].find((r) => normPath(r.path).toLowerCase() === want) : null;
     if (row) {
-      const project = state.projects.get(row.project);
+      const project = page.projects.get(row.project);
       const root = project ? rootOf(project) : null;
-      if (root && state.collapsedRoots.has(root)) toggleRoot(root);
-      if (!state.expandedProjects.has(row.project)) toggleProject(row.project);
+      if (root && page.collapsedRoots.has(root)) toggleRoot(root);
+      if (!page.expandedProjects.has(row.project)) toggleProject(row.project);
       const key = keyOf(row.project, row.path);
-      if (!state.expanded.has(key)) document.querySelector(`tr.row[data-key="${CSS.escape(key)}"]`)?.click();
+      if (!page.expanded.has(key)) document.querySelector(`tr.row[data-key="${CSS.escape(key)}"]`)?.click();
     } else {
       // Unattached: the Agents section is its home, and that card opens only on the reader's own click (row 993).
       // jumpToAgent below keeps it folded, points at it and flashes it green; nothing here may unfold it.
@@ -2927,7 +2983,7 @@
   function showAssistantThread(thread) {
     const rec = sessionRecords().find((s) => s.threadId === thread);
     if (!rec) return false;
-    if (!state.assistantOpen) toggleAssistant(true);
+    if (!assistantStateHome().assistantOpen) toggleAssistant(true);
     setView({ assistant: rec.id, subTab: SUBTABS[0] });
     return Boolean(hostFor(rec.id, "chat"));
   }
@@ -2938,7 +2994,7 @@
   function showAssistantPane(assistantId, subTab) {
     const own = String(assistantId || "").trim();
     if (!own || !isAssistant(own)) return false;
-    if (!state.assistantOpen) toggleAssistant(true);
+    if (!assistantStateHome().assistantOpen) toggleAssistant(true);
     setView({ assistant: own, subTab: SUBTABS.includes(subTab) ? subTab : SUBTABS[0] });
     return true;
   }
@@ -3138,7 +3194,7 @@
       // a row must not unfold a watchdog's or a wake's turn under him. His own newest turn still lands open.
       const conv = conversations().find((c) => c.thread === thread);
       const latest = conv?.latest || null;
-      if (latest && wtTurnFold.ownTurn(latest) && wtTurnFold.reveal(state, thread, conv.turns, latest.id).changed) {
+      if (latest && wtTurnFold.ownTurn(latest) && wtTurnFold.reveal(assistantStateHome(), thread, conv.turns, latest.id).changed) {
         renderConversation(thread);
         // That render replaced the card, so the console below has to be looked up on the new node, not this one.
         card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
@@ -3251,7 +3307,8 @@
   function renderAssistantAlerts(force = false, id = selectedSessionId()) {
     const host = hostFor(id, "alerts");
     if (!host) return;
-    if (!state.assistant) {
+    const page = assistantStateHome();
+    if (!page.assistant) {
       host.innerHTML = `<div class="as-empty">connecting…</div>`;
       return;
     }
@@ -3262,7 +3319,7 @@
     // alerts and "All assistants" is a toggle INSIDE it: the whole board in one press, its own list again in the next.
     // The choice is kept per session (`alertAll`), so widening #1's pane cannot widen #2's, and every number beside
     // the list (the sub-tab's count, the header badge, the header's spawn badge) is read at the same scope.
-    const everything = state.assistant.alerts || [];
+    const everything = page.assistant.alerts || [];
     const every = alertAll.has(id);
     const scope = every ? "all" : id;
     const nameOfId = (x) => sessionById(x)?.name || (x === FIRST_ASSISTANT ? "Assistant #1" : x);
@@ -3275,13 +3332,13 @@
     }</span></div>`;
     const mine = alertsInScope(everything, id);
     if (!mine.length) {
-      const w = (state.assistant.watches || []).filter((x) => x.state !== "done" && (x.assistantId || FIRST_ASSISTANT) === id).length;
+      const w = (page.assistant.watches || []).filter((x) => x.state !== "done" && (x.assistantId || FIRST_ASSISTANT) === id).length;
       // With one assistant in the panel there is nothing to widen to, so the pane keeps the plain words it always had
       // rather than offering a board that is already on screen.
       const alone = assistantIds().length <= 1;
       const empty = every || alone
-        ? `Nothing needs you. ${w ? `Watching ${w} thing${w === 1 ? "" : "s"}.` : "No watches either."} It is still reading the board every ${state.assistant.settings?.seconds ?? 5}s.`
-        : `Nothing needs ${esc(nameOfId(id))}. It is still reading the board every ${state.assistant.settings?.seconds ?? 5}s, and the whole board is one press away. <button type="button" data-as-alertwho="all" data-as-alertfor="${esc(id)}">Show all assistants</button>`;
+        ? `Nothing needs you. ${w ? `Watching ${w} thing${w === 1 ? "" : "s"}.` : "No watches either."} It is still reading the board every ${page.assistant.settings?.seconds ?? 5}s.`
+        : `Nothing needs ${esc(nameOfId(id))}. It is still reading the board every ${page.assistant.settings?.seconds ?? 5}s, and the whole board is one press away. <button type="button" data-as-alertwho="all" data-as-alertfor="${esc(id)}">Show all assistants</button>`;
       host.innerHTML = `${whoBar}<div class="as-empty">${empty}</div>`;
       return;
     }
@@ -3338,6 +3395,9 @@
     isAssistant,
     assistantThreadName,
     FIRST_ASSISTANT,
+    // The page's own state, or this file's hold when app.js did not load. Handed in because the pane's one-second
+    // clock started HERE throws out of the other file if it reads `state` itself (bug #23).
+    assistantStateHome,
   });
 
   // ---- scratchpad -----------------------------------------------------------------------------
@@ -3367,7 +3427,7 @@
         padInflight.delete(id);
         // One repaint of the pane on screen, WITHOUT force: a forced paint asks for a read, and a read that repaints
         // itself by force is a spinner with no end.
-        if (state.assistantView?.subTab === "pad" && activeSessionId() === id) renderAssistantPad(false, id);
+        if (assistantStateHome().assistantView?.subTab === "pad" && activeSessionId() === id) renderAssistantPad(false, id);
       });
     padInflight.set(id, read);
     return read;
@@ -3379,13 +3439,13 @@
     if (id === FIRST_ASSISTANT)
       return {
         assistantId: id,
-        notes: state.assistant?.notes || "",
+        notes: assistantStateHome().assistant?.notes || "",
         file: false,
         path: "",
         exists: true,
-        cap: Number(state.assistant?.notesCap) || 0,
-        noteCap: Number(state.assistant?.noteCap) || 0,
-        lines: Array.isArray(state.assistant?.noteLines) ? state.assistant.noteLines : [],
+        cap: Number(assistantStateHome().assistant?.notesCap) || 0,
+        noteCap: Number(assistantStateHome().assistant?.noteCap) || 0,
+        lines: Array.isArray(assistantStateHome().assistant?.noteLines) ? assistantStateHome().assistant.noteLines : [],
         error: null,
       };
     const hit = padNotes.get(id);
@@ -3403,9 +3463,9 @@
 
   function renderAssistantPad(force = false, id = selectedSessionId()) {
     const host = hostFor(id, "pad");
-    if (!host || !state.assistant) return;
+    if (!host || !assistantStateHome().assistant) return;
     if (!force && typingInside(`#${paneIdFor(id, "pad")}`)) return;
-    const a = state.assistant;
+    const a = assistantStateHome().assistant;
     // Whose pad this is: the pane's own assistant. #1's notes are the string the polled state carries; every other
     // assistant's are its own notes.md, read when its pane is open.
     const who = id;
@@ -3576,7 +3636,7 @@
   // Which way the message went, in words. Never colour alone: the direction is a sentence on the entry
   // itself, and the same sentence is in the entry's accessibility label.
   function msgDirLabel(e) {
-    const onAssistant = e.thread === state.assistantThread;
+    const onAssistant = e.thread === assistantStateHome().assistantThread;
     const thread = onAssistant ? "the assistant" : e.thread || "(no thread)";
     if (e.dir === "in") return onAssistant ? "the assistant → you" : `${thread} → assistant`;
     if (e.from === "you") return `you → ${thread}`;
@@ -3652,7 +3712,7 @@
   function msgCommandCards(text, scope) {
     const mod = globalThis.wtAssistantCommand;
     if (!mod || typeof mod.cardsHtml !== "function") return "";
-    return mod.cardsHtml(text, { scope, open: state.codeBoxOpen, renderText: (line) => `<div class="as-msg-line">${esc(line)}</div>` });
+    return mod.cardsHtml(text, { scope, open: assistantStateHome().codeBoxOpen, renderText: (line) => `<div class="as-msg-line">${esc(line)}</div>` });
   }
 
   function msgEntryHtml(e) {
@@ -3808,16 +3868,16 @@
   // the library no longer holds reads the same way, rather than leaving the editor blank.
   function roleDefault() {
     const own = String(sessionById(lastSession)?.roleId || "");
-    const list = state.assistant?.roles || [];
+    const list = assistantStateHome().assistant?.roles || [];
     if (own && list.some((r) => r.id === own)) return own;
     return String(list[0]?.id || "");
   }
   function roleShown() {
-    const list = state.assistant?.roles || [];
+    const list = assistantStateHome().assistant?.roles || [];
     const pick = String(rolePick || "");
     return pick && list.some((r) => r.id === pick) ? pick : roleDefault();
   }
-  const roleMetaOf = (id) => (state.assistant?.roles || []).find((r) => r.id === id) || null;
+  const roleMetaOf = (id) => (assistantStateHome().assistant?.roles || []).find((r) => r.id === id) || null;
   const roleLoadedFor = () => (roleDoc && roleDoc.id === roleShown() ? roleDoc : null);
 
   // What the boxes hold: the reader's draft when there is one, otherwise the role as it was read.
@@ -3909,9 +3969,9 @@
 
   function renderAssistantRole(force = false) {
     const host = as$("as-role");
-    if (!host || !state.assistant) return;
+    if (!host || !assistantStateHome().assistant) return;
     if (!force && typingInside("#as-role")) return;
-    const roles = state.assistant.roles || [];
+    const roles = assistantStateHome().assistant.roles || [];
     const shown = roleShown();
     const doc = roleLoadedFor();
     // The picker moved (or the pane opened) and this role's text is not here yet: ask for it. `roleFailed` keeps a
@@ -4260,7 +4320,7 @@
     if (!n || !n.text) return "";
     // A note that says "answer in the dock" stops being true the moment the question is answered, and leaving it
     // standing would tell the reader to answer a card that is gone. The answered change is in the history by then.
-    if (n.requestId && !(state.remoteWrites?.pending || []).some((p) => p.id === n.requestId)) {
+    if (n.requestId && !(assistantStateHome().remoteWrites?.pending || []).some((p) => p.id === n.requestId)) {
       initNotes.delete(id);
       return "";
     }
@@ -4309,7 +4369,7 @@
         initLoading = false;
         // Not forced: a read that lands while the reader is typing must leave the box alone, and the words are in the
         // drafts, so the next paint (any snapshot) carries them back.
-        if (state.assistantView.assistant === "initiatives") renderAssistantInitiatives();
+        if (assistantStateHome().assistantView.assistant === "initiatives") renderAssistantInitiatives();
       });
   }
 
@@ -4545,7 +4605,7 @@
     const pickedKey = initDraft.addTree ? initKey(initDraft.addTree) : "";
     const rooted = (row) => typeof isProjectRootRow === "function" && isProjectRootRow(row);
     const byProject = new Map();
-    for (const row of state.rows.values()) {
+    for (const row of assistantStateHome().rows.values()) {
       if (rooted(row)) continue;
       const key = initKey(row.path);
       if (mine.has(key)) continue;
@@ -6227,7 +6287,7 @@
     // is a floor over it, so the retry a reader waits for is not late by a poll.
     const wait = Math.max(INIT_READ_GAP_MS, initRetryAt - Date.now());
     initTimer = setTimeout(() => {
-      if (state.assistantView.assistant !== "initiatives") return;
+      if (assistantStateHome().assistantView.assistant !== "initiatives") return;
       if (initTyping()) return scheduleInitRefresh();
       void loadInitiatives();
     }, wait);
@@ -6687,9 +6747,9 @@
   function openInitiativeTree(project, treePath) {
     const want = initKey(treePath);
     const row =
-      state.rows.get(keyOf(project, treePath)) ||
-      [...state.rows.values()].find((r) => r.project === project && initKey(r.path) === want) ||
-      [...state.rows.values()].find((r) => initKey(r.path) === want);
+      assistantStateHome().rows.get(keyOf(project, treePath)) ||
+      [...assistantStateHome().rows.values()].find((r) => r.project === project && initKey(r.path) === want) ||
+      [...assistantStateHome().rows.values()].find((r) => initKey(r.path) === want);
     if (!row) {
       showBanner("that worktree is no longer on the board - the initiative still counts it; Remove takes it out");
       return false;
@@ -6712,7 +6772,7 @@
         if (left > 0) requestAnimationFrame(() => land(left - 1));
         return false;
       }
-      if (!state.expanded.has(key)) tr.click();
+      if (!assistantStateHome().expanded.has(key)) tr.click();
       // THE ROW GOES UNDER THE BAR, NOT INTO THE MIDDLE. Centring a row needs the page to be long enough BELOW it, and
       // opening the row is exactly what makes the page longer: a scroll taken before the row's detail is painted stops
       // at the page's old end, and the row is left at the viewport's bottom edge - measured by
@@ -6853,7 +6913,8 @@
   // grow its own idea of where the tab lives. Nothing is scrolled and nothing flashes: there is no card that was
   // asked for, and a flash on whichever card happened to be first would point at work the reader did not choose.
   function openInitiativesTab() {
-    if (!state.assistantOpen) toggleAssistant(true);
+    const page = assistantStateHome();
+    if (!page.assistantOpen) toggleAssistant(true);
     // The chart counts the ACTIVE map, so the tab goes back to that list: a press from a row whose card was filed
     // under Archived would otherwise open a tab that cannot draw the card it was asked for.
     initView = "active";
@@ -6873,7 +6934,7 @@
   // The live node, focused with its text selected: false when the pane is off screen or has not drawn its box, which
   // is the caller's cue to leave the ask parked.
   function landInitFind() {
-    if (state.assistantView?.assistant !== "initiatives") return false;
+    if (assistantStateHome().assistantView?.assistant !== "initiatives") return false;
     const box = as$("as-initiatives")?.querySelector("[data-init-find]");
     if (!box) return false;
     box.focus({ preventScroll: true });
@@ -6886,7 +6947,8 @@
   }
 
   function openInitiativeFind() {
-    if (!state.assistantOpen) toggleAssistant(true);
+    const page = assistantStateHome();
+    if (!page.assistantOpen) toggleAssistant(true);
     // The chart counts the ACTIVE map and the box Ctrl+I reaches is the active list's; the archived list's search is
     // a different field over different words, so this never lands there.
     initView = "active";
@@ -6901,7 +6963,8 @@
   function openInitiativeCard(id) {
     const want = String(id || "").trim();
     if (!want) return false;
-    if (!state.assistantOpen) toggleAssistant(true);
+    const page = assistantStateHome();
+    if (!page.assistantOpen) toggleAssistant(true);
     // The chart counts the ACTIVE map, so the tab goes back to that list: a press from a row whose card was filed
     // under Archived would otherwise open a tab that cannot draw the card it was asked for.
     initView = "active";
@@ -8236,7 +8299,7 @@
       const kind = String(e?.detail?.kind || "");
       if (kind !== "initiative" && kind !== "wave") return;
       initReadAt = 0;
-      if (state.assistantView.assistant === "initiatives") void loadInitiatives({ force: true });
+      if (assistantStateHome().assistantView.assistant === "initiatives") void loadInitiatives({ force: true });
     });
   }
 
@@ -8250,7 +8313,7 @@
   // from the store the first time a knob was added, and a key drawn in both panes is two controls for one value.
   // An unknown key falls to the watchdog pane — the panel-wide side — so a stale page can never draw an
   // assistant's key twice.
-  const scopeOfKey = (key) => (state.assistant && state.assistant.settingScope && state.assistant.settingScope[key]) || "watchdog";
+  const scopeOfKey = (key) => (assistantStateHome().assistant && assistantStateHome().assistant.settingScope && assistantStateHome().assistant.settingScope[key]) || "watchdog";
   const ownsWatchdog = (key) => scopeOfKey(key) === "watchdog";
 
   // The assistant's select is built by the board's own option builder (public/app.js), over the shared
@@ -8378,9 +8441,9 @@
   // keys lib/assistant/config.js marks `watchdog`; an assistant's own settings are in that assistant's Settings.
   function renderWatchdog(force = false) {
     const host = as$("as-watchdog");
-    if (!host || !state.assistant) return;
+    if (!host || !assistantStateHome().assistant) return;
     if (!force && typingInside("#as-watchdog")) return;
-    const a = state.assistant;
+    const a = assistantStateHome().assistant;
     const s = a.settings;
     const defs = a.ruleDefs || {};
     const levels = a.escalations || ["log", "alert", "wake", "act"];
@@ -8513,7 +8576,7 @@
   // needs no page-local memory. A snapshot that predates the key reads as `edited`, the registry's own order.
   const linkSortMode = () => {
     const api = linkRuleApi();
-    return api && typeof api.sortModeOf === "function" ? api.sortModeOf(state.settings?.linksSort) : "edited";
+    return api && typeof api.sortModeOf === "function" ? api.sortModeOf(assistantStateHome().settings?.linksSort) : "edited";
   };
   const linkSortRows = (rows) => {
     const api = linkRuleApi();
@@ -8576,7 +8639,7 @@
       linkReadAt = Date.now();
       // A READ THE READER ASKED FOR IS PAINTED EVEN WITH THE CARET IN THE SEARCH BOX: Refresh is a press, not a poll,
       // and a read that lands without drawing looks like a dead button. A poll stays guarded (see renderLinks).
-      if (state.assistantView?.assistant === "links") renderLinks(Boolean(force));
+      if (assistantStateHome().assistantView?.assistant === "links") renderLinks(Boolean(force));
     }
   }
   // A write answers the whole document the next GET would, so the pane adopts it rather than re-reading.
@@ -9119,8 +9182,8 @@
     if (want === linkSortMode()) return;
     try {
       const d = await linkSend("POST", "/api/settings/links-sort", { mode: want });
-      if (d && d.settings) state.settings = { ...(state.settings || {}), ...d.settings };
-      else state.settings = { ...(state.settings || {}), linksSort: want };
+      if (d && d.settings) assistantStateHome().settings = { ...(assistantStateHome().settings || {}), ...d.settings };
+      else assistantStateHome().settings = { ...(assistantStateHome().settings || {}), linksSort: want };
       linkStatus = {
         text: `links are drawn ${want === "created" ? "newest filed first" : "newest change first"} - the choice is saved in config.json and comes back on a reload`,
         bad: false,
@@ -9159,7 +9222,7 @@
         button.textContent = ok ? "copied" : "copy refused";
         button.classList.toggle("is-copied", Boolean(ok));
         globalThis.setTimeout(() => {
-          if (state.assistantView?.assistant !== "links") return;
+          if (assistantStateHome().assistantView?.assistant !== "links") return;
           paintLinkRows();
         }, 1200);
       });
@@ -9472,7 +9535,7 @@
     } finally {
       bridgeLoading = false;
       bridgeAt = Date.now();
-      if (state.assistantView?.assistant === "bridge") renderBridge();
+      if (assistantStateHome().assistantView?.assistant === "bridge") renderBridge();
     }
   }
 
@@ -9830,7 +9893,7 @@
   // Test keeps describing the profile whose name it is under.
   function gatewayProfileValue(id) {
     const held = gatewayField.get(id);
-    const raw = held && held.pick !== undefined ? String(held.pick) : String(((state.assistant || {}).gatewayProfile || {})[id] || "");
+    const raw = held && held.pick !== undefined ? String(held.pick) : String(((assistantStateHome().assistant || {}).gatewayProfile || {})[id] || "");
     return raw === "default" ? "" : raw;
   }
 
@@ -9967,9 +10030,9 @@
 
   function renderAssistantSettings(id = activeSessionId(), force = false) {
     const host = hostFor(id, "settings");
-    if (!host || !state.assistant) return;
+    if (!host || !assistantStateHome().assistant) return;
     if (!force && typingInside(`#${paneIdFor(id, "settings")}`)) return;
-    const a = state.assistant;
+    const a = assistantStateHome().assistant;
     const first = id === FIRST_ASSISTANT;
     const rec = sessionById(id);
     const s = first ? a.settings : (a.assistantSettings || {})[id] || {};
@@ -10242,7 +10305,7 @@
   function groupAgentCounts(rows) {
     let live = 0;
     let parked = 0;
-    const jobs = state.jobs instanceof Map ? [...state.jobs.values()] : [];
+    const jobs = assistantStateHome().jobs instanceof Map ? [...assistantStateHome().jobs.values()] : [];
     for (const row of rows) {
       const want = normPath(row.path).toLowerCase();
       let l = false;
@@ -10296,9 +10359,9 @@
 
   function renderAssistantWorktrees(id = activeSessionId(), force = false) {
     const host = hostFor(id, "worktrees");
-    if (!host || !state.assistant) return;
+    if (!host || !assistantStateHome().assistant) return;
     const rec = sessionById(id);
-    const rows = [...state.rows.values()]
+    const rows = [...assistantStateHome().rows.values()]
       .filter((r) => r && String(r.assistant?.id || "") === String(id))
       .sort((a, b) => String(a.project || "").localeCompare(String(b.project || "")) || String(a.name || "").localeCompare(String(b.name || "")));
     // The project for a tree is read from its path, not from the row's field: a tree cut outside its project's
@@ -10330,7 +10393,7 @@
     if (open.has(name)) open.delete(name);
     else open.add(name);
     saveWtGroups();
-    const view = state.assistantView;
+    const view = assistantStateHome().assistantView;
     if (view && view.subTab === "worktrees" && isAssistant(view.assistant)) renderAssistantWorktrees(view.assistant, true);
   }
 
@@ -10340,17 +10403,18 @@
   // as `data-open-row`. A row that carries a thread opens that agent too. The float is left exactly as it is: it
   // may cover part of the board, but closing it would take the reader's pane away under the click they just made.
   function openTreeOnBoard(key) {
-    const row = [...state.rows.values()].find((r) => keyOf(r.project, r.path) === key);
+    const page = assistantStateHome();
+    const row = [...page.rows.values()].find((r) => keyOf(r.project, r.path) === key);
     if (!row) return false;
-    const project = state.projects.get(row.project);
+    const project = page.projects.get(row.project);
     const root = project ? rootOf(project) : "";
-    if (root && state.collapsedRoots.has(root)) toggleRoot(root);
-    if (!state.expandedProjects.has(row.project)) toggleProject(row.project);
+    if (root && page.collapsedRoots.has(root)) toggleRoot(root);
+    if (!page.expandedProjects.has(row.project)) toggleProject(row.project);
     // A chart holds its rows past the top N back, so a tree the reader picked here can be one the board is not
     // drawing. That is the board's own "show the rest" press, not a second way to open a project: without it the
     // row exists in state and nowhere on screen, and the press would land on nothing.
     if (rowTopHidden(row)) toggleShowOld(row.project);
-    if (!state.expanded.has(key)) openAgentsBlock(key);
+    if (!page.expanded.has(key)) openAgentsBlock(key);
     if (row.thread) openAgentThread(row.thread);
     const land = () => {
       const tr = document.querySelector(`#projects tr.row[data-key="${CSS.escape(key)}"]`);
@@ -10517,7 +10581,7 @@
     const id = b.dataset.asTab;
     // A session tab keeps the sub-tab the reader left on it: Chat and Settings are the same assistant, and stepping
     // out to Alerts and back must not move them.
-    if (isAssistant(id) && state.assistantView.subTab === "chat") chatPinned = true;
+    if (isAssistant(id) && assistantStateHome().assistantView.subTab === "chat") chatPinned = true;
     setView({ assistant: id });
   });
 
@@ -10777,7 +10841,7 @@
       let answer = t.dataset.asQchoice ? t.dataset.choice : typed;
       if (!answer) {
         const picks = parkedPicks.get(id);
-        const alert = (state.assistant?.alerts || []).find((x) => x.id === id);
+        const alert = (assistantStateHome().assistant?.alerts || []).find((x) => x.id === id);
         if (picks?.size && alert) {
           answer = [...picks]
             .sort((a, b) => a - b)
@@ -11008,7 +11072,7 @@
     // ORDER, so a move is a list rather than a field. Nothing reads it yet, and the pane says so.
     if (t.dataset.asEscadd || t.dataset.asEscdel || t.dataset.asEscmove) {
       const own = t.dataset.asEscown || t.dataset.asEscadd || FIRST_ASSISTANT;
-      const cur = [...((state.assistant?.escalateTo || {})[own] || [])];
+      const cur = [...((assistantStateHome().assistant?.escalateTo || {})[own] || [])];
       if (t.dataset.asEscadd) {
         const pick = as$(`as-esc-pick-${String(own).replace(/^assistant-/, "")}`);
         const id = String(pick?.value || "").trim();
@@ -11202,7 +11266,7 @@
       // changes.
       const from = roleShown();
       const base = roleMetaOf(from);
-      const taken = new Set((state.assistant?.roles || []).map((r) => String(r.name || "").toLowerCase()));
+      const taken = new Set((assistantStateHome().assistant?.roles || []).map((r) => String(r.name || "").toLowerCase()));
       const stem = `${base?.name || "Role"} copy`;
       let name = stem;
       for (let n = 2; taken.has(name.toLowerCase()) && n < 100; n += 1) name = `${stem} ${n}`;
@@ -11351,7 +11415,7 @@
         // stay there; and the float may have been ON the deleted assistant, in which case it moves to #1 before the
         // next paint, since the tab and its pane no longer exist by then.
         if (lastSession === own) lastSession = FIRST_ASSISTANT;
-        if (state.assistantView?.assistant === own) {
+        if (assistantStateHome().assistantView?.assistant === own) {
           lastSession = FIRST_ASSISTANT;
           setView({ assistant: FIRST_ASSISTANT, subTab: "chat" });
         }
@@ -11842,8 +11906,8 @@
   // copy out of, and yanking a selection out from under them every fifteen seconds is worse than a stale
   // relative time.
   setInterval(() => {
-    const view = state.assistantView;
-    if (!state.assistantOpen || view?.subTab !== "messages" || !isAssistant(view.assistant) || document.hidden) return;
+    const view = assistantStateHome().assistantView;
+    if (!assistantStateHome().assistantOpen || view?.subTab !== "messages" || !isAssistant(view.assistant) || document.hidden) return;
     const host = hostFor(view.assistant, "messages");
     const sel = window.getSelection?.();
     if (host && sel && !sel.isCollapsed && sel.anchorNode && host.contains(sel.anchorNode)) return;
@@ -11913,7 +11977,7 @@
       // The rail: the pointer travels in client px and the width is a layout length, so the zoom divides it. Dragging
       // the edge LEFT widens the rail, which is the direction the pointer is moving.
       if (d.kind === "dock-width") {
-        state.assistantWidth = d.w - dx / z;
+        assistantStateHome().assistantWidth = d.w - dx / z;
         paintDock();
         queueSlackPaint();
         return;
@@ -11974,14 +12038,14 @@
       if (d.kind === "dock-width") {
         // Store what the clamp actually drew, not the raw pointer position: a drag past the cap must not remember a
         // width the rail can never have.
-        state.assistantWidth = dockWidth();
-        writeDockWidth(state.assistantWidth);
+        assistantStateHome().assistantWidth = dockWidth();
+        writeDockWidth(assistantStateHome().assistantWidth);
         return;
       }
       // The float is remembered where the reader left it: the drawn rect, measured back after the clamp.
       const r = el.getBoundingClientRect();
-      state.assistantFloat = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
-      writeFloatRect(state.assistantFloat);
+      assistantStateHome().assistantFloat = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      writeFloatRect(assistantStateHome().assistantFloat);
       // The console keeps the size the drag gave it through the store a console drag writes, so the rebuild that
       // replaces the node (a new turn, a fold, a reload) puts the number back on the box that follows it.
       const cons = d.out ? slackConsole() : null;
@@ -12034,7 +12098,7 @@
   // The rail is sized against the window, so a resize re-measures it: a narrower window caps the width at half of
   // it, and a topbar that wrapped to a second row moves the rail's top edge down with it.
   window.addEventListener("resize", () => {
-    if (!state.assistantOpen) return;
+    if (!assistantStateHome().assistantOpen) return;
     applyFrame(true);
     // The pane just changed height: the room goes to the open turn's console, not to the spacer above it.
     queueSlackPaint();
@@ -12044,7 +12108,7 @@
   // assume it, and only while the pane is on screen.
   if (typeof ResizeObserver === "function") {
     const bar = document.querySelector(".topbar");
-    if (bar) new ResizeObserver(() => { if (state.assistantOpen) applyFrame(true); }).observe(bar);
+    if (bar) new ResizeObserver(() => { if (assistantStateHome().assistantOpen) applyFrame(true); }).observe(bar);
   }
 
   // ---- the focus walk: Ctrl+P and Ctrl+Shift+P (queue row 1606) ---------------------------------
@@ -12207,7 +12271,7 @@
     if (!thread) return false;
     const inFloat = Boolean(card.closest("#assistant"));
     if (typeof toggleJob === "function") toggleJob(thread);
-    else if (state.collapsedJobs && typeof state.collapsedJobs.delete === "function") state.collapsedJobs.delete(thread);
+    else if (assistantStateHome().collapsedJobs && typeof assistantStateHome().collapsedJobs.delete === "function") assistantStateHome().collapsedJobs.delete(thread);
     if (inFloat) renderAssistantChat(assistantIdOfThread(thread) || activeSessionId());
     return true;
   }
@@ -12279,7 +12343,7 @@
     // ANOTHER ASSISTANT'S CARD may not be drawn at all until that tab is the one on screen, so the panel's own jump
     // (setView through showAssistantPane) runs first and the box is looked for again.
     if (!box && own && isAssistant(own)) {
-      if (!state.assistantOpen) toggleAssistant(true);
+      if (!assistantStateHome().assistantOpen) toggleAssistant(true);
       showAssistantPane(own, "chat");
       box = boxForStop(entry);
     }
@@ -12288,11 +12352,11 @@
       // Four different doors, and a box can need more than one of them: a reply box in a folded card inside the
       // folded Unattached agents card. Each is the reader's own press, run by name.
       let el = box;
-      if (el.closest("#assistant") && !state.assistantOpen) {
+      if (el.closest("#assistant") && !assistantStateHome().assistantOpen) {
         toggleAssistant(true);
         el = boxForStop(entry) || el;
       }
-      if (own && isAssistant(own) && (state.assistantView?.assistant !== own || (state.assistantView?.subTab || "chat") !== "chat")) {
+      if (own && isAssistant(own) && (assistantStateHome().assistantView?.assistant !== own || (assistantStateHome().assistantView?.subTab || "chat") !== "chat")) {
         showAssistantPane(own, "chat");
         el = boxForStop(entry) || el;
       }
@@ -12457,7 +12521,7 @@
     // Alt+Shift+A throws the aggressive switch — the second assistant key, beside the one that opens the float.
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === "A" || e.key === "a")) {
       e.preventDefault();
-      setAggressiveMode(!state.assistant?.aggressive?.on);
+      setAggressiveMode(!assistantStateHome().assistant?.aggressive?.on);
       return;
     }
     // A bare letter "A" opens it too — and only a bare one: any modifier disqualifies it (Ctrl+A stays
@@ -12496,8 +12560,8 @@
   // the room and the gateway are not in the board's SSE events, so this is the one pane that has to ask. `loadBridge`
   // keeps its own 15 s guard, so a repaint that lands here between ticks costs nothing.
   setInterval(() => {
-    if (!state.assistantOpen) return;
-    if (state.assistantView?.assistant !== "bridge") return;
+    if (!assistantStateHome().assistantOpen) return;
+    if (assistantStateHome().assistantView?.assistant !== "bridge") return;
     if (typingInside("#as-bridge")) return;
     void loadBridge();
   }, BRIDGE_POLL_MS);
@@ -12507,8 +12571,8 @@
   (function restoreFrame() {
     const el = as$("assistant");
     if (!el) return;
-    el.hidden = !state.assistantOpen;
-    as$("btn-assistant")?.classList.toggle("is-on", state.assistantOpen);
+    el.hidden = !assistantStateHome().assistantOpen;
+    as$("btn-assistant")?.classList.toggle("is-on", assistantStateHome().assistantOpen);
     applyFrame(true);
     paintAssistantButton();
     paintAggressive();
@@ -12525,7 +12589,7 @@
     wireWaveOpenNotice();
     // The Links tab's listener set, on the same rule: the pane can be the restored frame's first paint.
     wireLinksPane();
-    if (state.assistantOpen) renderAssistant();
+    if (assistantStateHome().assistantOpen) renderAssistant();
   })();
 
   // app.js calls these: applyAssistant from the snapshot, the SSE event and after a reply; the chat renderer

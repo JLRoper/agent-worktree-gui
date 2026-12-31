@@ -22,10 +22,17 @@
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move):
 //
 //   handed in                selectedSessionId, hostFor, paneIdFor, typingInside, sessionById, isAssistant,
-//                            assistantThreadName and FIRST_ASSISTANT, all of them inside public/assistant.js's
-//                            IIFE and given here as this factory's one argument.
-//   page-wide already        esc (public/core/dom-format.js), state (public/app.js) and conversations()
-//                            (public/turns.js), which the pane reads itself, as it did before the move.
+//                            assistantThreadName, FIRST_ASSISTANT and assistantStateHome, all of them inside
+//                            public/assistant.js's IIFE and given here as this factory's one argument.
+//   page-wide already        esc (public/core/dom-format.js) and conversations() (public/turns.js), which the pane
+//                            reads itself, as it did before the move.
+//
+// THE PAGE'S `state` IS READ THROUGH THE ACCESSOR, NEVER BARE (bug #23). This pane used to read `state` itself -
+// "page-wide already" - and that held only while app.js had run. The float arms paintWatchClocks() on a one-second
+// clock at its own load, so on a page whose /app.js failed this pane threw `state is not defined` once a second,
+// out of a clock the float had just started; the files are two, the reader's state is one. public/assistant.js owns
+// the hold (assistantStateHome), so the accessor is handed in here with the rest of the helpers and this file has no
+// copy of its own to keep in step.
 
 window.WMApp = window.WMApp || {};
 window.WMApp.assistantWatches = function assistantWatches(deps) {
@@ -33,6 +40,7 @@ window.WMApp.assistantWatches = function assistantWatches(deps) {
   const {
     selectedSessionId, hostFor, paneIdFor, typingInside,
     sessionById, isAssistant, assistantThreadName, FIRST_ASSISTANT,
+    assistantStateHome,
   } = deps;
 
   // ---- watches --------------------------------------------------------------------------------
@@ -65,10 +73,11 @@ window.WMApp.assistantWatches = function assistantWatches(deps) {
   // owner is stamped on the record, so switching session switches the list. The add form makes the watch for the
   // assistant whose pane it is in.
   function renderAssistantWatches(force = false, id = selectedSessionId()) {
+    const page = assistantStateHome();
     const host = hostFor(id, "watches");
-    if (!host || !state.assistant) return;
+    if (!host || !page.assistant) return;
     if (!force && typingInside(`#${paneIdFor(id, "watches")}`)) return;
-    const watches = state.assistant.watches || [];
+    const watches = page.assistant.watches || [];
     // Whose list this is: the pane's own assistant. There is no fallback left to make — a watch list is never the
     // panel's, it is the session's whose tab holds it.
     const who = id;
@@ -106,8 +115,9 @@ window.WMApp.assistantWatches = function assistantWatches(deps) {
   // holds a form the reader may be typing into, and rebuilding it on every tick would take the caret, the scroll
   // and the selection with it. The bar is the fraction of the deadline still to run, so it empties as time goes.
   function paintWatchClocks() {
-    const view = state.assistantView;
-    if (!state.assistantOpen || view?.subTab !== "watches" || !isAssistant(view.assistant)) return;
+    const page = assistantStateHome();
+    const view = page.assistantView;
+    if (!page.assistantOpen || view?.subTab !== "watches" || !isAssistant(view.assistant)) return;
     const host = hostFor(view.assistant, "watches");
     if (!host) return;
     const now = Date.now();

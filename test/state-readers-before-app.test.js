@@ -1,11 +1,15 @@
-// THE TWO READERS THE SHELL LOADS BEFORE public/app.js, DRIVEN IN THE PAGE'S OWN ORDER.
+// THE THREE READERS THE SHELL LOADS AROUND public/app.js, DRIVEN IN THE PAGE'S OWN ORDER.
 //
 // public/index.html loads public/board/bugs.js at line 1644 and public/turns.js at line 2071, and public/app.js - the
 // file that DECLARES the page's shared `state` - at line 2409. Both readers therefore run while `state` does not
 // exist yet, and a press that landed before app.js had run - or a page served while the panel restarts, where app.js
 // never loaded at all - threw `Uncaught ReferenceError: state is not defined` out of them. client.log recorded it
 // across five restarts, most recently at 2026-12-31T00:41:37.354Z (bugs.js:44) and 00:41:42.696Z (bugs.js:44 twice,
-// turns.js:864).
+// turns.js:864). public/assistant.js is the third: the shell loads it AFTER app.js on purpose, so it is not a load-order
+// case in the same sense, but a page whose /app.js failed leaves it exactly as exposed, and it wrote the assistant's
+// own fields onto `state` at its own load - client.log 2026-12-31T01:01:58.119Z, `Uncaught ReferenceError: state is not
+// defined (assistant.js:342)`, before anything on its surface drew. All three now read the page's state through one
+// accessor each (bugStateHome, turnState, assistantStateHome).
 //
 // WHAT IS PINNED HERE, and none of it asserts a line of source text:
 //   1. loaded in that order with NO `state` at all, the reads the log names answer instead of throwing - bugState()
@@ -16,7 +20,15 @@
 //   3. with the page's state declared, both accessors answer that exact object (`===`), which is why the normal path
 //      cannot behave differently - it is the same object the page already used;
 //   4. the bug entry and the turn view render byte-identically with the page's state and without it (the hold carries
-//      an empty board's values), so the fix moved no pixel of either view.
+//      an empty board's values), so the fix moved no pixel of either view;
+//   5. assistant.js - which the shell loads AFTER app.js - loads with no `state` in the realm at all, publishes the
+//      one function app.js calls, and answers every press it arms at load: the bare "a" that opens the float, Escape,
+//      Ctrl+P, the float's own toggle, frame and chat renderer, and the pointer moves it listens for. Its own load
+//      writes land on the page's own object when app.js ran first, and on a hold with the same values when it did not.
+//   6. the same file is RED on origin/main's bytes with the panel's own sentence - `Uncaught ReferenceError: state is
+//      not defined` at `state.assistant = state.assistant || null;` - measured by running this file's own load against
+//      `git show origin/main:public/assistant.js`; a permanent base arm would turn red the day the base moves, so the
+//      measurement is quoted in docs/reports/assistant-state-before-app-2026-12-31.html instead.
 //
 // WHY A vm. These are classic scripts: no module, no export, a top-level `function` is a global and `state` is a
 // top-level `const`. `vm.runInContext` runs the SHIPPED file, and a `const state = {...}` declared by a later script
@@ -31,6 +43,25 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replac
 const bugsSrc = read("../public/board/bugs.js");
 const bugsPageSrc = read("../public/board/bugs-page.js");
 const turnsSrc = read("../public/turns.js");
+const assistantSrc = read("../public/assistant.js");
+// The shell's own scripts, in public/index.html's order, loaded from the SHIPPED bytes. assistant.js calls three of
+// them at its own load - window.WMApp.assistantWatches, .queueCards and .taskPipelineWindow, each a factory handed this
+// file's helpers - and reads wtThemeHue, wtInitiativeFold and wtInitiativeSort while it loads as well, so those files
+// are real here rather than stand-ins. None of them reads `state`, so loading them first takes nothing away from what
+// this file proves: the page minus app.js, which is the page the recorded throw happened on.
+const SHELL = [
+  "../public/core/transport.js",
+  "../public/core/header-buttons.js",
+  "../public/assistant/watches.js",
+  "../public/queue-cards.js",
+  "../public/assistant/task-pipeline-window.js",
+  "../public/core/theme-hue.js",
+  "../public/core/initiative-fold.js",
+  "../public/core/initiative-sort.js",
+  "../public/board/queue-row.js",
+  "../public/board/queue-detail.js",
+  "../public/board/queue-drag.js",
+].map(read);
 // The fold book turnIsOpen/toggleTurn hand the state to, loaded the way the page loads it (a classic script on the
 // global) so the shipped calls resolve instead of taking a stand-in.
 await import("../public/core/turn-fold.js");
@@ -55,13 +86,18 @@ const esc = (v) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // The document both files register on. `dispatch` runs every listener for an event and answers the errors they threw,
-// so a case can say WHICH reader threw instead of reporting a blank page.
+// so a case can say WHICH reader threw instead of reporting a blank page. It is also the document assistant.js's own
+// load meets: `querySelector`/`getElementById` answer nothing, which is the page with no board in it - the float's
+// boot returns at its first `as$("assistant")` instead of painting a surface that is not there.
 function fakeDocument() {
   const listeners = new Map();
   return {
     scrollingElement: { scrollTop: 0, scrollHeight: 0, clientHeight: 0 },
-    documentElement: { scrollTop: 0, scrollHeight: 0, clientHeight: 0 },
+    documentElement: { scrollTop: 0, scrollHeight: 0, clientWidth: 1280, clientHeight: 800 },
     body: null,
+    activeElement: null,
+    hidden: false,
+    visibilityState: "visible",
     addEventListener(type, fn) {
       const list = listeners.get(type) || [];
       list.push(fn);
@@ -69,8 +105,19 @@ function fakeDocument() {
     },
     removeEventListener() {},
     querySelector: () => null,
+    querySelectorAll: () => [],
     getElementById: () => null,
-    createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, appendChild() {}, setAttribute() {} }),
+    createElement: () => ({
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      appendChild() {},
+      setAttribute() {},
+      addEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      dataset: {},
+      innerHTML: "",
+    }),
     dispatch(type, target = null) {
       const thrown = [];
       for (const fn of listeners.get(type) || []) {
@@ -83,15 +130,23 @@ function fakeDocument() {
       return thrown;
     },
     listenerCount: (type) => (listeners.get(type) || []).length,
+    listenerTypes: () => [...listeners.keys()],
+    keydown: () => [...(listeners.get("keydown") || [])],
   };
 }
 
 // One page: a vm context shaped like the shell (document, esc, the two clocks and the fold book), with NO `state` in
-// it. `load` runs a shipped file into it; `run` answers what a page expression answered.
+// it. `load` runs a shipped file into it; `run` answers what a page expression answered. The browser globals beyond
+// the DOM are the shrunken but honest ones - `window` is the context itself, so a file that publishes `window.X` is
+// publishing a page global, and the three clocks are recorded rather than run, because what this file proves is what
+// the page ARMS, not what its clocks do a second later.
 function page() {
   const document = fakeDocument();
   const frames = [];
-  const ctx = vm.createContext({
+  const intervals = [];
+  const stored = new Map();
+  const windowListeners = new Map();
+  const sandbox = {
     document,
     esc,
     relTime: () => "3h",
@@ -100,19 +155,82 @@ function page() {
     turnStateText: () => "done · 21s",
     turnTokensTitle: () => "",
     setScroll() {},
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: {
+      getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+      setItem: (k, v) => stored.set(k, String(v)),
+      removeItem: (k) => stored.delete(k),
+    },
     requestAnimationFrame: (fn) => {
       frames.push(fn);
       return frames.length;
     },
     cancelAnimationFrame() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: (fn, ms) => {
+      intervals.push({ fn, ms });
+      return intervals.length;
+    },
+    clearInterval() {},
+    addEventListener(type, fn) {
+      const list = windowListeners.get(type) || [];
+      list.push(fn);
+      windowListeners.set(type, list);
+    },
+    removeEventListener() {},
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    location: { search: "", hash: "", pathname: "/", href: "http://panel.test/" },
+    navigator: { userAgent: "node", clipboard: { writeText: async () => {} } },
+    history: { replaceState() {}, pushState() {} },
+    URLSearchParams,
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
     isCardScrollport: () => false,
     wtTurnFold,
-  });
+    console,
+  };
+  sandbox.window = sandbox;
+  const ctx = vm.createContext(sandbox);
   return {
     ctx,
     document,
     frames,
+    intervals,
+    stored,
+    // One keyboard press, shaped the way a browser sends it, to every handler that listens for it - on the document
+    // and on the window, which is where assistant.js's own keys are. Answers what those handlers threw, so a case can
+    // name the reader that died instead of reporting a page that did nothing.
+    press(event) {
+      const thrown = [];
+      for (const fn of [...document.keydown(), ...(windowListeners.get("keydown") || [])]) {
+        try {
+          fn({ type: "keydown", repeat: false, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, preventDefault() {}, stopPropagation() {}, target: { closest: () => null }, ...event });
+        } catch (error) {
+          thrown.push(error);
+        }
+      }
+      return thrown;
+    },
+    // The clocks this page armed at a given period, run once. A tick that throws is the defect the recorded log
+    // showed a SECOND after load rather than during it, so the periods are kept with their functions.
+    tick(ms = 1000) {
+      const thrown = [];
+      for (const it of intervals.filter((i) => i.ms === ms)) {
+        try {
+          it.fn();
+        } catch (error) {
+          thrown.push(error);
+        }
+      }
+      return thrown;
+    },
     load: (src) => vm.runInContext(src, ctx),
     run: (expr) => vm.runInContext(expr, ctx),
     declareState: () => vm.runInContext(PAGE_STATE, ctx),
@@ -269,4 +387,86 @@ test("the bug entry and the turn view render byte-identically with and without t
   assert.match(withoutState, /the save button answers 404 on the second press/, "the entry's title");
   assert.match(withoutState, /turn 1 · done · 21s/, "the turn's head");
   assert.match(withoutState, /Here it is again, and it got better in the last few minutes\./, "the turn's peek");
+});
+
+// ---- 5. assistant.js: the page with NO app.js -------------------------------------------------------------------
+// The shell's own order for the float - every script public/index.html loads before /assistant.js, then the file
+// itself, and app.js nowhere. This is `?no-app=1` of tools/verify-state-before-app.mjs, in a vm.
+function assistantPage({ withApp = false } = {}) {
+  const p = page();
+  if (withApp) p.declareState(); // app.js first: the ordinary page
+  for (const src of SHELL) p.load(src);
+  p.load(assistantSrc);
+  return p;
+}
+
+test("assistant.js loads with no `state` in the realm, and every press it arms answers", () => {
+  const p = assistantPage();
+  assert.equal(p.run("typeof state"), "undefined", "app.js really did not run on this page");
+
+  // The file ran to its tail: the one function app.js calls, and the presses the chart and the search reach it by.
+  assert.equal(p.run("typeof window.applyAssistant"), "function", "the float published applyAssistant");
+  assert.equal(p.run("typeof window.__assistantToggle"), "function", "and the toggle");
+  assert.equal(p.run("typeof window.__assistantRenderChat"), "function", "and the chat renderer");
+  assert.equal(p.run("typeof window.__assistantFrame"), "function", "and the frame applier");
+
+  // Every listener the file registered at load answers with no page state at all.
+  const types = p.document.listenerTypes();
+  assert.ok(types.includes("keydown"), `the float armed its keyboard listener (${types.join(", ")})`);
+  for (const type of types) {
+    assert.deepEqual(p.document.dispatch(type).map((e) => `${e.name}: ${e.message}`), [], `the ${type} listener answers`);
+  }
+
+  // The presses themselves. A bare "a" opens the float - the write lands on the hold, and the flag it writes is the
+  // proof the press completed rather than dying under it.
+  assert.deepEqual(p.press({ key: "a", code: "KeyA" }).map((e) => `${e.name}: ${e.message}`), [], "a bare A answers");
+  assert.equal(p.stored.get("wm.assistantOpen"), "1", "and it opened the float");
+  assert.deepEqual(p.press({ key: "A", code: "KeyA", shiftKey: true }).map((e) => `${e.name}: ${e.message}`), [], "a capital A answers");
+  assert.equal(p.stored.get("wm.assistantOpen"), "1", "and a capital is not the shortcut");
+  assert.deepEqual(p.press({ key: "a", code: "KeyA", ctrlKey: true, shiftKey: true }).map((e) => `${e.name}: ${e.message}`), [], "Ctrl+Shift+A answers");
+  assert.equal(p.stored.get("wm.assistantOpen"), "0", "and it closed the float again");
+  assert.deepEqual(p.press({ key: "Escape", code: "Escape" }).map((e) => `${e.name}: ${e.message}`), [], "Escape answers");
+  assert.deepEqual(p.press({ key: "p", code: "KeyP", ctrlKey: true }).map((e) => `${e.name}: ${e.message}`), [], "Ctrl+P answers");
+  assert.deepEqual(p.press({ key: "a", code: "KeyA", altKey: true, shiftKey: true }).map((e) => `${e.name}: ${e.message}`), [], "Alt+Shift+A answers");
+
+  // The float's own controls, called the way app.js and the chart call them.
+  assert.equal(p.run("window.__assistantToggle(true)"), undefined, "the toggle answers when app.js calls it");
+  assert.equal(p.run("window.__assistantToggle(false)"), undefined, "in both directions");
+  assert.equal(p.run("window.__assistantRenderChat('panel-assistant')"), undefined, "the chat renderer answers with no card to draw");
+  assert.equal(p.run("window.__assistantFrame()"), undefined, "and the frame applier answers with no rail to place");
+});
+
+test("the float arms the same clocks on a page with and without app.js, and its one-second tick answers", () => {
+  const without = assistantPage();
+  const after = assistantPage({ withApp: true });
+  const periods = (p) => p.intervals.map((i) => i.ms);
+  assert.ok(periods(without).length >= 1, `the float armed its clocks (${periods(without).join(", ")})`);
+  assert.ok(periods(without).includes(15_000), "one of them is the bridge's own 15 s read");
+  assert.deepEqual(periods(after), periods(without), "and a page with the state arms exactly the same ones");
+  // The watch countdown, one tick a second, is armed HERE and paints out of public/assistant/watches.js. It threw
+  // `state is not defined` on a page with no app.js until that pane took this file's accessor, so the tick is a case
+  // of its own: the clock the float starts is part of what the float must answer for.
+  assert.deepEqual(without.tick(1000).map((e) => `${e.name}: ${e.message}`), [], "the one-second watch clock answers with no page state");
+  assert.deepEqual(after.tick(1000).map((e) => `${e.name}: ${e.message}`), [], "and on the ordinary page");
+});
+
+test("the assistant's own load writes land on the page's object, and on a hold that answers the same values", () => {
+  const after = assistantPage({ withApp: true });
+  const page = after.pageState();
+  // The six lines the recorded throw came out of, read on the page's own object.
+  assert.equal(page.assistant, null, "assistant");
+  assert.equal(page.assistantThread, "panel-assistant", "assistantThread");
+  assert.equal(page.assistantOpen, false, "assistantOpen");
+  assert.deepEqual({ ...page.assistantView }, { assistant: "assistant-1", subTab: "chat" }, "assistantView");
+  // Nothing dragged yet, so the field is null and `dockWidth()` clamps to DOCK_DEFAULT when the rail is drawn - the
+  // same value an ordinary page's first paint uses.
+  assert.equal(page.assistantWidth, null, "no remembered rail width");
+  assert.equal(page.assistantFloat, null, "and no remembered float rect");
+
+  // The same press on both pages: the float opens and writes the flag it always writes, whichever object it landed on.
+  const without = assistantPage();
+  assert.deepEqual(without.press({ key: "a", code: "KeyA" }).map((e) => `${e.name}: ${e.message}`), [], "the press answers with no state");
+  assert.deepEqual(after.press({ key: "a", code: "KeyA" }).map((e) => `${e.name}: ${e.message}`), [], "and on the ordinary page");
+  assert.deepEqual([...without.stored], [...after.stored], "and leaves the same localStorage record the page's own state does");
+  assert.equal(page.assistantOpen, true, "which is the page's own field, written by that press");
 });

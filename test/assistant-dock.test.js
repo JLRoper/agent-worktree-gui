@@ -75,7 +75,9 @@ test("one close toggle, and the topbar button is the other way in", () => {
 test("the width is remembered, not a rect", () => {
   assert.match(code, /const DOCK_KEY = "wm\.assistantWidth"/);
   assert.match(code, /localStorage\.setItem\(DOCK_KEY, String\(Math\.round\(w\)\)\)/);
-  assert.match(code, /state\.assistantWidth = state\.assistantWidth \?\? readDockWidth\(\)/);
+  // The page's state, read through public/assistant.js's one accessor (bug #23): the six lines that used to read
+  // `state` bare at that file's load write through the same door.
+  assert.match(code, /page\.assistantWidth = page\.assistantWidth \?\? readDockWidth\(\)/);
   assert.doesNotMatch(code, /JSON\.parse\(localStorage\.getItem\(DOCK_KEY/,
     "a width is one number, not a rect to parse");
 });

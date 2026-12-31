@@ -1,29 +1,33 @@
 #!/usr/bin/env node
-// THE TWO READERS THE SHELL LOADS BEFORE public/app.js: A REAL PANEL, A REAL BROWSER, ONE REAL RESTART.
+// THE READERS THE SHELL LOADS AROUND public/app.js: A REAL PANEL, A REAL BROWSER, ONE REAL RESTART.
 //
 //   node tools/verify-state-before-app.mjs
 //
 // HARNESS: LIVE GATE
 //
 // WHAT IT PROVES. public/index.html loads public/board/bugs.js (line 1644) and public/turns.js (line 2071) BEFORE
-// public/app.js (line 2409), which is the file that declares the page's shared `state`. client.log recorded
-// `Uncaught ReferenceError: state is not defined` out of both of them across five restarts (bugs.js:44, turns.js:864),
-// so this walks the page itself and reads the console the reader reads:
+// public/app.js (line 2409), which is the file that declares the page's shared `state`, and public/assistant.js (line
+// 2465) AFTER it. client.log recorded `Uncaught ReferenceError: state is not defined` out of the first two across five
+// restarts (bugs.js:44, turns.js:864) and out of the third on a page whose /app.js was refused (assistant.js:342,
+// 2026-12-31T01:01:58.119Z), so this walks the page itself and reads the console the reader reads:
 //
-//   1. THE ORDINARY PAGE. The panel's own page, loaded with app.js: no console error, no uncaught error, and both
-//      readers answer the page's own state - `bugStateHome() === state` and `turnState() === state`.
+//   1. THE ORDINARY PAGE. The panel's own page, loaded with app.js: no console error, no uncaught error, both early
+//      readers answer the page's own state - `bugStateHome() === state` and `turnState() === state` - and the float's
+//      own load wrote its six fields onto that same object.
 //   2. THE PAGE WITHOUT app.js. A real load with /app.js refused (what a page served while the panel is coming back
 //      up meets, and the shape every recorded throw happened on), then the presses the log named: a bug note typed
 //      into a box, the wheel that stands the turn's pin down, and bugState() itself. The claim is an EMPTY console
-//      and readers that answer, not a shorter throw.
+//      and readers that answer, not a shorter throw - and the float, which is loaded by the same page with no app.js
+//      at all, got to its own tail and published the one function app.js calls.
 //   3. ONE REAL RESTART. The panel is stopped through its own door, booted again on the same port and the same store,
 //      and the page is reloaded into it: the console and the panel's own client.log are read across the restart's
 //      two timestamps and must carry no error from either reader.
 //
-// THE BEFORE-PICTURE IS NOT RUN HERE. The same page with the same refusal, served by origin/main's two readers,
-// printed `ReferenceError: state is not defined` on all three presses; that measurement is frozen in
+// THE BEFORE-PICTURE IS NOT RUN HERE. The same page with the same refusal, served by origin/main's readers, printed
+// `ReferenceError: state is not defined` on all three presses; that measurement is frozen in
 // docs/reports/state-before-app-2026-12-31.html rather than re-taken, because a gate that needs the base bytes stops
-// working the day the base moves.
+// working the day the base moves. The float's own before-picture is frozen the same way, in
+// docs/reports/assistant-state-before-app-2026-12-31.html.
 //
 // BROWSER HALF. This harness IS a browser: it prints BROWSER-HALF-NOT-RUN and exits 2 when Playwright is absent,
 // rather than passing a page that was never opened.
@@ -86,12 +90,14 @@ function watching(page) {
 }
 // THREE KINDS OF LINE, and only one of them is this harness's subject.
 //   refused  the browser's own "Failed to load resource: 404" for the /app.js this file REFUSED on purpose;
-//   mine     an error out of board/bugs.js or turns.js, which is what this row owns;
-//   other    any other page script still reading `state` bare with app.js absent. public/assistant.js:342 is one
-//            (`state.assistant = state.assistant || null` at its own load) and it is NOT this row's file: it is
-//            named here and printed, never asserted, because a gate this row owns must not go red for a file another
-//            row holds. It carries a bug record of its own.
-const READERS = /(board\/bugs\.js|turns\.js)/;
+//   mine     an error out of board/bugs.js, turns.js, assistant.js or the float's own cut assistant/watches.js,
+//            which is what this harness owns;
+//   other    any other page script still reading `state` bare with app.js absent. The float used to be one of these -
+//            assistant.js:342, `state.assistant = state.assistant || null` at its own load, named and printed rather
+//            than asserted because a gate this row owned must not go red for a file another row held. That file is
+//            this harness's now: it reads the page's state through assistantStateHome(), so its lines are `mine` and
+//            the claim is zero, not "someone else's".
+const READERS = /(board\/bugs\.js|turns\.js|assistant\.js|watches\.js)/;
 function classify(lines) {
   const refused = [];
   const mine = [];
@@ -123,6 +129,18 @@ try {
     check(identity.has, "app.js declared the page's state");
     check(identity.bugs, "board/bugs.js reads THAT object, not a copy");
     check(identity.turns, "turns.js reads THAT object, not a copy");
+    // The float is loaded AFTER app.js, so its load cannot fail on load order - but it wrote the same six fields onto
+    // the same object, and on a page whose app.js never arrives those six lines are exactly what used to throw.
+    const floatOn = await page.evaluate(() => ({
+      published: typeof window.applyAssistant === "function",
+      thread: typeof state === "object" ? state.assistantThread : null,
+      open: typeof state === "object" ? typeof state.assistantOpen : "no state",
+      view: typeof state === "object" && state.assistantView ? state.assistantView.assistant : null,
+    }));
+    check(floatOn.published, "public/assistant.js published applyAssistant for app.js to call");
+    check(floatOn.thread === "panel-assistant", "and its own load wrote assistantThread onto the page's state", String(floatOn.thread));
+    check(floatOn.open === "boolean", "and created assistantOpen, which app.js's literal does not carry", String(floatOn.open));
+    check(floatOn.view === "assistant-1", "and created assistantView the same way", String(floatOn.view));
 
     // ---- 2. the page without app.js ------------------------------------------------------------------------------
     // /app.js refused, the way a page fetched while the panel is coming back up meets it. Everything else loads.
@@ -131,6 +149,17 @@ try {
     await page.goto(`${panel.base}/?no-app=1`, { waitUntil: "domcontentloaded", timeout: 30_000 });
     await settle(900);
     check((await page.evaluate(() => typeof state)) === "undefined", "app.js really did not run on this page");
+    // The float, on a page where the binding it used to write to at load never exists. It gets to its own tail and
+    // leaves the rail shut, which is what its cold assistantOpen false draws - and no line out of it is in the console.
+    const floatWithout = await page.evaluate(() => ({
+      published: typeof window.applyAssistant === "function",
+      toggle: typeof window.__assistantToggle === "function",
+      frame: typeof window.__assistantFrame === "function",
+      rail: Boolean(document.getElementById("assistant")),
+      hidden: document.getElementById("assistant")?.hidden ?? null,
+    }));
+    check(floatWithout.published && floatWithout.toggle && floatWithout.frame, "public/assistant.js reached its own tail with no app.js and published its entry points");
+    check(floatWithout.rail && floatWithout.hidden === true, "and left the rail shut on the hold's own assistantOpen false", `rail ${floatWithout.rail} hidden ${floatWithout.hidden}`);
     const readers = await page.evaluate(() => {
       const out = {};
       try {
@@ -172,12 +201,12 @@ try {
     await settle(700);
     const seenWithout = classify(without);
     console.log(`CONSOLE  refused /app.js: ${seenWithout.refused.length} line(s); this row's readers: ${seenWithout.mine.length}; other scripts: ${seenWithout.other.length}`);
-    check(seenWithout.mine.length === 0, "no console or uncaught error out of board/bugs.js or turns.js on the page without app.js", seenWithout.mine.join(" | "));
-    if (seenWithout.other.length) console.log(`OTHER  still reads \`state\` bare on a page with no app.js (not this row's file): ${seenWithout.other.join(" | ")}`);
+    check(seenWithout.mine.length === 0, "no console or uncaught error out of board/bugs.js, turns.js or the float on the page without app.js", seenWithout.mine.join(" | "));
+    if (seenWithout.other.length) console.log(`OTHER  still reads \`state\` bare on a page with no app.js (not this harness's files): ${seenWithout.other.join(" | ")}`);
     const refusedLog = stateErrors(await clientLines());
     const mineLog = refusedLog.filter((line) => READERS.test(line));
     const otherLog = refusedLog.filter((line) => !READERS.test(line));
-    check(mineLog.length === 0, "and the panel's client.log carries no `state is not defined` from them", mineLog.join(" | "));
+    check(mineLog.length === 0, "and the panel's client.log carries no `state is not defined` from any of them", mineLog.join(" | "));
     if (otherLog.length) console.log(`OTHER  client.log: ${otherLog.join(" | ")}`);
     await page.unroute(/\/app\.js(\?|$)/);
 

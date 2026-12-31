@@ -199,7 +199,7 @@ test("the paint composes through the held order, and only an entry consumes the 
   const composes = paint.indexOf("initShownOf();");
   assert.ok(adopts > 0 && enters > adopts && composes > enters, "adopt the mode, enter if pending, then compose");
   // And the entry points: a tab switch, a refresh and the return to the active list.
-  assert.match(assistant, /if \(next\.assistant === "initiatives" && state\.assistantView\.assistant !== "initiatives"\) initEntryPending = true;/);
+  assert.match(assistant, /if \(next\.assistant === "initiatives" && page\.assistantView\.assistant !== "initiatives"\) initEntryPending = true;/);
   assert.match(assistant, /initEntryPending = true;\r?\n\s*void loadInitiatives\(\{ force: true \}\);/);
   assert.match(assistant, /if \(wasArchived && initView === "active"\) initEntryPending = true;/);
   // The pager still counts the narrowed list, so a filtered set pages its own result.

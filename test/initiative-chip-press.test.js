@@ -113,7 +113,7 @@ test("the page publishes the opener the press calls", () => {
 const openerCode = sliceBetween(assistant, 'let initLandId = "";', "\n  // An assistant's NAME in the card");
 
 test("the opener raises the float, selects the Initiatives pane and unfolds that card before the paint", () => {
-  assert.match(openerCode, /if \(!state\.assistantOpen\) toggleAssistant\(true\);/);
+  assert.match(openerCode, /if \(!page\.assistantOpen\) toggleAssistant\(true\);/);
   assert.match(openerCode, /setView\(\{ assistant: "initiatives" \}\)/);
   // The add/paint order is the CARD opener's own (the tab opener beside it has no card to land and no id to add).
   const cardCode = sliceBetween(assistant, "  function openInitiativeCard(id) {", "\n  // An assistant's NAME in the card");
