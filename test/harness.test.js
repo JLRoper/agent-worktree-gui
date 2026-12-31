@@ -1,5 +1,6 @@
 // The harness itself, asserted. If these fail, every other test in this directory is lying.
 import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
@@ -90,6 +91,7 @@ test("every declared harness is wired the way its own header says", async () => 
     "tools/verify-action-harvest.mjs",
     "tools/verify-restart-line-harvest.mjs",
     "tools/verify-clarify-expired-card.mjs",
+    "tools/verify-state-before-app.mjs",
   ]) {
     assert.ok(
       live.some((x) => x.rel === name),
@@ -116,4 +118,50 @@ test("every declared harness is wired the way its own header says", async () => 
   }
 
   assert.ok(live.length >= 2, `the fleet keeps at least the two live gates this contract exists for; found ${live.length}`);
+});
+
+// A HARNESS LINE THAT POINTS AT NOTHING IS WORSE THAN NO LINE. The line is what a reader and a brief writer act on:
+// `npm run verify:<subject>` is meant to re-run the measurement, and a `tools/<name>.mjs` it names is meant to be the
+// subject. Two tools carried a line naming a `verify:*` entry no manifest defined, so the command a brief quoted
+// answered "Missing script" while the file itself looked trustworthy - the declaration outlived the wiring and nothing
+// said so. This holds the other direction: it reads every tool's harness line (the SAME header region the runner
+// reads: the first 40 lines, a line-leading `//`), resolves each `verify:<name>` through package.json to the file that
+// script runs, and requires that file to be on disk. A renamed script, a dropped manifest entry or a script pointing
+// at a file that moved fails HERE, at the landing, naming both the tool and the script - not later, in a brief.
+test("every harness line names a script that exists, in the manifest and on disk", async () => {
+  const scripts = pkg.scripts ?? {};
+  const files = [];
+  for (const dir of ["tools", "harness"]) {
+    const abs = path.join(ROOT, dir);
+    if (!existsSync(abs)) continue;
+    for (const name of readdirSync(abs).filter((f) => f.endsWith(".mjs")).sort()) {
+      files.push({ rel: `${dir}/${name}`, abs: path.join(abs, name) });
+    }
+  }
+  // A scan over an empty or renamed directory would report a clean sweep forever, so the population is asserted too.
+  assert.ok(files.length >= 100, `the sweep must read the tool tree; found ${files.length} file(s) under tools/ and harness/`);
+
+  const findings = [];
+  let declared = 0;
+  for (const f of files) {
+    const head = (await readFile(f.abs, "utf8")).split(/\r?\n/).slice(0, 40);
+    const line = head.find((l) => /^\s*\/\/\s*HARNESS:/.test(l));
+    if (!line) continue;
+    declared += 1;
+    for (const npmName of line.match(/\bverify:[a-z0-9-]+/g) ?? []) {
+      const command = scripts[npmName];
+      if (typeof command !== "string") {
+        findings.push(`${f.rel} names ${npmName}, which package.json does not define`);
+        continue;
+      }
+      for (const target of String(command).match(/\b(?:tools|harness)\/[A-Za-z0-9._-]+\.mjs/g) ?? []) {
+        if (!existsSync(path.join(ROOT, target))) findings.push(`${f.rel} names ${npmName} -> ${target}, which is not on disk`);
+      }
+    }
+    for (const target of line.match(/\b(?:tools|harness)\/[A-Za-z0-9._-]+\.mjs/g) ?? []) {
+      if (!existsSync(path.join(ROOT, target))) findings.push(`${f.rel} names ${target}, which is not on disk`);
+    }
+  }
+  assert.ok(declared >= 100, `the sweep found ${declared} harness line(s); a tree with none is a broken scan, not a clean one`);
+  assert.deepEqual(findings, [], `a harness line that points at nothing is worse than none:\n  ${findings.join("\n  ")}`);
 });
