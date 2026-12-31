@@ -186,7 +186,7 @@ test("6. one pass steers only the rows that are owed a steer", () => {
   ]);
   // row 2 is progressing, row 3 is done: neither was touched
   assert.equal(plans.some((p) => p.taskId === 2 || p.taskId === 3), false);
-  assert.deepEqual(PANEL_STEER_KINDS, ["merged", "budget"]);
+  assert.deepEqual(PANEL_STEER_KINDS, ["merged", "budget", "cap"]);
   assert.equal(STEER_COMMIT_WINDOW_SECONDS, 30 * 60);
 });
 
