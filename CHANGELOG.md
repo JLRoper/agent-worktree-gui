@@ -4,18 +4,80 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.84.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1567 releases from v0.1.0 (2026-10-20) to v3.84.1 (2026-12-30), 4433 commits listed between the tags. The landing's own version bump
+1572 releases from v0.1.0 (2026-10-20) to v3.85.1 (2026-12-30), 4445 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.1 — 2026-12-30 · 2 commits
+
+[`07fbb79`](https://github.com/JLRoper/agent-worktree-gui/commit/07fbb7990d20993772c1b69044475aa50a0db12a) · [compare v3.85.0...v3.85.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.0...v3.85.1)
+
+### Fixed
+
+- fix: a command that could not run is COULD NOT RUN, not a failed command with a fabricated exit code (row 1706) ([`4f2eb18`](https://github.com/JLRoper/agent-worktree-gui/commit/4f2eb1839b6390e3df2128e2bd1a1c149879fce8))
+
+### Docs & tests
+
+- docs: render the changelog - 1571 releases ([`a8f6d63`](https://github.com/JLRoper/agent-worktree-gui/commit/a8f6d63ac5c55093e00674365a8f918812e4ab48))
+
+## v3.85.0 — 2026-12-30 · 2 commits
+
+[`8ad8e3e`](https://github.com/JLRoper/agent-worktree-gui/commit/8ad8e3e86bb60d0b43d18afdc24c98f5ceba0e95) · [compare v3.84.4...v3.85.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.4...v3.85.0)
+
+### Added
+
+- feat: the tool-call cap reserves its last calls for the close, and a run at the reserve is told in one line (row 1711) ([`cd42db0`](https://github.com/JLRoper/agent-worktree-gui/commit/cd42db0d70ae3ef9a41c392e3a5ef41d162b9a8c))
+
+### Docs & tests
+
+- docs: render the changelog - 1570 releases ([`ed56b4b`](https://github.com/JLRoper/agent-worktree-gui/commit/ed56b4b927229f9ca9e7cf5cfd07f8f9e07e9179))
+
+## v3.84.4 — 2026-12-30 · 3 commits
+
+[`21bacc8`](https://github.com/JLRoper/agent-worktree-gui/commit/21bacc85d9cfce5fdab4d4ccd6329deed0f26975) · [compare v3.84.3...v3.84.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.3...v3.84.4)
+
+### Fixed
+
+- fix: one cap, three runners - test:batch<N> and test:module take their lanes from test-concurrency.mjs (row 1702) ([`4bf53e8`](https://github.com/JLRoper/agent-worktree-gui/commit/4bf53e8d862ba39d0df07358b71f29ef702c1967))
+- fix: a test-* script stands down under the receipt's runner instead of failing the landing (row 1702) ([`1e6f8b6`](https://github.com/JLRoper/agent-worktree-gui/commit/1e6f8b66927db6c079cbf3a52e98f2d8e1003c37))
+
+### Docs & tests
+
+- docs: render the changelog - 1569 releases ([`f9b0ea1`](https://github.com/JLRoper/agent-worktree-gui/commit/f9b0ea1d568a9104b6bc6654f97823addcf803d7))
+
+## v3.84.3 — 2026-12-30 · 3 commits
+
+[`d17cd84`](https://github.com/JLRoper/agent-worktree-gui/commit/d17cd849702d432a5f5e60818f273fce68f56b43) · [compare v3.84.2...v3.84.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.2...v3.84.3)
+
+### Fixed
+
+- fix: the reaper asks the gateway whose child is in the tree, and names an orphan instead of standing down (row 1716) ([`ccfbb17`](https://github.com/JLRoper/agent-worktree-gui/commit/ccfbb17fed5474a3d2a2277b9ea279bd533ddae7))
+
+### Docs & tests
+
+- docs: render the changelog - 1568 releases ([`7b6745b`](https://github.com/JLRoper/agent-worktree-gui/commit/7b6745bdb51a7e2702ff0d0558d66d78ecf1fcb9))
+- docs: the landing version the page now names ([`4a40830`](https://github.com/JLRoper/agent-worktree-gui/commit/4a40830fb87e14b051c2dd7ffa7e5f8366f3d830))
+
+## v3.84.2 — 2026-12-30 · 2 commits
+
+[`5115b95`](https://github.com/JLRoper/agent-worktree-gui/commit/5115b956bb15fc6c788e9cdd6dac3d384cd602d8) · [compare v3.84.1...v3.84.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.1...v3.84.2)
+
+### Fixed
+
+- fix: the float reads the page's state through one accessor, so a page with no app.js answers (row 1718) ([`5a1961a`](https://github.com/JLRoper/agent-worktree-gui/commit/5a1961a3f1c7b0dd939d2dc15bafb7a9de2f11f3))
+
+### Docs & tests
+
+- docs: render the changelog - 1567 releases ([`28b6989`](https://github.com/JLRoper/agent-worktree-gui/commit/28b6989a13da3d804b57557426bd8b0459868530))
 
 ## v3.84.1 — 2026-12-30 · 4 commits
 

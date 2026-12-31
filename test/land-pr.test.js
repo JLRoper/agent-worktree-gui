@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeRead, parseArgs, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -688,6 +688,82 @@ test("a base that moved between the receipt and the merge is re-aligned and re-p
   assert.equal(unproved.action, "merge");
   assert.match(unproved.why, /no receipt named the base it proved/);
   assert.match(unproved.why, /not compared against a proof it never took/);
+});
+
+// WHERE THE HEAD IS RE-ALIGNED FROM (queue row 1720). The route is a decision over facts, so it is pinned here without
+// a repository: the tree that asked (unchanged), the tree that holds the head and is free (taken, in place), and every
+// shape that may not be written in (dirty, locked, the primary checkout, or nobody holding it) going BY REF. The
+// end-to-end halves - a base that really moves mid-proof, in a tree that is not the head - are in the repository file.
+test("the re-align route takes this tree, the tree that holds the head, or the branch by ref, and never the primary", () => {
+  const head = "20261230_1844_ASSISTANT-3_stampOwner";
+
+  // THIS TREE IS THE HEAD: the rewrite is its own, exactly as it always was.
+  const here = alignRoute({ branchName: head, prHead: head });
+  assert.equal(here.route, "here");
+  assert.equal(here.root, null, "no other tree is named when this one already holds the branch");
+
+  // THE TREE THAT HOLDS THE HEAD IS FREE: it is taken, in place, and the answer names it.
+  const free = alignRoute({ branchName: "wtgui/landerAlign-abc123", prHead: head, headTree: { path: "/srv/proj/.worktrees/stampOwner", branch: head } });
+  assert.equal(free.route, "head-tree");
+  assert.equal(free.root, "/srv/proj/.worktrees/stampOwner");
+  assert.match(free.why, /carries no tracked change, so the branch is re-aligned there, in place/);
+
+  // BUT NOT WHEN SOMEBODY IS WORKING IN IT: a tracked change is not a tree to rewrite.
+  const dirty = alignRoute({ branchName: "wtgui/x", prHead: head, headTree: { path: "/srv/proj/.worktrees/stampOwner" }, headTreeTracked: 2 });
+  assert.equal(dirty.route, "by-ref");
+  assert.equal(dirty.root, null);
+  assert.match(dirty.why, /carries 2 tracked changes, so it is not free/);
+  assert.match(dirty.why, /by REF in a scratch tree of the landing's own/);
+  assert.match(dirty.why, new RegExp(`refs/heads/${head} is pushed to the remote by lease`));
+
+  // A LOCKED TREE IS NOT FREE even with nothing in it (git's own hands-off).
+  assert.equal(alignRoute({ branchName: "wtgui/x", prHead: head, headTree: { path: "/srv/proj/t", locked: true } }).route, "by-ref");
+  assert.match(alignRoute({ branchName: "wtgui/x", prHead: head, headTree: { path: "/srv/proj/t", locked: true } }).why, /is locked/);
+
+  // NOBODY HOLDS IT: by ref, and the sentence says so rather than calling a tree free.
+  const nobody = alignRoute({ branchName: "wtgui/x", prHead: head, headTree: null });
+  assert.equal(nobody.route, "by-ref");
+  assert.match(nobody.why, /no worktree of this repository holds/);
+
+  // THE PRIMARY CHECKOUT IS NEVER WRITTEN (bug 20): the branch checked out there has no tree this run may write in.
+  const primary = "/srv/proj";
+  const atPrimary = alignRoute({ branchName: "wtgui/x", prHead: head, headTree: { path: "/srv/proj" }, primary });
+  assert.equal(atPrimary.route, "by-ref", "a landing never re-aligns a branch in the primary checkout");
+  assert.match(atPrimary.why, /is the primary checkout, which a landing never writes/);
+  // ... and a trailing separator is the same checkout, not a second one.
+  assert.match(alignRoute({ branchName: "wtgui/x", prHead: head, headTree: { path: "/srv/proj/" }, primary: "/srv/proj" }).why, /primary checkout/);
+
+  // NO HEAD BRANCH AT ALL: the one answer that cannot act, and it is not a silent by-ref.
+  const none = alignRoute({ branchName: "wtgui/x", prHead: null });
+  assert.equal(none.route, "none");
+  assert.match(none.why, /names no head branch/);
+});
+
+// THE REFUSAL THAT HAS A WAY FORWARD (queue row 1720). The measured refusal was already good and named nothing to do
+// next, which is what cost the board an hour: each shape below ends on one tree and one command.
+test("a re-align refusal names the tree and the command that finish the landing", () => {
+  const head = "20261230_1844_ASSISTANT-3_stampOwner";
+  const tree = "/srv/proj/.worktrees/20261230_1844_ASSISTANT-3_stampOwner";
+
+  // THE TREE THAT HOLDS IT: the same command, there, and no cross-tree route.
+  const there = realignNextMove({ prHead: head, headTree: { path: tree }, pr: 1762 });
+  assert.match(there, /npm run land:pr -- 1762/);
+  assert.ok(there.includes(tree), there);
+  assert.match(there, /the tree that holds 20261230_1844_ASSISTANT-3_stampOwner/);
+
+  // NO TREE: two ways of getting one, both named - cut one, or wait for the branch to stop moving.
+  const nowhere = realignNextMove({ prHead: head, pr: 1762 });
+  assert.ok(nowhere.includes(`git worktree add <dir> ${head}`), nowhere);
+  assert.match(nowhere, /npm run land:pr -- 1762/);
+  assert.match(nowhere, /once 20261230_1844_ASSISTANT-3_stampOwner has stopped moving/);
+
+  // THE PRIMARY IS NOT OFFERED AS THE PLACE TO RUN (bug 20): the next move names a tree, never that checkout.
+  const atPrimary = realignNextMove({ prHead: head, headTree: { path: "/srv/proj" }, pr: 1762, primary: "/srv/proj" });
+  assert.ok(!atPrimary.includes("in /srv/proj,"), atPrimary);
+  assert.match(atPrimary, /git worktree add/);
+
+  // A PR WITH NO NUMBER STILL NAMES A COMMAND rather than printing "null".
+  assert.match(realignNextMove({ prHead: head }), /npm run land:pr -- <n>/);
 });
 
 // BUG #15 (queue row 1601): THE RED PRE-FLIGHT IS JUDGED BEFORE THE BASE IS READ AGAIN, and there is no answer it can
