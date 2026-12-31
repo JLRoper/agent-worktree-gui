@@ -4,18 +4,45 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.16 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.18 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1627 releases from v0.1.0 (2026-10-20) to v3.92.16 (2026-12-31), 4598 commits listed between the tags. The landing's own version bump
+1629 releases from v0.1.0 (2026-10-20) to v3.92.18 (2026-12-31), 4605 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.18 — 2026-12-31 · 2 commits
+
+[`d6cbf71`](https://github.com/JLRoper/agent-worktree-gui/commit/d6cbf71f3b78e9e4a8f3a055ca7e4fd7e23b451c) · [compare v3.92.17...v3.92.18](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.17...v3.92.18)
+
+### Fixed
+
+- fix: one cause per scroll rule, and a machine turn moves nothing (row 1816) ([`c3f02ca`](https://github.com/JLRoper/agent-worktree-gui/commit/c3f02caf134ce4b2bb7122af14c0519a984d5b78))
+
+### Docs & tests
+
+- docs: render the changelog - 1628 releases ([`4c7d446`](https://github.com/JLRoper/agent-worktree-gui/commit/4c7d44619ad4a8485cd0b458a0e9af710caea442))
+
+## v3.92.17 — 2026-12-31 · 5 commits
+
+[`9559e78`](https://github.com/JLRoper/agent-worktree-gui/commit/9559e7848728e83a1f101ceb779f7fd6961a0e4a) · [compare v3.92.16...v3.92.17](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.16...v3.92.17)
+
+### Fixed
+
+- fix: the collision registration probe reads git's worktree list off the loop, cached and invalidated (row 1818) ([`1ce64a4`](https://github.com/JLRoper/agent-worktree-gui/commit/1ce64a45414a69e6ef815215f670dd6a708e3429))
+
+### Docs & tests
+
+- docs: render the changelog - 1627 releases ([`bb97644`](https://github.com/JLRoper/agent-worktree-gui/commit/bb976440141d83e8cab851838c07841d2d828ef6))
+- docs: the registration probe's hold, measured on 3.92.14 and read off the loop (row 1818) ([`9abf99e`](https://github.com/JLRoper/agent-worktree-gui/commit/9abf99e7f3e1ee91c926d5021dfff56ce4452626))
+- docs: the landing version the page now names ([`bd7dda5`](https://github.com/JLRoper/agent-worktree-gui/commit/bd7dda5be86862e6a58c5130bb7ee3eea976c20c))
+- docs: the landing version the page now names ([`da5c936`](https://github.com/JLRoper/agent-worktree-gui/commit/da5c9364dc79c057df5eea0340bf0e3cb66f18cd))
 
 ## v3.92.16 — 2026-12-31 · 2 commits
 

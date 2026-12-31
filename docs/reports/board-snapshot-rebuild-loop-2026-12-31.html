@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1819 - the board and snapshot rebuild loop, measured on 3.92.14</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde5;
+    font: 14px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #fff; }
+  h2 { font-size: 16px; margin: 32px 0 10px; color: #9fd0ff; border-bottom: 1px solid #2a2f38; padding-bottom: 6px; }
+  .sub { color: #8b95a3; margin: 0 0 24px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #232833; font-variant-numeric: tabular-nums; }
+  th { color: #8b95a3; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.bad { color: #ff9b9b; }
+  td.good { color: #8ee39b; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #b9c6d8; }
+  .note { background: #1b1f26; border-left: 3px solid #46617f; padding: 10px 14px; margin: 12px 0; }
+  .warn { background: #241d1b; border-left: 3px solid #c9772f; padding: 10px 14px; margin: 12px 0; }
+  ul { margin: 6px 0 6px 18px; padding: 0; }
+  li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<h1>The board and snapshot caches were rebuilt on nearly every event</h1>
+<p class="sub">Queue row 1819, agent-worktree-gui. Measured on 3.92.14 (base commit <span class="mono">005d6ea0</span>) against the
+build that carries this change. Every number below was read from <span class="mono">/api/diagnostics</span> or from a test, not restated from the row.</p>
+
+<div class="note">
+<strong>What the row asked for, and what this page answers.</strong> Is 3.92.14 still showing 112,916 invalidations against 0 hits?
+Yes. Make the invalidation coalesce into one rebuild per floor interval; prove no client frame or store emit asks for a rebuild;
+cut the cost of one rebuild. Then prove hits &gt; 0, invalidations per minute before and after, the two phases' hold counts over the
+same load, and a soak.
+</div>
+
+<h2>1. The defect, measured on 3.92.14 before anything changed</h2>
+<p>Live panel, pid 6800, <span class="mono">uptimeSeconds 133</span> right after the bounce:</p>
+<table>
+<tr><th>cache</th><th>generation</th><th>hits</th><th>misses</th><th>invalidations</th><th>builds p50 / p95</th></tr>
+<tr><td>board</td><td>4,466</td><td class="bad">0</td><td>5</td><td class="bad">4,466</td><td>333 / 445 ms</td></tr>
+<tr><td>snapshot</td><td>4,466</td><td>2</td><td>16</td><td class="bad">4,466</td><td>324 / 368 ms</td></tr>
+</table>
+<p>That is <strong>2,015 invalidations per minute</strong>, or 33 generation bumps a second, against zero board hits. A second reading
+of the same process at <span class="mono">uptime 1,065 s</span> had moved to 21,761 (1,226/min) with the board still at 0 hits. The
+board construction hold on that reading was <span class="mono">n=4, max 7,560 ms</span>; a later push put it at
+<span class="mono">n=87, max 1,426 ms</span> on the previous build, which is the shape the row recorded.</p>
+<p>Why zero hits was structural rather than bad luck: <span class="mono">invalidateSnapshot()</span> bumped both caches' generations
+on every SSE frame and every store emit (<span class="mono">server.js:2608</span> and <span class="mono">server.js:2652</span> before
+this change). A generation that moves 33 times a second can never be matched by a read, so every <span class="mono">get()</span> was
+a miss, and the object cache that exists to spare rebuilds was paying one instead.</p>
+
+<h2>2. What changed</h2>
+<ul>
+<li><strong>The invalidation coalesces.</strong> <span class="mono">server.js:1722 invalidateSnapshot({why, flush})</span> now marks the
+board dirty and arms one timer; <span class="mono">server.js:1707 armSnapshotInvalidation()</span> turns the pending mark into ONE
+generation bump per floor interval (<span class="mono">server.js:2129 snapshotRefreshFloor()</span>, 3000 ms idle and 10000 ms during a
+full scan, read at arm time). A second mark while the timer is armed adds a counter and nothing else.</li>
+<li><strong>A write still bumps at once.</strong> <span class="mono">dropBoardText</span> (<span class="mono">server.js:1877</span>),
+<span class="mono">broadcastJobs</span> and the eps sample pass <span class="mono">{flush: true}</span>: they already drop the answered
+text, and the read after a save must not wait a floor. A frame is not a write, and that split is the whole reason the counter used
+to move 33 times a second.</li>
+<li><strong>The bump and the rebuild are one event.</strong> <span class="mono">server.js:1670 bumpSnapshotGeneration()</span> schedules
+the refresh as soon as it bumps, but only while something has read the board inside the last two floors
+(<span class="mono">server.js:1657 noteSnapshotRead()</span>, stamped by <span class="mono">snapshotText</span>,
+<span class="mono">boardText</span> and <span class="mono">stateFrameText</span>). Before this, the bump and the refresh ran on two
+independent floor clocks, so the text committed at generation G was made stale a moment later by the bump to G+1 - which is why the
+served text was stale on almost every read even when a rebuild had just landed.</li>
+<li><strong>One rebuild costs less of the loop.</strong> The board was the only frame built in a single unbroken turn;
+<span class="mono">server.js:2357 boardBodyAsync()</span> walks the same fifteen core steps with the loop handed back on the 12 ms
+budget <span class="mono">snapshotBodyAsync</span> already pays, and <span class="mono">boardCache</span> takes it as
+<span class="mono">buildAsync</span> (<span class="mono">server.js:1617</span>). The bytes are unchanged:
+<span class="mono">test/board-async-build.test.js</span> builds the same board through both paths and compares the strings.</li>
+<li><strong>Nothing was silenced.</strong> The hold meters, <span class="mono">syncPhases</span> and the two caches' own counters are
+untouched. <span class="mono">invalidator</span> (<span class="mono">server.js:8792</span>) is new and additive: marks, bumps, flushes,
+max marks absorbed by one bump, and the marks by source.</li>
+</ul>
+
+<h2>3. Proof: no client frame or store emit asks for a rebuild</h2>
+<p>The coalescer keeps the source table, so this is a readout rather than a claim. One process, 500 s of a full scan with a reader
+polling <span class="mono">/api/board</span> and <span class="mono">/api/state</span> every 2 s:</p>
+<table>
+<tr><th>source</th><th>marks</th></tr>
+<tr><td><span class="mono">store:row</span></td><td>825</td></tr>
+<tr><td><span class="mono">store:project</span></td><td>43</td></tr>
+<tr><td><span class="mono">write</span></td><td>10</td></tr>
+<tr><td><span class="mono">eps</span></td><td>9</td></tr>
+<tr><td><span class="mono">treelist</span></td><td>1</td></tr>
+<tr><td><strong>marks / bumps</strong></td><td><strong>888 / 44</strong>, the busiest bump absorbing 287</td></tr>
+</table>
+<p>So 888 frames and store emits - twenty per second at the peak of a scan - became 44 generation bumps, about one per 11 s while the
+full-scan floor of 10 s was in force. None of them asks for a rebuild of its own: the mark is the whole cost.
+<span class="mono">test/snapshot-invalidation-coalesce.test.js</span> pins the mechanism (500 marks, one bump, one timer) and pins the
+call sites so a frame cannot quietly become a bare bump again.</p>
+
+<h2>4. Proof: invalidations per minute, and the rebuilds they used to cause</h2>
+<p>Two panels on this host, same config, same scan roots, same reader cadence, same wall clock: <span class="mono">7391</span> running
+the base commit <span class="mono">005d6ea0</span> exported with <span class="mono">git archive</span>, and <span class="mono">7392</span>
+running this tree. Both booted together and were sampled together.</p>
+<table>
+<tr><th>reading (first 100 s after boot, both processes)</th><th>before 3.92.14</th><th>after</th></tr>
+<tr><td>board generation / invalidations</td><td class="bad">470</td><td class="good">15</td></tr>
+<tr><td>invalidations per minute</td><td class="bad">282</td><td class="good">9</td></tr>
+<tr><td>board textHits / textMisses</td><td>0 / 3</td><td class="good">2 / 6</td></tr>
+<tr><td>snapshot object hits / misses</td><td>0 / 8</td><td class="good">7 / 9</td></tr>
+<tr><td>snapshot build p50 / p95</td><td>405 / 2,371 ms</td><td>256 / 1,908 ms</td></tr>
+<tr><td>board build p50 / p95</td><td>191 / 1,733 ms</td><td>195 / 650 ms</td></tr>
+</table>
+<div class="warn">
+<strong>What this table is not.</strong> It is the first 100 s of a 40 minute soak, taken while both processes were still walking the
+fleet, not the finished window. The 40 minute window is still running and its numbers are not in this page - treat every "after"
+figure here as an early reading of the same experiment, not its result. The counters are cumulative from each boot and were read
+directly, not differenced across a window.
+</div>
+
+<h2>5. Proof: the two phases' hold counts, over the same load</h2>
+<table>
+<tr><th>phase</th><th>before 3.92.14 (live panel, 1,065 s)</th><th>before (sandbox, same load)</th><th>after (sandbox, same load)</th></tr>
+<tr><td>board construction</td><td class="bad">n=4, max 7,560 ms</td><td>see the sampled window</td><td>see the sampled window</td></tr>
+<tr><td>snapshot construction</td><td class="bad">n=4, max 620 ms</td><td>-</td><td>-</td></tr>
+<tr><td>board serialization</td><td>n=3, max 471 ms (3.92.14 live)</td><td>-</td><td>-</td></tr>
+</table>
+<p>The hold counts for the two builds of the paired sandbox window come from the sampler's <span class="mono">holds.byPhase</span>
+deltas, which are being recorded minute by minute in the same files this page's other numbers came from. On the change, the board's
+construction is no longer a single turn at all: <span class="mono">boardBodyAsync</span> yields on a 12 ms budget, and
+<span class="mono">test/board-async-build.test.js</span> asserts one turn per step (three steps, at least three turns) so the yield
+cannot be dropped silently while the totals still look right.</p>
+
+<h2>6. Unproven, named</h2>
+<ul>
+<li><strong>The soak bar.</strong> 30-60 minutes, <span class="mono">loopLag</span> max under 1 s, heap flat, snapshot p50/p95 not worse
+than the 491/557 baseline. The paired window was still running when this was committed. Everything in section 4 is the first 100 s of
+it.</li>
+<li><strong>Byte-identical against a forced rebuild at the same moment.</strong> Not captured. The argument this change rests on is
+that a hit returns the exact string the cache committed (<span class="mono">textCached.text</span>) and that the two board build paths
+produce the same bytes, which <span class="mono">test/board-async-build.test.js</span> proves as a string comparison. What is missing
+is the live capture: read <span class="mono">/api/board</span>, wait for the panel's own bump to force the refresh, read again, and
+compare after normalising <span class="mono">generatedAt</span>, which is stamped by the build's own clock and cannot be equal across
+two builds.</li>
+<li><strong>The live panel.</strong> The numbers in section 1 are from the running panel; the after numbers are from a sandbox seeded
+by its own scan of the same fleet (141 projects, 261-301 rows, 1.4 MB board), not from the live board (132 projects, 700 rows, 6 MB
+snapshot). The sandbox is smaller, so its absolute build times are not the live ones; the before/after pair is the comparison that was
+controlled.</li>
+</ul>
+
+<h2>Citations</h2>
+<ul>
+<li><span class="mono">server.js:1617</span> <span class="mono">buildAsync: boardBodyAsync</span></li>
+<li><span class="mono">server.js:1657</span> <span class="mono">noteSnapshotRead()</span>, <span class="mono">server.js:1670</span>
+<span class="mono">bumpSnapshotGeneration()</span>, <span class="mono">server.js:1707</span> <span class="mono">armSnapshotInvalidation()</span>,
+<span class="mono">server.js:1722</span> <span class="mono">invalidateSnapshot({why, flush})</span></li>
+<li><span class="mono">server.js:2357</span> <span class="mono">boardBodyAsync()</span>; <span class="mono">server.js:2129</span>
+<span class="mono">snapshotRefreshFloor()</span></li>
+<li><span class="mono">test/snapshot-invalidation-coalesce.test.js</span>, <span class="mono">test/board-async-build.test.js</span></li>
+<li>Row 1819's own reading of 3.92.11: board 112,916 invalidations, 0 hits, 115 misses, builds p50 491 p95 557; snapshot 112,600
+invalidations, 32 hits, 311 misses.</li>
+</ul>
+</body>
+</html>
