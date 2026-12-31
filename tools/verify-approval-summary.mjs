@@ -38,6 +38,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -47,7 +48,7 @@ const opt = (name, dflt = null) => {
 };
 const TREE = path.resolve(opt("--root", path.resolve(HERE, "..")));
 const KEEP = argv.includes("--keep");
-const SHOTS = path.resolve(opt("--shots", path.join(HERE, "..", "docs", "assets", "approval-summary")));
+const SHOTS = path.resolve(opt("--shots", captureDir("approval-summary", "docs/assets/approval-summary")));
 
 const { startPanel, waitFor } = await import(pathToFileURL(path.join(TREE, "tools", "panel-testkit.mjs")).href);
 const { loadPlaywright, notRun, withBrowser, openPage } = await import(pathToFileURL(path.join(TREE, "tools", "browser.mjs")).href);

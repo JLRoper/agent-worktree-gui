@@ -41,12 +41,13 @@ import { fileURLToPath } from "node:url";
 import { loadPlaywright, notRun, openPage, withBrowser, withPage } from "./browser.mjs";
 import { buildFixture, startFixturePanel, waitForFixtureRows } from "./initiatives-fixture.mjs";
 import { git } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
-const SHOTS = path.resolve(opt("--shots", path.join(ROOT, "docs", "reports", "wave-lane-counts")));
+const SHOTS = path.resolve(opt("--shots", captureDir("wave-lane-counts", "docs/reports/wave-lane-counts")));
 const JSON_OUT = path.resolve(opt("--json", path.join(SHOTS, "lane-counts.json")));
 const HOME = path.resolve(opt("--home", path.join(ROOT, "..", "wag-wave-lane-counts")));
 

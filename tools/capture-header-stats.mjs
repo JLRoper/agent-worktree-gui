@@ -33,13 +33,14 @@ import path from "node:path";
 import { loadPlaywright } from "./browser.mjs";
 import { makeGateway } from "./reset-harness.mjs";
 import { git, startPanel } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
-const OUT = path.resolve(process.cwd(), opt("--out", "docs/assets/header-stats"));
+const OUT = captureDir("header-stats", "docs/assets/header-stats");
 const JSON_OUT = opt("--json", "");
 const ROOT = path.resolve(opt("--root", process.cwd()));
 // THE CHECKOUT THE BAR USED TO BE (git archive of the base, unpacked): with it the run photographs the pair and

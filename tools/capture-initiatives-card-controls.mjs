@@ -26,12 +26,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright, notRun, openPage, withBrowser, withPage } from "./browser.mjs";
 import { buildFixture, defaultHome, startFixturePanel, waitForFixtureRows, waitForInitiativesView } from "./initiatives-fixture.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const LABEL = String(opt("--label", "after"));
-const OUT = path.resolve(opt("--out", path.join(HERE, "..", "docs", "reports", "initiatives-card-controls", LABEL)));
+const OUT = captureDir(`initiatives-card-controls/${LABEL}`, `docs/reports/initiatives-card-controls/${LABEL}`);
 const HOME = path.resolve(opt("--home", path.join(defaultHome(), `controls-${LABEL}`)));
 const ROOT = path.resolve(opt("--root", path.join(HERE, "..")));
 // The panes the ask names, plus the two the reader actually meets: WIDE is 1384px (the floating frame at its widest, so

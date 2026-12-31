@@ -1,8 +1,9 @@
 // The clarify popup's CARD, proved in a real page: the one the reader chose (queue row 1705).
 // HARNESS: MEASUREMENT (not a gate - it has no `verify:*` script, and the wiring is owed: queue row 1714).
 //
-//   node tools/verify-clarify-card-look.mjs              # this checkout, capture into docs/reports/assets/...
+//   node tools/verify-clarify-card-look.mjs              # this checkout, screenshots into .captures/ (ignored)
 //   node tools/verify-clarify-card-look.mjs --keep       # leave the sandbox on disk
+//   node tools/verify-clarify-card-look.mjs --shot       # publish into docs/reports/assets/clarify-card-built-2026-12-30
 //   node tools/verify-clarify-card-look.mjs --out <dir>  # where the screenshots go
 //
 // WHY THIS IS NOT DECLARED A LIVE GATE. It arrived with the clarify card (row 1705) carrying a `HARNESS: LIVE GATE`
@@ -38,6 +39,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, startPanel, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const argOf = (name, fallback = null) => {
@@ -45,7 +47,7 @@ const argOf = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : fallback;
 };
 const keep = argv.includes("--keep");
-const outDir = argOf("out", path.join(ROOT, "docs", "reports", "assets", "clarify-card-built-2026-12-30"));
+const outDir = argOf("out", captureDir("clarify-card-built-2026-12-30", "docs/reports/assets/clarify-card-built-2026-12-30"));
 const dir = argOf("dir", path.join(os.tmpdir(), "wag-clarify-card-look"));
 mkdirSync(outDir, { recursive: true });
 rmSync(dir, { recursive: true, force: true });

@@ -1,8 +1,9 @@
 // The header's Clarify popup draws the links in a question as LINKS, proved in a real page.
 // HARNESS: LIVE GATE. `node tools/verify-clarify-links.mjs`.
 //
-//   node tools/verify-clarify-links.mjs              # this checkout, capture into docs/reports/assets/...
+//   node tools/verify-clarify-links.mjs              # this checkout, the screenshot goes into .captures/ (ignored)
 //   node tools/verify-clarify-links.mjs --keep       # leave the sandbox on disk
+//   node tools/verify-clarify-links.mjs --shot       # publish into docs/reports/assets/clarify-popup-links-2026-12-08
 //   node tools/verify-clarify-links.mjs --out <dir>  # where the screenshot goes
 //
 // WHAT THIS IS. A clarify question parks the reader on something to LOOK at - a build page, a report a worker wrote -
@@ -31,6 +32,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, startPanel, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const argOf = (name, fallback = null) => {
@@ -38,7 +40,7 @@ const argOf = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : fallback;
 };
 const keep = argv.includes("--keep");
-const outDir = argOf("out", path.join(ROOT, "docs", "reports", "assets", "clarify-popup-links-2026-12-08"));
+const outDir = argOf("out", captureDir("clarify-popup-links-2026-12-08", "docs/reports/assets/clarify-popup-links-2026-12-08"));
 const dir = argOf("dir", path.join(os.tmpdir(), "wag-clarify-links-sandbox"));
 mkdirSync(outDir, { recursive: true });
 rmSync(dir, { recursive: true, force: true });

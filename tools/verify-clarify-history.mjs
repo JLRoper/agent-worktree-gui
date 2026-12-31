@@ -64,7 +64,7 @@ const argOf = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : fallback;
 };
 const keep = argv.includes("--keep");
-const outDir = argOf("out", path.join(ROOT, "docs", "assets", "clarify-history"));
+const outDir = argOf("out", captureDir("clarify-history", "docs/assets/clarify-history"));
 const dir = argOf("dir", path.join(os.tmpdir(), "wag-clarify-history-sandbox"));
 mkdirSync(outDir, { recursive: true });
 // A clean fixture every run: the worktree add and the store seed both assume an empty folder.

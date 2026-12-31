@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { openPage, withBrowser } from "./browser.mjs";
 import { styleLinkTags } from "./style-sheets.mjs";
 import { consoleScriptTags } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.PANEL_ROOT ? path.resolve(process.env.PANEL_ROOT) : path.join(HERE, "..");
@@ -28,7 +29,7 @@ const argOf = (name, fallback = "") => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
-const OUT = path.resolve(argOf("--out", path.join(ROOT, "docs/assets/docked-console-markdown/console.png")));
+const OUT = path.resolve(argOf("--out", path.join(captureDir("docked-console-markdown", "docs/assets/docked-console-markdown", { tree: ROOT }), "console.png")));
 const EXPECT = argOf("--expect", "fixed");
 // The reader's window. 1440x900 is a desktop panel; 480 is the docked rail's own width (style.css names it), where
 // the longest line and the widest code chip have the least room.

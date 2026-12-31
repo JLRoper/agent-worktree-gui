@@ -36,12 +36,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { boot, waitForState } from "./panel-testkit.mjs";
 import { loadPlaywright, withBrowser } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--shots");
-const SHOTS = at >= 0 ? path.resolve(REPO, argv[at + 1] || "docs/reports/bug-list-slice-two") : path.join(REPO, "docs/reports/bug-list-slice-two");
+const SHOTS = at >= 0 ? path.resolve(REPO, argv[at + 1] || "docs/reports/bug-list-slice-two") : captureDir("bug-list-slice-two", "docs/reports/bug-list-slice-two");
 
 // A GATE THAT CANNOT LAUNCH A BROWSER PROVES NOTHING, and a half-run must not read as a pass.
 if (!loadPlaywright()) {

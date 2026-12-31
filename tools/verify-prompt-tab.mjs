@@ -29,12 +29,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
 import { startPanel } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const TREE = path.resolve(opt("--root", path.resolve(HERE, "..")));
-const OUTDIR = path.resolve(opt("--out", path.join(TREE, "docs", "assets", "prompt-tab")));
+const OUTDIR = path.resolve(opt("--out", captureDir("prompt-tab", "docs/assets/prompt-tab", { tree: TREE })));
 const VIEWPORT = { width: 1440, height: 900 };
 // The pane: 960 wide is past the 620px container query, so every two-column layout in the tab is on;
 // 820 tall leaves the head and tabs inside the 900px frame.

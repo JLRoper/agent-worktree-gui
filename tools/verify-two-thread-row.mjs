@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ROOT, freePort, waitFor } from "./panel-testkit.mjs";
 import { loadPlaywright } from "./browser.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const WATCHDOG_MS = Number(process.env.PANEL_VERIFY_WATCHDOG_MS || 180_000);
 const watchdog = setTimeout(() => {
@@ -242,7 +243,7 @@ try {
   check("the row badge is still driven by the live run", [badge.text, /is-running/.test(badge.cls)], ["running", true]);
 
   console.log("\n== 3. the picture, for the reader ==");
-  const shots = path.join(ROOT, "docs", "reports", "two-thread-row-2026-11-29");
+  const shots = captureDir("two-thread-row-2026-11-29", "docs/reports/two-thread-row-2026-11-29");
   mkdirSync(shots, { recursive: true });
   const shot = path.join(shots, "two-thread-row.png");
   const card = await page.$('#as-queue .as-task[data-as-qrow="1"]');

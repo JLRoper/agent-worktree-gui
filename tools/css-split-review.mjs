@@ -42,6 +42,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { styleSheetFiles } from "./style-sheets.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -52,7 +53,7 @@ const opt = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const OUT = path.resolve(opt("--out", path.join(ROOT, "docs", "reports", "css-split-review")));
+const OUT = captureDir("css-split-review", "docs/reports/css-split-review");
 const STATIC_ONLY = has("--static");
 const NO_SHOTS = has("--no-shots");
 

@@ -40,6 +40,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
 import { buildFixture, startFixturePanel, waitForFixtureRows, waitForInitiativesView } from "./initiatives-fixture.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const WATCHDOG_MS = Number(process.env.PANEL_VERIFY_WATCHDOG_MS || 300_000);
 const watchdog = setTimeout(() => {
@@ -65,7 +66,7 @@ const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(
 
 const args = process.argv.slice(2);
 const shotArg = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
-const SHOTS = path.resolve(shotArg || path.join(process.cwd(), "docs", "reports", "assets", "initiative-notes-1.174.0"));
+const SHOTS = path.resolve(shotArg || captureDir("initiative-notes-1.174.0", "docs/reports/assets/initiative-notes-1.174.0"));
 mkdirSync(SHOTS, { recursive: true });
 let shotNo = 0;
 const shotPath = (slug) => path.join(SHOTS, `${String((shotNo += 1)).padStart(2, "0")}-${slug}.png`);

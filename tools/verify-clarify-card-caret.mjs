@@ -33,6 +33,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -47,7 +48,7 @@ const ROOT_ARG = opt("--root", null);
 const { startPanel, waitFor } = await import(pathToFileURL(path.join(TREE, "tools", "panel-testkit.mjs")).href);
 const { loadPlaywright, notRun, withBrowser, openPage } = await import(pathToFileURL(path.join(TREE, "tools", "browser.mjs")).href);
 
-const SHOT_DIR = path.join(TREE, "docs", "reports", "assets", "clarify-card-caret-2026-11-11");
+const SHOT_DIR = captureDir("clarify-card-caret-2026-11-11", "docs/reports/assets/clarify-card-caret-2026-11-11", { tree: TREE });
 const BEFORE_SHOT = path.join(SHOT_DIR, "before.png");
 const AFTER_SHOT = path.join(SHOT_DIR, "after.png");
 

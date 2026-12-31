@@ -30,6 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
 import { ROOT, freePort, git, startPanel, waitForRow } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const WATCHDOG_MS = Number(process.env.PANEL_VERIFY_WATCHDOG_MS || 300_000);
 const watchdog = setTimeout(() => {
@@ -61,7 +62,7 @@ const note = (s) => console.log(`      ${s}`);
 
 const args = process.argv.slice(2);
 const argOf = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const shotsDir = path.resolve(argOf("--shots", path.join(ROOT, "docs", "assets", "clarify-hotkey")));
+const shotsDir = path.resolve(argOf("--shots", captureDir("clarify-hotkey", "docs/assets/clarify-hotkey")));
 const dir = path.resolve(argOf("--dir", path.join(os.tmpdir(), "wag-clarify-hotkey-sandbox")));
 
 const gitEnv = { GIT_TERMINAL_PROMPT: "0" };

@@ -22,7 +22,8 @@
 // driven here, through the page's own paste path, because it is a gesture and not state. The run refuses unless
 // every one of those states is drawn before a sheet is swapped.
 //
-//   node tools/verify-console-turn-sheet.mjs                 # both widths, captures under docs/reports/console-turn-sheet
+//   node tools/verify-console-turn-sheet.mjs                 # both widths, captures into .captures/ (ignored)
+//   node tools/verify-console-turn-sheet.mjs --shot          # publish into docs/reports/console-turn-sheet
 //   node tools/verify-console-turn-sheet.mjs --old <rev>     # another pre-move revision (default fed7cfd2, this row's base)
 //   node tools/verify-console-turn-sheet.mjs --out <dir>     # another capture directory
 //   node tools/verify-console-turn-sheet.mjs --keep          # keep the export
@@ -34,6 +35,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureDir } from "./capture-dir.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -44,7 +46,7 @@ const opt = (name, fallback = null) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const OUT = path.resolve(opt("--out", path.join(ROOT, "docs", "reports", "console-turn-sheet")));
+const OUT = captureDir("console-turn-sheet", "docs/reports/console-turn-sheet");
 // The commit this move was cut from: the sheet set the move replaces. A default of HEAD would compare the tree to
 // itself once the move is committed, which proves nothing.
 const OLD = opt("--old", "fed7cfd2");

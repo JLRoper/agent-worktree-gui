@@ -26,13 +26,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadPlaywright } from "./browser.mjs";
 import { startPanel, waitFor } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
-const OUT = path.resolve(process.cwd(), opt("--out", "docs/assets/assistant-chip"));
+const OUT = captureDir("assistant-chip", "docs/assets/assistant-chip");
 const JSON_OUT = opt("--json", "");
 mkdirSync(OUT, { recursive: true });
 
