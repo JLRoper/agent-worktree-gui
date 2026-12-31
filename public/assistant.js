@@ -3268,10 +3268,19 @@
       : "";
     // A spawn card is the one alert with a real side effect: one button, and it cuts a worktree. It gets its
     // own action row so "Dismiss" cannot be mistaken for "not now, but keep the prompt".
+    // THE PARKED CARD'S THREE PRESSES (queue row 1791, public/assistant/parked-offer.js). The card filed by
+    // POST /api/assistant/parked-card carries one `rows` list and three object choices, each naming the queue write
+    // its press means; this is the pane that reads that card, so this is where its answers belong. Dismiss stays,
+    // because it closes the CARD: the three presses act on the ROWS, and neither this branch nor the module behind it
+    // adds a fourth of those.
+    const offer = isParkedOffer(a) ? parkedOfferActions(a) : "";
     const actions = spawn
       ? `<button type="button" class="primary" data-as-spawn="${esc(a.id)}">${spawn.existing ? "Start worker there" : "Create worktree &amp; start"}</button>
          <button type="button" data-as-action="dismiss" data-id="${esc(a.id)}">Discard</button>
          <span class="as-err" data-as-err="${esc(a.id)}"></span>`
+      : offer
+        ? `<button type="button" data-as-action="dismiss" data-id="${esc(a.id)}">Dismiss</button>
+           <span class="as-err" data-as-err="${esc(a.id)}"></span>`
       : parked
         ? `${parkedChoices}
          <div class="as-draft-wrap">
@@ -3310,6 +3319,7 @@
         <textarea class="as-draft" data-as-draft="${esc(a.id)}" rows="3" placeholder="${conf === "none" ? "No confident answer — write one, or leave it for later" : ""}">${esc(draft.text || "")}</textarea>
         <div class="as-draft-meta${conf === "none" ? " is-none" : ""}">${conf === "none" ? "no standing rule covers this" : `drafted from ${esc(draft.source || conf)}`} · goes into ${esc(assistantThreadName(draft.thread))} as a reply</div>
       </div>` : ""}
+      ${offer ? `<div class="as-parked-offer">${offer}</div>` : ""}
       <div class="as-actions">${actions}</div>
     </div>`;
   }
@@ -3414,6 +3424,13 @@
     // clock started HERE throws out of the other file if it reads `state` itself (bug #23).
     assistantStateHome,
   });
+
+  // THE PARKED CARD'S THREE PRESSES (public/assistant/parked-offer.js, queue row 1791). The factory is called once,
+  // here, and hands back the three names this file's alerts pane reads: the predicate that says an alert is one of
+  // these cards, the block that draws its answers beside it, and the press that posts the queue write the card filed
+  // with the answer. It is handed the page's own read and POST helpers, so a press updates from the queue's own
+  // answer and never from an optimistic copy of it.
+  const { isParkedOffer, parkedOfferActions, press: pressParkedOffer } = window.WMApp.parkedOffer({ esc, apiFetch, asPost });
 
   // ---- scratchpad -----------------------------------------------------------------------------
 
@@ -10824,6 +10841,29 @@
     // and pressing it again closes it.
     if (t.dataset.asQmoveOpen) {
       toggleQueueMove(t.dataset.asQmoveOpen);
+      return;
+    }
+
+    // THE PARKED CARD'S THREE PRESSES (queue row 1791). The button names the card's OWN answer, so the press posts
+    // the queue write the card filed with it (`public/assistant/parked-offer.js` maps nothing itself). The card's
+    // answer sentence is written into the card's own text, and the repaint below reads the assistant state the route
+    // answered with, so the pane shows the queue's own state rather than a guess at it. A refusal lands in the card's
+    // error slot and the card keeps its text: the reader can press again.
+    if (t.dataset.asParkedact) {
+      const id = String(t.dataset.id || "");
+      const card = (assistantStateHome().assistant?.alerts || []).find((x) => x.id === id);
+      if (!card) return;
+      t.disabled = true;
+      try {
+        await pressParkedOffer(card, t.dataset.asParkedact);
+        renderAssistantAlerts(true);
+        renderAssistant();
+      } catch (err) {
+        const slot = document.querySelector(`[data-as-err="${CSS.escape(id)}"]`);
+        if (slot) slot.textContent = err.message;
+      } finally {
+        t.disabled = false;
+      }
       return;
     }
 
