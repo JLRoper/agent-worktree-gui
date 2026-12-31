@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A superseded PR no longer wedges its row (queue row 1779)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0e1116; color: #d7dde6; font: 15px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 28px 72px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #232b36; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: #e7edf5; }
+  p, li { color: #c3ccd8; }
+  .sub { color: #8d99a8; margin: 0 0 22px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  code { background: #171d25; border: 1px solid #232b36; border-radius: 4px; padding: 1px 5px; color: #dfe7f1; }
+  pre { background: #121720; border: 1px solid #232b36; border-left: 3px solid #4b6f9c; border-radius: 6px; padding: 12px 14px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; color: #cbd6e3; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid #1e2530; }
+  th { color: #93a0b1; font-weight: 600; }
+  .ok { color: #6fd08a; }
+  .red { color: #f0837d; }
+  .mut { color: #8d99a8; }
+  .card { border: 1px solid #232b36; border-radius: 8px; padding: 14px 16px; margin: 14px 0; background: #12171f; }
+  .card h3 { margin-top: 0; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  .foot { margin-top: 40px; padding-top: 14px; border-top: 1px solid #232b36; color: #7f8b9a; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A superseded PR no longer wedges its row</h1>
+  <p class="sub">Queue row 1779. A row whose own pull request was closed unmerged can now close on the PR that carried the work, and a dropped row finally has a word of its own.</p>
+
+  <table>
+    <tr><th>Row</th><td>1779 (the wedge), proved against row 1698</td></tr>
+    <tr><th>Branch</th><td><code>20261231_0658_ASSISTANT-3_supersededBy</code></td></tr>
+    <tr><th>Measured at</th><td>base <code>d0d6735c</code>, package version <code>3.90.1</code>; the tree judged here is the one PR #1807 carries</td></tr>
+    <tr><th>Landing</th><td>PR #1807</td></tr>
+    <tr><th>Gate</th><td><code>npm run test:changed</code>, <code>npm run verify:row-chips</code>, plus the new file's own tests</td></tr>
+  </table>
+
+  <h2>1. The wedge, measured</h2>
+  <p>Row 1698's work landed by PR #1804 (MERGED at <code>3c5b5af</code>, post-merge receipt green) after its own PR #1797 was rebuilt rather than re-aligned and closed unmerged. The queue refused the row's done on #1797's receipt, and a CLOSED pull request can never carry a post-merge receipt, so the refusal could not be satisfied by anything the row was able to say.</p>
+
+  <h3>Door 1: the close guard, on the row's own PR</h3>
+  <pre>#1698 names PR #1797, and its landing receipt is RED: the branch does not rebase cleanly onto
+origin/main over docs/reports/landing-scratch-before-after-2026-12-31.html ... rebase the branch
+and run this again. A red receipt is a red landing even though the merge succeeded, so this row
+cannot close - run npm run verify:landing -- 1797 --repo-key JLRoper/agent-worktree-gui after the
+fix and the row closes on a green one</pre>
+  <p class="mut">That answer was produced twice: by the base build's <code>doneReceiptRefusal</code> (read from <code>git show origin/main:lib/landing-receipt.js</code>) against row 1698's real receipts, and by the branch's guard over HTTP before the field was set (proof 1 below).</p>
+
+  <h3>Door 2: the edit door did not carry the PR that landed the work</h3>
+  <pre>the edit names `supersededBy`, which is not a field this door carries - it writes title, detail,
+reason, abandoned, wave, files, project, runId, cut, lane, laneAllow, kind, budget, reviewPr,
+order, hold, thread, worktree, and nothing was written for the rest. A field it does not carry is
+refused by name rather than answered ok - drop `supersededBy`</pre>
+  <p class="mut">Measured on the live panel at 127.0.0.1:7331 before this change landed (the panel process still serves the pre-fix build, so the same POST is the before-and-after).</p>
+
+  <h3>Door 3: there was no word for a dropped row</h3>
+  <pre>unknown task state: abandoned - use queued, running, ready, parked, done</pre>
+  <p class="mut">Measured on the live panel, same POST shape. A row that was genuinely dropped could only be annotated, and kept reading open.</p>
+
+  <h2>2. What changed</h2>
+
+  <div class="card">
+    <h3>a. <code>supersededBy</code>: the PR that carried the work</h3>
+    <ul>
+      <li><code>lib/assistant/queue.js:233</code> <code>normSupersededBy</code> - a positive pull request number, or null.</li>
+      <li><code>lib/assistant/queue.js:636</code> the row schema carries it; absent reads as "no second PR named".</li>
+      <li><code>lib/assistant/queue.js:1067</code> it is an <code>EDIT_FIELDS</code> member, so the edit door writes it.</li>
+      <li><code>lib/assistant/queue.js:1206</code> set with a positive number, cleared with <code>null</code> or <code>""</code>, and a value that is not a number is refused with code <code>queue-superseded</code> (400 through the route, <code>routes/assistant-queue.js:356</code>).</li>
+      <li><code>lib/assistant/queue-ops.js</code> head rows keep the field (<code>QUEUE_HEAD_KEEP</code>), so a card reads it without the record.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>b. The guard: the same receipt rule, a second number</h3>
+    <ul>
+      <li><code>lib/landing-receipt.js:356</code> <code>judgePr</code> - the receipt rules in ONE place (a receipt for that number, in that repository, GREEN, carrying a merge commit). The row's own PR and its <code>supersededBy</code> are judged by this same function, so the second number cannot be a relaxation.</li>
+      <li><code>lib/landing-receipt.js:449</code> <code>doneReceiptRefusal</code> - the row's own PR is tried first, exactly as before. Only when it is refused AND <code>supersededBy</code> names a DIFFERENT number is that number judged.</li>
+      <li><code>lib/landing-receipt.js:463</code> the allowed close returns a note that names BOTH numbers and the merge the green receipt was read at.</li>
+      <li><code>lib/assistant/queue-ops.js:2371</code> that note is written into the row's <code>detail</code> in the same state write, so the record itself says the row was rebuilt and by which PR.</li>
+      <li>A row with no <code>supersededBy</code> takes the old path and nothing else: a red or missing receipt refuses, a green post-merge receipt allows, and a row that names no landing at all closes untouched.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>c. <code>abandoned</code>: a closed state with a required reason</h3>
+    <ul>
+      <li><code>lib/assistant/queue.js:107</code> <code>TASK_STATES</code> gains <code>abandoned</code>; it is NOT in <code>TASK_OPEN</code>, so it is closed work.</li>
+      <li><code>lib/assistant/queue.js:1310</code> the reason is required and refused by name (<code>queue-state</code>) without one.</li>
+      <li><code>lib/assistant/queue.js:1388</code> the state write stamps the row's <code>abandoned</code> marker <code>{reason, at, by}</code>, clears the hold, and stamps NO done clock: an abandoned row is not a landing. Re-queueing it clears the marker, so a wave gate never reads open work as closed.</li>
+      <li><code>lib/assistant/queue-read.js:623</code> counts it apart from <code>done</code>; <code>:639</code> draws it with its own marker.</li>
+    </ul>
+  </div>
+
+  <h2>3. The four proofs</h2>
+  <p>All four are pinned in <code>test/queue-superseded-by.test.js</code> (unit level on the pure guard, and route level through the real <code>POST /api/assistant/queue</code> handler over a temporary panel state). The HTTP answers below are a second run of the same door over a copy of the live state directory (assistant-3's queue and the 185 landing receipts), served from this branch, because the live panel process still holds the pre-fix build.</p>
+
+  <h3>Proof 1: a closed PR plus a MERGED supersededBy closes done, and the note names both numbers</h3>
+  <pre>POST {"action":"edit","id":1698,"supersededBy":1804}                 -> 200, supersededBy 1804 written
+POST {"action":"state","id":1698,"state":"done","by":"assistant-3"}  -> 200, state done, doneBy assistant-3
+
+detail gains: "rebuilt: the row named PR #1797, which was superseded by PR #1804 (merged at
+3c5b5af in JLRoper/agent-worktree-gui). The row closes on the superseding PR's green post-merge
+receipt - the named PR carries no landing of its own and a closed PR can never carry one."</pre>
+  <p class="mut">Before the field was set, the same door on the same row and the same receipts answered the door-1 refusal above. That pair is the end-to-end proof.</p>
+
+  <h3>Proof 2: a supersededBy whose receipt is RED is still refused, with that receipt's own reason</h3>
+  <pre>HTTP 400
+#1781 names PR #9999 (detail) and there is no landing receipt for it - a done on a merged pull
+request is a claim about origin/main, and nothing has checked it. Run npm run verify:landing --
+9999 and close the row again The row's supersededBy names PR #1797 instead, and that landing is
+not proved either: #1781 names PR #1797 (supersededBy), and its landing receipt is RED: the
+branch does not rebase cleanly onto origin/main over
+docs/reports/landing-scratch-before-after-2026-12-31.html ... rebase the branch and run this again</pre>
+  <p class="mut">Row 1781 was filed for this proof with <code>detail: "PR #9999 ... PR #1797"</code> and <code>supersededBy: 1797</code>, where 1797 is the CLOSED PR whose receipt is red. Both numbers appear, and the red sentence is the receipt's own.</p>
+
+  <h3>Proof 3: a row with no supersededBy behaves exactly as today</h3>
+  <ul>
+    <li>Red or missing receipt on the row's own PR: refused, with no mention of <code>supersededBy</code>.</li>
+    <li>Green post-merge receipt on the row's own PR: allowed, and NO rebuild note is written.</li>
+    <li>A row that names no landing at all: closes untouched.</li>
+    <li><code>supersededBy</code> equal to the row's own PR number: not a second door, the same judgement.</li>
+  </ul>
+
+  <h3>Proof 4: abandoned is refused by name without a reason, accepted with one</h3>
+  <pre>POST {"action":"state","id":1780,"state":"abandoned","by":"assistant-3"}
+  HTTP 400  #1780 cannot be moved to abandoned without a reason: an abandonment is a person's
+            decision that the work will not land, and the sentence deciding it is the only record
+            the row has - send the reason and the row is dropped, send none and nothing is written
+
+POST {"action":"state","id":1780,"state":"abandoned","by":"assistant-3",
+      "reason":"the deliverable was withdrawn by the reader, so there is nothing to land"}
+  HTTP 200  state abandoned, abandoned {reason, at, by}, doneAt null</pre>
+
+  <h2>4. What this change does not cover</h2>
+  <ul>
+    <li>The queue pane draws an unknown state word as <code>queued</code> (<code>public/board/queue-row.js</code> <code>queueStateName</code>, and <code>public/board/queue-detail.js</code>), so an <code>abandoned</code> row would wear the wrong word until those two files learn it. They belong to other work tonight and are named in the row's close rather than edited here.</li>
+    <li>No backfill: a row already closed by prose is not rewritten. Row 1698's reason was set to name the PR it actually carried before the field was applied, so the close above is the real path and not a prose workaround.</li>
+  </ul>
+
+  <h2>5. Commands run</h2>
+  <pre>node --test --test-force-exit test/queue-superseded-by.test.js
+node --test --test-force-exit test/verify-landing.test.js test/landing-receipt-key.test.js \
+  test/assistant-queue.test.js test/queue-edit-door.test.js
+node --test --test-force-exit test/assistant-queue.test.js test/queue-edit-door.test.js \
+  test/assistant-queue-head.test.js test/queue-row-model.test.js test/collision-notice.test.js \
+  test/collision-notice-close.test.js test/initiative-stats.test.js test/queue-cap-continue.test.js \
+  test/waves-drive.test.js test/waves-lane.test.js test/waves-lanes-join.test.js
+npm run verify:row-chips
+npm run test:changed</pre>
+
+  <p class="foot">Frozen at the tree PR #1807 carries (package 3.90.1, base <code>d0d6735c</code>). A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>
