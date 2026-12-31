@@ -63,16 +63,18 @@
   const idOfTurn = (turn) => (turn && typeof turn === "object" ? turn.id : turn);
 
   // ---- the fold itself ------------------------------------------------------------------------------------------
-  // WAS THIS TURN THE READER'S OWN? It is half of the default below, and the page has exactly one derivation of it:
-  // public/turns.js `turnSource`, which answers null for the turns that draw no source chip - and the reader's own
-  // send is the only such turn (lib/assistant/messages.js: a reply the reader's own click sent has `origin: null`,
-  // every automated writer records a kind). It is asked BY NAME at call time, so a writer that adds a kind records
-  // it in turns.js and this default follows without a second copy of the vocabulary here. Loaded alone - this
-  // module's own test, a renderer drawn before turns.js - the record itself answers: a turn with no origin is his.
+  // WAS THIS TURN THE READER'S OWN? It is half of the default below, and it is asked of ONE fact: public/core/
+  // turn-origin.js `readerWrote`, which answers true for a person's own words (no record at all - the console's own
+  // box records none - or a record whose writer is `reader`) and false for every machine start, including a press.
+  // This module used to answer it from `turnSource`'s chip, i.e. from the ABSENCE of a record, which a Continue press
+  // made into a lie: the pill sent a canned sentence with no origin, so the fold book called that turn the reader's
+  // (it opened) while the follow rule called it nobody's (no send stamp). One turn, two answers - one fact now.
+  // Loaded alone (this module's own test, a renderer drawn before turn-origin.js), the record itself answers.
   function ownTurn(turn) {
-    const source = root.turnSource;
-    if (typeof source === "function") return source(turn) === null;
-    return !(turn && typeof turn === "object" && turn.origin);
+    const origin = root.wtTurnOrigin;
+    const record = turn && typeof turn === "object" ? turn.origin : turn;
+    if (origin && typeof origin.readerWrote === "function") return origin.readerWrote(record);
+    return record == null;
   }
 
   // Is this copy of the turn open? `latestId` is the newest turn of the conversation, which is the one a card paints

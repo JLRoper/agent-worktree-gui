@@ -215,7 +215,13 @@ async function continueThread(thread, btn = null) {
     btn.disabled = true;
     btn.classList.add("is-starting");
   }
-  const started = await sendReply(thread, CONTINUE_TEXT);
+  // THE PRESS NAMES ITSELF (queue row 1816). The pill sends the panel's canned sentence, and a person only pressed a
+  // button: the turn is recorded as a press, arrives collapsed and moves nothing. Before this, a Continue turn carried
+  // no record at all - which every reader of "who wrote this" took as the reader's own hand.
+  const origin = typeof wtTurnOrigin === "object" && wtTurnOrigin && typeof wtTurnOrigin.continuePress === "function"
+    ? wtTurnOrigin.continuePress({ via: "not-running pill" })
+    : { kind: "continue-press", via: "not-running pill" };
+  const started = await sendReply(thread, CONTINUE_TEXT, null, { origin });
   // The card's own warning line is easy to miss when the card is folded, so a failed nudge also says it out loud.
   if (!started) showBanner(`could not continue that agent — see the card's reply line for why`);
   // The card is usually rebuilt by the reply, so this node may be gone; only touch it if it is still on the page.
@@ -347,9 +353,13 @@ async function probeWorktreeAgents(path, btn = null) {
   }
   let ok = 0;
   let failed = 0;
+  // The sweep is the same press as the pill, once per stopped agent: it names itself too (queue row 1816).
+  const sweepOrigin = typeof wtTurnOrigin === "object" && wtTurnOrigin && typeof wtTurnOrigin.continuePress === "function"
+    ? wtTurnOrigin.continuePress({ via: "probe all stopped" })
+    : { kind: "continue-press", via: "probe all stopped" };
   await Promise.all(
     stopped.map(async (c) => {
-      if (await sendReply(c.thread, CONTINUE_TEXT)) ok += 1;
+      if (await sendReply(c.thread, CONTINUE_TEXT, null, { origin: sweepOrigin })) ok += 1;
       else failed += 1;
     }),
   );

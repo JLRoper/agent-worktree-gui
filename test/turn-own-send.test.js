@@ -33,7 +33,7 @@ test("the console's own send is the reader's, and every recorded origin is not",
   assert.equal(own.isOwnSend({ path: own.SEND }), true, "the send path with no origin is the reader's own turn");
   assert.equal(own.isOwnSend({ path: own.SEND, origin: null }), true, "an explicit null origin is still no origin");
   assert.equal(own.isOwnSend({ path: own.SEND, origin: undefined }), true, "an unanswered origin field is no origin");
-  assert.equal(own.ORIGIN_KINDS.length, 10, "the ten automated kinds are named once");
+  assert.equal(own.ORIGIN_KINDS.length, 13, "the ten automated kinds and the three presses are named once");
   for (const kind of own.ORIGIN_KINDS) {
     assert.equal(
       own.isOwnSend({ path: own.SEND, origin: { kind } }),
@@ -150,13 +150,34 @@ test("the module is a classic script loaded before app.js, and app.js reads it b
   assert.match(replies, /wtTurnOwnSend\.isOwnSend\(/, "the reply path asks the predicate");
 });
 
+test("the predicate and the fold book ask ONE origin fact, and it is loaded before both", async () => {
+  // ONE FACT, FOUR READERS (queue row 1816). The send stamp and the fold book used to answer "did a person write this"
+  // for themselves - this file from the absence of an origin, the fold book from the absence of a source chip - and a
+  // Continue press, which posted with no origin at all, made both answers lies. They ask public/core/turn-origin.js now.
+  await import("../public/core/turn-origin.js");
+  const origin = globalThis.wtTurnOrigin;
+  assert.ok(origin && typeof origin.readerWrote === "function", "public/core/turn-origin.js is on the page");
+  const own = globalThis.wtTurnOwnSend;
+  assert.equal(own.isOwnSend({ path: own.SEND, origin: { kind: "assistant-reply", by: "reader" } }), true, "a record that names the reader passes the stamp");
+  assert.equal(own.isOwnSend({ path: own.SEND, origin: { kind: "continue-press", via: "pill" } }), false, "a press's record does not");
+  const k = html.indexOf('<script src="/core/turn-origin.js"></script>');
+  const m = html.indexOf('<script src="/core/turn-own-send.js"></script>');
+  const f = html.indexOf('<script src="/core/turn-fold.js"></script>');
+  assert.ok(k > 0 && m > k && f > k, "and index.html loads the fact before the two modules that read it");
+});
+
 test("the one page action is wired into the console's own send, and nowhere else", () => {
   const callers = [...app.matchAll(/ownSendFocus\(/g)].length + [...replies.matchAll(/ownSendFocus\(/g)].length;
   assert.equal(callers, 2, "one definition in app.js, one call in the send path, and nothing else");
   assert.match(
     replies,
-    /const ownSend = wtTurnOwnSend\.isOwnSend\(\{[\s\S]{0,240}?\}\);\n\s*if \(ownSend\) ownSendFocus\(thread, d\.job\.id\);/,
-    "the send path passes its own stamp and calls the action only when the predicate says yes",
+    /const ownSend = wtTurnOwnSend\.isOwnSend\(\{[\s\S]{0,240}?\}\);/,
+    "the send path passes its own stamp",
+  );
+  assert.match(
+    replies,
+    /if \(ownSend\) ownSendFocus\(thread, d\.job\.id, target\?\.closest\?\.\("\.job"\) \|\| null\);/,
+    "and calls the action only when the predicate says yes, naming the CARD the press came from (one thread can be drawn twice)",
   );
   // AN ASSISTANT'S CONSOLE IS A CONSOLE. The landing must not be guarded by which route the turn runs on: the reader
   // presses the same Send in the same box, and `/api/assistant/say` answers with an origin-less job too (row 939: the

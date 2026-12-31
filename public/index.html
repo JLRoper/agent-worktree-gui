@@ -1695,18 +1695,35 @@
        gateway no longer has must never draw a button the gateway would refuse. Loaded before app.js, which draws
        from it; test/steerable.test.js imports this same file. -->
   <script src="/core/steerable.js"></script>
+  <!-- THE ONE ORIGIN FACT (queue row 1816): did a PERSON type this turn, or did the panel send it? True for a person's
+       own words (the console's box records no origin, or a record names `by: "reader"`) and false for every machine
+       start - a watchdog, a wake, a spawn, a message, and the presses: the not-running pill's Continue, a Retry. The
+       four readers that used to answer it for themselves are the fold book (which turn a card opens on), the follow
+       rule (whether the page may move), the send path (which writes the record) and the chip on the head. Published on
+       globalThis as `wtTurnOrigin`; test/turn-origin.test.js and test/turn-scroll-owner.test.js import this same file.
+       Loaded before turn-fold.js, turn-own-send.js and app.js. -->
+  <script src="/core/turn-origin.js"></script>
   <!-- The transcript renderer's fold book: which turn a card opens on, what the pager folds on the way past, and the
        one pinned copy that gesture leaves for the reader's own click. Published on globalThis as `wtTurnFold`;
        app.js's renderer and assistant.js's own card both write through it, and test/turn-fold.test.js imports this
        same file. Loaded before app.js, which reads it at render time. -->
   <script src="/core/turn-fold.js"></script>
   <!-- The reader's own send, as one answer: the predicate that says a turn came from the console's input box (true for
-       that path, false for each of the nine origin kinds an automated writer records), the page action behind it (last
-       page, every turn folded, the new turn open) and the tail's stop rule. Published on globalThis as
-       `wtTurnOwnSend`; public/board/replies.js asks the predicate before it moves the page, app.js owns the action
-       and the two scroll handlers ask the tail rule, and test/turn-own-send.test.js imports this same file. Loaded
-       before app.js, which reads it at send time. -->
+       that path, false for each origin kind an automated writer or a press records - see /core/turn-origin.js), the
+       page action behind it (last page, every turn folded, the new turn open) and the tail's stop rule. Published on
+       globalThis as `wtTurnOwnSend`; public/board/replies.js asks the predicate before it moves the page, app.js owns
+       the action and the two scroll handlers ask the tail rule, and test/turn-own-send.test.js imports this same file.
+       Loaded before app.js, which reads it at send time. -->
   <script src="/core/turn-own-send.js"></script>
+  <!-- The fold's TWO SCROLL RULES, one owner each (queue row 1816): a pointer press on a turn head keeps that head's
+       exact y in whichever scroller holds it, and the reader's own TYPED send seats the new turn's bottom at the
+       composer and keeps the composer still. Each rule is reachable from one cause only - `pointer-click` and
+       `typed-send` - and the auto rule is gated again on /core/turn-origin.js, so an agent's turn reaches neither. It
+       also owns the hold the page's other scroll writers ask about (board/job-line.js `cardBodyFollowing`,
+       board/conversation.js's rebuild). Published on globalThis as `wtTurnScroll`; app.js's send path,
+       board/click-router.js and test/turn-scroll-owner.test.js all go through it. Loaded before app.js (and before the
+       click router, which is loaded immediately before app.js). -->
+  <script src="/core/turn-scroll.js"></script>
   <!-- The Hot Agent search's matcher: `*` and `?` as wildcards, a plain query as a substring, and every regex
        metacharacter escaped before it is compiled, so a search for `[` is a bracket and never a throw. Published
        on globalThis as `wtTurnSearch`; lib/hot-agent/search.js imports this same one. The assistant's own turn

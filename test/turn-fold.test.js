@@ -17,7 +17,7 @@
 //   6. Collapse all / Expand all and the Ctrl+[ turns tier move both copies, because that gesture asks for every turn;
 //   7. the newest turn opens only when the reader's own send started it, and every turn the panel woke (a watchdog, a
 //      wake, a spawn, a message, a row refresh, a held reply, a clarify, a permission re-ask) arrives folded with its
-//      peek and opens on his click - asked of public/turns.js `turnSource` by name, not decided again here;
+//      peek and opens on his click - asked of public/core/turn-origin.js by name, not decided again here;
 //   8. nothing outside public/core/turn-fold.js writes the two books, every file that draws the card goes through it,
 //      the module is loaded before app.js, and the page arithmetic is not spelled a second time in app.js. The
 //      third book (`turnCompact`, which marked a closed turn as a frozen snippet) is gone with the block it drew:
@@ -28,6 +28,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { sliceBetween, sliceRegion } from "../tools/panel-testkit.mjs";
 
+await import("../public/core/turn-origin.js");
 await import("../public/core/turn-fold.js");
 const fold = globalThis.wtTurnFold;
 
@@ -299,26 +300,38 @@ test("the newest turn opens only when the reader's own send started it", () => {
   assert.deepEqual(idsOf(gesture), ["mine:closed", "wake:closed"], "the page's fold writes both turns shut");
 });
 
-test("the default asks the page's own derivation of a turn's source, never a copy of it", () => {
+test("the default asks the ONE origin fact, never a copy of the vocabulary", () => {
+  // THE ONE FACT (queue row 1816). This module used to answer the question from public/turns.js `turnSource`'s chip, i.e.
+  // from the ABSENCE of a record - which a Continue press, posting with no origin at all, made into a lie. It asks
+  // public/core/turn-origin.js by name now, so a press the send path records arrives folded and a reply a door marks
+  // `by: "reader"` opens, without this file knowing either word.
   const reply = { id: "reply", origin: { kind: "assistant-reply", by: "reader" } };
-  // Loaded alone, the record itself answers: a turn that carries an origin is an automated writer's, so it is folded.
-  assert.equal(fold.ownTurn(reply), false);
-  assert.equal(fold.isOpen(fresh(), reply, reply.id), false);
+  assert.equal(fold.ownTurn(reply), true, "a reply the console's own answer door sent is the reader's hand");
+  assert.equal(fold.isOpen(fresh(), reply, reply.id), true, "so it opens as the newest turn");
 
-  // With the page's one derivation installed (public/turns.js `turnSource`), the same turn is HIS - a reply by
-  // "reader" draws no chip - so it opens. The fold book asks that function by name rather than deciding the
-  // vocabulary here, which is what keeps a new writer's kind to one edit in turns.js.
-  globalThis.turnSource = (turn) => (turn?.origin?.by === "reader" ? null : { word: "assistant" });
-  try {
-    assert.equal(fold.ownTurn(reply), true);
-    assert.equal(fold.isOpen(fresh(), reply, reply.id), true, "the page says this turn is the reader's, so it opens");
-    const wake = woke("wake", "assistant-wake");
-    assert.equal(fold.isOpen(fresh(), wake, wake.id), false, "…and a woke turn it names is still folded");
-  } finally {
-    delete globalThis.turnSource;
+  for (const kind of ["continue-press", "retry-press", "panel-press"]) {
+    const press = { id: kind, origin: { kind, via: "not-running pill" } };
+    assert.equal(fold.ownTurn(press), false, `a ${kind} turn is nobody's own hand`);
+    assert.equal(fold.isOpen(fresh(), press, press.id), false, `a ${kind} newest turn arrives folded`);
   }
-  // A stub is never left behind for the next case in this file.
-  assert.equal(fold.ownTurn({ id: "plain" }), true, "back to the record, the reader's own turn still answers his");
+
+  // A record this page has never seen is a machine start, not the reader's: the fact answers "who wrote it", and an
+  // unknown writer does not get the reader's open turn by default.
+  assert.equal(fold.ownTurn({ id: "later", origin: { kind: "a-writer-added-later" } }), false);
+  assert.equal(fold.ownTurn({ id: "empty", origin: {} }), false, "an empty record is still a record and names nobody");
+  assert.equal(fold.ownTurn({ id: "none" }), true, "no record at all is the console's own box, and that is his");
+
+  // Asked BY NAME at call time, so a page whose fact says otherwise is obeyed rather than second-guessed here: this is
+  // what keeps a new writer's kind to one edit in turn-origin.js.
+  const real = globalThis.wtTurnOrigin;
+  globalThis.wtTurnOrigin = { ...real, readerWrote: () => false };
+  try {
+    assert.equal(fold.ownTurn({ id: "none" }), false, "the fold book asks the page's fact, it does not decide for it");
+    assert.equal(fold.isOpen(fresh(), { id: "none" }, "none"), false, "and the newest turn is folded on that answer");
+  } finally {
+    globalThis.wtTurnOrigin = real;
+  }
+  assert.equal(fold.ownTurn({ id: "none" }), true, "back to the shipped fact, the reader's own turn is his again");
 });
 
 // ---- 7b. the Ctrl+[ turns tier asks the same question -----------------------------------------------------------

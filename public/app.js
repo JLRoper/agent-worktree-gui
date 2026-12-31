@@ -1966,6 +1966,15 @@ function boardRoots() {
 // "Collapse all" has to include them.
 const FIXED_CARDS = ["newagent", "agents"];
 
+// The reading anchor, taken down for ONE gesture by the rule that owns that gesture's scroll (public/core/turn-scroll.js
+// asks for this before it measures a head). The anchor would otherwise answer the same growth a frame later, in the
+// other direction: measured at this file's own keepInPlace comment as "+169px then -169px on one click".
+function holdAnchorFor(ms) {
+  const until = Date.now() + (Number(ms) || 250);
+  if (until > anchorMuteUntil) anchorMuteUntil = until;
+  return anchorMuteUntil;
+}
+
 // Keep the row you clicked exactly where it was under the pointer while its accordion opens or closes.
 // The inserted content shifts everything around it (and the browser's scroll anchoring picks an element
 // above), so without this the row slides out from under the cursor. `findEl` is a function because a
@@ -4109,10 +4118,37 @@ function focusNewTurn(thread, turnId, { foldAll = false, keepDocument = false } 
 // place a console is armed for the tail (public/core/turn-own-send.js owns both rules). An automated turn never
 // reaches here: the reply path asks the predicate before it calls, and a repaint has no stamp to pass.
 //
-// keepDocument is the row 968 rule: the document does not move on this press. The landing pages the card, folds the
-// other turns and seats the turn's console on its foot; the only scrollport it may write is the card's own pane body.
-function ownSendFocus(thread, turnId) {
-  focusNewTurn(thread, turnId, { foldAll: true, keepDocument: true });
+// THE SCROLL IS THE AUTO RULE'S, AND IT HAS ONE OWNER (public/core/turn-scroll.js). This call offers the auto rule and
+// names the cause (a typed send); the rule then asks the ONE origin fact again (public/core/turn-origin.js) and
+// refuses a turn no person wrote - so an agent's turn cannot reach it even from here. What the rule adds is the
+// measurement the landing never made: the new turn's BOTTOM edge is seated at the composer's top edge and the composer
+// does not move, so the turn grows UPWARD. Written through the composer's own scroller (the card's pane body), which
+// is the only box row 968 allows a send to write; a board card has none, so nothing is written there and the layout
+// carries the box.
+//
+// keepDocument is the row 968 rule kept as the landing's own default: the document does not move on this press. The
+// landing pages the card, folds the other turns and seats the turn's console on its foot.
+function ownSendFocus(thread, turnId, card = null) {
+  const turn = turnId ? state.jobs.get(turnId) : null;
+  // THE CARD THE PRESS CAME FROM, not the first box with the same thread: a thread can be drawn twice (the board and
+  // the float), and a rule that measured the OTHER copy's composer would seat the new turn against a box the reader is
+  // not looking at - measured in tools/verify-turn-fold-owner.mjs case 4 as a 630 px miss before this was scoped. The
+  // card node is replaced by the landing's repaint, so the lookup is by THREAD inside the host the press came from.
+  const host = (card && card.isConnected && card.closest("#assistant, #jobs, #projects, #agents")) || document;
+  const cardNow = () => host.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
+  const result = wtTurnScroll.send({
+    origin: turn ? turn.origin : null,
+    composer: () => cardNow()?.querySelector(".reply") || null,
+    turn: () => (turnId ? cardNow()?.querySelector(`.turn[data-turn="${CSS.escape(String(turnId))}"]`) : null),
+    anchor: (ms) => holdAnchorFor(ms),
+    run: () => focusNewTurn(thread, turnId, { foldAll: true, keepDocument: true }),
+  });
+  if (!result.ran) {
+    // A refusal is the rule saying this turn is not a person's: then NOTHING moves - no fold book, no page, no tail.
+    // The reply path already asks the same predicate, so this is the second lock rather than a path the page takes;
+    // when it does fire, the honest answer is that no send happened.
+    return;
+  }
   if (!turnId) return;
   // The tail belongs to the turn he typed and to no other. The next send arms the next turn's console; a scroll up
   // inside this one stops it, and the page's scroll handler asks the same rule to decide that.
@@ -5605,7 +5641,12 @@ document.addEventListener("click", (e) => {
   const text = String(last?.prompt || "").trim();
   if (!text) return;
   turn.disabled = true;
-  void sendReply(thread, text);
+  // A RETRY IS A PRESS, NOT A TYPIST (queue row 1816): it re-sends the turn's own prompt from a button, so the turn it
+  // starts arrives collapsed and moves nothing - and the record is what tells every reader of "who wrote this" so.
+  const origin = typeof wtTurnOrigin === "object" && wtTurnOrigin && typeof wtTurnOrigin.retryPress === "function"
+    ? wtTurnOrigin.retryPress({ via: "retry turn" })
+    : { kind: "retry-press", via: "retry turn" };
+  void sendReply(thread, text, null, { origin });
 });
 $("btn-clear-jobs").addEventListener("click", () => post("/api/jobs/clear"));
 $("btn-fold-jobs").addEventListener("click", () => {
