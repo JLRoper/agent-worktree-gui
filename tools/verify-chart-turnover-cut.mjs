@@ -23,11 +23,12 @@ import path from "node:path";
 
 import { loadPlaywright } from "./browser.mjs";
 import { ROOT, configureRepo, git, startPanel, waitFor } from "./panel-testkit.mjs";
+import { captureDir } from "./capture-dir.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, fallback = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const PANEL_ROOT = path.resolve(opt("--root", ROOT));
-const SHOTS = path.resolve(opt("--shots", path.join(ROOT, "ledger", "verify", "chart-turnover-cut")));
+const SHOTS = path.resolve(opt("--shots", captureDir("chart-turnover-cut", "ledger/verify/chart-turnover-cut")));
 
 const PROJECT = "turnover-demo";
 const TURNOVER = "20261126_1800_TASK-406_the-complete-brief";
