@@ -2764,8 +2764,8 @@ test("mergeAnswerFinal: only an answer that names the head this run pushed, and 
   assert.equal(mergeAnswerFinal(at("MERGEABLE", "BEHIND"), ours), true, "a base that moved is the merge's own business");
   assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), ours), false, "a conflict inside the window after our own write is UNKNOWN, not a no");
   assert.equal(mergeAnswerFinal(at("MERGEABLE", "DIRTY"), ours), false, "DIRTY is the same field's conflict word");
-  assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), theirs), false, "an answer naming another commit is the state before the push");
-  assert.equal(mergeAnswerFinal(at("MERGEABLE", "CLEAN"), theirs), false, "even a good answer about the wrong commit is not about our push");
+  assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), theirs), false, "a conflict naming the head the push replaced is the answer that refuses a clean branch");
+  assert.equal(mergeAnswerFinal(at("MERGEABLE", "CLEAN"), theirs), true, "a mergeable answer is acted on as it always was; the merge itself is the backstop, and waiting on a stand-in that did not refresh its head would be the same defect in mirror image");
   assert.equal(mergeAnswerFinal(at("UNKNOWN", "UNKNOWN"), ours), false, "GitHub has not computed it yet");
   assert.equal(mergeAnswerFinal(at("MERGEABLE", "UNKNOWN"), ours), false);
   assert.equal(mergeAnswerFinal(at("CONFLICTING", "DIRTY"), null), true, "no head write this run: the read is what it is, and it never waits");
