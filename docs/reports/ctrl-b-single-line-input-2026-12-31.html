@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.89.8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1774 - Ctrl+B from a single-line field, refused only in a textarea or a contenteditable - 2026-12-31</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1774 - Ctrl+B is answered from a single-line field, and refused only in a textarea or a contenteditable</h1>
+<p class="sub">agent-worktree-gui, frozen at this branch's commit <code>4b92e6c2</code> on origin/main <code>9f1519d4</code> (package.json 3.89.7), 2026-12-31, turnover tree <code>20261231_0519_ASSISTANT-3_ctrlBInInput</code>. The landing this page travels in declares 3.89.8. Every number below is a run of the real page or the real test file at that commit, and the browser proof never touches a live panel.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">38 / 38</b><span>checks in a real Chromium against this tree's own server</span></div>
+  <div class="card"><b class="ok">9 / 9</b><span>the keydown contract file, every claim slice-run</span></div>
+  <div class="card"><b class="ok">181 / 0</b><span>verify:row-chips checks / failures</span></div>
+  <div class="card"><b class="warn">3 of 7</b><span>settings-keys red, on the base too - named below</span></div>
+</div>
+
+<h2>What changed</h2>
+<p>One handler, and one host rule of its own. <code>public/assistant.js:12529</code> is the Ctrl+B branch (queue rows 1763 and 1774); its refusal now asks <code>inDraftHost</code> (<code>public/assistant.js:2313</code>) instead of <code>inTextField</code>, and the comment above the branch states why those two hosts and no others.</p>
+<pre>if (!e.repeat &amp;&amp; e.ctrlKey &amp;&amp; !e.shiftKey &amp;&amp; !e.altKey &amp;&amp; !e.metaKey &amp;&amp; (e.key === "b" || e.key === "B" || e.code === "KeyB")) {
+  e.preventDefault();
+  if (inDraftHost(e.target) || inDraftHost(document.activeElement)) return;
+  if (typeof openBugPageToSearch === "function") openBugPageToSearch();
+  return;
+}</pre>
+<p><code>inDraftHost</code> is true for a <code>TEXTAREA</code> and for a contenteditable (or a node inside one) and false for everything else - so every single-line input type and a select are answered. <code>inTextField</code> is untouched: it is still what a bare key asks (<code>public/assistant.js:2298</code>).</p>
+<p><code>preventDefault</code> stays ahead of the test, refused or not: the browser's own Ctrl+B is the bookmarks bar and must never open over a press this panel has answered. A held key still lands one page and Ctrl+Shift+B is still the browser's.</p>
+
+<div class="note">
+<p><b>Why a textarea and a contenteditable, and nothing else.</b> Those two can hold the only copy of words - a reply, a prompt, a brief - and opening the bug tracker over them can destroy what nothing else remembers. A single-line input (text, search, number, password, url, email) and a select hold a value the page does not clear, and the chord types no character of its own, so a caret there is not a draft the reader loses. The older comment asserted the opposite rule ("a caret in an input ... is the reader WRITING"); the reader overruled it, and the comment now says so by name.</p>
+</div>
+
+<h2>The browser proof</h2>
+<p>A throwaway harness booted <code>server.js</code> from this tree on a free port with its own state directory, opened the board in headless Chromium, added real hosts to the live page (plus one real panel field, the assistant rail's own search box), put the caret in each and pressed <code>Control+b</code> with Playwright's own keyboard. The recorder for <code>defaultPrevented</code> is a window keydown listener registered after the panel's, so it reads the flag at the end of the same dispatch. Nothing was stubbed: the panel's real keydown, its real <code>openBugPageToSearch</code> and the real Bugs page answered every press.</p>
+<table>
+  <thead><tr><th>Caret in</th><th>Page opens</th><th>document.activeElement</th><th>defaultPrevented</th></tr></thead>
+  <tbody>
+    <tr><td>input type=text</td><td class="ok">yes</td><td><code>{"tag":"INPUT","type":"search","filter":"q","ariaLabel":"filter the entries by text","placeholder":"title, body, anchor...","isBugBox":true}</code></td><td class="ok">true (target probe-text)</td></tr>
+    <tr><td>input type=search</td><td class="ok">yes</td><td>the same search box, <code>isBugBox:true</code></td><td class="ok">true (probe-search)</td></tr>
+    <tr><td>select</td><td class="ok">yes</td><td>the same search box, <code>isBugBox:true</code></td><td class="ok">true (probe-select)</td></tr>
+    <tr><td>input type=number</td><td class="ok">yes</td><td>the same search box</td><td class="ok">true (probe-number)</td></tr>
+    <tr><td>input type=password</td><td class="ok">yes</td><td>the same search box</td><td class="ok">true (probe-password)</td></tr>
+    <tr><td>input type=url</td><td class="ok">yes</td><td>the same search box</td><td class="ok">true (probe-url)</td></tr>
+    <tr><td>input type=email</td><td class="ok">yes</td><td>the same search box</td><td class="ok">true (probe-email)</td></tr>
+    <tr><td>the rail's own search box (<code>#as-search-q</code>)</td><td class="ok">yes</td><td>the same search box, <code>isBugBox:true</code></td><td class="ok">true (as-search-q)</td></tr>
+    <tr><td>a cold press, body focused</td><td class="ok">yes</td><td>the same search box, <code>isBugBox:true</code></td><td class="ok">true (BODY)</td></tr>
+    <tr><td>textarea</td><td class="bad">no, stays closed</td><td>still the textarea (<code>focused:true</code>), value <code>"a half-written reply"</code> byte-identical</td><td class="ok">true (swallowed)</td></tr>
+    <tr><td>contenteditable</td><td class="bad">no, stays closed</td><td>still the editable (<code>focused:true</code>), text <code>"a draft in a composer"</code> intact</td><td class="ok">true (swallowed)</td></tr>
+  </tbody>
+</table>
+<p>The caret's landing was waited for rather than slept on: the door places it once on the frame and again after its read, because the read repaints the controls. The same run also pressed Ctrl+P from a textarea: the focus walk still took its default (<code>defaultPrevented true</code>) and the textarea's text was unchanged. No page error was raised in the whole run (<code>[]</code>).</p>
+
+<h2>The gate, as run</h2>
+<table>
+  <thead><tr><th>Command</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test test/bugs-page-ctrl-b.test.js</code></td><td class="ok">9 tests, 9 pass</td></tr>
+    <tr><td>the keydown cluster, first batch</td><td class="ok">45 tests, 44 pass, 1 fail - inherited (below)</td></tr>
+    <tr><td>the keydown cluster, second batch</td><td class="ok">125 tests, 125 pass</td></tr>
+    <tr><td><code>node tools/verify-row-chips.mjs</code></td><td class="ok">181 checks, 0 failed</td></tr>
+    <tr><td><code>node tools/changelog.mjs --check</code></td><td class="ok">CHANGELOG.md is current, 1594 releases</td></tr>
+    <tr><td><code>node tools/version.mjs suggest</code></td><td class="ok">patch (3.89.5)</td></tr>
+  </tbody>
+</table>
+<p>The one failing cluster test is <code>test/assistant-search-scope-key.test.js:397</code> ("no open of the float resets the scope"), which slices a statement (<code>if (state.assistantOpen)</code>) the base does not carry either. It was proved inherited by exporting origin/main <code>c402b367</code> with <code>git archive</code> and running the same file there: the same failure, from a tree that has none of this work.</p>
+<p><code>npm run test:changed</code> is not affordable for this file: the honest set is 225 test files and its own plan line reads 25 to 43 minutes, past the twenty-minute ceiling at which a cancelled suite answers nothing. The keydown cluster above is the narrow set that names or slices this handler, and the recorded verify is the row's own surface.</p>
+
+<h2>Would Settings &gt; Keys certify Ctrl+B today? No - and this is the measurement</h2>
+<p>The table has no Ctrl+B row at all, and all nine of its <code>public/assistant.js</code> sources still read <code>public/assistant.js:11942</code>, a line the handler left when it moved to 12488. That is why the pin reads 4 of 7 at base and at HEAD, unchanged by this work.</p>
+<p>It was measured in an archive of HEAD, in a copy, never in this tree: re-pointing the nine refs to <code>public/assistant.js:12488</code> and adding one row (<code>group: "board"</code>, <code>chord: "Ctrl+B"</code>, <code>keys: ["b", "B"]</code>, <code>mods: ["ctrlKey"]</code>, "outside a textarea and outside a contenteditable") answers <b>5 of 7 pass</b>, and the waiting-mark test flips green. The two reds that remain are other drifts, both pre-existing: an Enter / Space row pointing at <code>public/assistant.js:10232</code> and <code>public/app.js:2671</code> testing Enter and Escape in no row. So the chord this work lands is certifiable by the table as soon as the stale refs are re-pointed - and the table cannot certify any chord on this listener until they are.</p>
+
+<h2>That makes three chords, one guard</h2>
+<p>Ctrl+P's focus walk, row 1743's Ctrl+U move and now Ctrl+B all answer in the same window keydown, and two of the three were first swallowed by the same shape of "the reader is writing" refusal. The lesson recorded in the comment is the one this row had to relearn: a refusal is a claim about which host holds work the chord would destroy, and a single-line input does not.</p>
+
+<h2>What this landing does not touch</h2>
+<p><code>public/assistant.js</code> is held by row 1752's live run tonight (the composer and dock scroll path). This change is two hunks, both far from that path, and PR #1798's two lines for the queue add press are untouched: the diff to <code>public/assistant.js</code> is 26 insertions and 8 deletions, all inside the Ctrl+B host rule and branch and their comments; the other file is the keydown test that slices them (86 lines changed).</p>
+
+<footer>
+  <p>Commands: <code>node --test test/bugs-page-ctrl-b.test.js</code>; the keydown cluster (13 files, two batches); <code>node tools/verify-row-chips.mjs</code>; <code>node tools/changelog.mjs --check</code>; <code>git archive origin/main | tar -x -C &lt;scratch&gt;</code> for the inherited reds; the browser harness described above. Frozen at commit <code>4b92e6c2</code>; a later main is a new report, never an edit to this one.</p>
+</footer>
+
+</main>
+</body>
+</html>
