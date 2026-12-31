@@ -62,11 +62,16 @@
 //                                                `budget` - the run's wall-clock budget in seconds, carried onto the
 //                                                job at the cut (queue row 915); a number that is not positive is
 //                                                refused 400 with `queue-budget`. `add` also takes
-//                                                `waveId` - the wave the new card joins - and both doors resolve the
-//                                                wave's initiative onto the task as `initiativeId` in the same write
-//                                                (lib/wave-initiative.js), so the card draws its initiative chip
-//                                                straight away; clearing the wave clears the derived initiative. `add`
-//                                                also takes
+//                                                `wave` (the same field `edit` takes, and the one the digest's one-press
+//                                                attach prints) or `waveId` - the wave the new card joins - and both doors
+//                                                resolve the wave's initiative onto the task as `initiativeId` in the same
+//                                                write (lib/wave-initiative.js), so the card draws its initiative chip
+//                                                straight away; clearing the wave clears the derived initiative. A wave id the
+//                                                panel's wave store does not hold is REFUSED BY NAME on both doors and
+//                                                nothing is written (queue row 1766): an add that cannot attach the wave it
+//                                                names creates no row, rather than creating one whose wave does not count it.
+//                                                Naming two different ids (`wave` and `waveId`) in one add is refused the same
+//                                                way. `add` also takes
 //                                                `pipeline` + `stage`: a row can be FILED
 //                                                onto a stage in the one write that creates it, instead of an add and a
 //                                                pipeline write with a crash window between them. `pipeline` puts an
@@ -341,7 +346,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             ? 404
             : err && err.code === "queue-write-failed"
               ? 500
-              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
+              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|queue-wave|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
                 ? 400
                 : 500;
         sendJson(res, code, { error: String((err && err.message) || err) });
