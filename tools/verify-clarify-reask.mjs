@@ -299,7 +299,10 @@ function makeStub() {
                   event: "clarify.request",
                   prompt_id: REQUEST_ID,
                   question: REASKED_QUESTION,
-                  choices: ["skip the cache", "rebuild anyway"],
+                  // FOUR CHOICES, because the panel's shape gate (lib/jobs.js, lib/clarify-shape.js) bounces an ask
+                  // offering fewer than four back to the asking agent ONCE, and a bounced ask never becomes the job's
+                  // question - so a two-choice stub proved the bounce, not the park.
+                  choices: ["skip the cache", "rebuild anyway", "ask the runner", "doesn't matter"],
                   multi_select: false,
                   timeout_s: 600,
                   timestamp: Math.floor(Date.now() / 1000),
@@ -443,7 +446,8 @@ try {
           question: r.querySelector(".ch-q")?.textContent?.replace(/\s+/g, " ").trim() || "",
           reask: Boolean(r.querySelector("button.ch-reask")),
           note: r.querySelector(".ch-reask-note")?.textContent?.replace(/\s+/g, " ").trim() || "",
-          marker: r.querySelector(".ch-mark")?.textContent?.replace(/\s+/g, " ").trim() || "",
+          // THE BAND'S WORD (public/clarify-history.js chBandHtml): the state as a word, the element the card draws.
+          marker: r.querySelector(".ch-band .ch-mark.ch-state")?.textContent?.replace(/\s+/g, " ").trim() || "",
         })),
       );
     const banner = () => page.evaluate(() => document.getElementById("banner-text")?.textContent?.replace(/\s+/g, " ").trim() || "");
@@ -460,6 +464,25 @@ try {
     ok("the missed question draws the button", bySeq(40)?.reask === true, bySeq(40)?.state);
     ok("the answered question draws NO button", bySeq(39)?.reask === false, `${bySeq(39)?.marker} / ${bySeq(39)?.state}`);
     ok("…and it still reads as answered, not as a miss", /is-answered/.test(bySeq(39)?.state || ""), bySeq(39)?.marker);
+    // THE BAND'S WORD AND THE RECORD, read together. The band is where the card says its state now (row 1705), and
+    // this row's "no button" answer is only honest while the band and the route agree on what the row IS - so the
+    // pair is asserted, and the negative control below proves the comparison can read RED.
+    const answeredState = String(((await HISTORY()).items || []).find((i) => Number(i.seq) === 39)?.state || "");
+    ok("…and the band's word is the state the route holds for it", bySeq(39)?.marker === "answered" && answeredState === "answered", `band ${bySeq(39)?.marker} / record ${answeredState}`);
+    const forged = await page.evaluate(() => {
+      const r = document.querySelector('#clarify-pop .ch-row[data-seq="39"]');
+      const el = r?.querySelector(".ch-band .ch-mark.ch-state");
+      if (!el) return null;
+      const drawnWord = el.textContent.trim();
+      el.textContent = "closed";
+      const asForged = el.textContent.trim();
+      paintClarifyHistory();
+      const back = document.querySelector('#clarify-pop .ch-row[data-seq="39"] .ch-band .ch-mark.ch-state')?.textContent.trim() || "";
+      return { drawnWord, asForged, back };
+    });
+    ok("NEGATIVE CONTROL: the band can be made to say a state its record does not hold", forged?.drawnWord === "answered" && forged?.asForged === "closed", JSON.stringify(forged));
+    ok("…and the comparison above is RED on that pair, never green", String(forged?.asForged) !== answeredState, `${forged?.asForged} vs record ${answeredState}`);
+    ok("…and the popup's own repaint draws the record's word again", forged?.back === "answered", forged?.back);
     is_count("every closed row that is not answered or re-asked draws one", drawn.filter((r) => r.reask).length, 4);
     ok("no row draws a re-ask note yet", drawn.every((r) => !r.note), JSON.stringify(drawn.map((r) => r.note).filter(Boolean)));
     mkdirSync(SHOT_DIR, { recursive: true });

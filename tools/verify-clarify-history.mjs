@@ -83,6 +83,12 @@ const ok = (label, cond, detail = "") => {
 };
 const is = (label, got, want) => ok(label, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}${JSON.stringify(got) === JSON.stringify(want) ? "" : ` want ${JSON.stringify(want)}`}`);
 const note = (t) => console.log(`      ${t}`);
+// THE CARD'S OWN VOCABULARY (row 1705, and the row this file answers). The popup draws the state as a WORD in the
+// card's band - `.ch-band .ch-mark.ch-state` - and the word for a row still parked on its turn is "unanswered". A gate
+// that compared the band against a printed phrase ("● unanswered") is what rotted when the band landed; a gate that
+// reads the word and the RECORD side by side cannot pass on a card whose band says one thing and whose store row says
+// another, which is the failure this comparison exists to catch.
+const bandWord = (state, late = false) => (String(state || "") === "open" ? (late ? "late" : "unanswered") : String(state || ""));
 const section = (t) => console.log(`\n-- ${t}`);
 const shot = (name) => path.join(outDir, name);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -288,14 +294,17 @@ const history = {
       question: "Was the tag pushed for the docs pair?",
       choices: ["push it", "leave it"],
       askedAt: iso(now - 90 * MIN),
-      status: "answered",
-      answer: "yes, push it once the docs pair lands",
-      answeredBy: "reader",
-      answeredAt: iso(now - 80 * MIN),
-      via: "reply",
-      reply: { jobId: "t2", thread: THREAD, at: iso(now - 80 * MIN), text: "yes, push it once the docs pair lands" },
-      closedWhy: "",
+      // THE STORE HOLDS IT CLOSED, and the read's recorded reply is what draws it as replied
+      // (lib/clarify-history.js `withRecordedReply`: only a CLOSED row with a reply record takes the replied state;
+      // an answered row stays answered and says "answered in a reply" from `via`). This is the shape the page draws
+      // the replied row from, so a fixture that answers it by hand stops proving the row at all.
+      status: "closed",
+      answer: "",
+      answeredBy: "",
+      answeredAt: null,
+      closedWhy: "closed unanswered",
       closedAt: iso(now - 80 * MIN),
+      reply: { jobId: "t2", thread: THREAD, at: iso(now - 80 * MIN), text: "yes, push it once the docs pair lands" },
     }),
     // THE SAME QUESTION TWICE: closed unanswered at 35m, then asked again at 26m and answered. These two rows are ONE
     // item, and it must read ANSWERED - never one answered row beside a "closed unanswered" one.
@@ -360,6 +369,15 @@ const stub = createServer((req, res) => {
     res.writeHead(code, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };
+  // The panel asks the listener what it can do before it trusts it with a restored run (lib/jobs.js `probe`), and a
+  // 404 there is a transport verdict, not a missing run: without this the card is left `unknown` and its question
+  // reads closed. The same shape tools/verify-clarify-reask.mjs answers with.
+  if (url.pathname === "/v1/capabilities") {
+    return json(200, {
+      version: "clarify-history-stub",
+      features: { run_submission: true, run_events_sse: true, run_steer: true, run_stop: true, run_cwd: true },
+    });
+  }
   if (url.pathname.endsWith("/events")) {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(": attached\n\n");
@@ -539,7 +557,14 @@ try {
                   : row.classList.contains("is-closed")
                     ? "closed"
                     : "?",
-            mark: text(row.querySelector(".ch-mark")),
+            // THE BAND: the state as a WORD, the card's own element for it (public/clarify-history.js chBandHtml).
+            band: text(row.querySelector(".ch-band .ch-mark.ch-state")),
+            // The heading is the record's `agent` string, the card's own element for it (chHeadingHtml). The old
+            // `.ch-agent` span is what the footer drew before the card had a heading; it is not on the page now.
+            heading: text(row.querySelector(".ch-heading")),
+            // The state's own sentence under the question: "cancelled after 16m", "the reader replied ...", "its turn
+            // ended - an answer continues it". The reason moved here when the band took the word.
+            when: text(row.querySelector(".ch-when")),
             question: text(row.querySelector(".ch-q")),
             questionColour: colour(row.querySelector(".ch-q")),
             questionWeight: weight(row.querySelector(".ch-q")),
@@ -576,19 +601,43 @@ try {
     is("the honest cap: fifty rows drawn of sixty", [r0.total, r0.foot, r0.more], [50, "showing 50 of 60", "show all 60"]);
     is("the header count names the store's total", r0.count, "60 questions");
 
+    // THE RECORD's own status for a row, read from the route that drew the list: every band assertion below is made
+    // against this, never against a phrase typed into the gate.
+    const statusAt = (seq) => String((before.entries.find((e) => Number(e.seq) === Number(seq)) || {}).status || "");
+
     const open = r0.rows[0];
-    is("the newest row is UNANSWERED, in full colour, with its marker, both choices and no-preference last", [open.state, open.mark, ...open.choices], ["open", "● unanswered", "the turn that asked", "only the agent", "Doesn't matter"]);
-    is("the unanswered row names the agent, the tree and the assistant", [open.agent, open.tree, open.assistant], ["the clarify gate's agent", TREE, "Assistant #1"]);
+    is("the newest row is UNANSWERED, in the band's own word, with both choices and no-preference last", [open.state, open.band, ...open.choices], ["open", "unanswered", "the turn that asked", "only the agent", "Doesn't matter"]);
+    ok("…and the band's word is the record's own status for that row", open.band === bandWord(statusAt(open.seq)), `band ${open.band} / record ${statusAt(open.seq)}`);
+    is("the unanswered row names the agent in the card's heading, the tree and the assistant", [open.heading, open.tree, open.assistant], ["the clarify gate's agent", TREE, "Assistant #1"]);
 
     const answered = r0.rows[1];
-    ok("the answered row is greyed and marked answered", answered.state === "answered" && answered.mark === "✓ answered", JSON.stringify({ state: answered.state, mark: answered.mark }));
+    ok("the answered row is greyed and its band says answered, the word its record holds", answered.state === "answered" && answered.band === "answered" && answered.band === bandWord(statusAt(answered.seq)), JSON.stringify({ state: answered.state, band: answered.band, record: statusAt(answered.seq) }));
     is("it shows the answer the reader actually chose", answered.answer, "the tree, then main");
     ok("the ANSWER is the loudest element of the answered row", Number(answered.answerWeight) > Number(answered.questionWeight) && answered.answerColour !== answered.questionColour, JSON.stringify({ answerWeight: answered.answerWeight, questionWeight: answered.questionWeight }));
     ok("the question is muted behind it", answered.questionColour !== open.questionColour && Number(answered.questionWeight) < Number(open.questionWeight), JSON.stringify({ answered: answered.questionColour, open: open.questionColour }));
 
     const closed = r0.rows[2];
-    ok("the cancelled row says so and is not an answered row", closed.state === "closed" && closed.mark === "✕ cancelled after 16m", JSON.stringify({ state: closed.state, mark: closed.mark }));
+    ok("the cancelled row's band says closed, its own line says why, and it is not an answered row", closed.state === "closed" && closed.band === "closed" && /cancelled after 16m/.test(closed.when || "") && closed.band === bandWord(statusAt(closed.seq)), JSON.stringify({ state: closed.state, band: closed.band, when: closed.when, record: statusAt(closed.seq) }));
     ok("its question keeps its weight instead of being greyed as answered", Number(closed.questionWeight) >= Number(open.questionWeight) && closed.answer === "", JSON.stringify({ weight: closed.questionWeight, answer: closed.answer }));
+    // THE NEGATIVE CONTROL. A band assertion is worth what its own red is worth: the band's word is rewritten here to
+    // a state its record does not hold, the SAME comparison this section makes is read against that pair, and the
+    // popup's own repaint puts the record's word back. Nothing is stubbed - the drawn element is the one under test.
+    const agrees = (band, recordStatus, late = false) => String(band || "") === bandWord(recordStatus, late);
+    const forged = await page.evaluate(() => {
+      const row = document.querySelector('#clarify-pop .ch-row[data-seq="60"]');
+      const el = row?.querySelector(".ch-band .ch-mark.ch-state");
+      if (!el) return null;
+      const drawn = el.textContent.trim();
+      el.textContent = "answered";
+      const asForged = el.textContent.trim();
+      paintClarifyHistory();
+      const back = document.querySelector('#clarify-pop .ch-row[data-seq="60"] .ch-band .ch-mark.ch-state')?.textContent.trim() || "";
+      return { drawn, asForged, back };
+    });
+    ok("NEGATIVE CONTROL: the band can be made to say a state its record does not hold", forged?.drawn === "unanswered" && forged?.asForged === "answered", JSON.stringify(forged));
+    ok("…and the comparison this section makes is RED on that pair, never green", agrees(forged?.asForged, statusAt(60)) === false, `${forged?.asForged} vs record ${statusAt(60)} (${bandWord(statusAt(60))})`);
+    is("…and the popup's own repaint draws the record's word again", forged?.back, "unanswered");
+
     is("the popup scrolls inside itself, with no sideways overflow", r0.listScrollW <= r0.listClientW, true);
     await page.screenshot({ path: shot("02-rows-1440.png") });
 
@@ -601,7 +650,8 @@ try {
     const collapsedRows = r0.rows.filter((x) => x.question === COLLAPSED);
     is("a question asked twice is drawn ONCE", collapsedRows.length, 1);
     const coll = collapsedRows[0] || {};
-    is("and it reads ANSWERED, because an answer in either attempt wins", [coll.state, coll.mark, coll.answer], ["answered", "✓ answered", "skip the cache, it is clean"]);
+    is("and it reads ANSWERED in the band, because an answer in either attempt wins", [coll.state, coll.band, coll.answer], ["answered", "answered", "skip the cache, it is clean"]);
+    ok("…the same word its record holds", coll.band === bandWord(statusAt(coll.seq)), `band ${coll.band} / record ${statusAt(coll.seq)}`);
     is("its two attempts sit behind a fold that starts closed", [coll.attempts?.toggle, coll.attempts?.lines?.length, coll.attempts?.hidden, coll.attempts?.expanded], ["2 attempts ▸", 2, true, "false"]);
     ok(
       "each attempt keeps its own timestamp and its own ending",
@@ -640,11 +690,12 @@ try {
     await page.screenshot({ path: shot("02b-fold-1440.png") });
 
     const replied = r0.rows.find((x) => x.question === "Was the tag pushed for the docs pair?") || {};
-    is("an item the reader answered in a reply says so, not missed", [replied.state, replied.mark], ["replied", "↩ answered in a reply"]);
+    is("an item the reader answered in a reply says so in the band's own word", [replied.state, replied.band], ["replied", "replied"]);
+    ok("…and its own line says how the answer arrived", /the reader replied/.test(replied.when || ""), replied.when);
     is("it shows the reader's own words, read off the reply turn", replied.answer, "yes, push it once the docs pair lands");
     ok("and it carries the way to that turn", replied.live === true, String(replied.live));
     const missed = r0.rows.find((x) => x.question === "Did the runner report the cached build?") || {};
-    is("a genuinely missed item still reads closed unanswered", [missed.state, missed.mark], ["closed", "✕ closed unanswered after 10m"]);
+    ok("a genuinely missed item reads closed in the band, with its reason in its own line", missed.state === "closed" && missed.band === "closed" && /closed unanswered after 10m/.test(missed.when || ""), JSON.stringify({ state: missed.state, band: missed.band, when: missed.when }));
     await page.screenshot({ path: shot("02c-replied-and-missed-1440.png") });
 
     section("2d. the search box: the board's one matcher, the matched count, and the caret across a repaint");
@@ -1085,11 +1136,19 @@ try {
     // The history is not emptied by the answer: the popup still lists what was asked.
     await page.click("#btn-clarify");
     await page.waitForSelector("#clarify-pop:not([hidden]) .ch-row", { timeout: 10_000 });
-    const still = await page.evaluate(() => ({
+    // THE READ LANDS AFTER THE POPUP OPENS. The list paints "reading..." until the route answers, so the count is
+    // waited for rather than read off the first frame: the assertion is about the store's total, not about how fast
+    // this machine answered it.
+    const stillRead = () => page.evaluate(() => ({
       foot: document.getElementById("ch-foot-text").textContent.trim(),
       count: document.getElementById("ch-count").textContent.trim(),
       open: [...document.querySelectorAll("#ch-list .ch-row.is-open")].length,
     }));
+    let still = await stillRead();
+    for (let i = 0; i < 40 && still.count !== "60 questions"; i += 1) {
+      await sleep(250);
+      still = await stillRead();
+    }
     is("the popup still holds every question, and none of them is open", [still.foot, still.count, still.open], ["showing 50 of 60", "60 questions", 0]);
     await page.screenshot({ path: shot("08-answered-rows-1440.png") });
   });
@@ -1133,7 +1192,7 @@ try {
       const row = document.querySelector('#clarify-pop .ch-row[data-seq="60"]');
       const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
       return {
-        mark: text(row.querySelector(".ch-mark")),
+        band: text(row.querySelector(".ch-band .ch-mark.ch-state")),
         answer: text(row.querySelector(".ch-answer")),
         when: text(row.querySelector(".ch-when")),
         buttons: row.querySelectorAll("button.ch-choice").length,
@@ -1143,8 +1202,8 @@ try {
       };
     });
     ok(
-      "the row is replaced by its receipt: answered, the label, and the time",
-      receipt.mark === "✓ answered" && receipt.answer === "the turn that asked" && /answered by the reader · \d\d:\d\d/.test(receipt.when),
+      "the row is replaced by its receipt: the band's answered, the label, and the time",
+      receipt.band === "answered" && receipt.answer === "the turn that asked" && /answered by the reader · \d\d:\d\d/.test(receipt.when),
       JSON.stringify(receipt),
     );
     is("no live button is left on it, and nothing is waiting any more", [receipt.buttons, receipt.waiting, receipt.badgeHidden], [0, 0, true]);
