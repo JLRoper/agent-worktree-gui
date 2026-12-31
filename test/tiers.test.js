@@ -8,7 +8,7 @@
 // does not move when its neighbours come and go.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -285,6 +285,33 @@ test("the sandbox seed: a seeded repo stays recent whatever its commit date says
   assert.equal(reloaded.isSeeded("/seed/old"), false);
   assert.equal(reloaded.stamp(projects[0], now + 3000), "old", "with the seed gone, the commit date decides again");
   assert.equal(reloaded.counts().seeded, 0);
+});
+
+// THE WRITE IS ATOMIC (queue row 1773). `writeFileSync` truncates the target and fills it in place, so a reader in
+// another process catches it empty or half written - and `load()` answers {} for both, which is the whole book gone for
+// that boot. Measured with the truncating shape: 8,515 of 13,900 reads of a 40 KB book caught it torn. The write goes to
+// a temp file and is renamed over the target: a write that fails leaves the last good book whole, a write that succeeds
+// leaves no temp behind, and the reload contract the two tests above depend on is unchanged.
+test("TierBook: the save goes through a temp file, so a failed write leaves the last good book whole", () => {
+  const file = p("atomic-state", "tiers.json");
+  const now = Date.now();
+  const book = new TierBook({ file, buckets: 4 });
+  book.seedRecent([{ name: "old", path: "/atomic/old", activityAt: iso(30) }], now);
+  const good = readFileSync(file, "utf8");
+  assert.equal(JSON.parse(good).repos["/atomic/old"].tier, "recent", "the book on disk carries the seed");
+
+  // A temp path that cannot be written makes the save fail, and the book on disk is untouched.
+  const tmp = `${file}.tmp-${process.pid}`;
+  mkdirSync(tmp, { recursive: true });
+  try {
+    assert.equal(book.save(), false, "a save that cannot write answers false");
+    assert.equal(readFileSync(file, "utf8"), good, "and the last good book is still whole");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.equal(book.save(), true, "the next save writes");
+  assert.equal(existsSync(tmp), false, "and leaves no temp file behind");
+  assert.equal(new TierBook({ file, buckets: 4 }).tierFor("/atomic/old"), "recent", "a reload still reads the seed");
 });
 
 test("the sandbox seed: discovery seeds the whole roster and re-rings its rows to now", async () => {

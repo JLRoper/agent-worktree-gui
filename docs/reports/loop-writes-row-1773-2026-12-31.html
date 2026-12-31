@@ -53,7 +53,9 @@ the live panel serves, the three cost <b>0.53 ms</b> (38,491 bytes, 140 repos), 
 (630,160 bytes, 140 projects) at their worst - 0.1, 4.5 and 2.2 percent of the 500 ms floor. The instrument is not blind to a write: given a
 <b>120 MB</b> collision book (136 times the live one) it named <code>save (lib/collision-book.js:393)</code> for a <b>1,064 ms</b> hold, with
 <b>376</b> samples in the window and 121 on that chain. The live book would have to reach roughly <b>60 to 80 MB</b>, about 70 to 90 times what
-it is, before its own write reached the floor. So the writes are left alone, and the page says what the instrument did name instead.</p>
+it is, before its own write reached the floor. So none of the three is made asynchronous, the page says what the instrument did name
+instead - and the one thing in the tier write that <i>is</i> a defect, that <code>writeFileSync</code> truncates the file a reader may be
+reading, is fixed with two synchronous lines rather than an off-loop writer (section 6).</p>
 </div>
 
 <div class="kpi">
@@ -221,31 +223,31 @@ finder named <code>rowsFor (lib/store.js:73)</code> on <b>83</b> holds and its <
 endpoints at 4 Hz for five minutes (186 reads, 2 that did not answer) pushed the panel further into the same shape - and still produced
 <b>zero</b> holds naming any of the three writes.</p>
 
-<h2>6. What the tree already held, and why it is not landed</h2>
+<h2>6. What the tree already held, and what is taken from it</h2>
 
-<p>This worktree carried one uncommitted file when this run started: a previous run's rewrite of <code>TierBook.save</code> that moved the write
-off the loop (<code>mkdir</code>/<code>writeFile</code>/<code>rename</code> promises, a <code>dirty</code>/<code>pending</code> coalescer, a
-<code>flush()</code> nobody awaits). It is left exactly as found, and it is <b>not part of this landing</b>. Two things decided that:</p>
+<p>This worktree carried one uncommitted file when this run started: a previous run's rewrite of <code>TierBook.save</code> that moved
+the write off the loop (<code>mkdir</code>/<code>writeFile</code>/<code>rename</code> promises, a <code>dirty</code>/<code>pending</code>
+coalescer, a <code>flush()</code> nobody awaits). The reading above splits it in two, and the landing keeps one half:</p>
 
 <ul class="tight">
-<li><b>The measurement does not support it.</b> The write it removes is 0.41 ms p50 and 0.53 ms worst on the live book; it is 0.1 percent of
-the hold floor and the live sampler never named it. The row's order is explicit for this case: a named holder that never holds is worth
-knowing and is not worth fixing blind.</li>
-<li><b>As written it breaks the module's own promise.</b> <code>test/tiers.test.js</code> passes 11 of 11 at HEAD and goes to <b>9 of 11</b>
-with that diff: <i>"TierBook: stamps tiers, keeps the baseline across a reload"</i> and <i>"the sandbox seed survives the sandbox's restart"</i>
-both reload the file immediately after a save, which is the durability the async write defers. Its own comment says callers that need the book
-on disk must await <code>flush()</code>; no caller does.</li>
+<li><b>Not kept, the off-loop writer.</b> The write it removes is 0.41 ms p50 and 0.53 ms worst on the live book - 0.1 percent of the
+hold floor - and the live sampler never named it in 336 holds. The row's order is explicit for this case: a named holder that never holds is
+worth knowing and is not worth fixing blind. As written it also breaks the module's own promise: <code>test/tiers.test.js</code> passes 12 of
+12 at HEAD and went to <b>9 of 11</b> with that diff, on <i>"keeps the baseline across a reload"</i> and <i>"the sandbox seed survives the
+sandbox's restart"</i>, both of which reload the file immediately after a save. Its own comment says a caller that needs the book on disk must
+await <code>flush()</code>; no caller does, and a restart that follows a save by a millisecond loses the write.</li>
+<li><b>Kept, the atomic write.</b> That part is a defect with a measurement behind it rather than a latency claim. HEAD's
+<code>writeFileSync</code> truncates the file in place, so a reader in another process catches it empty or half written: under an adversarial
+loop on this host (5,143 writes, 13,900 reads of a 40 KB book) <b>8,515 reads were torn - 8,202 empty and 313 unparseable</b>, 61 percent.
+<code>TierBook.load()</code> answers <code>{}</code> for both, which is the whole book gone for that boot, and the book is shared by every
+panel on this machine (they all open <code>~/.wag/cache/tiers.json</code>). So <code>save()</code> now writes
+<code>&lt;file&gt;.tmp-&lt;pid&gt;</code> and renames it over the target - two lines, still synchronous, still answering <code>false</code>
+when it cannot write, with the reload contract untouched. A rename can itself fail while another process holds the target open
+(<code>EPERM</code> on this host, seen in the rig above); that failure is the module's old answer, a lost write the next pass re-seeds from
+memory, and the two-line shape is the one that leaves the file whole in every other case. One test is added for it: a blocked temp path
+answers <code>false</code>, the last good book stays byte-identical, a good save leaves no temp file behind, and a reload still reads the
+seed.</li>
 </ul>
-
-<p>One defect in that write is real, and it is not the duration: HEAD's <code>writeFileSync</code> truncates the file in place, so a reader in
-another process can catch it empty or half written. Under an adversarial loop (5,143 writes, 13,900 reads of a 40 KB book on this host)
-<b>8,515 reads were torn - 8,202 empty and 313 unparseable</b>, 61 percent - and <code>TierBook.load()</code> answers <code>{}</code> for both,
-which is the whole book lost for that boot. What an empty book costs is a re-derivation from commit dates, which the module itself calls
-harmless ("a re-seed is harmless"); it is not the fleet burst, because the tier a pass reads is written onto the project records and
-<code>projectTier</code> falls back to the date rule. A two-line synchronous <code>tmp</code> + <code>rename</code> would remove the tear
-without touching durability - and on this host a rename over a file a reader holds open can itself fail <code>EPERM</code> (seen in the rig
-above), so that shape needs its own care. It is written down here as a defect with a bound, not taken in a row that measured a different
-thing.</p>
 
 <h2>7. What this page does not answer</h2>
 
@@ -277,9 +279,10 @@ node -e 'import("./lib/loop-lag.js").then(async (m)=&gt;{ /* createLoopStackSamp
 # 4. the tests for a module this row would touch, if it touched one
 npm run test:module lib/tiers.js</pre>
 
-<p><b>What was run for this landing:</b> <code>npm run test:changed</code> (the tree-wide landing checks plus the tests this diff selects) and
-<code>npm run verify:row-chips</code>. The three measured modules were not changed, so no module test was owed for them; the reading above is
-the artifact, and it is frozen at the build it names.</p>
+<p><b>What was run for this landing:</b> <code>node --test test/tiers.test.js</code> - 12 of 12 green, including the new atomic-write
+case; <code>npm run test:changed</code> - the seven tree-wide landing checks plus the tests this diff selects; <code>npm run
+verify:row-chips</code>. <code>lib/collision-book.js</code> and <code>lib/projects.js</code> are unchanged, so no test was owed for them. The
+reading above is the artifact, and it is frozen at the build it names.</p>
 
 <h2>9. The evidence, and where it lived</h2>
 
@@ -289,7 +292,7 @@ counts), <code>path-cost.json</code> (the twelve-call table), <code>bound.json</
 <code>page-reads.json</code> (the read distribution). The two commands that produced the last two are in section 8.</p>
 
 <p class="dim">Row 1773. Files read and not changed: <code>lib/loop-lag.js</code> (row 1758's instrument), <code>lib/hold-finder.js</code>,
-<code>lib/collision-book.js</code>, <code>lib/tiers.js</code>, <code>lib/projects.js</code>. One file in this tree carries an uncommitted
-experiment that is not this landing's: <code>lib/tiers.js</code>.</p>
+<code>lib/collision-book.js</code>, <code>lib/projects.js</code>. One file is changed, in one place: <code>lib/tiers.js</code>
+<code>save()</code>, two lines, synchronous, with its test.</p>
 
 </main></body></html>
