@@ -1,19 +1,24 @@
-// CTRL+B: the bug tracker's own chord (queue row 1763).
+// CTRL+B: the bug tracker's own chord (queue rows 1763 and 1774).
 //
 // THE THREE CLAIMS THIS FILE IS THE CONTRACT FOR.
 //
-//   1. THE CHORD OPENS THE PAGE FROM THE BOARD. Public/assistant.js's window keydown answers Ctrl+B outside every
-//      writing host by calling `openBugPageToSearch`, the page's own door, and reports the press handled
-//      (`preventDefault`) so the browser's own Ctrl+B - the bookmarks bar - cannot open on top of it.
-//   2. A CARET IN A FIELD KEEPS THE CHORD TO ITSELF. An input, a textarea or a contenteditable is the reader
-//      WRITING; the page must not open, and the default is still taken so no browser action lands in the field.
+//   1. THE CHORD OPENS THE PAGE FROM THE BOARD. Public/assistant.js's window keydown answers Ctrl+B by calling
+//      `openBugPageToSearch`, the page's own door, and reports the press handled (`preventDefault`) so the browser's
+//      own Ctrl+B - the bookmarks bar - cannot open on top of it.
+//   2. A SINGLE-LINE FIELD AND A SELECT DO NOT KEEP THE CHORD (row 1774). A caret in a text, search, number, password,
+//      url or email input, or in a select, is answered: the page opens and the caret lands in its box. THE REFUSAL IS
+//      A TEXTAREA OR A CONTENTEDITABLE AND NO OTHER HOST, because those two can hold the only copy of a draft that the
+//      page opening destroys; there the page stays shut, the default is still taken, and the words in the field are
+//      left exactly as they were.
 //   3. A SECOND PRESS IS NOT A RESET. The page's door puts the caret in its text box; when the page is already open
 //      it only moves the caret back there - no paint, so what the reader typed cannot be cleared.
 //
-// HOW IT IS PROVED. Both halves are SLICED OUT OF THE SOURCES AND RUN, the way test/assistant-search-scope-key.test.js
-// proves Ctrl+Q: the chord's own branch out of public/assistant.js (anchored on its modifier test, not on a comment
-// that may be reworded) and `openBugPageToSearch` out of public/board/bugs-page.js. A slice that cannot be found or
-// parsed throws, so a rewrite of either is a red rather than a silent pass. Named in full so `npm run test:changed`
+// HOW IT IS PROVED. Every half is SLICED OUT OF THE SOURCES AND RUN, the way test/assistant-search-scope-key.test.js
+// proves Ctrl+Q: the chord's own branch and the `inDraftHost` host rule out of public/assistant.js (the branch anchored
+// on its modifier test, not on a comment that may be reworded), and `openBugPageToSearch` out of
+// public/board/bugs-page.js. The host rule is the FUNCTION ITSELF, not a copy, so a host that stops refusing a textarea
+// or starts refusing an input is a red here instead of a silent divergence. A slice that cannot be found or parsed
+// throws, so a rewrite of either source is a red rather than a silent pass. Named in full so `npm run test:changed`
 // selects this file when either source moves.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -56,16 +61,10 @@ const CHORD = blockAt(PANEL, 'if (!e.repeat && e.ctrlKey && !e.shiftKey && !e.al
 // The page's own door, run on its own so a repaint can be counted.
 const DOOR = blockAt(PAGE, "function openBugPageToSearch()");
 
-// The host test the branch hands the event to, spelled as public/assistant.js spells it: contenteditable, an input, a
-// textarea or a select, and a node inside one.
-function inTextField(node) {
-  const el = node && node.nodeType === 1 ? node : null;
-  if (!el) return false;
-  if (el.isContentEditable) return true;
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
-  const host = el.closest?.("input, textarea, select, [contenteditable]");
-  return Boolean(host && (host.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(host.tagName)));
-}
+// The host rule the branch hands the event to, taken OUT OF THE SOURCE and run: a textarea or a contenteditable (or a
+// node inside one) refuses, and nothing else does.
+const HOST = blockAt(PANEL, "function inDraftHost(node)");
+const inDraftHost = new Function(`"use strict";\n${HOST}\nreturn inDraftHost;`)();
 
 /** A keydown as the browser hands the handler one: the chord's fields, the host the caret is in, and the two acts the
  *  handler is required to make. */
@@ -92,14 +91,19 @@ function keydown(over = {}) {
 function press(ev, { active = null } = {}) {
   const opened = [];
   const body = `"use strict";\n${CHORD}`;
-  new Function("e", "inTextField", "document", "openBugPageToSearch", body)(ev, inTextField, { activeElement: active }, () => opened.push(ev.key));
+  new Function("e", "inDraftHost", "document", "openBugPageToSearch", body)(ev, inDraftHost, { activeElement: active }, () => opened.push(ev.key));
   return opened;
 }
 
 const BOARD = { nodeType: 1, tagName: "DIV", closest: () => null };
-const TEXTAREA = { nodeType: 1, tagName: "TEXTAREA", closest: () => null };
-const INPUT = { nodeType: 1, tagName: "INPUT", closest: () => null };
-const COMPOSER = { nodeType: 1, tagName: "DIV", isContentEditable: true, closest: (sel) => (String(sel).includes("contenteditable") ? {} : null) };
+/** A field the reader can have a caret in, as the branch sees it: its tag, its type, its value and its ancestors. */
+const field = (tagName, type = "", value = "") => ({ nodeType: 1, tagName, type, value, closest: () => null });
+const SINGLE_LINE = ["text", "search", "number", "password", "url", "email"].map((type) => field("INPUT", type, "12"));
+const SELECT = field("SELECT", "", "any project");
+const TEXTAREA = field("TEXTAREA", "", "a half-written reply");
+const COMPOSER = { nodeType: 1, tagName: "DIV", isContentEditable: true, closest: (sel) => (String(sel).includes("contenteditable") ? { isContentEditable: true, tagName: "DIV" } : null) };
+// A node INSIDE a contenteditable: the caret's target is the child, and only `closest` reaches the host.
+const IN_COMPOSER = { nodeType: 1, tagName: "SPAN", closest: (sel) => (String(sel).includes("contenteditable") ? { isContentEditable: true, tagName: "DIV" } : null) };
 
 test("Ctrl+B from the board opens the bug tracker with the caret in its box, and takes the browser's default", () => {
   const ev = keydown({ target: BOARD });
@@ -108,22 +112,40 @@ test("Ctrl+B from the board opens the bug tracker with the caret in its box, and
   assert.equal(ev.prevented, 1, "the press is reported handled, so the bookmarks bar cannot also open");
 });
 
-test("Ctrl+B typed inside a textarea does NOT open the page, and the field keeps its default too", () => {
-  const ev = keydown({ target: TEXTAREA });
-  const opened = press(ev, { active: TEXTAREA });
-  assert.deepEqual(opened, [], "a caret in a textarea is the reader writing: the page stays shut");
-  assert.equal(ev.prevented, 1, "and the chord is still swallowed, so nothing else claims it");
-});
-
-test("Ctrl+B typed inside an input, a select or a contenteditable is refused the same way", () => {
-  for (const field of [INPUT, COMPOSER]) {
-    const ev = keydown({ target: field });
-    assert.deepEqual(press(ev, { active: field }), [], `${field.tagName} refuses the chord`);
-    assert.equal(ev.prevented, 1, `${field.tagName}: the default is taken as well`);
+test("Ctrl+B from any single-line input or a select opens the page and takes the default (queue row 1774)", () => {
+  for (const host of [...SINGLE_LINE, SELECT]) {
+    const ev = keydown({ target: host });
+    const opened = press(ev, { active: host });
+    assert.equal(opened.length, 1, `${host.tagName}${host.type ? ` type=${host.type}` : ""} is answered: the page opens`);
+    assert.equal(ev.prevented, 1, `${host.tagName}${host.type ? ` type=${host.type}` : ""}: the default is still taken`);
   }
 });
 
-test("a caret inside a field is refused even when the press is aimed at the board", () => {
+test("a caret in a single-line input is answered even when the press is aimed at the board", () => {
+  // The target can be the body while the caret sits in a box the event did not name: the branch asks BOTH, and a
+  // single-line field is not a refusal on either half.
+  const ev = keydown({ target: BOARD });
+  assert.equal(press(ev, { active: SINGLE_LINE[0] }).length, 1, "an input's caret does not keep the chord");
+  assert.equal(ev.prevented, 1);
+});
+
+test("Ctrl+B typed inside a textarea does NOT open the page, and the words in it are left alone", () => {
+  const ev = keydown({ target: TEXTAREA });
+  const opened = press(ev, { active: TEXTAREA });
+  assert.deepEqual(opened, [], "a caret in a textarea is a draft the page must not open over: it stays shut");
+  assert.equal(ev.prevented, 1, "and the chord is still swallowed, so nothing else claims it");
+  assert.equal(TEXTAREA.value, "a half-written reply", "the field's text is exactly what it was");
+});
+
+test("Ctrl+B typed inside a contenteditable - or a node within one - still refuses", () => {
+  for (const host of [COMPOSER, IN_COMPOSER]) {
+    const ev = keydown({ target: host });
+    assert.deepEqual(press(ev, { active: host }), [], `${host.tagName}: the page stays shut over a draft`);
+    assert.equal(ev.prevented, 1, `${host.tagName}: the default is taken as well`);
+  }
+});
+
+test("a caret inside a textarea is refused even when the press is aimed at the board", () => {
   // The target can be the body while the caret sits in a box the event did not name: the branch asks BOTH.
   const ev = keydown({ target: BOARD });
   assert.deepEqual(press(ev, { active: TEXTAREA }), [], "the caret's host is enough to refuse it");
