@@ -50,6 +50,10 @@ const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 // other half of what a Last Result of 2 means.
 const STALE_LINE = "2026-12-28 08:20:44 FAIL STALE pid=27508 version=3.43.175 samples=169069 unchanged over 10s (min 2, sampleMs=250); the HTTP answer came back but the loop did not tick";
 const SHELL_LINE = '2026-12-28 10:07:01 FAIL panel-watchdog: this check needs PowerShell 7 (pwsh) because it passes -NoProxy, which Windows PowerShell 5.1 does not have';
+// ROW 1801: the line a KILLED LAUNCHER writes, which is the shape this host recorded six times in
+// an afternoon while every pass that actually ran measured a healthy loop.
+const LAUNCHER_LINE =
+  "2026-12-31 10:48:24 FAIL launcher: pwsh did not finish in 60 s and was killed after 60,142 ms; it never reached its first GET, so the hang was in pwsh's own startup; the check did not run, so this is not evidence about the panel";
 
 async function board(t, { maxWakesPerHour = 6, bootedAt = null } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-watchdog-result-"));
@@ -328,13 +332,74 @@ test("the sentry's own pass reaches the rule: one tick after the bind reads the 
   for (let i = 0; i < 100 && !assistant.watchdogResult.lastReadAt; i += 1) await wait(50);
   assert.ok(assistant.watchdogResult.lastReadAt > 0, "the sentry's pass started the read");
   assert.ok(
-    ["pass", "pending", "unreadable"].includes(assistant.watchdogResult.lastKind),
+    ["pass", "pending", "unreadable", "didNotRun", "failed"].includes(assistant.watchdogResult.lastKind),
     `the read landed as ${assistant.watchdogResult.lastKind}`,
   );
-  assert.equal(cards(assistant).length, 0, "a healthy task on this host raises nothing");
+  // This test's subject is that the sentry's own pass reaches the rule and lands a kind, not that this
+  // host is healthy at the moment it runs. A host whose task really reads 3 (a launcher killed at its
+  // ceiling) earns its own card by design, so the no-card clause applies only to a read that claims
+  // nothing about the panel.
+  if (["pass", "pending", "unreadable"].includes(assistant.watchdogResult.lastKind)) {
+    assert.equal(cards(assistant).length, 0, "a healthy task on this host raises nothing");
+  } else {
+    assert.ok(cards(assistant).length <= 1, `a real failure is one card, not a pile: ${cards(assistant).length}`);
+    t.diagnostic(`the LIVE task carried a non-zero result on this read (${assistant.watchdogResult.lastKind}), so a card is the rule working, not the host being healthy`);
+  }
   await wait(50);
   assert.equal(said.length, 0);
   t.diagnostic(`the sentry's own tick read the task: ${assistant.watchdogResult.lastKind} - ${assistant.watchdogResult.lastReason}`);
+});
+
+// ROW 1801, PROOF 4. The launcher's own failure is its own outcome on the board: Last Result 3, its
+// own card and its own sentence, and never the four-fault list a panel code raises.
+test("PROOF 4: Last Result 3 is 'the check did not run', with its own sentence and no panel fault", async (t) => {
+  const { assistant, said } = await board(t);
+  const read = readOf({ code: 3, lastRun: "12/31/2026 10:48:24 AM", lastRunMs: Date.parse("2026-12-31T10:48:24Z"), logLine: LAUNCHER_LINE });
+  const verdict = noteWatchdogResult(read, { assistant });
+  assert.equal(verdict.kind, "didNotRun", "3 is not a panel verdict");
+  assert.equal(verdict.raised, true, `the did-not-run pass must reach the board, got: ${JSON.stringify(verdict)}`);
+  const card = cards(assistant)[0];
+  assert.match(card.title, /the panel watchdog did not run - Last Result 3 \(0x3\)/);
+  assert.match(card.detail, /the check DID NOT RUN/);
+  assert.match(card.detail, /FAIL launcher: pwsh did not finish/, "the detail quotes the launcher's own line");
+  assert.match(card.detail, /not evidence that the board is frozen/, "the card says what the pass does not prove");
+  assert.doesNotMatch(
+    card.detail,
+    /a timeout, an unreachable panel, a stale tick or a stopped sampler/,
+    "the four panel faults must not be listed for a pass that never asked the panel anything",
+  );
+  assert.ok(card.evidence.some((c) => c.label === "what failed" && /launcher/.test(c.value)));
+  await wait();
+  assert.equal(said.length, 1);
+  assert.match(said[0].text, /\[watchdogresult\] the panel watchdog did not run - Last Result 3 \(0x3\)/);
+  assert.equal(said[0].origin.event, true);
+  t.diagnostic(`PROOF 4 (Last Result 3) wake text:\n${said[0].text}`);
+});
+
+test("a 1 and a 3 are two subjects, and a did-not-run pass gets its own card", async (t) => {
+  const { assistant } = await board(t);
+  const at = Date.now();
+  const one = noteWatchdogResult(readOf({ code: 1, lastRunMs: at - 600_000, logLine: STALE_LINE }), { assistant, nowMs: at });
+  assert.equal(one.raised, true);
+  const three = noteWatchdogResult(readOf({ code: 3, lastRunMs: at - 600_000, logLine: LAUNCHER_LINE }), { assistant, nowMs: at + 5_000 });
+  assert.equal(three.raised, true, "the launcher's failure is a different fact from the panel's, so it earns a card");
+  assert.notEqual(three.subject, one.subject, "the subject carries the code, so the two can never fold into one card");
+  assert.equal(cards(assistant).length, 2);
+  assert.equal(watchdogFailureOf(readOf({ code: 3, logLine: LAUNCHER_LINE })).shape, "didnotrun", "3 has one shape and no panel fact to tell it apart by");
+  assert.equal(logShapeOf(LAUNCHER_LINE), "didnotrun", "a launcher line is not a refusal by the check");
+  assert.equal(logShapeOf(SHELL_LINE), "refused", "a check refusing its shell keeps the shape it had");
+});
+
+test("a did-not-run pass seen while the panel is up waits for the second read too", async (t) => {
+  const at = Date.now();
+  const { assistant } = await board(t, { bootedAt: at - 600_000 });
+  const read = readOf({ code: 3, lastRunMs: at - 30_000, logLine: LAUNCHER_LINE });
+  const first = noteWatchdogResult(read, { assistant, nowMs: at });
+  assert.equal(first.kind, "didNotRun");
+  assert.equal(first.raised, false, "a pass that could be our own restart killing pwsh must not spend a turn");
+  assert.match(first.reason, /first sighting/);
+  const second = noteWatchdogResult({ ...read, lastRunMs: at + WATCHDOG_RESULT_EVERY_MS - 30_000 }, { assistant, nowMs: at + WATCHDOG_RESULT_EVERY_MS });
+  assert.equal(second.raised, true, "a second read that agrees is the card");
 });
 
 test("watchdogFailureOf is the one decision, and it never claims a verdict it did not read", async () => {

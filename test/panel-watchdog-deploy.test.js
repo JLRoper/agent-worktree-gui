@@ -74,6 +74,7 @@ test("a deploy writes the repo's bytes and a check reads them back as current", 
   const check = node([SYNC, "--dest", dest, "--check"]);
   assert.equal(check.status, 0, `check after deploy failed: ${check.stdout}${check.stderr}`);
   assert.match(check.stdout, /current {2}panel-watchdog-launch\.py/);
+  assert.match(check.stdout, /pair {5}one protocol/, "the deployed pair is verified to speak one protocol, not only to match byte for byte");
   assert.match(check.stdout, /2 of 2 deployed files are the repo's/);
 });
 
@@ -141,12 +142,89 @@ test("the launcher hands the check's exit code on as the task's own", (t) => {
     return;
   }
   const log = path.join(TEMP, "launcher.log");
-  for (const code of [0, 1, 3]) {
+  for (const code of [0, 1, 2]) {
     const script = path.join(TEMP, `exit-${code}.ps1`);
     writeFileSync(script, `exit ${code}\n`);
     const run = python([LAUNCHER, "--script", script, "--log", log]);
     assert.equal(run.status, code, `a check that exited ${code} reached the task as ${run.status}`);
   }
+});
+
+// ROW 1801, PART 2. On this host six of eight passes were "FAIL launcher: pwsh did not finish in
+// 240 s and was killed" recorded as Last Result 1 - the same code a frozen panel records - so the
+// board raised a panel-fault card for a pass that never asked the panel anything. The proof is the
+// process exit code, which IS the task's Last Result, and the sentence beside it.
+test("a hung launcher is the did-not-run code, and its sentence never borrows a panel verdict", (t) => {
+  const problem = pwshProblem() || pythonProblem();
+  if (problem) {
+    t.skip(problem);
+    return;
+  }
+  const log = path.join(TEMP, "hung.log");
+
+  // Shape one: pwsh never reaches its first GET, so the ceiling was spent in its own startup.
+  const startupHang = path.join(TEMP, "hang-at-startup.ps1");
+  writeFileSync(startupHang, "Start-Sleep -Seconds 30\nexit 0\n");
+  const startupRun = python([LAUNCHER, "--script", startupHang, "--log", log, "--ceiling", "2"]);
+  assert.equal(startupRun.status, 3, `a killed launcher must not record a panel code: ${startupRun.stdout}${startupRun.stderr}`);
+  const startupLine = readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1);
+  assert.match(startupLine, /FAIL launcher: pwsh did not finish in 2 s and was killed after [\d,]+ ms/);
+  assert.match(startupLine, /it never reached its first GET, so the hang was in pwsh's own startup/);
+  assert.match(startupLine, /the check did not run, so this is not evidence about the panel/);
+  assert.doesNotMatch(
+    startupLine,
+    /STALE|TIMEOUT|UNREACHABLE|NOT-RUNNING|stale tick|unreachable panel/,
+    "a did-not-run line must not borrow a panel verdict's words: that is the sentence row 1801 filed",
+  );
+
+  // Shape two: it reached its first GET and then a request did not return. The launcher knows the
+  // difference because the check prints the marker, and the line has to say which it was.
+  const requestHang = path.join(TEMP, "hang-in-request.ps1");
+  writeFileSync(
+    requestHang,
+    '[Console]::Out.WriteLine("PANEL-WATCHDOG-FIRST-GET at=" + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()))\nStart-Sleep -Seconds 30\nexit 0\n',
+  );
+  const requestRun = python([LAUNCHER, "--script", requestHang, "--log", log, "--ceiling", "2"]);
+  assert.equal(requestRun.status, 3);
+  const requestLine = readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1);
+  assert.match(requestLine, /it reached its first GET [\d,]+ ms after it was started and then a request did not return/);
+
+  // And a check that runs and returns 3 by accident is NOT reported as a did-not-run pass: 3 means
+  // the check never ran, so the launcher reports it as 1 and says why.
+  const odd = path.join(TEMP, "exit-3.ps1");
+  writeFileSync(odd, "exit 3\n");
+  const oddRun = python([LAUNCHER, "--script", odd, "--log", log]);
+  assert.equal(oddRun.status, 1, "3 stays the launcher's own; a check returning it is a failed check");
+});
+
+test("the ceiling is a minute, not four, and the startup cost is logged", () => {
+  const source = readFileSync(LAUNCHER, "utf8");
+  assert.match(source, /^TIMEOUT_SECONDS = 60$/m, "240 s against a five-minute cadence is the defect row 1801 names");
+  assert.doesNotMatch(source, /TIMEOUT_SECONDS = 240/, "the old ceiling must be gone, not shadowed");
+  assert.match(source, /^SLOW_STARTUP_SECONDS = 8$/m, "a startup over 8 s is logged even on a pass that finishes");
+  assert.match(source, /^DID_NOT_RUN = 3$/m, "the did-not-run code is the launcher's own");
+  assert.match(source, /^REAP_SECONDS = 5$/m, "the wait for a killed pwsh's output is bounded too");
+  assert.match(source, /PANEL-WATCHDOG-FIRST-GET/, "the launcher parses the check's startup marker");
+  // 60 s is a fifth of the five-minute cycle and about four times the check's worst honest pass.
+  assert.ok(60 < 300 / 2, "the ceiling leaves most of the cycle free");
+});
+
+test("the deployed pair has to speak one protocol, and a split pair is refused", async () => {
+  const { pathToFileURL } = await import("node:url");
+  const { protocolProblem } = await import(pathToFileURL(SYNC).href);
+  const launcher = readFileSync(LAUNCHER, "utf8");
+  const check = readFileSync(WATCHDOG, "utf8");
+  const pair = { "panel-watchdog-launch.py": launcher, "panel-watchdog.ps1": check };
+  assert.equal(protocolProblem(pair), null, "the repo's own pair agrees");
+
+  const noMarker = { ...pair, "panel-watchdog.ps1": check.replace(/PANEL-WATCHDOG-FIRST-GET at=/g, "nothing") };
+  assert.match(protocolProblem(noMarker), /does not print the PANEL-WATCHDOG-FIRST-GET marker/);
+
+  const wrongCode = { ...pair, "panel-watchdog-launch.py": launcher.replace("DID_NOT_RUN = 3", "DID_NOT_RUN = 1") };
+  assert.match(protocolProblem(wrongCode), /does not use 3 as its did-not-run code/);
+
+  const checkExits3 = { ...pair, "panel-watchdog.ps1": `${check}\nexit 3\n` };
+  assert.match(protocolProblem(checkExits3), /the deployed check exits 3/);
 });
 
 test("the launcher passes a watchdog argument through to the check, in order", (t) => {
@@ -158,8 +236,8 @@ test("the launcher passes a watchdog argument through to the check, in order", (
   const script = path.join(TEMP, "reads-baseari.ps1");
   writeFileSync(
     script,
-    'param([string]$BaseUri = "")\nif ($BaseUri -eq "http://127.0.0.1:7399") { exit 3 } else { exit 4 }\n',
+    'param([string]$BaseUri = "")\nif ($BaseUri -eq "http://127.0.0.1:7399") { exit 4 } else { exit 5 }\n',
   );
   const run = python([LAUNCHER, "--script", script, "--log", path.join(TEMP, "args.log"), "--watchdog-arg", "-BaseUri", "--watchdog-arg", "http://127.0.0.1:7399"]);
-  assert.equal(run.status, 3, `the argument did not reach the check: ${run.stdout}${run.stderr}`);
+  assert.equal(run.status, 4, `the argument did not reach the check: ${run.stdout}${run.stderr}`);
 });
