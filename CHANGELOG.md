@@ -4,18 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.84.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.84.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1568 releases from v0.1.0 (2026-10-20) to v3.84.2 (2026-12-30), 4435 commits listed between the tags. The landing's own version bump
+1570 releases from v0.1.0 (2026-10-20) to v3.84.4 (2026-12-30), 4441 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.84.4 — 2026-12-30 · 3 commits
+
+[`21bacc8`](https://github.com/JLRoper/agent-worktree-gui/commit/21bacc85d9cfce5fdab4d4ccd6329deed0f26975) · [compare v3.84.3...v3.84.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.3...v3.84.4)
+
+### Fixed
+
+- fix: one cap, three runners - test:batch<N> and test:module take their lanes from test-concurrency.mjs (row 1702) ([`4bf53e8`](https://github.com/JLRoper/agent-worktree-gui/commit/4bf53e8d862ba39d0df07358b71f29ef702c1967))
+- fix: a test-* script stands down under the receipt's runner instead of failing the landing (row 1702) ([`1e6f8b6`](https://github.com/JLRoper/agent-worktree-gui/commit/1e6f8b66927db6c079cbf3a52e98f2d8e1003c37))
+
+### Docs & tests
+
+- docs: render the changelog - 1569 releases ([`f9b0ea1`](https://github.com/JLRoper/agent-worktree-gui/commit/f9b0ea1d568a9104b6bc6654f97823addcf803d7))
+
+## v3.84.3 — 2026-12-30 · 3 commits
+
+[`d17cd84`](https://github.com/JLRoper/agent-worktree-gui/commit/d17cd849702d432a5f5e60818f273fce68f56b43) · [compare v3.84.2...v3.84.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.2...v3.84.3)
+
+### Fixed
+
+- fix: the reaper asks the gateway whose child is in the tree, and names an orphan instead of standing down (row 1716) ([`ccfbb17`](https://github.com/JLRoper/agent-worktree-gui/commit/ccfbb17fed5474a3d2a2277b9ea279bd533ddae7))
+
+### Docs & tests
+
+- docs: render the changelog - 1568 releases ([`7b6745b`](https://github.com/JLRoper/agent-worktree-gui/commit/7b6745bdb51a7e2702ff0d0558d66d78ecf1fcb9))
+- docs: the landing version the page now names ([`4a40830`](https://github.com/JLRoper/agent-worktree-gui/commit/4a40830fb87e14b051c2dd7ffa7e5f8366f3d830))
 
 ## v3.84.2 — 2026-12-30 · 2 commits
 
