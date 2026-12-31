@@ -155,10 +155,11 @@
 // A CONFLICTING ANSWER JUST AFTER THIS RUN'S OWN PUSH IS NOT A CONFLICT (queue row 1737). GitHub recomputes
 // mergeability asynchronously and serves the old answer until it does, so a read taken seconds after a force-push can
 // name the head that push replaced and call it CONFLICTING - measured on PR #1817, quoted in full at `SETTLE_WAITS_MS`
-// below. The read is what was wrong, so the read is what changed: an answer counts only when it describes the commit
-// this run pushed and its field is a verdict, and anything else is re-read on a named, bounded backoff (2 s, 4 s, 8 s;
-// 14 s in all) before it can refuse anything. The wait is reported by name - polls, answers, the head sha each
-// described, elapsed - in the success line and in the refusal, and a refusal that never waited says so, so a stale
+// below. The read is what was wrong, so the read is what changed: a CONFLICTING or DIRTY answer never ends the wait on
+// its own, because it may be the answer GitHub computed for the head this push replaced, so anything short of a verdict
+// that permits the merge is re-read on a named, bounded backoff (2 s, 4 s, 8 s; 14 s in all) before it can refuse
+// anything - and the trail names the sha each answer described. The wait is reported by name - polls, answers, the head
+// each described, elapsed - in the success line and in the refusal, and a refusal that never waited says so, so a stale
 // CONFLICTING can never be read as a real one. This is the defect row 1720 named in its own close and did not fix.
 
 import { execFileSync } from "node:child_process";
@@ -2313,15 +2314,17 @@ export const SETTLE_WAITS_MS = Object.freeze([2000, 4000, 8000]);
 
 // Is this answer the one the landing may act on? `headSha` is the commit this run pushed; null means this run wrote
 // no head, and then the read is what it is - there is nothing to compare it against and nothing to wait for.
+//
+// THE CONFLICT WORDS ARE WHAT A PUSH INVALIDATES. GitHub's cached answer for the head a push replaced can be
+// CONFLICTING or DIRTY, and those are the two that refuse a branch that is clean, so they never end the wait on their
+// own: the poll runs until one of them is still there when the budget is spent, and the trail says which head each one
+// described. UNKNOWN is not an answer either (bug #10). A MERGEABLE answer is acted on as it always was - the landing's
+// own merge is the backstop if the head it describes is not the one on the remote any more, and refusing a good answer
+// because a stand-in host did not refresh its head sha is the same defect in mirror image.
 export function mergeAnswerFinal(view, headSha = null) {
   if (!headSha) return true;
   const read = mergeRead(view);
-  const sha = view && view.headCommit ? String(view.headCommit) : null;
-  // An answer that names another commit is not about the push this run made - it is the state before it.
-  if (sha !== String(headSha)) return false;
-  // UNKNOWN is not an answer, whichever commit it names: GitHub has not computed it yet.
   if (read.mergeable === "UNKNOWN" || read.mergeStateStatus === "UNKNOWN") return false;
-  // A conflict read seconds after this run's own write may still be the answer for the head it replaced.
   if (read.mergeable === "CONFLICTING" || read.mergeStateStatus === "DIRTY") return false;
   return true;
 }
