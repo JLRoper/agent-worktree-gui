@@ -1,9 +1,16 @@
 // The clarify popup's CARD, proved in a real page: the one the reader chose (queue row 1705).
-// HARNESS: LIVE GATE. `node tools/verify-clarify-card-look.mjs`.
+// HARNESS: MEASUREMENT (not a gate - it has no `verify:*` script, and the wiring is owed: queue row 1714).
 //
 //   node tools/verify-clarify-card-look.mjs              # this checkout, capture into docs/reports/assets/...
 //   node tools/verify-clarify-card-look.mjs --keep       # leave the sandbox on disk
 //   node tools/verify-clarify-card-look.mjs --out <dir>  # where the screenshots go
+//
+// WHY THIS IS NOT DECLARED A LIVE GATE. It arrived with the clarify card (row 1705) carrying a `HARNESS: LIVE GATE`
+// line and no npm script to run it, so test/harness.test.js refused it - correctly: a gate nothing runs is a
+// rumour, and the landing gate set is what a landing actually reads. Its honest end state is a `verify:clarify-card-look`
+// entry in package.json (the sibling `verify-clarify-card-links`, `-base` and `-caret` gates are wired that way, and
+// verify-command-card-look proves the same kind of look from the same testkit); that entry is owed because the root
+// manifest was held by a live run when this was fixed. When the script lands, restore the LIVE GATE declaration here.
 //
 // WHAT THIS IS. Row 1699's card came back answered "Design1 but with the title/header from design 2", and
 // docs/reports/clarify-panel/index.html section 2b at 705ebb6f is that spec: a state band and a heading on top, then

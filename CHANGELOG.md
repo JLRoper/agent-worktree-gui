@@ -4,18 +4,55 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.84.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.85.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1570 releases from v0.1.0 (2026-10-20) to v3.84.4 (2026-12-30), 4441 commits listed between the tags. The landing's own version bump
+1573 releases from v0.1.0 (2026-10-20) to v3.85.2 (2026-12-30), 4448 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.85.2 — 2026-12-30 · 3 commits
+
+[`791ffcb`](https://github.com/JLRoper/agent-worktree-gui/commit/791ffcb8597ffa403bc306c0d4550415901c4d8e) · [compare v3.85.1...v3.85.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.1...v3.85.2)
+
+### Fixed
+
+- fix: a landing run re-aligns the pull request's head in the tree that owns it, or by ref (row 1720) ([`0037298`](https://github.com/JLRoper/agent-worktree-gui/commit/0037298fe122fb97504b9e771ad944a69578f49b))
+- fix: a composer's scroll correction is written only when the page is what carries the box (row 1732) ([`c3a1e8c`](https://github.com/JLRoper/agent-worktree-gui/commit/c3a1e8ccf62599b6abcb2e323964980d42307950))
+
+### Docs & tests
+
+- docs: render the changelog - 1572 releases ([`b1eb3d3`](https://github.com/JLRoper/agent-worktree-gui/commit/b1eb3d3673d9827a51eb3eed4891befce37ffa60))
+
+## v3.85.1 — 2026-12-30 · 2 commits
+
+[`07fbb79`](https://github.com/JLRoper/agent-worktree-gui/commit/07fbb7990d20993772c1b69044475aa50a0db12a) · [compare v3.85.0...v3.85.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.85.0...v3.85.1)
+
+### Fixed
+
+- fix: a command that could not run is COULD NOT RUN, not a failed command with a fabricated exit code (row 1706) ([`4f2eb18`](https://github.com/JLRoper/agent-worktree-gui/commit/4f2eb1839b6390e3df2128e2bd1a1c149879fce8))
+
+### Docs & tests
+
+- docs: render the changelog - 1571 releases ([`a8f6d63`](https://github.com/JLRoper/agent-worktree-gui/commit/a8f6d63ac5c55093e00674365a8f918812e4ab48))
+
+## v3.85.0 — 2026-12-30 · 2 commits
+
+[`8ad8e3e`](https://github.com/JLRoper/agent-worktree-gui/commit/8ad8e3e86bb60d0b43d18afdc24c98f5ceba0e95) · [compare v3.84.4...v3.85.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.84.4...v3.85.0)
+
+### Added
+
+- feat: the tool-call cap reserves its last calls for the close, and a run at the reserve is told in one line (row 1711) ([`cd42db0`](https://github.com/JLRoper/agent-worktree-gui/commit/cd42db0d70ae3ef9a41c392e3a5ef41d162b9a8c))
+
+### Docs & tests
+
+- docs: render the changelog - 1570 releases ([`ed56b4b`](https://github.com/JLRoper/agent-worktree-gui/commit/ed56b4b927229f9ca9e7cf5cfd07f8f9e07e9179))
 
 ## v3.84.4 — 2026-12-30 · 3 commits
 
