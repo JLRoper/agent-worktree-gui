@@ -4,18 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1616 releases from v0.1.0 (2026-10-20) to v3.92.5 (2026-12-31), 4564 commits listed between the tags. The landing's own version bump
+1618 releases from v0.1.0 (2026-10-20) to v3.92.7 (2026-12-31), 4570 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.7 — 2026-12-31 · 3 commits
+
+[`f4d66ad`](https://github.com/JLRoper/agent-worktree-gui/commit/f4d66ad8f15b7d5545ebe1164cedc0705b2bdc75) · [compare v3.92.6...v3.92.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.6...v3.92.7)
+
+### Fixed
+
+- fix: the cut asks whether the head tree is busy, and re-checks the stamp (row 1738) ([`8d6a7d3`](https://github.com/JLRoper/agent-worktree-gui/commit/8d6a7d387c60e89e8aa167a8749d2a7e0e19dbb0))
+
+### Docs & tests
+
+- docs: render the changelog - 1617 releases ([`5d4d32a`](https://github.com/JLRoper/agent-worktree-gui/commit/5d4d32ab44a8999c03f03d9f9fd69ff3aba61a1e))
+- docs: the landing version the page now names ([`ca7d70e`](https://github.com/JLRoper/agent-worktree-gui/commit/ca7d70e05135d3c4ba3b3f5a1e010cd9c424fac5))
+
+## v3.92.6 — 2026-12-31 · 3 commits
+
+[`46e3cf9`](https://github.com/JLRoper/agent-worktree-gui/commit/46e3cf9030048caab79a88d2f70bc3316e66fbea) · [compare v3.92.5...v3.92.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.5...v3.92.6)
+
+### Fixed
+
+- fix: a killed watchdog launcher says "the check did not run", not a panel fault (row 1801) ([`9dbddf8`](https://github.com/JLRoper/agent-worktree-gui/commit/9dbddf82cda46d5b6a439441478d8200518543d0))
+
+### Docs & tests
+
+- docs: render the changelog - 1616 releases ([`1573da0`](https://github.com/JLRoper/agent-worktree-gui/commit/1573da076a4c503b673429bf4039d0f4f9aeefe2))
+- docs: the watchdog report names the version this landing writes ([`a5c62fa`](https://github.com/JLRoper/agent-worktree-gui/commit/a5c62fa6f17d4ba2339825e307d79a473fe44b73))
 
 ## v3.92.5 — 2026-12-31 · 2 commits
 
