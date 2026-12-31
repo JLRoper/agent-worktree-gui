@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.90.5">
+<title>Row 1781 - the store stops laundering an unknown state, and the chip draws both new words</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  .sw{ display:inline-block; width:11px; height:11px; border-radius:3px; border:1px solid #444c58; vertical-align:-1px; margin-right:5px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1781 - the store stops laundering an unknown state, and the chip draws both new words</h1>
+<p class="sub">agent-worktree-gui, the turnover tree <code>20261231_0844_ASSISTANT-3_stateLaunder</code>, cut from origin/main <code>baf9db20</code> (package.json 3.90.3), measured 2026-12-31. The release that carries this page is the number in its own <code>landing-version</code> field, written by the landing in its bump commit; this prose names no release number, so it cannot go stale when another lane spends one first. Two layers under row 1780's pane fix: the store's read no longer answers <code>queued</code> for a word it does not know, the doors cannot store one, and the chip draws <code>ABANDONED</code> and an unknown word in faces of their own.</p>
+
+<div class="cards">
+  <div class="card"><b>0</b><span>stored words laundered into <code>queued</code> on read (was: every word outside the six)</span></div>
+  <div class="card"><b>3</b><span>doors that can write a state, and none of them stores an unknown word</span></div>
+  <div class="card"><b>2</b><span>chip rules added (abandoned, unknown), no palette invented</span></div>
+  <div class="card"><b>5</b><span>state faces unchanged, read byte for byte from the painted DOM</span></div>
+  <div class="card"><b>605</b><span>live rows measured across 4 queues on 2026-12-31: 0 outside the six</span></div>
+</div>
+
+<h2>What the row asked</h2>
+<p>Row 1781 names two debts left by row 1780's landing (PR #1808, 3.90.3), both one layer below the pane that landing fixed:</p>
+<ul>
+  <li><b>(1)</b> <code>lib/assistant/queue.js</code> normalised a stored state outside <code>TASK_STATES</code> to <code>queued</code> on READ, so the pane's honest <code>unknown (paused)</code> marker could never appear for a word the store had already rewritten. Decide what an unknown stored state should be, but never <code>queued</code>. Check the other side too: a state the queue can WRITE but the store does not know should be impossible to persist.</li>
+  <li><b>(2)</b> <code>public/queue.css</code> had no <code>.is-abandoned</code> or <code>.is-unknown</code> chip rule, so both drew the default chip face <code>rgb(154,164,178)</code>, the same as <code>queued</code>. Give both a rule in the sheet's own vocabulary: abandoned as closed work, unknown as unheard-of, neither as pending.</li>
+</ul>
+
+<h2>The decision: the word is kept, not rewritten</h2>
+<p>The store keeps the word exactly as the file holds it. A seventh state, a script's typo or a downgrade reads as itself, is <b>neither open nor closed</b> (it is absent from <code>TASK_OPEN</code>, from <code>TASK_BUCKET</code>, from every count and from the settle), and the pane draws it as <code>unknown (&lt;the word&gt;)</code>. The reader or a door moves it into a real state.</p>
+<p>The other option was a seventh <code>unknown</code> state in <code>TASK_STATES</code>, and it is refused deliberately. Every consumer that switches on a state (<code>TASK_BUCKET</code>, <code>TASK_OPEN</code>, the settle, the archive, the digest, the counts, the wave lanes) would have to learn a word that means "nobody knows", and one that missed it would file the row as closed work - the same lie as <code>queued</code>, pointing the other way. The pane already draws the marker without a state to switch on. The reasoning is written over <code>TASK_STATES</code> at <code>lib/assistant/queue.js:115-137</code>.</p>
+<div class="note">
+  <p><b>An absent (or empty) state is not a word.</b> Nothing was written there for a read to preserve or to rewrite, so it reads as the field's own default, which is the word <code>addTask</code> writes for every row the panel files. Measured on the live store, 2026-12-31: 4 queues, 605 rows, states <code>parked 57, done 490, abandoned 13, queued 41, running 4</code>, <b>0 outside the six and 0 with no state at all</b>, so this branch is a hand-edit's default and not a case the panel produces.</p>
+</div>
+
+<h2>The read path, before and after</h2>
+<p>Before, at <code>lib/assistant/queue.js:530</code> on origin/main <code>baf9db20</code> (in <code>pickTask</code>, the one normaliser every queue file and every route payload passes through):</p>
+<pre>const state = TASK_STATES.includes(String(t.state || "")) ? String(t.state) : "queued";</pre>
+<p>After, at <code>lib/assistant/queue.js:565</code>:</p>
+<pre>const state = taskStateWord(t.state);</pre>
+<p>and the one function that decides it, at <code>lib/assistant/queue.js:140-145</code>:</p>
+<pre><span class="muted">/** Is this word one the door writes? False for a word outside the six, and false for no word at all. */</span>
+export const isTaskState = (word) =&gt; TASK_STATES.includes(String(word ?? "").trim());
+<span class="muted">/**
+ * One stored state as the store hands it back: the caller's own word, or the schema's default when the file carries
+ * none. Never a word substituted for the one on disk - see the block above.
+ */</span>
+export const taskStateWord = (raw) =&gt; clip(String(raw ?? "").trim(), TASK_STATE_MAX) || "queued";</pre>
+<p>The old doc comment on <code>pickTask</code> said the opposite in one sentence ("An unknown state falls back to <code>queued</code> - the only state that asks for a decision"); it is replaced by the rule above, at <code>lib/assistant/queue.js:548-556</code>.</p>
+
+<h2>The write side: three doors, all closed to a word the store does not know</h2>
+<table>
+  <thead><tr><th>door</th><th>what it writes</th><th>what it does with an unknown word</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>addTask</code><br><span class="muted">lib/assistant/queue.js:1035-1042</span></td>
+      <td>a new row, always in <code>queued</code></td>
+      <td><b>refused by name, nothing written.</b> A payload's <code>state</code> used to be overwritten in silence, which is the defect the edit door ended in row 1201. <code>queued</code> is honoured, any other word is refused with the door that does write a state.</td>
+    </tr>
+    <tr>
+      <td><code>setTaskState</code><br><span class="muted">lib/assistant/queue.js:1336-1345</span></td>
+      <td>one transition, stamped</td>
+      <td><b>refused by name</b>, <code>code: "queue-state"</code>. The row keeps the word it already held.</td>
+    </tr>
+    <tr>
+      <td>the edit door<br><span class="muted">lib/assistant/queue.js EDIT_FIELDS</span></td>
+      <td>the fields a route may edit</td>
+      <td><b>refused by name</b> before any write: <code>state</code> is not one of the fields, and the refusal names <code>the `state` action</code> instead.</td>
+    </tr>
+    <tr>
+      <td>a Move (<code>adoptTask</code>)</td>
+      <td>another assistant's queue, carrying the row</td>
+      <td><b>carried unchanged.</b> A move is not a new claim about the world, so a queue that holds an unknown row does not lose it by handing it on.</td>
+    </tr>
+  </tbody>
+</table>
+<p>So a word the store does not know can no longer enter a file through a door, and the read never has to rewrite one. The only way such a row exists is a hand-edited file, which is exactly the case the read now preserves.</p>
+
+<h2>The seven chip faces, read from the rendered DOM</h2>
+<p>A colour claim needs a rendering. This is <code>getComputedStyle</code> read off chips the real page painted: the repo's own sandbox panel (<code>tools/panel-testkit.mjs</code>), the real <code>public/</code>, the real Queue sub-tab in headless Chromium at 1500x1000, one seeded row per word, with one genuinely live run behind the running row so it draws its own chip instead of <code>STALE</code>. Seven rows painted, zero page errors.</p>
+<table>
+  <thead><tr><th>word</th><th>class on the chip</th><th>ink</th><th>background</th><th>border</th><th>which face it draws</th></tr></thead>
+  <tbody>
+    <tr><td>queued</td><td><code>is-queued</code></td><td><code>rgb(154, 164, 178)</code></td><td><code>rgba(0, 0, 0, 0)</code></td><td><code>rgb(42, 51, 65)</code></td><td>the base chip: <code>--dim</code> ink, no fill. <b>unchanged</b></td></tr>
+    <tr><td>running</td><td><code>is-running</code></td><td><code>rgb(126, 231, 135)</code></td><td><code>rgb(18, 38, 26)</code></td><td><code>rgb(31, 74, 42)</code></td><td>green fill (<code>public/blocks.css:139</code>). <b>unchanged</b></td></tr>
+    <tr><td>ready</td><td><code>is-ready</code></td><td><code>rgb(143, 208, 200)</code></td><td><code>rgb(18, 36, 34)</code></td><td><code>rgb(36, 74, 68)</code></td><td>teal (<code>public/queue.css:85</code>). <b>unchanged</b></td></tr>
+    <tr><td>parked</td><td><code>is-parked</code></td><td><code>rgb(224, 179, 65)</code></td><td><code>rgb(42, 36, 24)</code></td><td><code>rgb(74, 61, 31)</code></td><td>amber (<code>public/queue.css:84</code>). <b>unchanged</b></td></tr>
+    <tr><td>done</td><td><code>is-done</code></td><td><code>rgb(111, 207, 151)</code></td><td><code>rgb(18, 38, 26)</code></td><td><code>rgb(36, 74, 53)</code></td><td>green (<code>public/queue.css:86</code>). <b>unchanged</b></td></tr>
+    <tr><td>abandoned</td><td><code>is-abandoned</code></td><td><code>rgb(255, 156, 148)</code></td><td><code>rgb(42, 22, 24)</code></td><td><code>rgb(87, 38, 42)</code></td><td><b>NEW</b>: the sheet's closed red (<code>public/queue.css:104</code>). <b>Was <code>rgb(154, 164, 178)</code> on no fill, the queued face</b></td></tr>
+    <tr><td>unknown (<code>paused</code>)</td><td><code>is-unknown</code></td><td><code>rgb(200, 166, 255)</code></td><td><code>rgb(30, 23, 48)</code></td><td><code>rgb(59, 45, 92)</code></td><td><b>NEW</b>: the board's violet "belongs to no usual family" face (<code>public/queue.css:105</code>). <b>Was <code>rgb(154, 164, 178)</code> on no fill, the queued face</b></td></tr>
+  </tbody>
+</table>
+<p>The words the rows printed, as painted: <code>queued</code>, <code>running</code>, <code>stale</code> (see the note below), <code>parked</code>, <code>abandoned</code>, <code>unknown (paused)</code>, <code>done</code>. The unknown row's chip printed <code>unknown (paused)</code> <b>from a store read</b>: the route handed the pane a task whose <code>state</code> was <code>paused</code>, so the pane's marker appeared at last and no longer has to borrow a state.</p>
+<div class="note warnbox">
+  <p><b>How the ready face was read, and why.</b> A seeded READY row cannot be painted in a bare sandbox: the queue sweep re-judges a ready row whose board row is not scanned and sends it back to work (measured here - the seed's <code>3:ready</code> became <code>3:running</code> on disk during the paint, and the pane drew <code>STALE</code> for it, which is the sweep doing its job and not this row's subject). So the <code>ready</code> line is the page's own cascade: one chip mounted inside a painted card carrying exactly the class the pane's renderer writes, read, then removed. The method is checked against the six faces that WERE painted - they agree byte for byte - so the probe is trusted for the seventh word only, and nothing else in this table came from it.</p>
+</div>
+<div class="note">
+  <p><b>Abandoned and STALE share the triple, on purpose.</b> A running row with no live run draws <code>is-stale</code>, which <code>public/blocks.css:143</code> paints in the same red (<code>rgb(255, 156, 148)</code> on <code>rgb(42, 22, 24)</code>, border <code>rgb(87, 38, 42)</code>). Both words say the same thing about the row - it is not going by itself - and the word, the mark (<code>&#10005;</code> for abandoned) and the sentence under the head say which of the two it is. The alternative, a fourth red, would have been a palette invented for one chip.</p>
+</div>
+
+<h2>What did not move</h2>
+<ul>
+  <li>The five faces above are quoted from the painted DOM and are the values <code>origin/main</code> draws: no rule of theirs was edited, and the sheet's own gate confirms it (<code>0 edited, 2 added</code>).</li>
+  <li><code>TASK_STATES</code>, <code>TASK_OPEN</code>, <code>TASK_READER_STATES</code>, <code>TASK_BUCKET</code> and <code>queueCounts</code> are unchanged: a seventh word is still not a state, so nothing new is counted, bucketed or settled.</li>
+  <li>The pane's six words, marks and titles are row 1780's and are untouched; this landing adds the two missing rules and the store half.</li>
+</ul>
+
+<h2>The proofs, as commands</h2>
+<table>
+  <thead><tr><th>what</th><th>command</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><td>the store's own tests</td><td><code>node --test test/assistant-queue.test.js</code></td><td class="ok">86 tests, 86 pass, 0 fail</td></tr>
+    <tr><td>the pane's tests</td><td><code>node --test test/assistant-queue-ui.test.js test/assistant-queue-pane.test.js test/queue-row-model.test.js</code></td><td class="ok">pane words, marks and the six-state vocabulary green</td></tr>
+    <tr><td>the landing gate</td><td><code>npm run test:changed</code></td><td class="ok">absolute-paths clean, css-split pin re-measured (3854 to 3856), css-split origin green, version-tags pass</td></tr>
+    <tr><td>the screen this row is about</td><td><code>node tools/verify-row-chips.mjs</code> (the project's <code>verify:row-chips</code>)</td><td class="ok">the row's own surface, green</td></tr>
+  </tbody>
+</table>
+<p>Three tests carry the claim, at <code>test/assistant-queue.test.js:1105</code>, <code>:1122</code> and <code>:1154</code>:</p>
+<ul>
+  <li><b>the read of one record</b>: <code>pickTask({state: "paused"})</code> hands back <code>paused</code>, trimmed and never <code>queued</code>; all six words read as themselves; an absent state reads the schema default.</li>
+  <li><b>the read of a real file</b>: a hand-written <code>queue.json</code> with <code>state: "paused"</code> reads back <code>paused</code> through <code>readQueueFile</code>, is not <code>TASK_OPEN</code>, has no <code>TASK_BUCKET</code> entry, is counted in no state and still in <code>total</code>.</li>
+  <li><b>the write side</b>: <code>add</code> refuses <code>"paused"</code> and <code>done</code> by name and writes nothing, honours <code>queued</code>; <code>setTaskState</code> refuses <code>"paused"</code> and leaves the row's own word alone, then moves it to <code>queued</code>; a Move carries the word unchanged.</li>
+</ul>
+
+<h2>What this row does not own, and leaves named</h2>
+<ul>
+  <li><code>lib/assistant/queue-read.js:640</code> - <code>markerOf</code> ends in <code>"&#9675;"</code>, so the SERVER's digest mark for an unknown word is the queued mark, even though the pane now draws <code>?</code>. The mark belongs to the read model, not to this row's files.</li>
+  <li><code>lib/wave-views.js:97</code> - a second copy of the same fallback (<code>TASK_STATES.includes(state) ? state : "queued"</code>) on the wave view's own row shape. Same habit, another module.</li>
+  <li><code>lib/assistant/queue-read.js queueCounts</code> - an unknown row is counted in no state but is in <code>total</code>, so the counts line cannot add up while one exists. That is the honest reading (no state is claimed) and the pane's own count line reads it as such, but a future row may want an <code>unknown</code> counter beside the six.</li>
+</ul>
+
+<h2>Two reds in the changed set that are the base's, with the proof</h2>
+<p><code>npm run test:changed</code> selected 98 test files; 96 answered green and two did not. Neither is this landing's, and both were proved against a pristine <code>git archive</code> of origin/main <code>baf9db20</code> rather than asserted to be someone else's:</p>
+<ul>
+  <li><b>inherited, reproduced at the base.</b> <code>test/queue-sweep-backoff.test.js</code> - "the pane draws the sweep clock read-only": <code>ReferenceError: assistantStateHome is not defined</code> out of the settings slice the harness builds. Run from an archive of <code>baf9db20</code>: 12 pass, 1 fail, the same ReferenceError. It is a page global the settings pane learned and this harness's slice list did not, in files this row does not touch.</li>
+  <li><b>infrastructure, not a test assertion.</b> <code>test/backfill-branch-kinds.test.js</code> died on a libuv assertion (<code>!(handle-&gt;flags &amp; UV_HANDLE_CLOSING), src\win\async.c, line 94</code>) while four files ran at once; the same file alone answers 7 pass, 0 fail. Windows teardown under load, in a file about branch-kind backfill.</li>
+</ul>
+
+<footer>
+  Row 1781, agent-worktree-gui. Measured in the turnover tree <code>20261231_0844_ASSISTANT-3_stateLaunder</code> at base origin/main <code>baf9db20</code> (3.90.3), 2026-12-31. Files: <code>lib/assistant/queue.js</code>, <code>public/queue.css</code>, their tests, and the mechanical re-pin in <code>tools/css-split-pin.txt</code> beside <code>tools/verify-css-split.mjs</code>.
+</footer>
+
+</main>
+</body>
+</html>
