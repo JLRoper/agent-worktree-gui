@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.92.14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1818 - the collision registration probe's git call, moved off the loop</title>
+<style>
+  :root { color-scheme: dark; --bg: #101317; --panel: #151a20; --panel-2: #1a2028; --line: #262d36; --ink: #e6e9ee; --dim: #a9b2bd; --faint: #7d8895; --acc: #7fb3ff; --good: #6ddba0; --warn: #e6c06a; --bad: #ef8079; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre { background: #0c1015; border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  @media (max-width: 760px) { main { padding: 26px 16px 70px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The collision registration probe's git call, moved off the loop</h1>
+<p class="lede">Row 1818. The collision sweep asks git one question about a side it cannot answer from the board's own rows:
+"is this path still a worktree git registers". It asked it with <code>execFileSync</code>, so the panel's only thread waited
+for the whole child - and the row's measurement (52 holds in twenty minutes, worst 1,723 ms) is that wait. This page takes a
+fresh baseline of the build that was serving, names the exact line, and reports the same instrument's reading on the same
+path before and after the call became an <code>execFile</code> behind a cache that a worktree create, remove or prune
+invalidates. It also says what the fix does not remove: the spawn is still on the loop, and it still costs a few tens of
+milliseconds.</p>
+
+<div class="meta">
+  <div><b>Frozen at:</b> build <code>3.92.14</code> (the build serving when this was measured), branch <code>20261231_1747_ASSISTANT-3_collisionProbe</code>, base <code>005d6ea0</code> = <code>origin/main</code>. Every number below is from that base and this branch; none is a later main's.</div>
+  <div><b>Measured:</b> this host, node 26.3.0, 2026-12-31 22:51 to 23:33Z. Two instruments, both row 1758's: (a) the live panel's own sampler, poured through <code>/api/diagnostics</code> every 5 s and read again in its log's <code>warn loop hold</code> and <code>slow synchronous phase</code> lines; (b) a rig that arms the same sampler as <code>server.js</code> arms it (<code>warnMs</code> 500, <code>sampleMs</code> 100, <code>holdMs</code> 500, the V8 stack sampler at 1 ms, the hold finder at 500 ms over the sync-phase ring) and runs ONE collision sweep, once against a <code>git archive</code> of the base and once against this worktree, in pairs inside one load window.</div>
+  <div><b>What ran:</b> <code>node --test test/collision-flow-holders.test.js</code> (10 of 10), <code>npm run test:module lib/collision-flow.js</code> (113 of 113), <code>npm run test:changed</code> (113 of 113), <code>npm run verify:row-chips</code> (188 checks, 0 failed), and a 30-minute soak - see section 9.</div>
+  <div><b>Reproduction:</b> the rig is not committed (it lived in this run's scratch): <code>rig.mjs</code> (modes <code>sweep</code>, <code>cut</code>, <code>soak</code>) plus <code>ping.mjs</code>, the separate process that reads a route while a sweep runs. What IS committed is the behaviour: <code>lib/collision-flow.js</code> and three new cases in <code>test/collision-flow-holders.test.js</code>, which cut and remove real worktrees of a real repository.</div>
+</div>
+
+<div class="answer">
+  <b>The answer in one paragraph.</b> The question is now answered by <code>registeredWorktreeOf</code>
+  (<code>lib/collision-flow.js:239</code>): the repository behind a tree is read from the tree's own <code>.git</code>
+  (<code>:126</code>, <code>:151</code>), <code>git worktree list --porcelain</code> runs through <code>execFile</code>
+  (<code>:171</code>) and is remembered per repository (<code>:198</code>), stamped with the sorted names under
+  <code>&lt;repo&gt;/.git/worktrees</code> (<code>:162</code>) - the exact set a worktree create, remove or prune moves - and
+  re-asked when that stamp changes, when the 30 s TTL runs out, or when a cached <em>false</em> meets a tree whose own
+  <code>.git</code> is newer than the list. On the live build the probe held the loop in 22 named holds over 19.1 minutes,
+  80.4 per cent of their stack samples idle, worst 1,060 ms; on this branch the same rig's sweep records no hold at all, the
+  registration phase drops from 539-1,967 ms to 5-40 ms (the spawn), and a page read that waited 1,150 ms at worst now
+  answers in 42 ms at worst, 1 ms at the median, while the path runs.
+</div>
+
+<h2>1. The site, by file and line</h2>
+<p>The path is three calls deep, and only the last one is the panel's:</p>
+<table>
+  <tr><th>Where</th><th>What it was</th><th>What it is now</th></tr>
+  <tr>
+    <td class="n"><code>lib/collision-merge.js:509-512</code></td>
+    <td><code>registeredWorktrees</code>: <code>git -C &lt;repo&gt; worktree list --porcelain</code> through <code>execFileSync</code>. Synchronous, and it waits for the child.</td>
+    <td>Unchanged, and still the synchronous twin. It is what the base run measured and what the committed tests check the new answer against.</td>
+  </tr>
+  <tr>
+    <td class="n"><code>server.js:6513-6540</code> (<code>collisionRegisteredPaths</code>) and <code>server.js:6772</code> (<code>treeRegistered</code>)</td>
+    <td>The composition root's wiring: the sync call behind a 30 s cache per repository, handed to the sweep as a dep.</td>
+    <td>Still wired, and now unreachable from the sweep: the module answers first. Retiring it is a follow-up (section 10).</td>
+  </tr>
+  <tr>
+    <td class="n"><code>lib/collision-flow.js:1120-1170</code> (step 3a)</td>
+    <td><code>await measured("collision registration probe", () =&gt; treeRegistered(side.path))</code> - bounded by row 1767 to one question per side, four per sweep, but each one a synchronous process.</td>
+    <td><code>registrationFor(side.path, treeRegistered)</code>: the module's own off-the-loop list first, the injected probe only when the module cannot name a repository for the path. The cap, the one-answer-per-side memo and the turn between questions are unchanged.</td>
+  </tr>
+</table>
+
+<h2>2. The live baseline, on the build that was serving (3.92.14)</h2>
+<p>One window, poured every 5 s through <code>/api/diagnostics</code> - the panel's own instrument, unchanged - and read
+afterwards out of its log, which is the second copy of the same events.</p>
+<table>
+  <tr><th>Reading</th><th>Value</th><th>Where it comes from</th></tr>
+  <tr><td>Window</td><td class="n">22:51:40Z to 23:10:45Z, <b>19.1 minutes</b>, 187 reads</td><td><code>/api/diagnostics</code> (<code>version</code> 3.92.14, uptime 1,423 s), 2 reads lost to the holds themselves</td></tr>
+  <tr><td>Holds in the window</td><td class="n">445 distinct holds; 512 in the finder's ring at the end</td><td><code>holds.recent</code>, deduped by their own instant</td></tr>
+  <tr><td><b>Holds the probe held</b>, named by the finder's open phase</td><td class="n"><b>22 holds</b>, worst <b>1,060 ms</b></td><td>the <code>phase</code> field: <code>collision registration probe</code></td></tr>
+  <tr><td>Their stack samples</td><td class="n"><b>8,339 samples, 6,701 idle or native = 80.4%</b></td><td><code>holds[].stack.samples</code> and <code>.idle</code>, from the 1 ms V8 sampler</td></tr>
+  <tr><td>Holds the probe overlapped on the way through</td><td class="n">11 more, &ge; 300 ms of overlap, worst <b>1,260 ms</b></td><td><code>holds[].covering[]</code>: the hold began inside the probe and outlived it</td></tr>
+  <tr><td>The phase's own ring (threshold 250 ms)</td><td class="n">24 lines, min 265 ms, p50 <b>374 ms</b>, p95 733 ms, max <b>906 ms</b></td><td><code>~/.wag/logs/server.out.log</code>: <code>warn slow synchronous phase: collision registration probe took Nms</code></td></tr>
+  <tr><td>The worst hold in the window, for scale</td><td class="n">7,560 ms</td><td>not this row: that one names <code>releasedAtFrom</code>, which is row 1820's</td></tr>
+</table>
+<p>Two of the log's own lines, from inside the window:</p>
+<pre>23:08:42 warn loop hold 868ms at 2026-12-31T23:08:42.074Z: no phase (collision registration probe touched 38% of it)
+         (loop-pause, activity idle, cpu 41%), last mark route GET /api/tool-results 507ms before - FINDING
+23:10:02 warn loop hold 748ms at 2026-12-31T23:10:01.584Z: no phase (collision registration probe touched 41% of it)
+         (loop-pause, activity idle, cpu 44%), last mark route GET /api/tool-results 307ms before - FINDING</pre>
+<p>Idle samples are the point. The thread was inside a native wait, not running JavaScript - <code>execFileSync</code>
+waiting for <code>git</code> on a repository with eighty-nine worktrees, which on this host takes 0.5 to 2 s under
+load.</p>
+
+<h2>3. What changed</h2>
+<table>
+  <tr><th>Piece</th><th>Line</th><th>Why that shape</th></tr>
+  <tr>
+    <td>The repository of a tree, read from the tree</td>
+    <td class="n"><code>lib/collision-flow.js:126</code> <code>gitDirOf</code>, <code>:151</code> <code>repoOfTree</code></td>
+    <td>A linked worktree's <code>.git</code> is a file whose one line is <code>gitdir: &lt;repo&gt;/.git/worktrees/&lt;name&gt;</code>; the main checkout's is the directory. Two <code>fs/promises</code> calls place the tree with no process and no project registry, which is what lets this module - pure about its rows - own the answer.</td>
+  </tr>
+  <tr>
+    <td>The list, off the loop</td>
+    <td class="n"><code>:171</code> <code>runWorktreeList</code></td>
+    <td><code>execFile("git", ["-C", repo, "worktree", "list", "--porcelain"])</code>, parsed exactly as <code>registeredWorktrees</code> parses it (a <code>worktree </code> line, folded the way the pair records fold paths), so a side reads as it read before. <code>windowsHide</code>, an 8 s timeout and a 4 MB buffer bound the child.</td>
+  </tr>
+  <tr>
+    <td>The cache and its invalidation</td>
+    <td class="n"><code>:162</code> <code>adminStamp</code>, <code>:198</code> <code>listOfRepo</code>, <code>:112</code> TTL 30 s</td>
+    <td>Every create, remove and prune adds or drops one name under <code>&lt;repo&gt;/.git/worktrees</code>, so the sorted name set is the stamp: a stamp that moved is a list that is re-read. That is the row's own second option, and it is what makes a tree cut one moment ago answer <em>true</em> on the first ask. One spawn per repository per instant (<code>worktreeListInflight</code>): the second side of the same repository rides the first side's child.</td>
+  </tr>
+  <tr>
+    <td>The second witness for a <em>false</em></td>
+    <td class="n"><code>:239</code> <code>registeredWorktreeOf</code></td>
+    <td>A negative is the dangerous answer: it marks a pair absent. <code>git worktree move</code> and <code>git worktree repair</code> rewrite a tree's <code>.git</code> without changing the name set, so a cached <em>false</em> is re-asked once when the tree's own <code>.git</code> is newer than the list. A leftover directory's <code>.git</code> predates every list taken after it, so the ordinary absence costs nothing extra.</td>
+  </tr>
+  <tr>
+    <td>The injected probe stays, as a fallback</td>
+    <td class="n"><code>:266</code> <code>registrationFor</code></td>
+    <td>Asked only when the module cannot name a repository for the path: a folder that is not a worktree of anything, a gitdir it cannot read, a git that could not list. It answers <code>null</code> there, which is "the question was not asked" - never an absence.</td>
+  </tr>
+</table>
+
+<h2>4. The same instrument, before and after, in pairs</h2>
+<p>Each run arms the sampler, serves one small route on the same loop, starts a separate process reading that route every
+2 ms, and runs ONE sweep whose four records wait on the reader with no row on the board - the ambiguous side, which is
+where the question is asked. <code>probes</code> is how many times the sweep reached the composition root's synchronous
+probe; <code>phase</code> is the <code>collision registration probe</code> entry in the sync-phase ring (threshold 250 ms);
+<code>hold</code> is the finder's own record of the worst delay at or over 500 ms. Before and after alternate inside one
+window, against a <code>git archive</code> of <code>origin/main</code> and against this worktree.</p>
+<table>
+  <tr><th>Run</th><th>probes</th><th>registration phase</th><th>worst hold</th><th>samples / idle</th><th>reads inside the sweep</th><th>sweep wall</th></tr>
+  <tr><td>pair 1, before</td><td class="n">4</td><td class="n"><b>1,085 ms</b></td><td class="n"><b>1,077 ms</b></td><td class="n">680 / 678 = <b>99.7%</b></td><td class="n">2 reads, max 1,150 ms</td><td class="n">1,158 ms</td></tr>
+  <tr><td>pair 1, after</td><td class="n">0</td><td class="n">7 ms</td><td class="n">none</td><td class="n">-</td><td class="n"><b>86 reads</b>, p50 1 ms, max <b>42 ms</b></td><td class="n">561 ms</td></tr>
+  <tr><td>pair 2, before</td><td class="n">4</td><td class="n">539 ms</td><td class="n">534 ms</td><td class="n">334 / 332 = 99.4%</td><td class="n">3 reads, max 570 ms</td><td class="n">573 ms</td></tr>
+  <tr><td>pair 2, after</td><td class="n">0</td><td class="n">14 ms</td><td class="n">none</td><td class="n">-</td><td class="n">121 reads, p50 1 ms, max 60 ms</td><td class="n">567 ms</td></tr>
+  <tr><td>pair 3, before</td><td class="n">4</td><td class="n">572 ms</td><td class="n">537 ms</td><td class="n">351 / 349 = 99.4%</td><td class="n">2 reads, max 604 ms</td><td class="n">616 ms</td></tr>
+  <tr><td>pair 3, after</td><td class="n">0</td><td class="n">5 ms</td><td class="n">none</td><td class="n">-</td><td class="n">83 reads, p50 1 ms, max 36 ms</td><td class="n">623 ms</td></tr>
+  <tr><td>control, fresh rows, before</td><td class="n">0</td><td class="n">-</td><td class="n">none</td><td class="n">-</td><td class="n">2 reads, max 3 ms</td><td class="n">5 ms</td></tr>
+  <tr><td>control, fresh rows, after</td><td class="n">0</td><td class="n">-</td><td class="n">none</td><td class="n">-</td><td class="n">2 reads, max 4 ms</td><td class="n">7 ms</td></tr>
+</table>
+<p>Two earlier base runs in the same window, before the rig's read window was widened, recorded the same shape at a
+different size - 1,967 ms with 1,199 of 1,201 samples idle, and 832 ms with 524 of 526 - so the base's own spread on this
+host is 534 to 1,967 ms of held loop for one sweep. The after column's 5 to 40 ms is the <code>execFile</code> spawn, which
+node cannot make asynchronous; the child's lifetime (hundreds of milliseconds on this repository) is no longer the loop's.
+The frames: on the live panel the sampler named the sweep's own frame, and in the rig it names the rig's arrow into the
+sweep - the same synchronous stretch, read from a different call site.</p>
+
+<h2>5. A tree cut one moment ago</h2>
+<p>The one case the question exists for. Same rig, mode <code>cut</code>, in a scratch repository it creates and removes:
+the list is taken, then a worktree is cut, then the same tree is removed and left as a folder. Each line is the answer
+and the wall time of one ask:</p>
+<table>
+  <tr><th>Ask</th><th>Answer</th><th>Time</th></tr>
+  <tr><td>the first tree, list cold</td><td class="n"><span class="tag good">true</span></td><td class="n">570 ms</td></tr>
+  <tr><td>the same tree, list warm</td><td class="n"><span class="tag good">true</span></td><td class="n"><b>1 ms</b></td></tr>
+  <tr><td><b>a tree cut one moment after the list was warm</b></td><td class="n"><span class="tag good">true</span></td><td class="n">795 ms (re-listed: the stamp moved)</td></tr>
+  <tr><td>a bare folder git never listed</td><td class="n"><span class="tag warn">null</span> (no repository to name)</td><td class="n">0 ms</td></tr>
+  <tr><td>a leftover after git removed the tree, folder kept</td><td class="n"><span class="tag bad">false</span></td><td class="n">1,095 ms</td></tr>
+</table>
+<p>So a just-cut tree is never stale on a warm list, and a leftover directory - the shape the absence rule exists for - reads
+<em>false</em> exactly as the synchronous twin answers it. <code>test/collision-flow-holders.test.js</code> asserts the same
+five facts against real worktrees, including the parity case that compares each answer with
+<code>registeredWorktrees</code>'s.</p>
+
+<h2>6. The registration answer the sweep uses, and the probe it no longer reaches</h2>
+<p>Three new cases in <code>test/collision-flow-holders.test.js</code> cut and remove real worktrees and drive the sweep
+with a synchronous probe wired to a counter:</p>
+<pre>a worktree cut after the list was taken is registered on the first ask ............ ok
+the list answers what `registeredWorktrees` answers, for the trees of one repository ... ok
+the sweep's registration answer comes from the list, so the synchronous probe is never reached ... ok
+  (both sides registered: asked 0, the pair still waits on the reader)
+  (one side left as a leftover: asked 0, the pair is reported gone, how tree-unregistered)</pre>
+<p><code>asked</code> is the count of calls into the injected probe: <b>zero</b> in both sweeps. The pair the sweep closes is
+closed on the list's own <em>false</em>, not on a synchronous process. The file's seven pre-existing cases - the fresh-row
+answer, one question per missing side, a promise answer, the cap of four, a null claim, the pair key, the untracked
+directory - still pass unchanged.</p>
+
+<h2>7. The page read answered while the path runs</h2>
+<p>The reader's wait is in section 4's fifth column: before, 2 to 3 reads got through a sweep whose loop was held, with the
+worst answer 604 to 1,150 ms; after, 83 to 121 reads got through, at 1 ms median and 36 to 60 ms worst. The route is
+served on the same loop as the sweep, and the reader is a different process, so the number is a client's wait and not a
+timer's.</p>
+
+<h2>8. The soak</h2>
+<p>Thirty minutes of the changed path on a tick: one sweep every 10 s with the same four records and no rows, so the
+registration question is asked and answered by the list on every sweep, while the instrument samples loop lag and the heap
+is read after each one. The bar is a loop-lag maximum under 1 s and a flat heap.</p>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>Sweeps</td><td class="n">170 in the 28.2 minutes read here (the run itself was 30 minutes)</td></tr>
+  <tr><td>Duration</td><td class="n">23:04:49Z to 23:33:00Z</td></tr>
+  <tr><td>loopLag maximum</td><td class="n"><b>873 ms</b> (bar: under 1,000) - <span class="tag good">met</span></td></tr>
+  <tr><td>Holds at or over 500 ms</td><td class="n">3, every one of them <code>descheduled</code> with cpu 0% and no synchronous phase</td></tr>
+  <tr><td>Heap, first quarter to last quarter</td><td class="n">18.5 MB to 20.9 MB, inside a 17.4-22.4 MB band - <span class="tag good">flat</span></td></tr>
+  <tr><td>Sweep wall</td><td class="n">p50 7 ms, max 3,303 ms (one spawn plus a host stall)</td></tr>
+</table>
+<p>The three holds are not this path, and the reading says so: each one reads <code>descheduled</code> with cpu 0 per cent
+and no synchronous phase, and its last <code>collision sweep</code> mark landed 9,015, 5,511 and 350 ms earlier - the thread
+was not given the CPU while the gate and this page were being written on the same host, which is exactly what
+<code>descheduled</code> means. No hold in the soak names the registration probe, and the probe's own phase never reached
+the 250 ms ring.</p>
+
+<h2>9. What this does not claim, and what is not mine</h2>
+<ul>
+  <li><b>The spawn is still on the loop.</b> Node has no asynchronous <code>CreateProcess</code>; row 1767 measured 40 to 121
+  ms for one, and the after runs above read 5 to 40 ms for it. What is gone is the wait for the child, which is the
+  hundreds of milliseconds to two seconds the base run held. A hold of 40 ms does not reach the 500 ms floor the finder
+  records.</li>
+  <li><b><code>server.js</code> is another live run's file and I did not touch it.</b> Its <code>collisionRegisteredPaths</code>
+  and <code>collisionTreeRegistered</code> (the sync call behind a 30 s cache) are still wired into the sweep's deps and are
+  now unreachable from it: the module answers first, and only falls back to that probe for a path it cannot place. Retiring
+  the two functions - and the cache with them - is a small follow-up that belongs to whoever owns <code>server.js</code>;
+  row 1819 is running in that file today.</li>
+  <li><b>The synchronous twin stays in <code>lib/collision-merge.js</code>.</b> <code>registeredWorktrees</code> is still
+  what <code>probeVersionOnly</code>'s callers and the committed tests read, and it is the reference the new answer is
+  checked against. It is no longer on the sweep's registration path.</li>
+  <li><b>One git process per repository per invalidation, not zero.</b> The stamp makes a re-read necessary exactly when git's
+  own bookkeeping changed; the TTL bounds the rest. On a board where worktrees are cut and removed constantly, that is a
+  spawn every few sweeps - off the loop, and one per repository however many sides ask.</li>
+  <li><b>A <code>false</code> the module cannot fix.</b> If <code>git</code> itself cannot run, the answer is
+  <code>null</code> and no record is closed on it - the same rule the previous probe followed for a failed read.</li>
+</ul>
+
+<h2>10. What a later reader should be able to check</h2>
+<pre>node --test test/collision-flow-holders.test.js
+npm run test:module lib/collision-flow.js
+npm run test:changed
+npm run verify:row-chips</pre>
+<p>The three new cases are the behaviour this page reports: a tree cut after the list was taken, the parity with
+<code>registeredWorktrees</code>, and a sweep that closes a leftover pair with the injected probe never called. The rig that
+produced sections 2, 4, 5 and 8 is not committed - it arms the panel's own sampler, and its numbers are this page's, not a
+maintained harness's.</p>
+
+<h2>11. The gate on the landing</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td class="n"><code>node --test test/collision-flow-holders.test.js</code></td><td>10 passed, 0 failed</td></tr>
+  <tr><td class="n"><code>npm run test:module lib/collision-flow.js</code></td><td>113 passed, 0 failed (10 files)</td></tr>
+  <tr><td class="n"><code>npm run test:changed</code></td><td>113 passed, 0 failed (10 files, 68.9 s), exit 0</td></tr>
+  <tr><td class="n"><code>npm run verify:row-chips</code></td><td>188 checks, 0 failed</td></tr>
+  <tr><td class="n"><code>node tools/version.mjs suggest</code></td><td>patch: one <code>fix:</code> commit, a fix that breaks nothing and adds nothing a reader can see</td></tr>
+</table>
+
+<footer>
+Row 1818, tree <code>20261231_1747_ASSISTANT-3_collisionProbe</code>, base <code>005d6ea0</code>, frozen at build
+<code>3.92.14</code>. Files: <code>lib/collision-flow.js</code> (the probe, the cache, the invalidation) and
+<code>test/collision-flow-holders.test.js</code> (three cases); this page and nothing else under <code>docs/reports/</code>.
+</footer>
+
+</main>
+</body>
+</html>
