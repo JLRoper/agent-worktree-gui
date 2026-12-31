@@ -93,7 +93,10 @@ import { ReviewInbox } from "./lib/review-inbox.js";
 // the three conditions; routes/collisions.js is the read, the ask and the ruling.
 import { CollisionBook, filingKey, owningTaskFor, taskOpen } from "./lib/collisions.js";
 import { filingKeyFor, rulingRowsFor, sweepCollisions } from "./lib/collision-flow.js";
-import { probeLanded, probePairMerge, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
+import { probeLanded, probeSharedFilesAsync, probeVersionOnly, registeredWorktrees } from "./lib/collision-merge.js";
+// THE MERGE QUESTION'S ASYNC TWIN (queue row 1715): a merge-tree pair per candidate is up to nine git processes, and
+// six of them on the sweep's tick used to run synchronously inside a hold that opened no phase.
+import { probePairMergeAsync } from "./lib/collision-merge-async.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
 // What each TREE is waiting on: the reviewer's re-check or the stage's own run, in the durable wait book. A pipeline
@@ -6666,8 +6669,9 @@ async function sweepCollisionsNow() {
       // phase` with only a bare mark before it. These wrap the units, so the hold finder can name what held the loop.
       measure: (name, fn) => syncTiming.measure(name, fn),
       // THE MERGE QUESTION, on the panel's own tick: merge-tree in both directions against the pair's two tips, in the
-      // object database. No checkout, no model, no worker turn.
-      probeMerge: (pair) => probePairMerge(pair),
+      // object database. No checkout, no model, no worker turn. The ASYNC twin (queue row 1715): the sweep awaits it,
+      // so git runs off the panel's thread and the phase it is wrapped in (`collision merge probe`) has a name.
+      probeMerge: (pair) => probePairMergeAsync(pair),
       // THE TWO FACTS A REPORT OWES ITS READER, measured here because only the panel can ask git: the files both
       // branches changed against their merge base, and whether a side's tip has already been carried into main by a
       // landing LATER than the report. Neither is a claim the worker makes; both are git's answer, stamped with the
