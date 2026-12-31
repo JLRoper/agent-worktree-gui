@@ -17,7 +17,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { configureRepo, git, GIT_TEST_ENV, ROOT } from "../tools/panel-testkit.mjs";
-import { runLine, RUN_STATE } from "../lib/worktree-prune.js";
+import { makeRunner as pruneMakeRunner, runLine, RUN_STATE } from "../lib/worktree-prune.js";
 import {
   collectHusks,
   countsOf,
@@ -35,6 +35,7 @@ import {
   parseArgs,
   parseWorktreeList,
   reap,
+  REAP_MAX_BUFFER,
   removeTree,
   selectHusks,
   sweepHusks,
@@ -540,6 +541,30 @@ test("a git that never started is COULD NOT RUN with no exit code claimed, and a
   assert.equal(pass.state, RUN_STATE.PASSED);
   assert.equal(pass.code, 0);
   assert.match(runLine(pass), /RAN AND PASSED \(exit 0\)/);
+});
+
+test("one runner: makeRunner takes maxBuffer (64MB by default), and the reaper's boundary is that runner at 256MB", async () => {
+  const seen = [];
+  const record = (command, args, options, cb) => {
+    seen.push(options.maxBuffer);
+    cb(null, "", "");
+  };
+  const cwd = scratch("one-runner-buffers");
+  await pruneMakeRunner({ spawn: record })(cwd, ["--version"]);
+  await pruneMakeRunner({ spawn: record, maxBuffer: 1024 })(cwd, ["--version"]);
+  await makeRunner({ spawn: record })(cwd, ["--version"]);
+  assert.deepEqual(
+    seen,
+    [64 * 1024 * 1024, 1024, REAP_MAX_BUFFER],
+    "the shared default, an explicit cap, then the reaper's own boundary - one body, three buffers",
+  );
+  assert.equal(REAP_MAX_BUFFER, 256 * 1024 * 1024, "the reaper's buffer did not change when its private copy went");
+
+  // The reaper's runner is the shared one: the same call answers the same three-state record.
+  const passed = await makeRunner({ spawn: record })(cwd, ["--version"]);
+  assert.equal(passed.state, RUN_STATE.PASSED);
+  assert.equal(passed.code, 0);
+  assert.equal(passed.spawnError, null);
 });
 
 test("a real tool error keeps its real code, and the tree it could not remove is still standing", async () => {

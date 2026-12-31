@@ -79,7 +79,7 @@
 // directory is free.
 //
 // Nothing here pushes, merges or fetches: it removes local trees, local husks and local branches only.
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -89,10 +89,10 @@ import { isTurnoverName } from "../lib/cleanup-plan.js";
 import { jobTreePath } from "../lib/job-trees.js";
 import { resolveLayout } from "../lib/paths.js";
 import { backupFile } from "../lib/state-backup.js";
-// The three ends a command can have, and the one line that says which, are lib/worktree-prune.js's (queue row 1706).
-// Imported rather than restated: the reaper and the prune read git the same way, and a second copy of the wording is
-// how one of them drifts back into calling a command that never started a failed one. Queue row 1734.
-import { RUN_STATE, runLine } from "../lib/worktree-prune.js";
+// The three ends a command can have, the one line that says which, and the one RUNNER, are lib/worktree-prune.js's
+// (queue rows 1706, 1734 and 1744). Imported rather than restated: a second copy of the wording or the body is how
+// one of them drifts back into calling a command that never started a failed one.
+import { makeRunner as sharedMakeRunner, RUN_STATE, runLine } from "../lib/worktree-prune.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -124,57 +124,18 @@ export function isInsidePath(parent, child) {
 }
 
 /**
- * One git (or gh, or tar) call with its exit code kept, its raw stdout, and no shell.
- *
- * THE THREE ENDS (queue row 1734, the shape row 1706 landed for the prune runner). `state` says which end this call
- * had; `code` is a NUMBER only when a process exited; `spawnError` carries the spawn failure's own code (`ENOENT`,
- * `EACCES`) when nothing started, and `signal` names a child that was killed and therefore has no exit code either.
- * `ok` stays the cheap "exited 0" flag every caller already reads. The discriminator is `typeof error.code ===
- * "number"`: a missing binary and a permission refusal arrive as a STRING, and reading that as exit 1 reported a
- * command that NEVER STARTED as a FAILED command with a fabricated status. In this tool the misreading was invisible
- * in the record and printed as "git worktree remove failed" for a git that was not run at all - the export then
- * looked like a failed diff of a real repository, and the tree was kept for a reason nobody could act on.
- *
- * The runner is NOT imported from lib/worktree-prune.js even though `makeRunner` lives there: this one buffers 256MB
- * (an exported tree's whole `git diff main`), the prune's buffers 64MB, and makeRunner takes no cap. One runner for
- * both needs a `maxBuffer` option on the prune's - owed, named in queue row 1734's close.
+ * The reaper's buffer: one exported tree's whole `git diff <base>` is read in a SINGLE call, and it is the largest
+ * read in this reap path. 256MB, unchanged from the private runner this tool used to carry.
  */
-export function makeRunner({ env = process.env, spawn = execFile } = {}) {
-  return function run(cwd, args, { timeout = 120_000, command = "git" } = {}) {
-    return new Promise((resolve) => {
-      const full = command === "git" ? ["-C", cwd, ...args] : args;
-      spawn(
-        command,
-        full,
-        {
-          cwd: command === "git" ? undefined : cwd,
-          encoding: "utf8",
-          timeout,
-          windowsHide: true,
-          maxBuffer: 256 * 1024 * 1024,
-          env: { ...env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "echo" },
-        },
-        (error, stdout, stderr) => {
-          const raw = String(stdout ?? "");
-          const err = clean(stderr || (error && error.message) || "");
-          const exited = error ? (typeof error.code === "number" ? error.code : null) : 0;
-          const state = !error ? RUN_STATE.PASSED : exited === null ? RUN_STATE.COULD_NOT_RUN : RUN_STATE.FAILED;
-          resolve({
-            ok: state === RUN_STATE.PASSED,
-            code: exited,
-            out: clean(raw),
-            raw,
-            err,
-            state,
-            spawnError: state === RUN_STATE.COULD_NOT_RUN && typeof error.code === "string" ? error.code : null,
-            signal: error && typeof error.signal === "string" ? error.signal : null,
-            label: command === "git" ? `git ${args.join(" ")}` : `${path.basename(String(command))} ${args.join(" ")}`.trim(),
-          });
-        },
-      );
-    });
-  };
-}
+export const REAP_MAX_BUFFER = 256 * 1024 * 1024;
+
+/**
+ * The runner is lib/worktree-prune.js's `makeRunner` - ONE body, not two that drift (queue rows 1734 and 1744). This
+ * tool's only difference is the buffer, so the boundary defaults `maxBuffer` to REAP_MAX_BUFFER and hands every other
+ * option straight through; a caller may still override it. The three states (`state`, `code`, `spawnError`, `signal`)
+ * and the comment explaining them live with the shared function, not here.
+ */
+export const makeRunner = (options = {}) => sharedMakeRunner({ maxBuffer: REAP_MAX_BUFFER, ...options });
 
 // ---- reading the repository ---------------------------------------------------------------------------------------
 
