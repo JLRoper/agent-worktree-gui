@@ -12,6 +12,7 @@
 // Both must appear in `refused` (or `kept`) with their own path and a sentence that names the gate, and both must
 // still be standing on disk when the apply is done.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,10 +23,13 @@ import {
   applyLedgerPlan,
   censusCounts,
   makeRunner,
+  mergedProof,
   parseWorktreeList,
   planLedger,
   pruneTrees,
   readQueues,
+  runLine,
+  RUN_STATE,
   treeVerdict,
   VERDICT,
 } from "../lib/worktree-prune.js";
@@ -329,6 +333,105 @@ test("the whole tool drops only unsupported ledger entries, keeps every named on
   assert.equal(second.trees.due.length, 0, "no tree is due on the second dry run");
   assert.equal(second.ledger.due.length, 0, "no ledger entry is due on the second dry run");
   assert.equal(second.counts.entries, Object.keys(ledger.trees).length);
+});
+
+// ---- a command that could not run is not a command that failed (queue row 1706) -------------------------------------
+//
+// The defect: a spawn failure's STRING code (`ENOENT`) was read as an exit code of 1, so "this never started" printed
+// as "this ran and failed" - and `git merge-base --is-ancestor` reads exit 1 as its own "not an ancestor" answer, so
+// a broken tool was quoted as a measured verdict. Three states now: RAN AND PASSED, RAN AND FAILED with the process's
+// real exit code, and COULD NOT RUN with the spawn error and no code claimed.
+
+/** A runner whose git answers everything except one subcommand, which either never starts (a missing binary) or runs
+ *  and exits `code` in a real process. Everything else is the real git, so the fixture reaches the leg under test. */
+function plantedRunner({ subcommand, code = null }) {
+  const spawn = (command, args, options, cb) => {
+    if (args.includes(subcommand)) {
+      if (code === null) {
+        // execFile's own shape for a binary that is not on PATH: a STRING code and no exit code at all.
+        cb(Object.assign(new Error(`spawn ${command} ENOENT`), { code: "ENOENT", errno: -4058 }), "", "");
+        return;
+      }
+      execFile(process.execPath, ["-e", `process.exit(${code})`], options, cb);
+      return;
+    }
+    execFile(command, args, options, cb);
+  };
+  return makeRunner({ spawn });
+}
+
+test("the runner separates the three ends, and claims no exit code for a command that never started", async () => {
+  const run0 = makeRunner();
+  const cwd = scratch("cwd");
+
+  const missing = await run0(cwd, ["--version"], { command: "wtgui-no-such-binary-1706" });
+  assert.equal(missing.state, RUN_STATE.COULD_NOT_RUN);
+  assert.equal(missing.code, null, "a command that never started has no exit code");
+  assert.equal(missing.ok, false);
+  assert.equal(missing.spawnError, "ENOENT");
+  const missingLine = runLine(missing);
+  assert.match(missingLine, /COULD NOT RUN/);
+  assert.match(missingLine, /spawn ENOENT/);
+  assert.doesNotMatch(missingLine, /exit \d/, `no exit code may be claimed: ${missingLine}`);
+
+  const three = await run0(cwd, ["-e", "process.exit(3)"], { command: process.execPath });
+  assert.equal(three.state, RUN_STATE.FAILED);
+  assert.equal(three.code, 3, "the exit code is the process's own");
+  assert.match(runLine(three), /RAN AND FAILED \(exit 3\)/);
+
+  const pass = await run0(cwd, ["-e", "process.exit(0)"], { command: process.execPath });
+  assert.equal(pass.state, RUN_STATE.PASSED);
+  assert.equal(pass.code, 0);
+  assert.match(runLine(pass), /RAN AND PASSED/);
+
+  // A child killed by a signal leaves no exit code either: the classification reads the error, never a guess.
+  const signalled = makeRunner({
+    spawn: (command, args, options, cb) => cb(Object.assign(new Error("the child was killed"), { code: null, killed: true, signal: "SIGTERM" }), "", ""),
+  });
+  const killed = await signalled(cwd, ["worktree", "list"]);
+  assert.equal(killed.state, RUN_STATE.COULD_NOT_RUN);
+  assert.equal(killed.code, null);
+  const killedLine = runLine(killed);
+  assert.match(killedLine, /killed by signal SIGTERM/);
+  assert.doesNotMatch(killedLine, /exit \d/);
+});
+
+test("a merge-base that never ran is not git's own 'not an ancestor'", async () => {
+  const f = fixture();
+  const tip = git(f.repo, ["rev-parse", "main"]).trim();
+  const tree = { path: f.trees.reap, branch: "wtgui/reapMe-a1b2c3", head: tip };
+
+  const gone = await mergedProof({ repo: f.repo, tree, base: "main", run: plantedRunner({ subcommand: "merge-base" }) });
+  assert.equal(gone.merged, false);
+  assert.match(gone.why, /COULD NOT RUN/);
+  assert.match(gone.why, /spawn ENOENT/);
+  assert.doesNotMatch(gone.why, /exit \d/);
+  assert.doesNotMatch(gone.why, /not an ancestor/, "a read that never ran answers neither way");
+
+  const failed = await mergedProof({ repo: f.repo, tree, base: "main", run: plantedRunner({ subcommand: "merge-base", code: 3 }) });
+  assert.equal(failed.merged, false);
+  assert.match(failed.why, /RAN AND FAILED \(exit 3\)/);
+});
+
+test("the prune keeps every tree when a read never ran, and still reaps the same fixture with a working git", async () => {
+  const f = fixture();
+  const rows = readQueues(f.state);
+  const jobs = [{ id: "job-live-1", status: "running", cwd: f.trees.live }];
+  const base = { repo: f.repo, stateDir: f.state, projects: [{ name: f.project, path: f.repo }], rows, jobs, panel: null, book: [], ownPaths: [scratch("own")], now: NOW, log: () => {} };
+
+  const planted = await pruneTrees({ ...base, run: plantedRunner({ subcommand: "merge-base" }), apply: true, sleep: null });
+  assert.equal(planted.due.length, 0, "a read that never ran makes nothing due");
+  assert.equal(planted.removed.length, 0, "nothing is removed because of a failure");
+  const why = new Map(planted.kept.map((k) => [slash(k.path), k.why])).get(slash(f.trees.reap));
+  assert.ok(why, "the merged-by-ancestor tree is kept by name");
+  assert.match(String(why), /COULD NOT RUN/);
+  assert.match(String(why), /spawn ENOENT/);
+  assert.doesNotMatch(String(why), /exit \d/);
+  assert.doesNotMatch(String(why), /not an ancestor/);
+  assert.equal(existsSync(f.trees.reap), true, "the tree is still standing");
+
+  const real = await pruneTrees({ ...base, run, apply: false });
+  assert.deepEqual(real.due.map((r) => slash(r.path)), [slash(f.trees.reap)], "with a working git the same fixture still reaps exactly that tree");
 });
 
 test("censusCounts counts the four populations the brief asks for", () => {
