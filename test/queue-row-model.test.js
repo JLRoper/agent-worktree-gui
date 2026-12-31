@@ -1,7 +1,11 @@
-// The queue row's model (row 858): its five state words, the READY wait, and the three closing rules - a turnover
+// The queue row's model (row 858): its six state words, the READY wait, and the three closing rules - a turnover
 // row's PR merged and its base moved past the cut point, an implementation child's content in its parent, and the
 // children gate that refuses a container's close while a child is not in its own tree. Each refusal to close is pinned
 // here beside the close it refuses.
+//
+// SIX WORDS SINCE ROW 1779: `abandoned` joined the five as a CLOSED state that is not a landing. The row's `abandoned`
+// marker (a person's sentence) still exists and is still what a wave gate reads; the state is what makes a dropped
+// row read as dropped instead of "open with a note".
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -37,8 +41,10 @@ function runningTask(over = {}) {
   return setTaskState(tasks, 1, "running").tasks;
 }
 
-test("the queue's states are the reader's five plus the abandonment record, and READY is not a reader's word", () => {
-  assert.deepEqual(TASK_STATES, ["queued", "running", "ready", "parked", "done"]);
+test("the queue's states are the reader's five plus abandoned, and READY is not a reader's word", () => {
+  assert.deepEqual(TASK_STATES, ["queued", "running", "ready", "parked", "done", "abandoned"]);
+  assert.ok(!TASK_OPEN.includes("abandoned"), "an abandoned row is closed work, not open work");
+  assert.ok(TASK_READER_STATES.includes("abandoned"), "a reader may drop a row for a reason");
   assert.ok(TASK_OPEN.includes("ready"), "a ready row is open work");
   assert.ok(!TASK_READER_STATES.includes("ready"), "ready is the panel's verdict");
   assert.throws(

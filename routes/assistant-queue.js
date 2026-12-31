@@ -76,6 +76,13 @@
 //                                                onto a stage in the one write that creates it, instead of an add and a
 //                                                pipeline write with a crash window between them. `pipeline` puts an
 //                                                existing task on a stage or clears it back to assistant-decides.
+//                                                `edit` also takes `supersededBy` - the pull request number that carried
+//                                                a row's work when the row's own PR was closed unmerged (queue row
+//                                                1779); it is set with a positive number, cleared with `null` or
+//                                                `""`, and a value that is not a number is refused 400 by name. The
+//                                                `state` action also takes `abandoned`, the closed state for work a
+//                                                person DROPPED, and it REQUIRES `reason`: an abandonment is a
+//                                                decision, and the sentence deciding it is the row's only record.
 //
 // `assistant.queueView`/`queueMutate` own the file path and the read-modify-write; this adapter owns the status codes
 // and the wire shape. A refusal carries the same sentence the Assistant would have thrown, so a failed write in the
@@ -346,7 +353,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             ? 404
             : err && err.code === "queue-write-failed"
               ? 500
-              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|queue-wave|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
+              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|queue-wave|queue-superseded|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
                 ? 400
                 : 500;
         sendJson(res, code, { error: String((err && err.message) || err) });
