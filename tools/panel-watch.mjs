@@ -44,10 +44,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  IDLE_QUEUE_MINUTES,
   LONG_RUN_MINUTES_DEFAULT,
   announceText,
   readWatchState,
   sweepBoard,
+  sweepIdleQueues,
   writeWatchState,
 } from "../lib/panel-watch.js";
 import { resolveDirs, statePaths } from "../lib/paths.js";
@@ -64,9 +66,11 @@ const USAGE = `panel-watch - the board's watchdog sweep
 Options
   --panel <url>            the panel base URL (default: PANEL_URL, else http://127.0.0.1:<config.json port>)
   --jobs <file>            read the job feed from a fixture ({jobs: [...]}, or the array) instead of the panel
+  --queues <file>          read every assistant's queue from a fixture instead of the panel
   --store <file>           the job store to judge "the store no longer holds it" against (default: jobs.json)
   --state <file>           the state file (default: <state dir>/panel-watch.json)
   --long-run-minutes <n>   a run marked running longer than this is reported (default: ${LONG_RUN_MINUTES_DEFAULT})
+  --idle-minutes <n>       an assistant holding queued rows with nothing running this long is nudged (default: ${IDLE_QUEUE_MINUTES})
   --dry-run                print the pass, write no state, announce nothing
   --json                   print the pass as JSON
   --no-announce            write the state and print, but do not POST to the panel (for a manual pass)
@@ -82,7 +86,7 @@ function fail(message, code = 1) {
 
 function parseArgs(argv) {
   const out = { _: [], flags: {} };
-  const takesValue = new Set(["--panel", "--jobs", "--store", "--state", "--long-run-minutes"]);
+  const takesValue = new Set(["--panel", "--jobs", "--queues", "--store", "--state", "--long-run-minutes", "--idle-minutes"]);
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--help" || a === "-h") {
@@ -246,6 +250,25 @@ function readStore() {
   }
 }
 
+/**
+ * Every assistant's queue, from the panel's own unscoped read. A panel that cannot answer is not a reason to fail
+ * the pass: the idle trigger then has no queues and says nothing, which is the safe direction - a nudge built from
+ * a guessed queue is a nudge about rows that may not exist. `--queues <file>` reads a fixture instead (an array of
+ * `{assistantId, tasks}`, or the panel's own `{queues: [...]}`).
+ */
+async function readQueues() {
+  if (flag("queues")) {
+    const doc = readJsonFile(path.resolve(flag("queues")), "queue fixture");
+    return Array.isArray(doc?.queues) ? doc.queues : Array.isArray(doc) ? doc : [];
+  }
+  try {
+    const answer = await panelJson("/api/assistant/queue");
+    return Array.isArray(answer?.queues) ? answer.queues : [];
+  } catch {
+    return [];
+  }
+}
+
 async function pass({ dryRun = false, noAnnounce = false } = {}) {
   const feed = await readFeed();
   const { store, file: storePath, note: storeNote } = readStore();
@@ -284,10 +307,79 @@ async function pass({ dryRun = false, noAnnounce = false } = {}) {
     }
   }
 
+  // ---- THE IDLE QUEUE (lib/idle-queue.js) ------------------------------------------------------
+  //
+  // The fourth trigger, and the only one a queue can produce. It answers DIRECTIVES (one per assistant that has
+  // been idle past the window with a queued set nobody has nudged) and ONE aggregate CARD for the rows parked on a
+  // person or a permission. It is a NUDGE: the panel starts the turn and the assistant decides, so the lane check
+  // and the one-worker-per-tree rule are still the assistant's to make. Nothing here ever starts a worker itself.
+  const idleMinutes = Number(flag("idle-minutes"));
+  const queues = await readQueues();
+  const idle = sweepIdleQueues({
+    queues,
+    jobs: Array.isArray(feed?.jobs) ? feed.jobs : [],
+    state: result.state,
+    now,
+    minutes: Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : IDLE_QUEUE_MINUTES,
+    ownerOf: owners ? (job) => owners[String(job?.id == null ? "" : job.id)] ?? null : null,
+  });
+  const directives = [];
+  for (const directive of idle.directives) {
+    const entry = { assistantId: directive.assistantId, rows: directive.rows.map((r) => r.id), idleMinutes: directive.idleMinutes, text: directive.text, sent: "not sent" };
+    if (dryRun) entry.sent = "not sent (dry run)";
+    else if (noAnnounce) entry.sent = "not sent (--no-announce)";
+    else {
+      try {
+        const answer = await panelJson("/api/assistant/directive", {
+          method: "POST",
+          body: {
+            assistantId: directive.assistantId,
+            text: directive.text,
+            rows: directive.rows,
+            episode: directive.key,
+            reason: `idle ${directive.idleMinutes} min with ${directive.rows.length} row(s) queued`,
+          },
+        });
+        entry.sent = "sent";
+        entry.job = answer?.job?.id || null;
+      } catch (err) {
+        // A live run is the one-worker rule holding at the door, not a failure: the episode is over, the next pass
+        // re-reads the board, and nothing is recorded. Any other refusal is kept for the next pass to retry.
+        entry.sent = err && err.status === 409 ? `refused: ${String((err && err.message) || err)}` : `failed: ${String((err && err.message) || err)}`;
+        entry.keep = true;
+      }
+    }
+    directives.push(entry);
+  }
+
+  let card = "none";
+  if (idle.card) {
+    if (dryRun) card = "not filed (dry run)";
+    else if (noAnnounce) card = "not filed (--no-announce)";
+    else {
+      try {
+        const answer = await panelJson("/api/assistant/parked-card", { method: "POST", body: { card: idle.card } });
+        card = answer?.changed === false ? "already filed (one open card for this set)" : "filed";
+      } catch (err) {
+        card = `failed: ${String((err && err.message) || err)}`;
+      }
+    }
+  }
+
   // The state is written only when the report LANDED (or when there was nothing to report): recording an alert
-  // the assistant never saw would lose it for good.
+  // the assistant never saw would lose it for good. The idle books follow the same rule, per assistant: a
+  // directive the panel refused keeps the PREVIOUS entry, so the next pass tries it again instead of calling the
+  // episode answered.
   const delivered = !result.alerts.length || dryRun || noAnnounce || announced === "said";
-  if (!dryRun && delivered) writeWatchState(STATE_FILE, result.state);
+  const keep = directives.filter((d) => d.keep);
+  const idleBook = { ...idle.state.idle };
+  for (const d of keep) {
+    const before = loaded.state.idle[d.assistantId] || null;
+    idleBook[d.assistantId] = before ? { since: before.since, key: before.key } : { since: idleBook[d.assistantId]?.since || 0, key: null };
+  }
+  const parkedBook = idle.card && card !== "filed" && card !== "already filed (one open card for this set)" ? loaded.state.parked : idle.state.parked;
+  const nextState = { ...result.state, ...idle.state, idle: idleBook, parked: parkedBook };
+  if (!dryRun && delivered) writeWatchState(STATE_FILE, nextState);
 
   return {
     panel: panelBase(),
@@ -301,6 +393,17 @@ async function pass({ dryRun = false, noAnnounce = false } = {}) {
     counts: result.counts,
     announced,
     saved: !dryRun && delivered,
+    // The idle pass as data: what it decided, what it said, and why each queue produced nothing. The `skipped`
+    // lines are the evidence a reader reads when the nudge did not arrive - "idle 4 min, under the 10 min window"
+    // and "one directive already went out for this queued set" are the two answers that stop a second question.
+    idle: {
+      minutes: Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : IDLE_QUEUE_MINUTES,
+      counts: idle.counts,
+      directives,
+      card: idle.card,
+      filed: card,
+      skipped: idle.skipped,
+    },
   };
 }
 
@@ -344,11 +447,17 @@ try {
 
 if (flag("json")) {
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-} else if (out.alerts.length) {
+} else if (out.alerts.length || out.idle?.directives?.length || out.idle?.card) {
   process.stdout.write(`PANEL ${out.panel} needs a look:\n`);
   for (const line of out.alerts) process.stdout.write(` - ${line}\n`);
-  process.stdout.write(`announce: ${out.announced}${out.saved ? " (state saved)" : ""}\n`);
+  if (out.alerts.length) process.stdout.write(`announce: ${out.announced}${out.saved ? " (state saved)" : ""}\n`);
+  // The idle trigger's own lines: the nudge (and whether the panel took it) beside the card, because a card that
+  // was not filed is a reader who was not offered the rows and needs to see why.
+  for (const d of out.idle?.directives || []) {
+    process.stdout.write(` - idle queue: ${d.assistantId} idle ${d.idleMinutes} min, ${d.rows.map((id) => `#${id}`).join(", ")} queued - ${d.sent}${d.job ? ` (job ${d.job})` : ""}\n`);
+  }
+  if (out.idle?.card) process.stdout.write(` - parked card: ${out.idle.card.rows.length} row(s), actions ${out.idle.card.actions.join(" / ")} - ${out.idle.filed}\n`);
 } else if (!flag("quiet")) {
-  process.stdout.write(`panel-watch: the board is quiet - 0 alerts, ${out.counts.failed} failed run(s) already reported\n`);
+  process.stdout.write(`panel-watch: the board is quiet - 0 alerts, ${out.counts.failed} failed run(s) already reported, ${out.idle?.counts?.queued || 0} queued row(s) with a live run or inside the window\n`);
 }
 process.exit(out.alerts.length && out.announced.startsWith("failed:") ? 1 : 0);

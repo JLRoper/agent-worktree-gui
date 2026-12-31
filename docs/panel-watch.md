@@ -59,16 +59,64 @@ An ended run is a fact about the past. It does not become true again, and a run 
 acted on: naming either one on every pass is noise that buries a real failure. A live failure is the opposite -
 silence there is the bug that lets an agent stay stuck for an hour.
 
+## The fourth trigger: an idle queue
+
+The three classes above are all about a RUN, and a queue makes no events: nothing settles, nothing fails, nothing
+goes long. So an assistant that holds queued rows with nothing of its own running was invisible to every clock the
+board had. Measured 2026-12-31: one assistant held 21 queued rows with nothing running for 45 minutes, the board
+said nothing, and the reader poked it by hand.
+
+`lib/idle-queue.js` is that trigger, and the watchdog takes it in the same pass, on the same state file:
+
+- **the trigger, exactly**: an assistant with at least one row in state `queued` AND zero live worker runs of its
+  own for ten minutes continuous (`IDLE_QUEUE_MINUTES`). `parked`, `ready` and `done` are not queued work. The
+  window is counted from the last time the assistant was seen with a live run (or from its first sighting idle), so
+  it can only be late, never early;
+- **one directive per idle episode**: said through the Director's own door - one `say` on the assistant's thread,
+  stamped `assistant-message`, the `[Director -> you]` chip the panel already draws. Nothing again until the
+  assistant starts something (a live run ends the episode) or its queued set changes;
+- **it is a NUDGE, never a start**. An auto-start from a watcher would bypass the lane check and the
+  one-worker-per-tree rule, which is the failure this panel exists to prevent. The line names the idle assistant,
+  the rows it could start, and the two checks it owes before it starts one. The assistant decides in its own turn;
+- **a row parked on a PERSON or a PERMISSION never pings anybody** - no ticket, no comment, no @-mention, not from
+  this watcher and not from a later one. Those rows are skipped by the trigger and OFFERED TO THE READER instead, in
+  ONE aggregate card listing each row, what it waits on and how long it has waited, with three actions: leave
+  parked / unpark / drop. The class is read from the park reason's own shape (a permission id `rw_...`, a ticket
+  reference, a person), and an unclassifiable park is treated as parked on a person, because the safe error is
+  silence.
+
+The two doors the tool posts to:
+
+    POST /api/assistant/directive    {assistantId, text, rows, episode, reason}
+    POST /api/assistant/parked-card  {card}
+
+Both refuse by name. `directive` answers 409 `assistant-live` while that assistant has a turn running (the
+one-worker rule holds at the door, whatever the watcher's clock says), 409 `directive-sent` for an episode already
+delivered, and 400 `directive-mention` for a line carrying an `@`. `parked-card` files ONE alert at level `alert`
+on Assistant #1's page: drawn, counted in the badge, and starting nothing whatever any rule level says - a card
+that could wake the assistant whose row is parked would be the ping the rule forbids.
+
+`node tools/panel-watch.mjs check --dry-run --queues <fixture> --jobs <fixture> --idle-minutes 10` prints the pass
+without sending anything; `--json` carries `idle.directives`, `idle.card` and `idle.skipped`, where `skipped` says
+why a queue produced nothing ("idle 4 min, under the 10 min window", "one directive already went out for this
+queued set").
+
 ## The state file
 
 `panel-watch.json` beside the panel's other state files (`--state` overrides it):
 
 ```json
-{ "version": 1, "reported": { "<run id>": "<first reported ISO>" }, "suppressed": 0, "downAt": 0 }
+{ "version": 1, "reported": { "<run id>": "<first reported ISO>" }, "suppressed": 0, "downAt": 0,
+  "idle": { "<assistant id>": { "since": 0, "key": "<assistant>|<row ids>|<count>" } },
+  "parked": { "key": "<the row set last offered>", "at": "<ISO>" } }
 ```
 
 - `reported` is keyed by run id and pruned by **recency**. An id the feed still names is never pruned; the rest
   are kept for a seven day retention window and then dropped oldest first. Order is time, never the id.
+- `idle` is the idle trigger's own book: when each assistant's idle stretch was first seen (`since`, epoch ms) and
+  the queued set the last directive named (`key`). One entry per assistant, and a missing entry costs one extra
+  nudge, never a wrong one. A `since` older than seven days is re-seeded rather than nudged on.
+- `parked` remembers the row set last offered to the reader, so the aggregate card is filed once per change.
 - It is written **only after the announce landed**. A refused announce (409 while the assistant already has a
   turn running) leaves the file untouched, so the next pass retries the report instead of losing it.
 - `suppressed` is the `wake-suppressed` journal count this sweep last saw, so a new suppression is news and a
