@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.14 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.15 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1625 releases from v0.1.0 (2026-10-20) to v3.92.14 (2026-12-31), 4592 commits listed between the tags. The landing's own version bump
+1626 releases from v0.1.0 (2026-10-20) to v3.92.15 (2026-12-31), 4596 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.15 — 2026-12-31 · 4 commits
+
+[`fc2504c`](https://github.com/JLRoper/agent-worktree-gui/commit/fc2504cf53759ce98a62ee2bc47423149347c9a4) · [compare v3.92.14...v3.92.15](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.14...v3.92.15)
+
+### Fixed
+
+- fix: a landing claim is judged on the row's own PR, and verify:landing reads the repository it was told (row 1735) ([`60caf89`](https://github.com/JLRoper/agent-worktree-gui/commit/60caf89f3c2a97434eb8a25bf5291af304a6a434))
+- fix: one landing at a time per repository, and a receipt that measures itself (row 1768) ([`b9fba56`](https://github.com/JLRoper/agent-worktree-gui/commit/b9fba56f89910c82e804a36fa7e9ad05daafefc3))
+
+### Docs & tests
+
+- docs: render the changelog - 1625 releases ([`59f04e7`](https://github.com/JLRoper/agent-worktree-gui/commit/59f04e73c473001f4f3eaf54f94ed1ae46922a4d))
+- docs: render the changelog - 1625 releases ([`005d6ea`](https://github.com/JLRoper/agent-worktree-gui/commit/005d6ea02360026daed688b8c8d60935fceca4ab))
 
 ## v3.92.14 — 2026-12-31 · 4 commits
 
