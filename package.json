@@ -178,6 +178,7 @@
     "measure:initiatives-creep": "node tools/measure-initiatives-creep.mjs",
     "measure:uiux": "node tools/measure-uiux.mjs",
     "measure:contrast": "node tools/measure-contrast.mjs",
+    "metrics": "node tools/metric-series.mjs",
     "verify:new-project": "node tools/verify-new-project.mjs",
     "verify:banner-timeout": "node tools/verify-banner-timeout.mjs",
     "verify:assistant-2-chat": "node tools/verify-assistant-2-chat.mjs",
