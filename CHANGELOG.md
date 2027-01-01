@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1666 releases from v0.1.0 (2026-10-20) to v3.96.9 (2027-01-01), 4715 commits listed between the tags. The landing's own version bump
+1667 releases from v0.1.0 (2026-10-20) to v3.96.10 (2027-01-01), 4717 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.10 — 2027-01-01 · 2 commits
+
+[`08b0ea9`](https://github.com/JLRoper/agent-worktree-gui/commit/08b0ea99b8eb4a0a1012a0dce443f94229006b7d) · [compare v3.96.9...v3.96.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.9...v3.96.10)
+
+### Fixed
+
+- fix: refuse a head the host reads as not rebaseable, and stop reporting a base that did not move ([`b4d74f2`](https://github.com/JLRoper/agent-worktree-gui/commit/b4d74f2f7c7ea974114475ed4ef978ce4da0b32b))
+
+### Docs & tests
+
+- docs: render the changelog - 1666 releases ([`1845b0d`](https://github.com/JLRoper/agent-worktree-gui/commit/1845b0dc0e8bab945069752026f24fd4cd9ed864))
 
 ## v3.96.9 — 2027-01-01 · 3 commits
 
