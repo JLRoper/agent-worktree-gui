@@ -19,7 +19,7 @@
 // The fixture is the real store over a temp file plus the real turn parse (`parseActions`), so the assertions are on
 // what the next turn reads back, not on a parsed object in isolation.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -86,7 +86,13 @@ function fixture() {
     ...over,
   });
   const statuses = (key) => lists.items(key).map((item) => `${item.id}:${item.status}`);
-  const savedKeys = () => Object.keys(JSON.parse(readFileSync(path.join(dir, "todos.json"), "utf8")).lists || {});
+  // WHAT REACHED THE FILE, asked of a flushed store: the write is coalesced into a window now (queue row 1821), so a
+  // reader of the BYTES flushes first and a reader of the list needs nothing.
+  const savedKeys = () => {
+    lists.flush();
+    const raw = existsSync(path.join(dir, "todos.json")) ? readFileSync(path.join(dir, "todos.json"), "utf8") : "{}";
+    return Object.keys(JSON.parse(raw).lists || {});
+  };
   return { dir, lists, turnoverKey, rootKey, bareKey, turn, applyTurn, reads, entry, statuses, savedKeys, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 

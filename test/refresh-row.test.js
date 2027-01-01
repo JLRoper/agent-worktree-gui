@@ -56,6 +56,9 @@ test("TODO: a reconcile proposes from commits and touched files, and closes noth
   const byFile = todos.write({ ...TREE, op: "add", text: "something only the diff can name", by: "assistant", files: ["public/app.js"] }).item;
   const doneBefore = todos.write({ ...TREE, op: "add", text: "read the brief", by: "assistant", status: "done" }).item;
 
+  // A reader of the BYTES flushes first: the write is coalesced into a window (queue row 1821), and the store's own
+  // answers never wait for it.
+  todos.flush();
   const log = await readFile(path.join(dir, "todos.json"), "utf8");
   assert.ok(log.includes("add the per-row refresh button"));
 
