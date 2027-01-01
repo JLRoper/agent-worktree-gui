@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createStateRoutes, STATE_PATH } from "../routes/state.js";
-import { createStateSequence, snapshotDelta, snapshotBaseline } from "../lib/snapshot-delta.js";
+import { createStateSequence, snapshotDelta, snapshotBaseline, snapshotRowPrints } from "../lib/snapshot-delta.js";
 
 const row = (path, extra = {}) => ({
   path,
@@ -292,4 +292,81 @@ test("the sequence's frame is the frame snapshotDelta builds for the same pair o
   // Both sides carry `generatedAt` from the state, so the comparison is over the whole frame body.
   assert.deepEqual(strip(fromSequence), strip(fromBaseline));
   assert.deepEqual(strip(fromSequence), strip(fromFrame));
+});
+
+// ---- THE ONE PRINT PASS A WRITE PAYS (queue row 1822) ------------------------------------------------
+//
+// A push measures its state in four places, and three of them used to measure it from scratch: the ledger it keeps
+// (`snapshotRowPrints`), the baseline the next push compares against (`snapshotBaseline`), the sequence a poll names
+// (`observe`), and - when a full frame is needed - the frame's own parts. On the live board (141 projects, 716 rows)
+// that was 18.0 MB of print text for a lean push and 24.2 MB for one that also builds the frame, every string a
+// duplicate of one the same push had already written. `observe` now reads what the push measured. These tests pin the
+// read, the fallback that keeps it honest, and the retained figure that makes the next pass visible.
+
+const printedByAPush = (state) => {
+  const rowPrints = snapshotRowPrints(state);
+  return { rowPrints, baseline: snapshotBaseline(state, { rowPrints }) };
+};
+
+test("the sequence reads the prints a push already measured instead of serialising the board a second time", () => {
+  const state = board();
+  const rows = state.projects.reduce((n, project) => n + project.worktrees.length, 0);
+  const { rowPrints, baseline } = printedByAPush(state);
+
+  const shared = createStateSequence();
+  const seq = shared.observe(state, { rowPrints, baseline });
+  const stats = shared.stats();
+  assert.equal(stats.rows, rows, "every row in the state is a unit");
+  assert.equal(stats.printed, 0, "the sequence serialised nothing: the push had measured every unit it numbers");
+  assert.ok(stats.printBytes > 0, "the units still hold the prints, they are the push's own");
+
+  // THE SAME ANSWER THE SEQUENCE WOULD HAVE MEASURED ITSELF, and the number is the only thing that changed.
+  const own = createStateSequence();
+  assert.equal(own.observe(state), seq, "the same state numbers the same, measured or read");
+  // Handed the ledger alone, the sequence skips exactly the rows and prints every other unit: the row hand-off is the
+  // rows, and the baseline hand-off is what takes the rest to zero.
+  const rowsOnly = createStateSequence();
+  rowsOnly.observe(state, { rowPrints });
+  assert.equal(own.stats().printed - rowsOnly.stats().printed, rows, "the row hand-off is exactly the rows");
+  const strip = (value) => {
+    const copy = clone(value);
+    delete copy.seq;
+    delete copy.since;
+    return copy;
+  };
+  assert.deepEqual(strip(shared.since(0, state)), strip(own.since(0, state)), "the frame a client gets is unchanged");
+});
+
+test("a row the handed ledger does not carry is serialised by the sequence itself", () => {
+  const state = board();
+  const { rowPrints, baseline } = printedByAPush(state);
+  const sequence = createStateSequence();
+  sequence.observe(state, { rowPrints, baseline });
+  // A row the ledger never measured - one added after the push took it - must still be numbered, because a sequence
+  // that said "unchanged" about a row it did not measure would leave a reader drawing the row it had.
+  const grown = clone(state);
+  grown.projects[0].worktrees.push(row("/repos/p0/wt99"));
+  grown.generatedAt = "2026-12-21T05:11:00.000Z";
+  const after = sequence.observe(grown, { rowPrints, baseline });
+  assert.equal(after, 2, "the new row moved, so the state is a new sequence");
+  const frame = sequence.since(1, grown);
+  assert.ok(
+    frame.rows.some((entry) => entry.row.path === "/repos/p0/wt99"),
+    "the row the sequence measured itself is in the frame",
+  );
+});
+
+test("the sequence reports the bytes its units retain, so the next duplicate is a readout rather than a guess", () => {
+  const state = board();
+  const { rowPrints, baseline } = printedByAPush(state);
+  const sequence = createStateSequence();
+  assert.equal(sequence.stats().printBytes, 0, "nothing is held before a state is numbered");
+  sequence.observe(state, { rowPrints, baseline });
+  const stats = sequence.stats();
+  // The units hold one print per unit - a row's print is the ledger's own string, and the fields and job cards add
+  // their own - so the figure is above the ledger alone and below the ledger plus a second copy of the board.
+  let ledgerBytes = 0;
+  for (const [key, value] of rowPrints) ledgerBytes += key.length * 2 + value.length * 2 + 64;
+  assert.ok(stats.printBytes > ledgerBytes, "the units hold more than the rows' prints");
+  assert.ok(stats.printBytes < ledgerBytes * 2, "and not a second copy of the board beside the ledger");
 });
