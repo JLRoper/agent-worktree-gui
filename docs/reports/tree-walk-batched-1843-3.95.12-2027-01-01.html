@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The tree walk on 3.95.9: one stat per file, 5,253 of them, and the batching that made it 5x cheaper (row 1843)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; background:var(--bg); }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.num { text-align:right; white-space:nowrap; font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+ul.tight li { margin:3px 0; }
+.bad-ink { color:var(--bad); } .good-ink { color:var(--good); } .warn-ink { color:var(--warn); }
+</style>
+<meta name="landing-version" content="3.95.12"></head>
+<body><main>
+
+<h1>The tree walk on 3.95.9: one stat per file, 5,253 of them, and the batching that made it 5x cheaper</h1>
+<div class="stamp">Queue row 1843, project agent-worktree-gui. Frozen at <code>origin/main e6f67fcd</code> (package.json 3.95.9) for the base arm
+and this branch for the head arm; every measurement was taken 2027-01-01 between 12:17Z and 12:21Z on this host, Node v26.3.0. A later main is a
+new page, never an edit to this one. Paths are relative to their project root because this repository's own gate,
+<code>tools/absolute-paths.mjs</code>, refuses a drive-letter path in a landed file.</div>
+
+<div class="lead">
+<p><b>The answer in one sentence, before anything changed.</b> <code>newestWriteInTree</code> (<code>lib/tree-liveness.js:251</code>) does one
+<code>readdir</code> with file types per directory and <b>one <code>stat</code> per file</b> - no content is ever read - over the run's own tree,
+<b>5,253 entries</b> for this repository's primary checkout (328 directories, 4,925 files) and <b>4,762 entries</b> for the feature worktree this
+row was cut in, with <code>.git</code>, <code>node_modules</code>, build output and sibling <code>.worktrees</code> pruned
+(<code>lib/tiers.js:62</code>) and a hard cap of 8,000 entries (<code>lib/tree-liveness.js:34</code>); and the panel asks <b>at most once per
+15 s per tree</b>, from its own clock and not from a route - <code>sweepLoopTrees</code> (<code>lib/jobs.js:10048</code>) walks only a run whose
+console already shows a loop shape, at most once per run per <code>LOOP_TREE_READ_MS</code> of 15 s (<code>lib/assistant/loop-watch.js:30</code>),
+and the reaper's <code>treeStillness</code> (<code>lib/jobs.js:9423</code>) walks only a run that is past its quiet window <i>and</i> past its
+budget, both on the same 15 s chain (<code>server.js:5543-5547</code>).</p>
+<p><b>And what this landing did about it.</b> The cost was never the disk: it was <b>one awaited thread-pool round trip per file</b>. The same
+4,925 stats cost <b>190 ms p50</b> shipped one at a time and <b>24 ms</b> with 32 in flight. So the walk keeps its traversal, its pruning, its cap
+and its <i>order</i>, and only the reads are batched: a directory starts its <code>readdir</code> the moment the walk finds it, the files it finds
+are statted 32 at a time, and the results are applied in the order the walk met them - so the answer is the <b>same answer</b>, tie-breaks
+included. On the two real trees that is <b>354.8 &rarr; 68.7 ms p50</b> (5,253 entries) and <b>340.5 &rarr; 67.5 ms p50</b> (4,762 entries), with
+<b>5 of 5</b> measured trees answering byte-identically. A cache keyed on the tree's mtime was the row's first suggestion and is <b>refused with
+a measurement</b>: on this filesystem an edit to an existing file moves the file's mtime and no directory's, so that cache would answer from
+before the commonest write there is, and a false "nothing fresh" reaps a working run.</p>
+</div>
+
+<div class="kpi">
+<div><b>5,253</b><span>entries walked, primary checkout</span></div>
+<div><b>5.2x</b><span>p50, 354.8 &rarr; 68.7 ms</span></div>
+<div><b>5.0x</b><span>p50, 340.5 &rarr; 67.5 ms, this worktree</span></div>
+<div><b>5 of 5</b><span>trees answering identically</span></div>
+<div><b>32</b><span>stats in flight instead of 1</span></div>
+<div><b>0</b><span>answers cached between calls</span></div>
+</div>
+
+<h2>1. What the walk is, read from the code</h2>
+
+<p>One function, one loop, two syscalls per entry. <code>lib/tree-liveness.js:251</code>:</p>
+
+<pre>entries = await readdir(dir, { withFileTypes: true });   // one per directory
+...
+if (entry.isDirectory()) { if (TIER_PRUNE.has(name) || name === ".worktrees") continue; ... }
+info = await stat(full);                                  // one per FILE
+if (!info.isFile()) continue;
+const at = Number(info.mtimeMs) || 0;</pre>
+
+<p>No file is opened, no content is read, no hash is taken: the answer needs one mtime per file and a <code>Dirent</code> per entry. The prune
+set is <code>lib/tiers.js:62</code> - <code>.git</code>, <code>node_modules</code>, <code>target</code>, <code>build</code>, <code>dist</code>,
+<code>out</code>, <code>.next</code>, <code>.venv</code>, <code>__pycache__</code>, <code>.gradle</code>, <code>bin</code>, <code>obj</code> - plus a
+sibling <code>.worktrees</code>, and the cap is <code>TREE_WALK_CAP = 8000</code> entries. So a tree of this fleet is 4,000 to 6,000 entries and
+the whole cost is per-file stats.</p>
+
+<h3>Which tree, and how often</h3>
+<table>
+<tr><th>caller</th><th>which tree</th><th>how often</th><th>code</th></tr>
+<tr><td>loop watch, before a loop notice</td><td>the live run's own tree, <code>jobTreePath(job)</code></td><td>at most once per run per 15 s, and only for a run whose console already shows a repeat</td><td class="path">lib/assistant/loop-watch.js:44, :67, :30</td></tr>
+<tr><td>the reaper's second question</td><td>the quiet run's own tree</td><td>only for a run past its quiet window AND past its budget, once per pass</td><td class="path">lib/jobs.js:9423, :9910</td></tr>
+<tr><td>both, on one clock</td><td>-</td><td>one 15 s chain: <code>sweepLoopTrees()</code> then <code>sweepStalledRuns()</code></td><td class="path">server.js:5543-5547</td></tr>
+</table>
+
+<div class="box warn">
+<p><b>The row's two numbers were not reproduced here, and this page does not claim they were.</b> Row 1821's hold finder recorded
+<code>newestWriteInTree</code> at <b>1,749 ms</b> "inside a collision notice close" and <b>1,151 ms</b> "inside
+<code>GET /api/assistant/queue</code>" (<code>docs/reports/request-path-coalesced-todo-write-1821.html:129</code>). Those are the leaf frame the
+loop-lag sampler caught while a request happened to be open, over a 5,202 s uptime that produced 173 holds; nothing in the code calls this walk
+from a route, so what those two readings establish is <i>which call was on the stack when the loop was late</i>, not that a route buys it. This
+run could not re-create that panel state, so what is measured below is the call itself, on the same trees, on both arms.</p>
+</div>
+
+<h2>2. The measurement: the per-file half, three ways</h2>
+
+<p>Before changing anything, the walk's own cost was split in one process over this repository's primary checkout: the same 4,925 file paths,
+statted four ways, five rounds of each, interleaved, warm cache.</p>
+
+<table>
+<tr><th>how the 4,925 stats were issued</th><th class="num">p50 ms</th><th class="num">max ms</th><th>what it says</th></tr>
+<tr><td>one <code>await stat</code> per file, serial - the shipped walk</td><td class="num bad-ink">190</td><td class="num">334</td><td>the shape the row named</td></tr>
+<tr><td>32 in flight</td><td class="num good-ink">24</td><td class="num">33</td><td>8x, same calls, same answer</td></tr>
+<tr><td>128 in flight</td><td class="num">22</td><td class="num">43</td><td>nothing more: a 4-thread pool is what bounds it, and the tail widens</td></tr>
+<tr><td><code>statSync</code> per file</td><td class="num">56</td><td class="num">65</td><td>fast, but as ONE 56 ms block of the loop - the defect, restated</td></tr>
+</table>
+
+<p>The readdir half is nearly free by comparison: 328 directories, and the whole per-directory pass is a small fraction of the per-file pass. The
+cost is <b>4,925 sequential round trips through the libuv thread pool</b> at roughly 40 us of handoff each, which is why 128 in flight stops
+helping - 32 is already more than the pool can run, and the rest only queue.</p>
+
+<h2>3. Before and after, on the same trees, with their entry counts</h2>
+
+<p>Two arms in one process, <b>interleaved</b> so the busy panel's drift lands on both: the base arm is a verbatim copy of
+<code>HEAD:lib/tree-liveness.js</code> <code>newestWriteInTree</code>, the head arm is the function this landing ships, <b>21 rounds of each per
+tree</b>, wall clock around the call only. The answer columns are the two answers compared byte for byte after every round.</p>
+
+<table>
+<tr><th>tree</th><th class="num">entries walked</th><th class="num">base p50</th><th class="num">base max</th><th class="num">head p50</th><th class="num">head max</th><th class="num">p50 gain</th><th>answer</th></tr>
+<tr><td>this repository's primary checkout</td><td class="num">5,253</td><td class="num">354.8</td><td class="num">472.1</td><td class="num good-ink">68.7</td><td class="num">107.4</td><td class="num">5.2x</td><td class="good-ink">identical</td></tr>
+<tr><td>this feature's worktree</td><td class="num">4,762</td><td class="num">340.5</td><td class="num">738.7</td><td class="num good-ink">67.5</td><td class="num">92.7</td><td class="num">5.0x</td><td class="good-ink">identical</td></tr>
+<tr><td>fixture: a tree with a deep <code>node_modules</code> (1,051 files, 1,000 of them dependencies)</td><td class="num">57</td><td class="num">4.1</td><td class="num">4.8</td><td class="num">1.0</td><td class="num">1.2</td><td class="num">4.1x</td><td class="good-ink">identical</td></tr>
+<tr><td>fixture: a tree a file was just written in (210 entries)</td><td class="num">210</td><td class="num">12.0</td><td class="num">13.7</td><td class="num">2.0</td><td class="num">2.9</td><td class="num">5.9x</td><td class="good-ink">identical</td></tr>
+<tr><td>fixture: a tree nothing touched, 200 files at ONE mtime (209 entries)</td><td class="num">209</td><td class="num">11.9</td><td class="num">13.7</td><td class="num">1.9</td><td class="num">2.6</td><td class="num">6.1x</td><td class="good-ink">identical</td></tr>
+</table>
+
+<p class="dim">The panel was live while this ran, which is why the base arm's max on the worktree (738.7 ms) is twice its p50: the head arm's max
+in the same window is 92.7 ms, so the batching also shrank the tail, which is the part a reader feels.</p>
+
+<h2>4. The answer a reader sees, unchanged - and the one place it nearly was not</h2>
+
+<p>The row named three trees to hold the answer still on, and each was measured on both arms. The values quoted are the head arm's, and the base
+arm returned the same path and the same mtime for each.</p>
+
+<table>
+<tr><th>the row's case</th><th>newest</th><th>fresh (since = one minute ago)</th></tr>
+<tr><td>a tree a file was just written in</td><td class="path">.../src/d3/just-now.js</td><td class="path">.../src/d3/just-now.js</td></tr>
+<tr><td>a tree nothing touched</td><td class="path">.../src/d7/f175.js</td><td>null - nothing inside the window</td></tr>
+<tr><td>a tree with a deep <code>node_modules</code></td><td class="path">.../README.md</td><td class="path">.../README.md</td></tr>
+</table>
+
+<p><b>The near miss, which is the reason the walk kept its order.</b> The first shape of this fix batched the walk level by level, and on the
+"nothing touched" fixture - <b>200 files written at one mtime</b>, which is exactly what a checkout produces - it named
+<b><code>src/d0/f0.js</code></b> where the shipped walk named <b><code>src/d7/f175.js</code></b>, both at the same mtime. Two files at one mtime
+are two files written at one instant, so either is true, but the answer had moved, and under 32 concurrent stats it would pick a different one
+from run to run. The shipped shape reads the tree in the order it always did and applies the stats <i>in that order</i>, so a tie resolves the
+way it always resolved. That case is in the test file, and it is why the fixture above is in this table.</p>
+
+<h2>5. Why there is no cache in here</h2>
+
+<p>The row's first suggestion was an answer keyed on the tree's own mtime plus its top-level entries, and it is the right idea on a filesystem
+where a directory's mtime moves when its contents change. <b>This one is not that filesystem.</b> Measured on NTFS, 2027-01-01, in a
+three-level fixture, with the directory mtimes read before and after each write:</p>
+
+<table>
+<tr><th>the write</th><th>root directory's mtime moved?</th><th>the file's own directory?</th><th>the file?</th></tr>
+<tr><td>rewrite an existing file two levels down</td><td class="bad-ink">no</td><td class="bad-ink">no</td><td class="good-ink">yes</td></tr>
+<tr><td>create a new file in a subdirectory</td><td class="bad-ink">no</td><td class="good-ink">yes</td><td>-</td></tr>
+<tr><td>create a new file at the root</td><td class="good-ink">yes</td><td>-</td><td>-</td></tr>
+</table>
+
+<p>An agent's writes are the first row: <code>write_file</code>, a <code>&gt;</code> redirect, <code>sed -i</code>, a truncate-and-write. So a
+key built from directory mtimes would answer <b>from before the write</b> for the commonest write there is, and an edit is exactly what makes a
+file the newest one. A stale <code>fresh: null</code> is not a slow page: it is a working run reaped as a stall, which is the defect the module
+exists to prevent (<code>lib/tree-liveness.js:1-21</code>). So nothing is kept between calls, every file is statted every time, and the speed comes
+from batching instead. The test file pins the dangerous direction rather than the safe one: the first walk reads <code>fresh: null</code>, then a
+rewrite and a new file two levels down are made, and the next walk must read both as fresh.</p>
+
+<h2>6. The tests, and the gate</h2>
+
+<p><code>node --test test/reaper-tree-liveness.test.js</code>: <b>21 tests, 21 pass, 0 fail, 0 cancelled</b> in 417.9 ms. Three are new, and each
+pins one way this change could go wrong:</p>
+
+<ul class="tight">
+<li><code>test/reaper-tree-liveness.test.js:507</code> - <b>a file written after a walk has returned reads as fresh on the next one</b>: the
+stale-answer risk, in both shapes (a rewrite of an existing file, and a new file two levels down), starting from the dangerous
+<code>fresh: null</code>; plus the quiet read that must come back unchanged.</li>
+<li><code>test/reaper-tree-liveness.test.js:547</code> - <b>the walk answers the same at width 1 as at width 32</b>, over the row's three trees
+(a tree just written in, a tree nothing touched, a tree with 40 dependency files in five levels): the concurrency pin, asserted as a deep
+equality of the whole answer.</li>
+<li><code>test/reaper-tree-liveness.test.js:583</code> - <b>an entry past the cap is not walked, and the walk says so</b>: the cap counts entries
+once each (1 directory + 30 files = 31), a capped walk stops at exactly 10 and reports <code>truncated</code>.</li>
+</ul>
+
+<p>Gate, run on this tree: <code>npm run test:changed</code> - 3 test files selected, <b>34 tests, 0 fail, 10.3 s, exit 0</b> (it also ran the
+three tree-wide landing checks: absolute paths, the css split pin, the anchor gate). <code>npm run verify:row-chips</code> - <b>189 checks, 0
+failed</b>. The full suite is the turnover container's job and was not run here.</p>
+
+<h2>7. What this landing does not claim</h2>
+
+<div class="box warn">
+<ul class="tight">
+<li>It does not reproduce the row's 1,749 ms and 1,151 ms, and it does not claim those readings were a route's cost. What it establishes is the
+call's own cost on both arms and that the batched shape is ~5x cheaper with the same answer.</li>
+<li>It does not add a cache, so there is no invalidation to prove; the risk a cache would have carried is measured in section 5 and refused.</li>
+<li>It does not change the cap, the prune set, the traversal, the fields returned, or the meaning of <code>walked</code>, <code>truncated</code>,
+<code>newest</code> and <code>fresh</code>.</li>
+<li>It touches two files: <code>lib/tree-liveness.js</code> and <code>test/reaper-tree-liveness.test.js</code>. The row's other two calls -
+<code>stripAge</code> (<code>lib/snapshot-delta.js</code>) and <code>parseSkillText</code> (<code>lib/skills.js</code>) - are untouched, as the
+brief required.</li>
+<li>The numbers are this host's, measured warm, with the panel live. A colder filesystem moves both arms together; the ratio is the claim.</li>
+</ul>
+</div>
+
+<p class="dim">Version 3.95.12. The landing's level is <b>patch</b>: no route, payload, store, config key or gesture changes shape, and the answer
+every caller reads is the same answer - it is a fix inside one function, with the tests that pin it.</p>
+
+</main></body></html>
