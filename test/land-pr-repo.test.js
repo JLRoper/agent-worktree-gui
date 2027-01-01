@@ -275,6 +275,20 @@ const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio:
 const gitEnv = (args, env, input) => execFileSync("git", args, { encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
   let view = state.view;
+  // A HOST THAT CANNOT ANSWER FOR ITS OWN MERGE (queue row 1839): the read that comes right after "gh pr merge" returns
+  // fails, "readBackThrows" times. Only reads taken while the state file already says MERGED are counted - the reads
+  // before the merge belong to the plan and are not the phase this fixture is about - and the count is kept in a
+  // marker file so a second invocation sees what the first one spent.
+  if (state.readBackThrows && state.view.state === "MERGED") {
+    const marker = path.join(state.merge.dir, "read-back-throws.json");
+    const seen = existsSync(marker) ? JSON.parse(readFileSync(marker, "utf8")) : { reads: 0 };
+    if (seen.reads < state.readBackThrows) {
+      seen.reads += 1;
+      writeFileSync(marker, JSON.stringify(seen), "utf8");
+      console.error("fatal: HTTP 502: unexpected EOF while reading the pull request");
+      process.exit(1);
+    }
+  }
   // A SIBLING LANDING THAT REACHES main AFTER THE LANDER'S OWN ALIGNMENT (queue row 1601, bug #15). The lander reads
   // the pull request again right after it pushes the aligned branch, and this is the window PR #1685 attempt 1 lost:
   // the base moved between the alignment's read of it and the receipt's rebase. The commit is written straight into
@@ -1032,6 +1046,103 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
     assert.equal(git(box.work, ["rev-parse", "HEAD"]), git(box.work, ["rev-parse", "origin/main"]), "HEAD is the merged tip");
     assert.equal(git(box.work, ["diff", "--cached", "--name-only"]), "", "the index is the merged tip's, not the base's");
     assert.equal(git(box.work, ["status", "--porcelain"]), "", "and the worktree agrees with both");
+  } finally {
+    box.done();
+  }
+});
+
+// THE READ-BACK IS THE GATE (queue row 1839). The lander merges, then reads the pull request back to learn the merge
+// commit the version write, the render, the tag and the check all stand on. That read used to be ONE attempt: a host
+// that could not answer ended the run there, after the merge announcement had printed, with the version write skipped
+// and nothing naming the phase that stopped. This is that run, in a real repository, with the stand-in host failing
+// every read after the merge: the merge is on the remote, the receipt does NOT read GREEN, the failed phase and its
+// reason are named, the version step is named as the step it left owed, and the stale file is named WITH the number it
+// should carry.
+test("a read-back that cannot see the merge is a FAILED step, never a green receipt: the phase is named, the version write does not run, and the stale file and the number it owes are printed", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox({}, { readBackThrows: 99 });
+  try {
+    const bare = path.join(box.dir, "origin.git");
+    const baseBefore = git(bare, ["rev-parse", "refs/heads/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+
+    // THE MERGE REALLY HAPPENED - this is a run whose READ could not see it, not a run whose merge failed. The exit
+    // code is 1 because the steps that finish the landing are still owed, which is the whole of the fix, and the
+    // verdict's first word is the merge, because this run made one.
+    assert.equal(r.status, 1, text);
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.equal(git(bare, ["rev-parse", "refs/heads/main"]), merged, "the base carries the merge");
+    assert.match(text, /land-pr: merged, but 2 steps are still to do - PR #7 is MERGED: /);
+
+    // THE RECEIPT DOES NOT READ GREEN, and there is no success line of any shape: the word people stop at is absent,
+    // and the only receipt this run produced is the PRE-FLIGHT one, printed before the merge, labelled as such. The
+    // post-merge proof, which is the receipt a row closes on, was never written.
+    assert.doesNotMatch(text, /land-pr: done/, text);
+    assert.doesNotMatch(text, /post-merge proof/, text);
+    assert.match(text, /land-pr: the post-merge receipt is NOT GREEN - the pull request read-back failed/);
+
+    // ...AND IT NAMES THE PHASE, THE REASON, AND THE COUNT AND WAIT IT SPENT BEFORE GIVING UP.
+    assert.match(
+      text,
+      /land-pr: step the pull request read-back: FAILED - gh could not read PR #7 back as MERGED - 3 reads 1\.5 s apart, the last one said fatal: HTTP 502: unexpected EOF while reading the pull request/,
+    );
+    assert.match(text, /left to do: read the pull request with gh pr view 7 to see what the host makes of the merge, then run npm run land:pr again; nothing below this step ran/);
+    // THE STEP THE FAILED READ TOOK WITH IT is in the record by name.
+    assert.match(text, /land-pr: step the version and the changelog entry: FAILED - it never ran, because the pull request could not be read back after the merge/);
+    // AND THE STALE FILE IS NAMED WITH THE VALUE IT SHOULD CARRY, read from the base the merge just moved.
+    const staleLine = text.split("\n").find((line) => line.includes("the version write did not run, so package.json")) || "";
+    assert.match(staleLine, /the version write did not run, so package\.json on origin\/main is the file now stale: it carries 1\.0\.0/, staleLine);
+    assert.match(staleLine, /and the release this landing owes declares 1\.1\.0/, staleLine);
+    assert.match(staleLine, /CHANGELOG\.md carries no v1\.1\.0 entry yet/, staleLine);
+    // The verdict, last, names both owed steps and reports the merge without a landing.
+    assert.match(text, /land-pr: merged, but 2 steps are still to do - PR #7 is MERGED: the pull request read-back \(gh could not read PR #7 back as MERGED - 3 reads 1\.5 s apart, the last one said fatal: HTTP 502: unexpected EOF while reading the pull request\)/);
+    assert.match(text, /; the version and the changelog entry \(it never ran, because the pull request could not be read back after the merge\) - settle package\.json so it declares 1\.1\.0/);
+    assert.match(text, /\. The merge cannot be undone, and every step not named here is complete\.\s*$/, "the verdict is the last word");
+
+    // THE VERSION WRITE DID NOT RUN, read from the remote: the merged base still declares the base's number, no entry
+    // was placed for the release, and nothing was committed on top of the merge.
+    assert.equal(JSON.parse(git(bare, ["show", `${merged}:package.json`])).version, "1.0.0", "the merged base still carries the base's number");
+    assert.doesNotMatch(git(bare, ["show", `${merged}:CHANGELOG.md`]), /## v1\.1\.0 /, "no entry was placed for the release");
+    assert.equal(JSON.parse(readFileSync(box.stateFile, "utf8")).view.state, "MERGED");
+    assert.notEqual(baseBefore, merged, "the base moved by this run's merge, and by nothing else");
+  } finally {
+    box.done();
+  }
+});
+
+// THE SAME READ, ONE ATTEMPT LATER (queue row 1839). A transport that drops one response, or a host that publishes the
+// merge a second after the call, is what the stated retry is for: the second read answers MERGED with its merge commit,
+// the run carries on, and the version write still happens - the landing is whole, and the retry is printed with the
+// count and the wait it spent, so nobody has to guess that it happened.
+test("a read-back that fails once and answers on the retry still writes the version: the landing completes, and the recovered phase is printed with what it waited", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox({}, { readBackThrows: 1 });
+  try {
+    const bare = path.join(box.dir, "origin.git");
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE RETRY IS VISIBLE, with the attempt, the total, the wait and the reason the first read gave.
+    assert.match(
+      text,
+      /land-pr: the pull request read-back recovered on read 2 of 3 after 1\.5 s - PR #7 reads MERGED at [0-9a-f]{7}; the first read fatal: HTTP 502: unexpected EOF while reading the pull request/,
+    );
+    // ...and nothing was reported as failed or skipped behind it.
+    assert.doesNotMatch(text, /NOT GREEN/, text);
+    assert.doesNotMatch(text, /the pull request read-back: FAILED/, text);
+    assert.match(text, /land-pr: step the version and the changelog entry: done - /);
+    assert.match(text, /land-pr: step the changelog render: done - /);
+    assert.match(text, /land-pr: step the release tag move: done - v1\.1\.0 is an annotated tag/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}, changelog --check reads current - 2 releases/);
+
+    // THE VERSION WRITE RAN: the base the merge moved declares the release, and carries its entry.
+    const head = git(bare, ["rev-parse", "refs/heads/main"]);
+    const subjects = git(bare, ["log", "--format=%s", `${JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid}..${head}`]);
+    assert.match(subjects, /docs: render the changelog - 2 releases/, subjects);
+    assert.equal(JSON.parse(git(bare, ["show", `${head}:package.json`])).version, "1.1.0", "the number the landing owes is on the base");
+    assert.match(git(bare, ["show", `${head}:CHANGELOG.md`]), /## v1\.1\.0 /);
+    // Exactly ONE read was refused: the retry is real, not a second read that never happened.
+    assert.equal(JSON.parse(readFileSync(path.join(box.dir, "read-back-throws.json"), "utf8")).reads, 1);
   } finally {
     box.done();
   }

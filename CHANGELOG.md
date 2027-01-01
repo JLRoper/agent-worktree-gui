@@ -4,18 +4,40 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.95.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1649 releases from v0.1.0 (2026-10-20) to v3.95.5 (2027-01-01), 4662 commits listed between the tags. The landing's own version bump
+1651 releases from v0.1.0 (2026-10-20) to v3.95.7 (2027-01-01), 4670 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.95.7 — 2027-01-01 · 5 commits
+
+[`1075eae`](https://github.com/JLRoper/agent-worktree-gui/commit/1075eaedf654485bf6b13c375c0e59cc80603dea) · [compare v3.95.6...v3.95.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.6...v3.95.7)
+
+### Docs & tests
+
+- docs: render the changelog - 1650 releases ([`5f7ab0f`](https://github.com/JLRoper/agent-worktree-gui/commit/5f7ab0f735ece1ee645ca3a35d6a43ffd51918b9))
+- docs: measure the soak paired on 3.95.3 - one todo write moves nothing, the collision book holds the loop (row 1826) ([`0f7e214`](https://github.com/JLRoper/agent-worktree-gui/commit/0f7e21463fac25473a89b3b771216e3c6e10a61d))
+- docs: the page says which main moved past the build it measured (row 1826) ([`4d377a0`](https://github.com/JLRoper/agent-worktree-gui/commit/4d377a0e9cbbb7cd1a6d9578a4339a261e41fd3e))
+- docs: declare 3.95.6, the release the landing writes above 3.95.5 (row 1826) ([`69cb83d`](https://github.com/JLRoper/agent-worktree-gui/commit/69cb83d086ab60983dab7a5d3a53453d4b4d14e9))
+- docs: the landing version the page now names (3.95.7) ([`2f6d7d1`](https://github.com/JLRoper/agent-worktree-gui/commit/2f6d7d1ac9b8278d311f38cde4bc0be606a280f2))
+
+## v3.95.6 — 2027-01-01 · 3 commits
+
+[`8cf9d1a`](https://github.com/JLRoper/agent-worktree-gui/commit/8cf9d1a6233c9514d959c8d504ed03487078ce63) · [compare v3.95.5...v3.95.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.5...v3.95.6)
+
+### Docs & tests
+
+- docs: render the changelog - 1649 releases ([`57ad58b`](https://github.com/JLRoper/agent-worktree-gui/commit/57ad58b59344d82592d3b9279c09e5db96f985ac))
+- docs: the file that never finishes does not hang - 39 pass, 5m 24s (row 1840) ([`4c10e72`](https://github.com/JLRoper/agent-worktree-gui/commit/4c10e72b91d6627ec4bc2ed962ad943f13cd4589))
+- docs: the page declares the release that carries it (3.95.6) ([`1aec7af`](https://github.com/JLRoper/agent-worktree-gui/commit/1aec7af73c697178caea2b8fb8677c85e4dd1f7f))
 
 ## v3.95.5 — 2027-01-01 · 2 commits
 
