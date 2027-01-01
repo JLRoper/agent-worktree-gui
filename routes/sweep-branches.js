@@ -155,6 +155,9 @@ export function createSweepBranchRoutes({ registry, sendJson, readBody, authoris
         sendJson(res, 502, { ok: false, project: project.name, repo: project.path, base, error: read.why, lines: read.lines });
         return true;
       }
+      // WHICH ANSWER THIS WAS, in the log and never in the payload (queue row 1849): the plan a reader is shown is
+      // identical cold and warm, so the cache's own count belongs where the route's other measurements are said.
+      log(`sweep: ${project.name} plan read - ${read.cache.hit} treeless branch${read.cache.hit === 1 ? "" : "es"} served from the fact cache, ${read.cache.miss} measured`);
       sendJson(res, 200, {
         ok: true,
         project: project.name,
