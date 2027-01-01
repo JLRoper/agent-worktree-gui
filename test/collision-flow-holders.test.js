@@ -10,7 +10,9 @@
 //      the async walk finds are exactly the files the detector's own walk finds.
 //   2. lib/collision-flow.js asks the registration question (`treeRegistered`: `git worktree list` through
 //      `execFileSync`) ONLY where the scan's own rows cannot answer it, at most `COLLISION_REGISTER_PROBE_CAP` times per
-//      sweep, and accepts a promise as its answer.
+//      sweep, and accepts a promise as its answer. The panel's own copy of that answer - a 30 s worktree-list cache in
+//      server.js and its one-path read - was retired by queue row 1824, so the last two cases in section 4 run the sweep
+//      in the composition root's shape AFTER that retirement: no probe wired at all.
 //
 // The projects half (one process spawn per turn, the cache write awaited) is test/holders-async.test.js.
 import test from "node:test";
@@ -386,4 +388,80 @@ test("the sweep's registration answer comes from the list, so the synchronous pr
   assert.equal(second.gone.length, 1, "the leftover is the absence that closes the pair");
   assert.equal(second.gone[0].how, "tree-unregistered");
   assert.equal(stateOf(book.all()[0]), "absent", "the badge for a leftover directory leaves the count by itself");
+});
+
+// THE COMPOSITION ROOT'S COPY IS GONE, AND THE SWEEP STILL ANSWERS (queue row 1824). server.js's 30 s worktree-list
+// cache and the one-path read over it are retired, and the sweep's deps no longer carry `treeRegistered` at all. These
+// two cases are the same repository and the same three shapes as the cases above - and NO probe wired - so a
+// registration answer that only ever came from the composition root would read `gone: []` for a leftover and leave the
+// badge standing for nobody.
+
+test("with no probe wired, the sweep still registers a fresh worktree, and still marks a leftover absent", async () => {
+  const flow_ = await flow();
+  const reset = flow_.resetCollisionWorktreeList || (() => {});
+  const repo = gitRepo();
+  const one = cutTree(repo, "one");
+  const two = cutTree(repo, "two");
+  reset();
+  const at = Date.parse("2026-12-31T09:00:00.000Z");
+  const book = readerPair([rowOfTree(one, "aaaaaaa"), rowOfTree(two, "bbbbbbb")], at);
+  const ownerOfPath = (side) => (String(side.path).endsWith("/one") ? "assistant-1" : "assistant-2");
+  // THE COMPOSITION ROOT'S SHAPE AFTER THE RETIREMENT: `treeExists` is wired, `treeRegistered` is not.
+  const first = await sweepCollisions({
+    rows: [],
+    book,
+    now: at,
+    ownerOf: ownerOfPath,
+    tasksFor: () => [],
+    fileQueue: filed,
+    treeExists: () => true,
+  });
+  assert.deepEqual(first.gone, [], "a tree git lists is not an absence, and the list answered with no probe wired");
+  assert.equal(stateOf(book.all()[0]), "reader", "the pair still waits on the reader");
+  // The same board after one side becomes a leftover folder: the flow's own list answers `false`, and one such side is
+  // enough to close the pair.
+  leaveLeftover(repo, two);
+  const second = await sweepCollisions({
+    rows: [],
+    book,
+    now: at + 10_000,
+    ownerOf: ownerOfPath,
+    tasksFor: () => [],
+    fileQueue: filed,
+    treeExists: () => true,
+  });
+  assert.equal(second.gone.length, 1, "the leftover is the absence that closes the pair with no probe wired");
+  assert.equal(second.gone[0].how, "tree-unregistered");
+  assert.equal(stateOf(book.all()[0]), "absent", "the badge leaves the count by itself");
+});
+
+test("a folder that is no worktree of any repository is 'not asked', never an absence", async () => {
+  // THE THIRD SHAPE (row 1818's own list): a bare folder. It has no `.git`, so the flow cannot name a repository to list
+  // and there is no probe to fall back on any more. The answer is `null` - the question was not asked - and the sweep
+  // keeps the record instead of closing it on a guess.
+  const flow_ = await flow();
+  const bare = mkdtempSync(path.join(os.tmpdir(), "wag-bare-")).replace(/\\/g, "/");
+  repos.push(bare);
+  assert.equal(await flow_.registeredWorktreeOf(bare), null, "no `.git` means no repository to list, so git is not asked");
+
+  const a = `${bare}/a`;
+  const b = `${bare}/b`;
+  for (const dir of [a, b]) {
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(`${dir}/lib`, { recursive: true });
+    writeFileSync(`${dir}/lib/shared.js`, "both sides changed this\n");
+  }
+  const at = Date.parse("2026-12-31T09:00:00.000Z");
+  const book = readerPair([rowOfTree(a, "aaaaaaa"), rowOfTree(b, "bbbbbbb")], at);
+  const report = await sweepCollisions({
+    rows: [],
+    book,
+    now: at,
+    ownerOf: (side) => (String(side.path).endsWith("/a") ? "assistant-1" : "assistant-2"),
+    tasksFor: () => [],
+    fileQueue: filed,
+    treeExists: () => true,
+  });
+  assert.deepEqual(report.gone, [], "a question nobody could put to git never closes a record");
+  assert.equal(stateOf(book.all()[0]), "reader", "the pair keeps its state for the next sweep");
 });

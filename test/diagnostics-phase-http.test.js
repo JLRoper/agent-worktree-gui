@@ -30,6 +30,8 @@ test("the real panel exposes bounded synchronous phase diagnostics", async (t) =
 // without "against a bound of 606" cannot say whether the bound holds. Asserting a number therefore rejects the
 // bounded shape, and asserting an object rejects the flat one that is served today: either half alone is the same
 // drift that got this test red in the first place.
+// `collisionRegisteredCache` was on this list until queue row 1824 retired the cache; the test below pins that it is
+// gone from the served map rather than silently dropped from the list a reader still checks.
 const RETAINED_NAMES = [
   "activity.memo",
   "activity.touched",
@@ -39,7 +41,6 @@ const RETAINED_NAMES = [
   "jobStatusSeen",
   "jobTreeMisses",
   "heldFailureLogged",
-  "collisionRegisteredCache",
   "clientRowPrints",
 ];
 // The three entries whose bound the panel can state, so the three that answer in the bounded shape. `jobs.store` is
@@ -74,6 +75,9 @@ test("the real panel reports the heap split and the sizes of what it retains", a
   // The retained structures the memory work touched are countable, so the next climb is visible before it OOMs.
   assert.ok(body.retained && typeof body.retained === "object", "the panel serves a retained map");
   for (const name of RETAINED_NAMES) assert.ok(name in body.retained, `the panel reports retained["${name}"]`);
+  // THE RETIRED CACHE IS NOT SERVED (queue row 1824): its map is gone from server.js, so a name that still answered here
+  // would be a second cache of the registration fact rebuilt behind the flow's own list.
+  assert.equal("collisionRegisteredCache" in body.retained, false, "the retired registration cache is not reported");
   // Every entry it serves, not only the named ones: the next structure added is held to the same two shapes.
   for (const [name, value] of Object.entries(body.retained)) assertRetainedEntry(name, value);
 
