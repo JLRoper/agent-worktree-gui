@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1669 releases from v0.1.0 (2026-10-20) to v3.96.12 (2027-01-01), 4721 commits listed between the tags. The landing's own version bump
+1670 releases from v0.1.0 (2026-10-20) to v3.96.13 (2027-01-01), 4723 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.13 — 2027-01-01 · 2 commits
+
+[`fa7b3c5`](https://github.com/JLRoper/agent-worktree-gui/commit/fa7b3c54ec4be3a21cf64cb8e44c3c2b0ae99748) · [compare v3.96.12...v3.96.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.12...v3.96.13)
+
+### Fixed
+
+- fix(cleanup,sweep,chart): delete proved branches on cleanup drop, prove sweep cherry landings, fold released leaf containers ([`6d78db0`](https://github.com/JLRoper/agent-worktree-gui/commit/6d78db0c437a589508f44797407d9233a62c160e))
+
+### Docs & tests
+
+- docs: render the changelog - 1669 releases ([`0209203`](https://github.com/JLRoper/agent-worktree-gui/commit/0209203d1f3e69584e64f84384191763c01322f8))
 
 ## v3.96.12 — 2027-01-01 · 2 commits
 
