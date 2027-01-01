@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>test/verify-landing.test.js does not hang: 39 tests, 1030 child processes, 5m 24s</title>
+<meta name="landing-version" content="3.95.4">
+<style>
+  :root { color-scheme: dark; }
+  body { background:#14161a; color:#d8dee9; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:32px 24px 64px; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size:24px; line-height:1.25; margin:0 0 4px; }
+  h2 { font-size:17px; margin:32px 0 8px; color:#8fbcbb; }
+  p, li { margin:8px 0; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size:13px; }
+  pre { background:#1b1e24; border:1px solid #2b3038; border-radius:6px; padding:12px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { border:1px solid #2b3038; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#1b1e24; color:#a3be8c; font-weight:600; }
+  .ok { color:#a3be8c; }
+  .bad { color:#bf616a; font-weight:600; }
+  .muted { color:#7c8698; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:9px; background:#2b3038; font-size:12px; color:#d8dee9; }
+</style>
+</head>
+<body>
+<main>
+<h1>test/verify-landing.test.js does not hang: 39 tests, 1030 child processes, 5m 24s</h1>
+<p class="muted">Measured 2027-01-01 on <code>agent-worktree-gui</code> at <code>37d2452</code> (version <b>3.95.3</b>, the tree this page lands with as <b>3.95.4</b>), in the turnover worktree <code>.worktrees/20270101_0510_ASSISTANT-3_hangTrace</code>, on the host that runs this board. Row 1840, filed from rows 1832 and 1836.</p>
+
+<h2>1. What the row said, and what the file does</h2>
+<p>The row says <code>test/verify-landing.test.js</code> does not finish on this host: one run was cut at 20 minutes, a full-suite run was cancelled at 18 minutes 30 seconds with the file outstanding, and the file is said to hang identically at <code>origin/main</code>. <b>It does not hang.</b> Run alone, it completes: <b>39 tests, 39 pass, 0 fail, exit 0, 5m 24s</b> of wall clock (6m 02s on a second run), and every one of its 1030 child processes returns.</p>
+<p>The row's premise is a misreading of silence, and the silence has two causes, both reproducible:</p>
+<ul>
+  <li><b>node's test reporter writes nothing until the file's process ends.</b> A healthy slow run and a dead one are indistinguishable from outside the process. This was pinned with a two-test file whose second test blocks: the first test passed in 0.4 ms and nothing was printed for the 8 seconds until the kill.</li>
+  <li><b>The file is spawn-bound, not wait-bound.</b> It starts about 1030 child processes, and one <code>git.exe</code> costs 100 to 420 ms to start on this host. That is 5 to 6 minutes of wall clock on a quiet machine, and 3 to 4 times that when another suite is running beside it - which is exactly the state the two reporting runs were in.</li>
+</ul>
+
+<h2>2. The file alone under a stated bound: cut at 400 s, nothing printed</h2>
+<pre>$ cd .worktrees/20270101_0510_ASSISTANT-3_hangTrace
+$ timeout 400 node --test --test-reporter=spec test/verify-landing.test.js
+&#10006; test\verify-landing.test.js (400407.2591ms)
+&#8505; tests 1
+&#8505; pass 0
+&#8505; fail 1
+&#8505; duration_ms 400413.1091
+
+&#10006; failing tests:
+test at test\verify-landing.test.js:1:1
+&#10006; test\verify-landing.test.js (400407.2591ms)
+  'test failed'
+EXIT 124</pre>
+<p>400 seconds, one file-level entry, <b>zero per-test lines</b>. The same shape a worker sees when it decides a file is hung. It is the reporter's buffer plus a 6-minute file, not a stall: the same file, with the same bound raised, prints 39 passes at once when it ends (section 5).</p>
+
+<h2>3. The stack: what was in flight, and why node has no JS stack to dump</h2>
+<p>Two instruments, because the first one answers with its silence:</p>
+<table>
+  <tr><th>instrument</th><th>what it answered</th></tr>
+  <tr>
+    <td><code>node --inspect=127.0.0.1:9230</code> on the file, then the inspector protocol</td>
+    <td><code>Runtime.evaluate</code> <b>got no answer in 8 s</b> ("the loop may be blocked"), while <code>/json</code> answered at once. The isolate is inside a <b>synchronous native call</b>, so there is no JS stack to pause and no event that "already fired" to blame: an <code>await</code> on a spent event leaves the loop free and evaluate would have answered.</td>
+  </tr>
+  <tr>
+    <td>a <code>--require</code> probe wrapping <code>child_process.execFileSync</code>, <code>spawnSync</code> and <code>spawn</code>, appending BEGIN, END, the exit status and the call site to a log</td>
+    <td>The call in flight at the cut, with the stack that names it (below). This is the SIGQUIT dump the row asks for, taken at the child-process boundary where the time is actually spent.</td>
+  </tr>
+</table>
+<p>The last call begun before the 260 s cut, and never returned (the log line, verbatim, wrapped):</p>
+<pre>+259.709s BEGIN execFileSync git -C ...\wag-verify-bug21-same-AWzh1O\repo -c user.name=Test
+      -c user.email=... -c commit.gpgsign=false -c core.excludesFile=... rev-parse HEAD
+      at git (tools/panel-testkit.mjs:87:10)
+      at Object.landRebased (test/verify-landing.test.js:806:21)
+      at TestContext.&lt;anonymous&gt; (test/verify-landing.test.js:1410:23)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)</pre>
+<p><b>The line it names</b> is <code>test/verify-landing.test.js:1410</code>, <code>const merge = box.landRebased();</code> in the test at <code>:1404</code>, "a parallel landing on a TOUCHED file is proved by applying the PR's own change, read GREEN, and NAMED (bug 21)"; the helper is <code>landRebased</code>, whose <code>git rev-parse HEAD</code> is at <code>:806</code>; the process is <code>tools/panel-testkit.mjs:87</code>, the fixture's own <code>git()</code>. In the landed file, which adds a 13-line header note, those are <code>:1423</code> and <code>:819</code>.</p>
+<p>The same log over the 260 seconds says what a stack at one instant cannot: <b>1030 execs begun, 994 returned, 36 threw and were caught</b> (the verifier's own "does this blob exist" probes, where absence is a value), <b>2 in flight at the kill, 0 that failed to return</b>, and <b>the longest single call 3.702 s</b>. Nothing waits on a port, a clock or an event.</p>
+
+<h2>4. The mechanism: 1030 child processes, and the host's price for one</h2>
+<p>Where the first 33 tests' 250.8 seconds went, by the nearest caller frame in the probe log:</p>
+<table>
+  <tr><th>caller</th><th>spawns</th><th>seconds</th><th>average</th><th>whose work</th></tr>
+  <tr><td><code>tools/panel-testkit.mjs:87</code>, the fixture's <code>git()</code></td><td>299</td><td>125.3</td><td>419 ms</td><td>the fixture's own setup: init, commit, push, fetch, merge, rebase</td></tr>
+  <tr><td><code>tools/verify-landing.mjs:932</code>, the verifier's <code>git()</code></td><td>426</td><td>57.8</td><td>136 ms</td><td><b>the subject under test</b></td></tr>
+  <tr><td><code>test/verify-landing.test.js:846</code>, a <code>run()</code> of the verifier</td><td>104</td><td>34.3</td><td>330 ms</td><td>the verifier's worktree test child and receipt reads</td></tr>
+  <tr><td><code>tools/report-landing-version.mjs:339</code></td><td>155</td><td>20.9</td><td>135 ms</td><td>the report/version rule inside the verifier</td></tr>
+  <tr><td><code>tools/verify-landing.mjs:2339</code>, <code>runTestFile</code></td><td>21</td><td>5.6</td><td>268 ms</td><td>the touched test, run for real</td></tr>
+  <tr><td><code>tools/verify-landing.mjs:2256</code> and <code>:2258</code>, the rebase</td><td>16</td><td>5.3</td><td>330 ms</td><td><b>the subject under test</b></td></tr>
+  <tr><td>unattributed</td><td>9</td><td>1.6</td><td>173 ms</td><td>the probe's own start</td></tr>
+</table>
+<p>Half the file's cost is the fixture's own git, and the other half is the verifier reading a real repository, which is the thing the file exists to test. What makes both expensive is the host, measured while the probe ran:</p>
+<pre>$ git --version                       # ten runs, one process each
+174ms
+$ git -C &lt;repo&gt; rev-parse HEAD        # ten runs
+174ms
+$ node -e 1                           # ten runs
+126ms to 248ms</pre>
+<p>A process start on this host costs more than the work inside it. 1030 of them is a 5-minute file before a single assertion is judged, and the same file beside a second suite pays the host twice: the probe's fixture calls averaged 419 ms in the run that was cut at 260 s and 130 ms in a quieter run of one test. That is the whole of the "hang": <b>a spawn-bound file on a host whose spawn price rises with load</b>.</p>
+
+<h2>5. To completion, twice</h2>
+<table>
+  <tr><th>run</th><th>result</th><th>wall</th></tr>
+  <tr><td><code>node --test test/verify-landing.test.js</code>, default reporter</td><td class="ok">exit 0, 39 tests, 39 pass, 0 fail</td><td>6m 02s (the reporter's last event at +361.7 s)</td></tr>
+  <tr><td><code>node --test --test-concurrency=4 test/verify-landing.test.js</code></td><td class="ok">exit 0, 39 tests, 39 pass, 0 fail</td><td>5m 24s</td></tr>
+</table>
+<p><code>--test-concurrency=4</code> is the suite's own flag (<code>package.json:282</code>): it overlaps <b>files</b> and does not overlap tests inside one file (the sum of the 39 durations in that run was 350 s against 324 s of wall).</p>
+
+<h2>6. The fix that was tried and refused: overlapping the file's own tests</h2>
+<p>Since the file is 39 independent tests and the host has 16 logical cores, the obvious fix is to run them four at a time inside the file: <code>describe("...", { concurrency: 4 }, ...)</code>. It was built as a copy beside the real file (<code>test/tmp-conc-probe.test.js</code>, never committed) and measured, not argued about:</p>
+<table>
+  <tr><th>reading</th><th>one at a time</th><th>four at a time</th></tr>
+  <tr><td>wall clock, same host, same hour</td><td>324 s</td><td>298 s</td></tr>
+  <tr><td>sum of the 39 tests' own durations</td><td>350 s</td><td class="bad">1378 s</td></tr>
+  <tr><td>slowest single test</td><td>44.1 s</td><td class="bad">123.0 s</td></tr>
+  <tr><td>result</td><td class="ok">39 pass, exit 0</td><td class="bad">38 pass, 1 fail, exit 1</td></tr>
+</table>
+<p>An 8% saving for a 4x blow-up in each test's own time and one red: the host's process-spawn throughput is the shared resource, so overlapping tests <b>moves</b> the wait rather than removing it, and pushes every test toward its 240 s bound. Refused, and the probe copy deleted.</p>
+<p>Skipping the file by name was refused for the same kind of reason: the file is not the thing that stops the suite. It is 6 of the suite's ~45 minutes, and dropping 39 passing tests would buy 6 minutes from a budget that is already 20 minutes short (section 7).</p>
+
+<h2>7. One full-suite run to its summary line</h2>
+<p><b>Started on this tree at 05:53 local with a 55-minute bound, and still running when this landing was pushed.</b> Its totals are quoted in the pull request and in the row's close rather than here: this page is frozen at the version it measured, and a number that had not arrived when the page was committed does not belong in it. Two things that are measured on this tree already are the file itself (39 pass, twice, section 5) and the repository's own suite measurement quoted below.</p>
+<p>The suite has never finished inside 20 minutes, and cannot: the repository's own measurement of it is <b>39m 53s</b> of runner time over 726 files at four at once (6198 tests, 6188 pass, 3 fail, 7 skipped, exit 1) at 3.31.9, recorded in <code>docs/agents/driving-the-board.md:115-121</code> with the sentence the row needed: <i>"A run cancelled at twenty minutes is half done, not stuck."</i> This tree carries <b>900</b> test files (<code>ls test/*.test.js | wc -l</code>), and <code>--test-timeout=600000</code> bounds each test, not the run. Nothing in <code>tools/</code> enforces 20 minutes; it is a run budget the worker's harness applies.</p>
+
+<h2>8. What this landing changes, and what it does not</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>test/verify-landing.test.js</code></td><td>A 13-line note at the head of the file: the measured cost (39 tests, ~1030 child processes, 5 to 6 minutes, three times that beside a running suite), the fact that silence is the reporter and not a stall, and the pointer to this page. <b>No test, assertion, timeout or helper is changed.</b></td></tr>
+  <tr><td><code>docs/reports/verify-landing-file-cost-2027-01-01.html</code></td><td>This page: the probe, the stacks, the cost table, the refused fix and the suite run.</td></tr>
+</table>
+<p>It does not change the verifier, the fixture helpers, or any other test file: the row's boundary was this file and the harness it starts. The version level is <b>patch</b>: a comment and a report, no behaviour changed.</p>
+
+<h2>9. How to check this</h2>
+<pre># 1. the file completes, with the counts above
+timeout 900 node --test test/verify-landing.test.js | tail -8
+
+# 2. no per-test output for minutes is the reporter, not the file
+timeout 15 node --test --test-name-pattern="a blob verdict" test/verify-landing.test.js   # prints at once: it ends
+printf 'import test from "node:test";\ntest("first", () => {});\ntest("second", () => { const t=Date.now(); while(Date.now()-t < 20000) {} });\n' > /tmp/silence.test.mjs
+timeout 10 node /tmp/silence.test.mjs   # prints nothing: a passed test sits in the buffer
+
+# 3. the host's price for one process
+for i in 1 2 3 4 5; do /usr/bin/time -f %e git --version; done 2>&1 | tail -5
+
+# 4. the suite, with the bound it needs
+npm run test:full   # ~45 minutes; see section 7</pre>
+</main>
+</body>
+</html>

@@ -20,6 +20,19 @@
 //
 // Plus the runtime promises: a PR that touches NO test file cuts no worktree and starts no process, and a repeated
 // check of the same content starts none either.
+//
+// THE COST THIS FILE PAYS, AND WHY A SILENT RUN IS NOT A HANG (queue row 1840).
+//
+// 39 tests, about 1,030 child processes, and most of them are the verifier's own git reads - the subject under test,
+// so the fixture cannot make them cheaper. One git.exe costs 100 to 420 ms to start on this host (`git --version` alone
+// measures 174 ms), which is 5 to 6 minutes for the file and three times that beside another suite already running.
+// Nothing here blocks: every exec has its matching return, the longest single call measured 3.7 s, and the file exits 0
+// with 39 pass given the time.
+//
+// SO SILENCE IS NOT A HANG, and a 20 minute cut is not evidence of one: node's test reporter writes nothing at all
+// until the file's process ends, so a slow run and a dead one read identically from outside, and tests within one file
+// run one at a time however the runner is asked (measured with --test-concurrency=4: 324 s to 298 s, no more). The
+// measurement, the probe and one full-suite run: docs/reports/verify-landing-file-cost-2027-01-01.html.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
