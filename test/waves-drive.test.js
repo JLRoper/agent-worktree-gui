@@ -17,7 +17,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 
 import { Waves, waveLane } from "../lib/waves.js";
-import { createWaveDriver, memberPrompt, memberStartSpec, planWaveAdvance, planWaveOpen, settleCard, settleKey } from "../lib/waves-driver.js";
+import { createWaveDriver, memberPrompt, memberStartSpec, planWaveAdvance, planWaveOpen, planWaveStartOpened, settleCard, settleKey } from "../lib/waves-driver.js";
 import { pickTask, readQueueFile, writeQueueFile } from "../lib/assistant/queue.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "wag-waves-drive-"));
@@ -270,6 +270,121 @@ test("the composer writes its decision on the settled card and starts the next m
   assert.equal(again.notes[0].code, "replay");
   assert.equal(state.spawned.length, 1, "one start, not two");
   assert.deepEqual(readQueueFile(file).tasks.find((t) => t.id === 1).waveAdvance, written.waveAdvance);
+});
+
+// ---- the settle-less case: the wave a READ opened starts its first card (queue row 1795) --------------------------
+test("the wave a read opened names the card it owes, and auto off owes none", () => {
+  const on = storeOf("opened-on", [gapeless("wave_01", 1, true), gapeless("wave_02", 2)]);
+  const tasks = [task(1, "wave_01", "done"), task(2, "wave_01", "done"), task(3, "wave_02", "queued"), task(4, "wave_02", "queued")];
+  const lane = laneOf(on, tasks);
+  assert.equal(lane.waves[1].autoOpen.open, true);
+  assert.deepEqual(lane.waves[1].autoOpen.start, { taskId: 3 }, "the open names its FIRST queued card, not its second");
+  assert.match(lane.waves[1].autoOpen.why, /starts #3, its first queued card/);
+  assert.doesNotMatch(lane.waves[1].autoOpen.why, /nothing was started/);
+
+  // AUTO OFF OWES NOTHING AND STARTS NOTHING: the same fold, the press sentence, and no card named.
+  const off = storeOf("opened-off", [gapeless("wave_01", 1, false), gapeless("wave_02", 2)]);
+  const waiting = laneOf(off, tasks);
+  assert.equal(waiting.waves[1].autoOpen.open, false);
+  assert.equal(waiting.waves[1].autoOpen.start, null);
+  assert.equal(waiting.waves[1].autoOpen.surface, "W1 done, W2 ready - press to open");
+
+  // A NEXT WAVE WITH NO CARDS IS NAMED, NEVER SKIPPED OR INVENTED, and it owes no start.
+  const empty = storeOf("opened-empty", [gapeless("wave_01", 1, true), gapeless("wave_02", 2)]);
+  const none = laneOf(empty, [task(1, "wave_01", "done")]);
+  assert.equal(none.waves[1].state, "empty");
+  assert.equal(none.waves[1].autoOpen.start, null);
+  assert.match(none.waves[1].autoOpen.surface, /W1 done, W2 has no members - file its tasks/);
+  assert.match(none.waves[1].autoOpen.why, /it has no members, so nothing can start: file its tasks/);
+});
+
+test("the settle-less hand-off starts the card the read named, and a second pass starts nothing", async () => {
+  const file = path.join(dir, "queue-opened.json");
+  // THE OBSERVED SEQUENCE, REPLAYED: wave_01's last card closed WITHOUT a settle naming it (its run had already ended
+  // and its pull request merged afterwards), so wave_01 reads done on membership and wave_02 opened on the read while
+  // #3 sat queued. No job exists for #3, and nothing of wave_02 is running.
+  const tasks = [task(1, "wave_01", "done"), task(2, "wave_01", "done"), task(3, "wave_02", "queued"), task(4, "wave_02", "queued")];
+  const { assistant, state } = stubAssistant({ file, tasks });
+  const waves = storeOf("opened-handoff", [gapeless("wave_01", 1, true), gapeless("wave_02", 2)]);
+  const logged = [];
+  const driver = createWaveDriver({ waves, assistant, rowFor: () => null, now: () => 1_700_000_000_000, log: (line) => logged.push(line) });
+
+  const out = await driver.advanceOpened();
+  assert.equal(out.length, 1);
+  assert.equal(out[0].ok, true, out[0].why);
+  assert.equal(state.spawned.length, 1, "exactly one card is started, not the whole wave");
+  assert.equal(state.spawned[0].taskId, 3, "the FIRST queued card of the opened wave");
+  assert.equal(state.spawned[0].target, "/work/proj/.worktrees/t3");
+  assert.match(state.spawned[0].prompt, /Wave 2: "wave 2" \(wave_02\)/);
+  // THE RECORD IS ON THE CARD THAT STARTED: a second pass (or a restart) reads it and starts nothing twice.
+  const started = readQueueFile(file).tasks.find((t) => t.id === 3);
+  assert.equal(started.waveAdvance.action, "opened");
+  assert.equal(started.waveAdvance.wave, "wave_02");
+  assert.equal(started.waveAdvance.task, 3);
+  assert.equal(started.waveAdvance.by, "panel");
+  assert.match(started.waveAdvance.why, /opened by wave_01 on this read/);
+  assert.equal(readQueueFile(file).tasks.find((t) => t.id === 4).waveAdvance, null, "its second card waits for its turn");
+
+  const again = await driver.advanceOpened();
+  assert.equal(again[0].code, "already-started", "the stamp is the test a replay answers");
+  assert.equal(state.spawned.length, 1, "one start, not two");
+
+  // AND THE PANEL'S OWN TICK IS THE CALLER: the driver publishes the pass on the Assistant it was handed.
+  assert.equal(typeof assistant.waveOpenedTick, "function");
+  assistant.waveOpenedTick();
+  await driver.advanceOpened();
+  assert.equal(state.spawned.length, 1, "the published tick starts nothing a second time");
+});
+
+test("the settle-less hand-off starts nothing with auto off, and nothing for a wave with no cards", async () => {
+  const file = path.join(dir, "queue-opened-off.json");
+  const tasks = [task(1, "wave_01", "done"), task(2, "wave_02", "queued")];
+  const { assistant, state } = stubAssistant({ file, tasks });
+  const off = storeOf("opened-off-handoff", [gapeless("wave_01", 1, false), gapeless("wave_02", 2)]);
+  const logged = [];
+  const driver = createWaveDriver({ waves: off, assistant, rowFor: () => null, log: (line) => logged.push(line) });
+  await driver.advanceOpened();
+  assert.equal(state.spawned.length, 0, "auto off surfaces the wave and starts nothing");
+  assert.equal(state.swum, 0, "the pass does not sweep the queues a second time");
+
+  const file2 = path.join(dir, "queue-opened-empty.json");
+  const emptyTasks = [task(1, "wave_01", "done")];
+  const { assistant: assistant2, state: state2 } = stubAssistant({ file: file2, tasks: emptyTasks });
+  const empty = storeOf("opened-empty-handoff", [gapeless("wave_01", 1, true), gapeless("wave_02", 2)]);
+  const driver2 = createWaveDriver({ waves: empty, assistant: assistant2, rowFor: () => null, log: (line) => logged.push(line) });
+  await driver2.advanceOpened();
+  assert.equal(state2.spawned.length, 0, "a wave with no cards is not invented a member to start");
+  // AND THE READER IS TOLD, IN THE FOLD'S OWN WORDS: the read's answer is where the empty wave is named, and the
+  // pass adds nothing to it - it never skips the wave and never invents a card to start.
+  const lane = laneOf(empty, emptyTasks);
+  assert.equal(lane.waves[1].state, "empty");
+  assert.equal(lane.waves[1].autoOpen.surface, "W1 done, W2 has no members - file its tasks");
+  assert.equal(lane.waves[1].autoOpen.start, null);
+});
+
+test("the settle-less hand-off refuses what the press refuses: a held tree, a shut gate, a failed card", () => {
+  const waves = storeOf("opened-refusals", [gapeless("wave_01", 1, true), gapeless("wave_02", 2)]);
+  const tasks = [task(1, "wave_01", "done"), task(2, "wave_02", "queued")];
+  const lane = laneOf(waves, tasks);
+  const held = planWaveStartOpened({ lane, rows: rowsOf(tasks), liveFor: (tree) => (String(tree).endsWith("t2") ? { id: "job-9", thread: "held-thread" } : null) });
+  assert.equal(held[0].ok, false);
+  assert.equal(held[0].code, "tree-held", "the one-worker-per-tree check is the press's own");
+  assert.match(held[0].why, /is held by held-thread/);
+
+  // A wave whose entry gate has not opened starts nothing, whatever its switch says.
+  const gated = storeOf("opened-gated", [
+    gapeless("wave_01", 1, true),
+    { ...gapeless("wave_02", 2), entryGate: { check: "pr-merged" } },
+  ]);
+  const shut = planWaveStartOpened({ lane: laneOf(gated, tasks), rows: rowsOf(tasks) });
+  assert.equal(shut[0].ok, false);
+  assert.equal(shut[0].code, "not-ready");
+
+  // A card a person has to retry is not the panel's to start twice.
+  const failedTasks = [task(1, "wave_01", "done"), task(2, "wave_02", "queued", { attempts: 2 })];
+  const retry = planWaveStartOpened({ lane: laneOf(waves, failedTasks), rows: rowsOf(failedTasks) });
+  assert.equal(retry[0].ok, false);
+  assert.equal(retry[0].code, "failed-attempt");
 });
 
 test("the prompt is the card plus the wave it is in, and says who closes it", () => {
