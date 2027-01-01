@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="landing-version" content="3.95.2">
+<title>The lander that rewrote three PNG captures, and the write that can no longer reach a binary (row 1770)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+p, li { color:var(--ink); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.mono { font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+td.num { text-align:right; white-space:nowrap; }
+td.why { color:#c9d4de; }
+table.facts td:first-child { color:var(--dim); width:34%; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+a { color:var(--acc); }
+.tag { display:inline-block; border:1px solid var(--line); border-radius:99px; padding:1px 8px; font-size:11px; color:var(--dim); }
+ul.tight li { margin:3px 0; }
+</style></head>
+<body><main>
+
+<h1>The lander that rewrote three PNG captures, and the write that can no longer reach a binary</h1>
+<div class="stamp">Queue row 1770, project agent-worktree-gui. Frozen at <code>origin/main 72de8562</code> (package.json 3.94.1), read 2027-01-01; main moved on before this landed (<code>1a76d39e</code>); the evidence below was measured at 72de8562.
+A later main is a new page, never an edit to this one. Paths are written relative to the project root; no drive-letter path appears here, because
+this repository's own gate (<code>tools/absolute-paths.mjs</code>) refuses one in a landed file.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> On 2026-12-31 the landing that carried the bugs-page report (commit <code>f8d57e39</code>, released as
+v3.89.0) rewrote three PNG captures under <code>docs/reports/assets/bugs-page-grouped/</code> into text: each file's first byte, the PNG
+signature's <code>0x89</code>, came out as the replacement character <code>EF BF BD</code>, and each grew 78 percent
+(99,248 to 177,403; 85,014 to 152,959; 35,943 to 62,615). A second pull request (#1795, <code>bf94e888</code>) was spent restoring them.
+<b>The write is <code>writeLandingVersions</code></b> in <code>tools/report-landing-version.mjs</code>: it read a file as text
+(<code>readFileSync(file, "utf8")</code>), inserted the <code>landing-version</code> meta line, and wrote it back. Its candidate list was built
+from a DIRECTORY PREFIX - <code>docs/reports/</code> in <code>tools/land-version.mjs</code>, which <code>docs/reports/assets/</code> is under - and a
+prefix says where a file lives, not what it is. The fix is two guards on the write (<b>the path must end <code>.html</code></b>, and
+<b>the bytes must survive a UTF-8 round trip</b>), the same extension rule applied at the source of the candidate list, and a refusal that is
+printed and fails the run instead of a silent skip. <b>Nothing was left to restore on main</b>: the three blobs main carries today are the
+pre-landing blobs by id, so the restore is already exact, and this row's job was the write.</p>
+</div>
+
+<h2>1. The three corrupt files, before and after</h2>
+<p>Read with git, by blob id. <code>956eafda</code> is the feature commit that added the captures, <code>f8d57e39</code> the landing commit
+that rewrote them, and <code>origin/main</code> the state after #1795.</p>
+<table>
+<thead><tr><th>capture</th><th class="num">pre-landing (956eafda)</th><th class="num">landed corrupt (f8d57e39)</th><th class="num">origin/main</th></tr></thead>
+<tbody>
+<tr><td class="path">docs/reports/assets/bugs-page-grouped/grouped-after.png</td><td class="num mono">99,248 B<br>blob <code>31acca40</code><br><code>89504e470d0a1a0a</code></td><td class="num mono">177,403 B<br>blob <code>22869e99</code><br><code>efbfbd504e470d0a</code></td><td class="num mono">99,248 B<br>blob <code>31acca40</code><br><code>89504e470d0a1a0a</code></td></tr>
+<tr><td class="path">docs/reports/assets/bugs-page-grouped/grouped-before.png</td><td class="num mono">85,014 B<br>blob <code>d87fbf98</code><br><code>89504e470d0a1a0a</code></td><td class="num mono">152,959 B<br>blob <code>317d8f8d</code><br><code>efbfbd504e470d0a</code></td><td class="num mono">85,014 B<br>blob <code>d87fbf98</code><br><code>89504e470d0a1a0a</code></td></tr>
+<tr><td class="path">docs/reports/assets/bugs-page-grouped/or-scan-cache.png</td><td class="num mono">35,943 B<br>blob <code>a3f543ce</code><br><code>89504e470d0a1a0a</code></td><td class="num mono">62,615 B<br>blob <code>81fca1ee</code><br><code>efbfbd504e470d0a</code></td><td class="num mono">35,943 B<br>blob <code>a3f543ce</code><br><code>89504e470d0a1a0a</code></td></tr>
+</tbody></table>
+<div class="box good"><p><b>The restore is exact, so there is nothing to repair.</b> On <code>origin/main</code> each capture is the same BLOB ID
+it was before the landing (<code>31acca40</code>, <code>d87fbf98</code>, <code>a3f543ce</code>), not merely the same size: the signature reads
+<code>89 50 4E 47</code> and the byte count matches the pre-landing blob exactly. #1795 did this on 2026-12-31; re-writing the files here would
+have been a change with no difference, so the row restored nothing and says so instead.</p></div>
+
+<h2>2. Where the write is</h2>
+<p>Three facts fix the culprit without guessing. (a) The landed file's first twelve bytes are
+<code>efbfbd 504e47 0d0a 3c6d6574</code> - the replacement character where <code>0x89</code> was, the rest of the PNG signature intact, and
+then <code>&lt;meta</code>. So a meta line was INSERTED after the signature's first newline. (b) Only one function inserts it:
+<code>writeClaim</code>, reached from <code>writeLandingVersions</code>. (c) The growth is exactly the two effects of a UTF-8 round trip on
+binary - every byte at or above <code>0x80</code> becomes three bytes, and the 45-character field plus its newline is added.</p>
+<table class="facts">
+<tbody>
+<tr><td>the writer</td><td><code>tools/report-landing-version.mjs:1181</code> <code>writeLandingVersions</code> - before the fix it read
+<code>readFileSync(file, "utf8")</code> and wrote <code>writeFileSync(file, out.html)</code></td></tr>
+<tr><td>why a PNG was a candidate</td><td><code>tools/land-version.mjs</code> <code>takeoverStep</code> built <code>mergedAdded</code> from
+<code>rel.startsWith(`${REPORT_DIR}/`)</code> alone - no extension, no content test - and handed it to
+<code>applyTakeover</code> as the pages to stamp</td></tr>
+<tr><td>the insertion point</td><td><code>writeClaim</code> finds the first <code>\n</code> in the decoded text and inserts the field after it;
+for a PNG that newline is the sixth byte of the signature</td></tr>
+<tr><td>the arithmetic</td><td>177,403 = 177,356 (the round trip) + 47 (the field and its newline); the same sum on the report's own
+fixture: 73 source bytes, 93 after the round trip, 139 after the field</td></tr>
+</tbody></table>
+
+<h2>3. The fix</h2>
+<h3>Two guards on the write, in <code>tools/report-landing-version.mjs</code></h3>
+<ul class="tight">
+<li><code>isPagePath(rel)</code> (<code>:187</code>) - the path must end <code>.html</code>, lower-cased. The same rule
+<code>tools/verify-landing.mjs</code> applies as <code>REPORT_PAGE</code>, with the directory half left to the caller.</li>
+<li><code>stampablePage(rel, bytes)</code> (<code>:198</code>) - the BYTES must survive a UTF-8 round trip, proved by re-encoding what was
+decoded and comparing with <code>Buffer.equals</code>. A refusal names the offset and the byte: <em>its bytes are not valid UTF-8 (byte 0 is
+0x89)</em>. The caller reads with no encoding (<code>:1242</code>), because a decoded string has already thrown the answer away.</li>
+<li>a refused file goes into <code>refused</code> and is written to NOTHING (<code>:1244</code>); the CLI prints it to stderr and exits 1
+(<code>:1499</code>, <code>:1504</code>) rather than reporting a silent skip.</li>
+<li>the same guard now stands in front of both writes the repair pass can make (<code>:1080</code>, <code>:1115</code>).</li>
+</ul>
+<h3>The candidate list, at its source, in <code>tools/land-version.mjs</code></h3>
+<p><code>declaredPages</code> and <code>mergedAdded</code> now carry <code>isPagePath(rel)</code> beside the directory prefix
+(<code>:1025</code>, <code>:1027</code>). That is the guard that would have prevented this landing outright; the writer's two checks are the
+second line, because a mis-named binary would still pass an extension test. Both refusals reach the transcript:
+<code>tools/land-version.mjs:885</code> and <code>tools/land-pr.mjs:2940</code> print
+<em>&lt;path&gt; was not stamped - &lt;why&gt;; nothing was written</em>.</p>
+<h3>Every path the report pass can write, and what now stops it</h3>
+<pre>writeLandingVersions  -> writes only what stampablePage() passed   (extension AND strict UTF-8)
+repairLandingVersions -> writes only what stampablePage() passed   (:1080, :1115)
+confirmLandingVersions -> writes NOTHING (it reads a page's field and answers)
+applyTakeover         -> writes CHANGELOG.md and package.json (text by definition) and calls writeLandingVersions
+alignBranch           -> rewrites the landing's own files only (package.json, CHANGELOG.md, the pages it was handed)</pre>
+<p>No path under <code>docs/reports/</code> is written from a directory prefix any more. This is the grep the row asked for, read as the
+five writers above.</p>
+
+<h2>4. The tests that would have caught it</h2>
+<table class="facts">
+<tbody>
+<tr><td><code>test/report-landing-version.test.js:337</code></td><td>a real small PNG (built in the test: signature, IHDR, IDAT, IEND) under
+<code>docs/reports/assets/</code>, handed to the stamping pass BY NAME, plus the same bytes under a <code>.html</code> name. Asserts: the
+extension refusal and the byte refusal, each with its reason; the landing's own page still stamped; nothing written to either (sha256 equal on
+both sides); the signature still <code>89504e470d0a1a0a</code>; and the CLI exits 1 naming the file.</td></tr>
+<tr><td><code>test/land-pr-repo.test.js:1704</code></td><td>the whole landing, run for real against the stand-in host, carrying a report page
+AND a capture. Asserts the capture on <code>origin/main</code> is the branch's blob by length and sha256, that the signature still reads
+<code>89 50 4E 47</code>, that the page beside it is still judged, and that no refusal line is printed for the capture (it is filtered by
+extension, not refused after a read).</td></tr>
+</tbody></table>
+
+<h3>Red before green, on this host</h3>
+<div class="box bad"><p>With the three tool changes stashed and the new landing case run against the pre-fix code:</p>
+<pre>✖ a landing that carries a capture leaves it byte-identical on origin/main
+  AssertionError [ERR_ASSERTION]: landed 139 bytes against the branch's 73</pre>
+<p>139 is the exact sum of the two effects: 93 bytes after the round trip, plus the 46 bytes of
+<code>&lt;meta name="landing-version" content="1.1.0"&gt;</code> and its newline. The fixture grows 27.4 percent (73 to 93) before the field
+is even added, which is the same mechanism that grew the three real captures 78 percent.</p></div>
+<div class="box good"><p>With the fix restored, the same case reads:</p>
+<pre>✔ a landing that carries a capture leaves it byte-identical on origin/main
+  source 73 bytes  sha256 11df275cbe653171d8b9c30693a7c8eaedadc54b6724a2522dd6fe74a2800a81
+  landed 73 bytes  sha256 11df275cbe653171d8b9c30693a7c8eaedadc54b6724a2522dd6fe74a2800a81</pre></div>
+
+<h3>The three real captures, through the fixed path</h3>
+<p><code>writeLandingVersions</code> called on this tree with <code>only</code> set to the three asset paths - the very list the landing handed
+it on 2026-12-31 - answers ok, changes nothing, and refuses each by name; sha256 before and after is identical for all three:</p>
+<pre>ok true | changed [] | added []
+refused docs/reports/assets/bugs-page-grouped/grouped-after.png  - it is not a report page ...
+refused docs/reports/assets/bugs-page-grouped/grouped-before.png - it is not a report page ...
+refused docs/reports/assets/bugs-page-grouped/or-scan-cache.png  - it is not a report page ...
+IDENTICAL 0a3a6e226a3661bd -> 0a3a6e226a3661bd  docs/reports/assets/bugs-page-grouped/grouped-after.png
+IDENTICAL 5ca0ea6d56e0eabb -> 5ca0ea6d56e0eabb  docs/reports/assets/bugs-page-grouped/grouped-before.png
+IDENTICAL 8cb8da9703c7f52d -> 8cb8da9703c7f52d  docs/reports/assets/bugs-page-grouped/or-scan-cache.png</pre>
+
+<h2>5. The gates</h2>
+<table class="facts">
+<tbody>
+<tr><td><code>npm run test:changed</code></td><td id="gate-changed">see the closing receipt in the pull request and the row's close</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td id="gate-chips">the project's verify surface, run before the landing</td></tr>
+<tr><td><code>npm run test:full</code></td><td id="gate-full">run once, because this is a turnover landing</td></tr>
+</tbody></table>
+
+<h2>6. What this does not cover</h2>
+<ul class="tight">
+<li><b>A binary that is NAMED <code>.html</code> is refused, not stamped.</b> That is deliberate: a page whose bytes are not text cannot carry a
+field, and refusing it names the file instead of corrupting it. No such file exists in this repository today.</li>
+<li><b>Other landings already in flight.</b> The fix is in the tool the lander runs, so a landing started before this merge keeps the old
+behaviour for that run. Nothing else on main is corrupt: the captures were the only assets a landing had carried under
+<code>docs/reports/</code>.</li>
+<li><b>The 78 percent figure is the real captures';</b> the fixture's own growth is 27.4 percent before the field, because its compressed
+stream is smaller. Both are the same round trip, and the sizes are quoted rather than generalised.</li>
+</ul>
+
+</main></body></html>

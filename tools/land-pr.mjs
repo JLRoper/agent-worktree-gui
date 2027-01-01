@@ -2935,6 +2935,9 @@ function main(argv) {
     // A PAGE A RELEASE ALREADY CARRIES IS LEFT ALONE, BY NAME (row 1694): the release's number is the page's, and this
     // alignment may not relabel it with the number this landing writes.
     for (const f of written.foreign || []) console.log(`land-pr: ${f.path} was not restamped - ${f.why}`);
+    // A FILE THAT IS NOT A TEXT PAGE IS REFUSED BY NAME, AND NOTHING IS WRITTEN TO IT (row 1770). The landing carries
+    // the assets its report links, and an asset is git's to copy: this pass may stamp a page and nothing else.
+    for (const f of written.refused || []) console.log(`land-pr: ${f.path} was not stamped - ${f.why}; nothing was written`);
     if (touched.length) {
       console.log(
         `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,

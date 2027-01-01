@@ -20,6 +20,7 @@ import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { conflictedPaths, mergeAnswerFinal, primaryCheckout, rederivedAlignNeed, settleLine, settleMergeRead, settleSentence } from "../tools/land-pr.mjs";
 import { inheritedLanding } from "../tools/verify-version-tags.mjs";
 import { readTakeover } from "../tools/land-version.mjs";
@@ -32,6 +33,48 @@ const LF = String.fromCharCode(10);
 // the pid that cut it, and this is the string that line carries.
 const KIT = "land-pr-repo.test.js";
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title";
+
+// A CAPTURE THE LANDING CARRIES, AS BYTES (row 1770). A real 4x3 PNG, built here so the fixture's bytes are this
+// file's own statement: the signature's first byte is 0x89 and the compressed stream carries bytes above 0x7f, which
+// is what a UTF-8 round trip destroys - three bytes of U+FFFD where there was one, and a `89 50 4E 47` signature that
+// reads `EF BF BD 50 4E 47` afterwards.
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const byte of bytes) {
+    c ^= byte;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const typed = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(typed), 0);
+  return Buffer.concat([length, typed, crc]);
+}
+
+function pngCapture(width = 4, height = 3, rgb = [0x89, 0x40, 0xff]) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // truecolour
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => rgb).flat())]);
+  const idat = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk("IHDR", ihdr), pngChunk("IDAT", idat), pngChunk("IEND", Buffer.alloc(0))]);
+}
+
+// A BLOB AS BYTES, WITH NO ENCODING ANYWHERE: `git()` in the kit answers a utf8 STRING, and taking a capture's bytes
+// through a utf8 string is the very transformation this case exists to catch. So this read hands back the Buffer git
+// printed, and the assertion is a hash of those bytes.
+function blobBytes(cwd, spec) {
+  const r = spawnSync("git", ["-C", cwd, "cat-file", "blob", spec], { maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  assert.equal(r.status, 0, `git cat-file blob ${spec}: ${String(r.stderr || "")}`);
+  return r.stdout;
+}
 
 // A landing-time report page: the field is the whole claim, and it names the release that carries the page.
 function reportPage(claim, body = "the page this landing carries") {
@@ -714,6 +757,17 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     writeFileSync(path.join(work, "docs", "reports", "the-sweep-report.html"), reportPage(extra.pageClaim || "1.1.0"), "utf8");
     await gitAsync(work, ["add", "-f", "docs/reports/the-sweep-report.html"]);
     await gitAsync(work, ["commit", "-q", "-m", "docs(reports): the page this landing carries"]);
+  }
+  if (extra.capture) {
+    // THE CAPTURE A REPORT LINKS (row 1770): a real small PNG under docs/reports/assets/, committed on the branch, so
+    // the landing CARRIES it - the merge adds it, and the landing's own report pass is the only thing that writes under
+    // docs/reports after that merge. This is the fixture that reproduces the three rewritten captures; the file is
+    // force-added for the same reason the page is, since this folder is hidden by the fixture's own ignore rule.
+    const at = path.join(work, "docs", "reports", "assets", "bugs-page-grouped", "grouped-before.png");
+    mkdirSync(path.dirname(at), { recursive: true });
+    writeFileSync(at, pngCapture());
+    await gitAsync(work, ["add", "-f", "--", "docs/reports/assets/bugs-page-grouped/grouped-before.png"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs(reports): the capture the report links"]);
   }
   if (extra.branchRender) {
     // The branch's own render, made before it landed: a CHANGELOG.md whose content the merge can drop in favour
@@ -1636,6 +1690,47 @@ test("a feat branch that leaves the bump to the lander lands green with a page n
     const gate = await runTool(box.work, [path.join(box.work, "tools", "report-landing-version.mjs"), "--ref", "HEAD", "--base", "origin/main"]);
     assert.equal(gate.status, 0, `${gate.stdout}${gate.stderr}`);
     assert.match(gate.stdout, /agrees\s+docs\/reports\/the-sweep-report\.html claims 1\.1\.0, landed as 1\.1\.0 \(v1\.1\.0\)/);
+  } finally {
+    box.done();
+  }
+});
+
+// THE LANDING COPIES A FILE'S BYTES, NEVER ITS CHARACTERS (row 1770). A landing rewrote three PNG captures under
+// docs/reports/assets/bugs-page-grouped/ and a second pull request was needed to restore them: the correct file starts
+// `89 50 4E 47`, the landed one started `EF BF BD 50 4E 47`, and each grew 78 percent. The pass that did it decodes a
+// file as text and writes it back, and its candidate list was the DIRECTORY PREFIX `docs/reports/` - which
+// `docs/reports/assets/` is under. This is the whole landing, run for real against the stand-in host, carrying a page
+// AND a capture: the page is stamped, the capture is the same bytes on origin/main by hash, length and signature.
+test("a landing that carries a capture leaves it byte-identical on origin/main", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { reportPage: true, pageClaim: "1.1.0", capture: true });
+  try {
+    const capture = "docs/reports/assets/bugs-page-grouped/grouped-before.png";
+    const source = blobBytes(box.work, `feature:${capture}`);
+    assert.equal(source.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "the branch's capture is a real PNG");
+    const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}/);
+    // THE PASS STILL RUNS ON THE PAGE THIS LANDING CARRIED: the page gate names it, and the capture beside it is not
+    // even a candidate - the extension filter answers before a byte is read, so no refusal line is printed for it.
+    assert.match(text, /land-pr: 1 landing-time report name the release that carries it \(1 in flight at 1\.1\.0, the number this landing writes\)/);
+    assert.doesNotMatch(text, /grouped-before\.png was not stamped/, "the capture is filtered out by extension, not refused after a read");
+
+    // THE CAPTURE ON main IS THE BRANCH'S CAPTURE, BY EVERY READING THAT MATTERS.
+    const landed = blobBytes(box.work, `origin/main:${capture}`);
+    assert.equal(landed.length, source.length, `landed ${landed.length} bytes against the branch's ${source.length}`);
+    assert.equal(sha(landed), sha(source), "byte-identical: the same sha256 on both sides");
+    assert.equal(landed.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "the signature still reads 89 50 4E 47");
+    // AND WHAT THE DEFECT WROTE, SO A REGRESSION IS READ AS ITSELF: a decode and re-encode of these bytes is 78 percent
+    // larger for a capture of this shape and starts with the replacement character.
+    assert.notEqual(Buffer.from(source.toString("utf8"), "utf8").subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+
+    // The page beside it carries its number, and the gate at the landed tree agrees about the page.
+    assert.match(git(box.work, ["show", "origin/main:docs/reports/the-sweep-report.html"]), /<meta name="landing-version" content="1\.1\.0">/);
+    const gate = await runTool(box.work, [path.join(box.work, "tools", "report-landing-version.mjs"), "--ref", "HEAD", "--base", "origin/main"]);
+    assert.equal(gate.status, 0, `${gate.stdout}${gate.stderr}`);
   } finally {
     box.done();
   }
