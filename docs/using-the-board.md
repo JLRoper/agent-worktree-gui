@@ -321,7 +321,12 @@ cut runs, in the cut's own order, and every sentence is the cut's own by constru
 
 - **the container** - a `turnover` row (or `kind=turnover`) whose project's turnover branch for its key has already
   landed on main is refused by name: a landed branch is not a container, so a KIND turnover cut cannot stand on it.
-  The remedy is a new task id, or removing that branch from the project's turnover list;
+  The remedy is the act that clears it - `git push origin --delete <branch>` on the remote, plus `git branch -D` for a
+  copy standing here, or a new container under a new task id - and the sentence says whether the project's turnover
+  list still names the branch. A list that does NOT name it is said to be not the cause, because on 2027-01-01 the old
+  remedy sent an operator at a field that was already empty while what cleared the wall was the remote delete (queue
+  row 1794). The branch is measured on this checkout OR on its remote-tracking ref, which is where a container left
+  behind by its landing still stands;
 - **the caps** - the assistant's live-tree cap and the turnover branch's child cap, with the trees that hold them
   named and the run ids to wait on (`tree_cap_assistant`, `tree_cap_branch`);
 - **the row's live run** - a row a live run already carries (`task-live`), which this call has always answered;
@@ -331,6 +336,14 @@ cut runs, in the cut's own order, and every sentence is the cut's own by constru
 `kind` is optional and adds no field to the answer: it is the word the line would state, and a query that leaves it
 out is answered for the word the ROW records, which is what the cut holds a line to (`kind-mismatch`). A row filed as
 `turnover` therefore gets the container answer without naming the kind at all.
+
+THE CONTAINER IS PLANNED BY ONE FUNCTION FOR BOTH DOORS (queue row 1794). `jobs.containerPlanFor` resolves the branch
+in the cut's own order - the branch named for this cut, then the plan for the feature's key, then a fresh name -
+measures its landing, and answers whether the project's list still names it; the cut and this call both read that one
+answer. Two things made them disagree before: the branch a cut stands on is read from the project record (which answers
+a single keyless entry), while this call planned from the row's key alone and got a brand-new container that could not
+have landed; and a `ROW <id>` line files under no campaign key, so `rowToken=1` says which of the two the line is. The
+fixtures that pin both directions, one pair per state, are in `test/turnover-landed-container.test.js`.
 
 
 A **named tree** is measured directly from git, not read off the board's scanned row (that row can be minutes old,

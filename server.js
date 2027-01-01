@@ -3099,6 +3099,12 @@ jobs.turnoverCutFor = (name, key = "", opts = {}) => {
   const project = (registry.projects || []).find((p) => p && p.name === name) || (config.projects || []).find((p) => p && p.name === name) || null;
   return planTurnoverCut({ project, key, name: opts.name || "", at: opts.at instanceof Date ? opts.at : new Date(), landing: opts.landing === true });
 };
+// THE PROJECT RECORD A NAME STANDS FOR, for the container plan's own two questions (queue row 1794): which branch a
+// cut would stand on, and whether the project's turnover list still NAMES it - the field the refusal used to blame.
+// The same lookup `turnoverCutFor` makes, handed back rather than planned from, so the cut and the pre-flight read one
+// record instead of two.
+jobs.projectRecordFor = (name) =>
+  (registry.projects || []).find((p) => p && p.name === name) || (config.projects || []).find((p) => p && p.name === name) || null;
 // THE REGISTRY'S WRITER, handed to the cut so a landing cut files the turnover branch it just made under its key
 // BEFORE the next cut for that key asks. One entry per key, accumulating: `rememberTurnoverBranch` appends and never
 // overwrites an earlier key, and `jobs.makeWorktree` only calls this for a container it actually cut.
