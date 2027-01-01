@@ -210,3 +210,24 @@ test("a card whose path had no deliverable creates one that then paints with its
   assert.match(html, /class="dl-clarify"/, "and it carries the purple marker");
   assert.match(html, new RegExp(`data-dl-clarify="${listed[0].seq}"`), "on its own seq");
 });
+
+test("closeDeliverPop clears rendered #dl-list DOM while keeping cached entries", (t) => {
+  const ctx = loadRows(t);
+  const listNode = { innerHTML: '<div class="dl-row">item</div>' };
+  const btnNode = { setAttribute: () => {}, focus: () => {} };
+  ctx.document.getElementById = (id) => (id === "btn-deliver" ? btnNode : null);
+  ctx.clearInterval = () => {};
+  ctx.deliver.entries = [rowFor()];
+  ctx.deliver.open = true;
+  ctx.deliver.el = { hidden: false, querySelector: (sel) => (sel === "#dl-list" ? listNode : null) };
+  ctx.deliver.agesTimer = null;
+
+  // Call the real closeDeliverPop from deliver-rows.js (remove the loadRows stub).
+  vm.runInContext(ROWS_SRC.slice(ROWS_SRC.indexOf("function closeDeliverPop("), ROWS_SRC.indexOf("function toggleDeliverPop(")), ctx);
+  ctx.closeDeliverPop();
+
+  assert.equal(ctx.deliver.open, false);
+  assert.equal(ctx.deliver.el.hidden, true);
+  assert.equal(listNode.innerHTML, "", "closing clears rendered row DOM");
+  assert.equal(ctx.deliver.entries.length, 1, "cached entries remain intact for instant repaint");
+});

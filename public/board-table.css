@@ -676,7 +676,7 @@ button.chip:active { transform: translateY(1px); }
 /* Three lines tall, which is what rows="3" was on the textarea this used to be: growBoxToDraft reads the
    same number off data-rows and takes it from here. */
 .form #job-prompt { min-height: 74px; overflow-y: auto; }
-.form .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.form .row { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
 .form label { color: var(--dim); font-size: 11.5px; display: flex; gap: 5px; align-items: center; font-family: var(--mono); }
 .form input[type="text"], .form input:not([type]) {
   background: var(--surface);
@@ -687,6 +687,7 @@ button.chip:active { transform: translateY(1px); }
   font: 12px var(--mono);
   width: 130px;
 }
+.form input#job-skills { width: auto; min-width: 224px; }
 .form input[type="number"] { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; font: 12px var(--mono); width: 90px; }
 .form label.chk { color: var(--dim); }
 .form label.chk code { background: #20242c; padding: 1px 4px; border-radius: 3px; }

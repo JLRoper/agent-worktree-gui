@@ -178,11 +178,13 @@ function collisionHistoryPopEl() {
 // ---- the rows ---------------------------------------------------------------------------------------------------
 function coSideHtml(side, project, mine) {
   if (!side?.path) return `<span class="co-side is-empty">no tree on this side</span>`;
+  const label = side.name || side.branch || side.path;
+  const branch = side.branch && side.branch !== label ? `<span class="co-branch mono" title="the branch this tree is on">${coEsc(side.branch)}</span>` : "";
   const task = side.taskId ? `task #${side.taskId}${side.task?.state ? ` (${side.task.state})` : ""}` : "no task row";
   return `
     <span class="co-side${mine ? " is-mine" : ""}">
-      <button type="button" class="co-open" data-path="${coEsc(side.path)}" data-project="${coEsc(project || "")}" title="open this tree's row on the board">${coEsc(side.name || side.branch || side.path)}</button>
-      <span class="co-branch mono" title="the branch this tree is on">${coEsc(side.branch || "no branch")}</span>
+      <button type="button" class="co-open" data-path="${coEsc(side.path)}" data-project="${coEsc(project || "")}" title="open this tree's row on the board">${coEsc(label)}</button>
+      ${branch}
       <span class="co-task mono" title="the queue row standing in this tree, when the board knows one">${coEsc(task)}</span>
     </span>`;
 }
@@ -207,7 +209,7 @@ function coFiledHtml(rec) {
 
 function coWaitingHtml(rec) {
   const C = coCore();
-  const reason = C ? C.reasonLine(rec) : "";
+  const reason = (C ? C.reasonLine(rec) : "").replace(/^waiting on you · /, "");
   const detail = C ? C.reasonDetail(rec) : "";
   const files = C ? C.filesText(rec) : "";
   const relation = C ? C.relationText(rec) : "";
@@ -235,7 +237,7 @@ function coWaitingHtml(rec) {
 function coSettledHtml(rec) {
   const C = coCore();
   const state = C ? C.stateOf(rec) : rec.state;
-  const reason = C ? C.reasonLine(rec) : "";
+  const reason = (C ? C.reasonLine(rec) : "").replace(/^in the assistants' pass · /, "");
   const detail = C ? C.reasonDetail(rec) : "";
   const relation = C ? C.relationText(rec) : "";
   const note = rec.reason?.note || rec.ruling?.note || "";
@@ -331,7 +333,9 @@ async function collisionHistoryFetch() {
   const mine = ++collisionHist.seq;
   paintCollisionHistory();
   try {
-    const res = await apiFetch("/api/collisions/history", { headers: { accept: "application/json" } });
+    const C = coCore();
+    const want = collisionHist.limit || C?.RENDER_CAP || 50;
+    const res = await apiFetch(`/api/collisions/history?limit=${encodeURIComponent(want)}`, { headers: { accept: "application/json" } });
     const body = await res.json().catch(() => ({}));
     if (mine !== collisionHist.seq) return;
     if (!res.ok) throw new Error(body?.error || `the panel answered HTTP ${res.status}`);
@@ -444,6 +448,8 @@ function collisionHistoryClose({ focus = false } = {}) {
   const pop = collisionHistoryPopEl();
   collisionHist.open = false;
   pop.hidden = true;
+  const list = pop.querySelector("#co-list");
+  if (list) list.innerHTML = "";
   document.getElementById("btn-collisions")?.setAttribute("aria-expanded", "false");
   document.getElementById("btn-collisions")?.classList.remove("is-open");
   clearInterval(collisionHist.tick);
@@ -459,6 +465,7 @@ function collisionHistoryToggle() {
 function collisionHistoryShowAll() {
   collisionHist.limit = collisionHist.total || collisionHist.held || 0;
   paintCollisionHistory();
+  if (collisionHist.limit > collisionHist.records.length) void collisionHistoryFetch();
 }
 
 function collisionHistorySetFilter(text) {

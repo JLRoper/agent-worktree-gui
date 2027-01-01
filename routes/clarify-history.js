@@ -463,7 +463,7 @@ export function createClarifyHistoryRoutes({
         // derivation rather than paying for the one it did not ask for.
         if (!wantsCards) body.at = one.at;
       }
-      sendJson(res, 200, body);
+      sendJson(res, 200, body, { etag: true, etagOmit: ["at"] });
       return true;
     }
     const out = store.items({ limit, replies, jobOf, settled });
@@ -475,27 +475,32 @@ export function createClarifyHistoryRoutes({
     // `open` (the cards the reader can still press) and `reasked` stay complete on every read: they are small, and a
     // truncated answerable list is the defect this route must not have either.
     const whole = !(Number.isFinite(Number(limit)) && Number(limit) > 0) || out.total <= Number(limit);
-    sendJson(res, 200, {
-      entries: entries.map(rename),
-      items: out.items.map(rename),
-      total: out.total,
-      attempts: out.attempts,
-      outstanding: out.outstanding,
-      // The console's two lists, from this same read: the cards still answerable and the leftovers it draws with
-      // their turn named. A surface that lists a card and one that draws it never read two different answers.
-      open: out.open.map(rename),
-      // The cards whose run ended: answerable late, never a wait. Beside `open`, never inside it (row 1741).
-      late: out.late.map(rename),
-      ...(whole ? { unplaced: out.unplaced.map(rename) } : {}),
-      // The same store re-ask records the console's own `cards=1` read carries, so a popup press folds the turn card
-      // on the same paint (the popup's read applies these).
-      reasked: out.reasked || [],
-      // "of the cards asked this week, how many offered four directions" - the design's measurement, counted over
-      // every kept item rather than the page the popup draws.
-      fourDirections: out.fourDirections,
-      kept: out.kept,
-      cap: out.cap,
-    });
+    sendJson(
+      res,
+      200,
+      {
+        entries: entries.map(rename),
+        items: out.items.map(rename),
+        total: out.total,
+        attempts: out.attempts,
+        outstanding: out.outstanding,
+        // The console's two lists, from this same read: the cards still answerable and the leftovers it draws with
+        // their turn named. A surface that lists a card and one that draws it never read two different answers.
+        open: out.open.map(rename),
+        // The cards whose run ended: answerable late, never a wait. Beside `open`, never inside it (row 1741).
+        late: out.late.map(rename),
+        ...(whole ? { unplaced: out.unplaced.map(rename) } : {}),
+        // The same store re-ask records the console's own `cards=1` read carries, so a popup press folds the turn card
+        // on the same paint (the popup's read applies these).
+        reasked: out.reasked || [],
+        // "of the cards asked this week, how many offered four directions" - the design's measurement, counted over
+        // every kept item rather than the page the popup draws.
+        fourDirections: out.fourDirections,
+        kept: out.kept,
+        cap: out.cap,
+      },
+      { etag: true },
+    );
     return true;
   };
 }

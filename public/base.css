@@ -101,3 +101,12 @@ body {
 html { overflow-anchor: none; }
 
 button, select, input, textarea { font-family: var(--ui); }
+
+#btn-assistant:focus-visible,
+#btn-deliver:focus-visible,
+#btn-bugs:focus-visible,
+#btn-settings:focus-visible,
+#btn-collapse-all:focus-visible,
+#job-prompt:focus-visible,
+#job-cwd:focus-visible,
+#job-project:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }

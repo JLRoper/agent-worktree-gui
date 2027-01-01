@@ -1734,7 +1734,7 @@ function rootOf(project, roots = state.scanRoots) {
   if (tagged) return tagged;
   const raw = normPath(project.path);
   const lower = raw.toLowerCase();
-  if (!lower) return "(unknown folder)";
+  if (!lower) return "unlocated";
   const list = (roots || []).map(normPath).filter(Boolean);
   const match = list
     .filter((r) => lower === r.toLowerCase() || lower.startsWith(`${r.toLowerCase()}/`))
@@ -1748,6 +1748,7 @@ function rootOf(project, roots = state.scanRoots) {
 // the user recognises — while a posix path keeps its slashes.
 function labelRoot(root) {
   const r = String(root || "");
+  if (r === "unlocated") return r;
   if (/^[A-Za-z]:\//.test(r)) return `${r.replace(/\//g, "\\")}\\`;
   return r.endsWith("/") ? r : `${r}/`;
 }

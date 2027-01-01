@@ -24,6 +24,14 @@ test("broadcast skips event serialization entirely when no client is connected",
   assert.equal(measurements, 1);
   assert.equal(frames.length, 1, "one frame per connected client");
   assert.match(frames[0], /^event: row\ndata: /);
+  // Dead clients are pruned before serialization so JSON.stringify does not run for closed sockets.
+  clients.clear();
+  clients.add({ destroyed: true, write: () => { throw new Error("should not write"); } });
+  clients.add({ writableEnded: true, write: () => { throw new Error("should not write"); } });
+  measurements = 0;
+  assert.doesNotThrow(() => broadcast(cyclic));
+  assert.equal(clients.size, 0);
+  assert.equal(measurements, 0);
 });
 
 test("row event overlays run only when a browser is listening", () => {

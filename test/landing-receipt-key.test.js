@@ -143,3 +143,40 @@ test("a row's reviewPr names its repository, and the door names the repositories
   assert.match(refused.error, /There is a receipt for PR #118 in IA\/ai-pipeline-gui, not in IA\/ai-development-factory/);
   assert.match(refused.error, /--repo-key IA\/ai-development-factory/);
 });
+
+test("readReceipts caches unchanged files, invalidates on rewrite, and prunes deleted files", () => {
+  const dir = stateDir();
+  try {
+    assert.equal(writeReceipt(dir, green({ pr: 10, repo: "IA/repo-a", at: "2026-12-02T00:00:00.000Z" })).ok, true);
+    assert.equal(writeReceipt(dir, green({ pr: 11, repo: "IA/repo-a", at: "2026-12-01T00:00:00.000Z" })).ok, true);
+    const badFile = path.join(dir, "landing-receipts", "pr-12-ia-repo-a.json");
+    writeFileSync(badFile, "{not json", "utf8");
+
+    const first = readReceipts(dir);
+    assert.deepEqual(first.map((r) => r.pr), [11, 10], "oldest first, corrupt skipped");
+
+    const second = readReceipts(dir);
+    assert.equal(second.length, 2);
+    assert.notEqual(second, first, "returns a fresh array copy so callers cannot mutate the cache");
+    assert.equal(second[0], first[0], "unchanged file reuses cached parsed object");
+    assert.equal(second[1], first[1], "unchanged file reuses cached parsed object");
+
+    // Rewriting via writeReceipt invalidates the entry immediately even if size and timestamp match.
+    assert.equal(writeReceipt(dir, red({ pr: 11, repo: "IA/repo-a", at: "2026-12-03T00:00:00.000Z" })).ok, true);
+    const afterRewrite = readReceipts(dir);
+    assert.deepEqual(afterRewrite.map((r) => r.pr), [10, 11], "resort reflects updated timestamp");
+    assert.equal(afterRewrite[1].ok, false, "updated receipt contents are visible immediately");
+
+    // Fixing the previously corrupt file in place (size changes) makes it readable.
+    writeFileSync(badFile, JSON.stringify({ ...green({ pr: 12, repo: "IA/repo-a", at: "2026-12-01T12:00:00.000Z" }) }), "utf8");
+    const afterFix = readReceipts(dir);
+    assert.deepEqual(afterFix.map((r) => r.pr), [12, 10, 11]);
+
+    // Removing a file prunes it immediately.
+    rmSync(badFile);
+    const afterDelete = readReceipts(dir);
+    assert.deepEqual(afterDelete.map((r) => r.pr), [10, 11]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

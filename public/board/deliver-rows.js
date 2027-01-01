@@ -179,7 +179,12 @@ function openDeliverPop() {
 function closeDeliverPop({ focus = false } = {}) {
   if (!deliver.open && (!deliver.el || deliver.el.hidden)) return;
   deliver.open = false;
-  if (deliver.el) deliver.el.hidden = true;
+  if (deliver.el) {
+    deliver.el.hidden = true;
+    // Release rendered row DOM nodes while closed; cached JS data stays intact so reopening repaints immediately.
+    const list = deliver.el.querySelector?.("#dl-list");
+    if (list) list.innerHTML = "";
+  }
   $("btn-deliver")?.setAttribute("aria-expanded", "false");
   clearInterval(deliver.agesTimer);
   deliver.agesTimer = null;

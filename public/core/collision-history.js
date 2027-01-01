@@ -130,7 +130,7 @@
       const would = rec?.reason?.would || null;
       const lead = state === "waiting" ? "waiting on you" : "in the assistants' pass";
       if (would && would.pick) {
-        return `${lead} · if nobody rules: ${would.name || (would.pick === "a" ? sideName(rec?.a) : sideName(rec?.b))} would go first (${ruleLabel(would.rule || rule)})`;
+        return `${lead} · if nobody rules: ${would.name || (would.pick === "a" ? sideName(rec?.a) : sideName(rec?.b))} first (${ruleLabel(would.rule || rule)})`;
       }
       if (would) return `${lead} · if nobody rules: nothing can pick (${ruleLabel(would.rule || rule)})`;
       // A reported note is waiting because of the report's own verdict, not because a rule declined: say that.

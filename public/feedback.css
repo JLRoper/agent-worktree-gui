@@ -94,7 +94,7 @@
   padding: 4px 11px 5px;
   border-bottom: 1px solid #2a2340;
   background: #120f1d;
-  font: 9.5px/1.5 var(--mono); color: #a78ad6;
+  font: 10.5px/1.5 var(--mono); color: #a78ad6;
   letter-spacing: .02em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -131,7 +131,7 @@
 .ch-pop .ch-searchclear[disabled] { opacity: .35; cursor: default; }
 .ch-pop .ch-searchcount {
   flex: 0 0 auto;
-  font: 9.5px/1.5 var(--mono);
+  font: 10.5px/1.5 var(--mono);
   color: #a78ad6;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -139,7 +139,7 @@
 .ch-pop .ch-count {
   flex: 0 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 10px/1.5 var(--mono); color: var(--dim);
+  font: 11px/1.5 var(--mono); color: var(--dim);
 }
 .ch-pop .ch-close {
   margin-left: auto; flex: none;
@@ -179,7 +179,7 @@
 .ch-pop .ch-mark {
   grid-column: 1;
   justify-self: start;
-  font: 600 9.5px/1.7 var(--mono);
+  font: 600 10.5px/1.7 var(--mono);
   letter-spacing: .04em;
   text-transform: uppercase;
   padding: 0 5px;
@@ -195,7 +195,7 @@
 .ch-pop .ch-q a:hover, .ch-pop .ch-answer a:hover { color: #d9c6ff; text-decoration: underline solid; }
 /* An answered row: the QUESTION is the quiet half, the ANSWER is the row's loudest thing. The two rules below are what
    put that in the paint order the brief asks for, rather than one grey block with nothing standing out of it. */
-.ch-pop .ch-q.is-muted { color: #5f6875; font-weight: 400; }
+.ch-pop .ch-q.is-muted { color: #8b949e; font-weight: 400; }
 .ch-pop .ch-answer {
   grid-column: 1 / -1;
   font: 600 12.5px/1.5 var(--ui);
@@ -207,7 +207,7 @@
   padding: 4px 7px;
   overflow-wrap: anywhere;
 }
-.ch-pop .ch-when { grid-column: 1 / -1; font: 9.5px/1.5 var(--mono); color: var(--dimmer); }
+.ch-pop .ch-when { grid-column: 1 / -1; font: 11px/1.5 var(--mono); color: var(--dimmer); }
 .ch-pop .ch-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .ch-pop .ch-choice {
   font: 10.5px/1.6 var(--mono);
@@ -234,8 +234,8 @@
 /* The no-preference answer, last and in its own dashed shape, exactly as the turn's card draws it: not one of the
    proposed directions, and not a denial. */
 .ch-pop button.ch-choice.is-any { color: #cbbfe4; background: #191527; border-style: dashed; border-color: #4a3f6b; }
-.ch-pop .ch-sending { grid-column: 1 / -1; font: 9.5px/1.5 var(--mono); color: var(--dimmer); }
-.ch-pop .ch-refusal { grid-column: 1 / -1; font: 10px/1.5 var(--mono); color: var(--amber); }
+.ch-pop .ch-sending { grid-column: 1 / -1; font: 11px/1.5 var(--mono); color: var(--dimmer); }
+.ch-pop .ch-refusal { grid-column: 1 / -1; font: 11px/1.5 var(--mono); color: var(--amber); }
 .ch-pop .ch-row.is-answered { background: #101419; border-left-color: #3a4150; opacity: .86; }
 .ch-pop .ch-row.is-answered:hover { background: #141a22; opacity: 1; }
 .ch-pop .ch-mark-answered { color: #9aa4b2; background: #1c222b; }
@@ -257,7 +257,7 @@
 .ch-pop .ch-reask {
   grid-column: 1 / -1;
   justify-self: start;
-  font: 600 10px/1.6 var(--mono);
+  font: 600 11px/1.6 var(--mono);
   color: #ffe6b0;
   background: #2a2312;
   border: 1px solid #6b551f;
@@ -267,7 +267,7 @@
 }
 .ch-pop .ch-reask:hover, .ch-pop .ch-reask:focus-visible { color: #fff3d0; border-color: var(--amber); outline: none; }
 .ch-pop .ch-reask[disabled] { opacity: .55; cursor: progress; }
-.ch-pop .ch-reask-note { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #b79bff; }
+.ch-pop .ch-reask-note { grid-column: 1 / -1; font: 11px/1.6 var(--mono); color: #b79bff; }
 /* ANSWERED IN A REPLY is neither the grey of an answer the card recorded nor the amber of a miss: the reader did
    answer, the panel just never saw the answer itself. Violet, quieter than the answered row's answer block, with the
    press and the "open the turn" line carrying the reader to the words they wrote. */
@@ -282,7 +282,7 @@
 .ch-pop .ch-attempts { grid-column: 1 / -1; display: block; margin-top: 2px; }
 .ch-pop .ch-attempt-toggle {
   display: inline-block;
-  font: 9.5px/1.6 var(--mono);
+  font: 10.5px/1.6 var(--mono);
   color: #9d8bc4;
   background: #1a1526;
   border: 1px solid #372b52;
@@ -296,12 +296,12 @@
 .ch-pop .ch-attempt-toggle.is-open .ch-attempt-caret { transform: rotate(90deg); }
 .ch-pop .ch-attempt-list { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 1px 2px; padding-left: 8px; border-left: 1px solid #372b52; }
 .ch-pop .ch-attempt-list[hidden] { display: none; }
-.ch-pop .ch-attempt { font: 9.5px/1.6 var(--mono); color: #8f97a5; overflow-wrap: anywhere; }
+.ch-pop .ch-attempt { font: 11px/1.6 var(--mono); color: #8f97a5; overflow-wrap: anywhere; }
 .ch-pop .ch-attempt.is-newest { color: #b9c2cf; }
 .ch-pop .ch-meta {
   grid-column: 1 / -1;
   display: flex; flex-wrap: wrap; gap: 3px 8px;
-  font: 9.5px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: var(--dimmer);
   overflow-wrap: anywhere;
 }
@@ -326,7 +326,7 @@
 .ch-pop .ch-band {
   grid-column: 1 / -1;
   display: flex; align-items: baseline; gap: 5px;
-  font: 9.5px/1.6 var(--mono);
+  font: 10.5px/1.6 var(--mono);
   color: var(--dimmer);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -399,7 +399,7 @@
   margin-right: 6px;
   padding: 0 5px;
   border-radius: 3px;
-  font: 600 9px/1.6 var(--mono);
+  font: 600 10.5px/1.6 var(--mono);
   letter-spacing: .04em;
   text-transform: uppercase;
   color: #0f1219;
@@ -428,16 +428,16 @@
 .ch-pop .ch-foot {
   flex: none;
   display: flex; align-items: center; gap: 8px;
-  padding: 5px 9px;
+  padding: 5px 26px 5px 9px;
   border-top: 1px solid #2a2340;
   background: #12101c;
-  font: 10px/1.5 var(--mono);
+  font: 11px/1.5 var(--mono);
   color: var(--dim);
 }
 .ch-pop .ch-foot-text { flex: 1 1 auto; min-width: 0; }
 .ch-pop .ch-more {
   flex: none;
-  font: 10px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: #e7d6ff;
   background: #241a3c;
   border: 1px solid #4b3a75;
@@ -450,7 +450,7 @@
 .ch-pop .ch-none.is-error { color: #ffb4ae; }
 .ch-pop .ch-retry {
   margin-left: 6px;
-  font: 10px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: #e7d6ff;
   background: #241a3c;
   border: 1px solid #4b3a75;
@@ -564,12 +564,12 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
 .co-pop .co-filter input:focus { outline: none; border-color: #e5534b; }
 .co-pop .co-filter input::placeholder { color: var(--dimmer); }
 .co-pop .co-q-clear {
-  flex: none; font: 10px/1.6 var(--mono); color: var(--dim);
+  flex: none; font: 11px/1.6 var(--mono); color: var(--dim);
   background: none; border: 1px solid transparent; border-radius: 4px; padding: 0 5px; cursor: pointer;
 }
 .co-pop .co-q-clear:hover { color: var(--text); border-color: var(--line); }
 .co-pop .co-q-clear[hidden] { display: none; }
-.co-pop .co-q-count { flex: none; font: 9.5px/1.6 var(--mono); color: #bf918b; }
+.co-pop .co-q-count { flex: none; font: 10.5px/1.6 var(--mono); color: #bf918b; }
 .co-pop .co-q-count[hidden] { display: none; }
 
 /* A row is a column, not a grid: a collision carries a pair, an evidence line, a reason and a control bar, and a grid
@@ -580,7 +580,7 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
 .co-pop .co-row.is-waiting.is-active { border-color: #ff8f87; background: #2e181a; }
 .co-pop .co-row.is-ruled { background: #101419; border-left-color: #3a4150; }
 .co-pop .co-row.is-superseded, .co-pop .co-row.is-absent { background: #11141a; border-left-color: #4a4458; opacity: .9; }
-.co-pop .co-mark { grid-column: auto; justify-self: start; font: 600 9.5px/1.7 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 0 5px; border-radius: 3px; }
+.co-pop .co-mark { grid-column: auto; justify-self: start; font: 600 10.5px/1.7 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 0 5px; border-radius: 3px; }
 .co-pop .co-mark-waiting { color: #ffd7d5; background: #3d1c1d; }
 .co-pop .co-mark-ruled { color: #9fe0b4; background: #1a2a20; }
 .co-pop .co-mark-history { color: #b9a9a6; background: #221a1a; text-transform: none; }
@@ -594,7 +594,7 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
   border: 1px solid #2f3a4a; border-radius: 5px; background: #12161d;
   min-width: 0;
 }
-.co-pop .co-side.is-empty { border-style: dashed; color: var(--dimmer); font: 10px/1.6 var(--mono); }
+.co-pop .co-side.is-empty { border-style: dashed; color: var(--dimmer); font: 11px/1.6 var(--mono); }
 .co-pop .co-open {
   font: 600 11.5px/1.5 var(--ui);
   color: #ffb4ae;
@@ -606,24 +606,24 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
   text-underline-offset: 2px;
 }
 .co-pop .co-open:hover, .co-pop .co-open:focus-visible { color: #fff; text-decoration-color: #ff8f87; outline: none; }
-.co-pop .co-branch { font: 9.5px/1.6 var(--mono); color: #8fa0b5; overflow-wrap: anywhere; }
-.co-pop .co-task { font: 9.5px/1.6 var(--mono); color: var(--dimmer); }
-.co-pop .co-vs { font: 9px/1.4 var(--mono); color: var(--dimmer); letter-spacing: .08em; text-transform: uppercase; }
+.co-pop .co-branch { font: 11px/1.6 var(--mono); color: #8fa0b5; overflow-wrap: anywhere; }
+.co-pop .co-task { font: 11px/1.6 var(--mono); color: var(--dimmer); }
+.co-pop .co-vs { font: 10.5px/1.4 var(--mono); color: var(--dimmer); letter-spacing: .08em; text-transform: uppercase; }
 .co-pop .co-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .co-pop .co-files { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .co-pop .co-file {
-  font: 9.5px/1.6 var(--mono); color: #ffb4ae;
+  font: 10.5px/1.6 var(--mono); color: #ffb4ae;
   background: #241416; border: 1px solid #57262a; border-radius: 4px; padding: 0 5px;
   overflow-wrap: anywhere;
 }
 .co-pop .co-file.is-more { color: #bf918b; border-style: dashed; }
-.co-pop .co-files-none { font: 9.5px/1.6 var(--mono); color: var(--dimmer); }
-.co-pop .co-rel { font: 9.5px/1.6 var(--mono); color: #bf918b; }
-.co-pop .co-filed { font: 9.5px/1.6 var(--mono); color: #a08a55; }
+.co-pop .co-files-none { font: 11px/1.6 var(--mono); color: var(--dimmer); }
+.co-pop .co-rel { font: 10.5px/1.6 var(--mono); color: #bf918b; }
+.co-pop .co-filed { font: 10.5px/1.6 var(--mono); color: #a08a55; }
 .co-pop .co-rulebar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; }
 .co-pop .co-note {
   flex: 1 1 190px; min-width: 0;
-  font: 10px/1.7 var(--mono);
+  font: 11px/1.7 var(--mono);
   color: var(--text);
   background: #1a1012;
   border: 1px solid #4a2226;
@@ -634,7 +634,7 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
 .co-pop .co-note::placeholder { color: var(--dimmer); }
 .co-pop .co-rule {
   flex: none;
-  font: 600 10px/1.7 var(--ui);
+  font: 600 11px/1.7 var(--ui);
   color: #ffd7d5;
   background: #331a1c;
   border: 1px solid #8a3a36;
@@ -644,8 +644,8 @@ tbody tr.row.flash-clarify { animation: flashrow-clarify var(--flash-row, 900ms)
 }
 .co-pop .co-rule:hover, .co-pop .co-rule:focus-visible { background: #3d1c1d; border-color: #ff8f87; outline: none; }
 .co-pop .co-rule[disabled] { opacity: .5; cursor: progress; }
-.co-pop .co-note-read { font: 10px/1.6 var(--mono); color: #ffc9c4; overflow-wrap: anywhere; }
-.co-pop .co-meta { font: 9.5px/1.6 var(--mono); color: var(--dimmer); }
+.co-pop .co-note-read { font: 11px/1.6 var(--mono); color: #ffc9c4; overflow-wrap: anywhere; }
+.co-pop .co-meta { font: 11px/1.6 var(--mono); color: var(--dimmer); }
 
 /* The landing ring: a side's press opens the tree's board row, and the row (and its card) takes the collision red,
    the same 900ms the worktree links flash in, so the row that was opened is the row the eye lands on. */
@@ -714,7 +714,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
   font: 700 11px/17px var(--ui);
 }
 .ph-pop .ph-title { font: 600 11.5px/1.4 var(--ui); color: #ffd479; }
-.ph-pop .ph-count { flex: 1 1 auto; font: 10px/1.5 var(--mono); color: var(--dim); }
+.ph-pop .ph-count { flex: 1 1 auto; font: 11px/1.5 var(--mono); color: var(--dim); }
 .ph-pop .ph-close {
   flex: none;
   width: 20px; height: 20px; padding: 0;
@@ -745,7 +745,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-row:focus-visible, .ph-pop .ph-row.is-active { outline: none; border-color: var(--amber); background: #1c1a12; }
 .ph-pop .ph-row.is-open { border-left-color: var(--amber); }
 .ph-pop .ph-mark {
-  font: 700 9.5px/1.6 var(--mono);
+  font: 700 10.5px/1.6 var(--mono);
   letter-spacing: .02em;
   text-transform: uppercase;
   padding: 0 5px;
@@ -755,7 +755,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-mark-open { color: #ffd479; background: #2a2312; }
 .ph-pop .ph-mark-answered { color: #9aa4b2; background: #1c222b; }
 .ph-pop .ph-mark-expired { color: #ffd479; background: #2a2312; text-transform: none; }
-.ph-pop .ph-when { justify-self: end; font: 9.5px/1.6 var(--mono); color: var(--dimmer); white-space: nowrap; }
+.ph-pop .ph-when { justify-self: end; font: 11px/1.6 var(--mono); color: var(--dimmer); white-space: nowrap; }
 .ph-pop .ph-when.is-low { color: #ffb4ae; }
 .ph-pop .ph-when.is-over { color: #ff8f87; }
 .ph-pop .ph-cmd {
@@ -768,9 +768,9 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
   max-height: 8.5em;
   overflow-y: auto;
 }
-.ph-pop .ph-cmd.is-muted { color: #5f6875; }
+.ph-pop .ph-cmd.is-muted { color: #8b949e; }
 .ph-pop .ph-q { grid-column: 1 / -1; color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
-.ph-pop .ph-policy { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #d9b75c; overflow-wrap: anywhere; }
+.ph-pop .ph-policy { grid-column: 1 / -1; font: 11px/1.6 var(--mono); color: #d9b75c; overflow-wrap: anywhere; }
 .ph-pop .ph-answer { grid-column: 1 / -1; color: #dfe3ea; font-weight: 600; overflow-wrap: anywhere; }
 .ph-pop .ph-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .ph-pop .ph-choice {
@@ -788,16 +788,16 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-choice[disabled] { opacity: .45; cursor: default; }
 .ph-pop .ph-choice[disabled]:hover { color: #ffd479; background: #2a2312; border-color: #5b4a22; }
 .ph-pop .ph-choice.is-deny[disabled]:hover { color: #ffb4ae; background: #2a1416; border-color: #6d2c30; }
-.ph-pop .ph-err { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #ffb4ae; }
+.ph-pop .ph-err { grid-column: 1 / -1; font: 11px/1.6 var(--mono); color: #ffb4ae; }
 .ph-pop .ph-err:empty { display: none; }
-.ph-pop .ph-note { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: var(--dim); }
+.ph-pop .ph-note { grid-column: 1 / -1; font: 11px/1.6 var(--mono); color: var(--dim); }
 /* THE RE-ASK, on an expired row only. The row's own warning amber, because the press is an act on a request that
    slipped: a real button (keyboard reaches it and Enter activates it) under the request text, replaced by the quiet
    amber record once the reader has used it. It is never drawn beside a choice: an expired row has no live request. */
 .ph-pop .ph-reask {
   grid-column: 1 / -1;
   justify-self: start;
-  font: 600 10px/1.6 var(--mono);
+  font: 600 11px/1.6 var(--mono);
   color: #ffe6b0;
   background: #2a2312;
   border: 1px solid #6b551f;
@@ -807,7 +807,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 }
 .ph-pop .ph-reask:hover, .ph-pop .ph-reask:focus-visible { color: #fff3d0; border-color: var(--amber); outline: none; }
 .ph-pop .ph-reask[disabled] { opacity: .55; cursor: progress; }
-.ph-pop .ph-reask-note { grid-column: 1 / -1; font: 9.5px/1.6 var(--mono); color: #d9b75c; }
+.ph-pop .ph-reask-note { grid-column: 1 / -1; font: 11px/1.6 var(--mono); color: #d9b75c; }
 .ph-pop .ph-row.is-answered { background: #101419; border-left-color: #3a4150; opacity: .86; }
 .ph-pop .ph-row.is-answered:hover { background: #141a22; opacity: 1; }
 .ph-pop .ph-row.is-expired { background: #15130d; border-left-color: var(--amber); }
@@ -817,7 +817,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-meta {
   grid-column: 1 / -1;
   display: flex; flex-wrap: wrap; gap: 3px 8px;
-  font: 9.5px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: var(--dimmer);
   overflow-wrap: anywhere;
 }
@@ -830,16 +830,16 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-foot {
   flex: none;
   display: flex; align-items: center; gap: 8px;
-  padding: 5px 9px;
+  padding: 5px 26px 5px 9px;
   border-top: 1px solid #2f2915;
   background: #141208;
-  font: 10px/1.5 var(--mono);
+  font: 11px/1.5 var(--mono);
   color: var(--dim);
 }
 .ph-pop .ph-foot-text { flex: 1 1 auto; min-width: 0; }
 .ph-pop .ph-more {
   flex: none;
-  font: 10px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: #ffd479;
   background: #2a2312;
   border: 1px solid #5b4a22;
@@ -852,7 +852,7 @@ tbody tr.row.co-flash { animation: flashrow-collision var(--flash-row, 900ms) ea
 .ph-pop .ph-none.is-error { color: #ffb4ae; }
 .ph-pop .ph-retry {
   margin-left: 6px;
-  font: 10px/1.6 var(--mono);
+  font: 11px/1.6 var(--mono);
   color: #ffd479;
   background: #2a2312;
   border: 1px solid #5b4a22;
