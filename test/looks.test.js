@@ -282,8 +282,9 @@ test("a gesture's save is the whole record, and the answer is what the page keep
       addBarBright: 40,
       addBarTop: true,
       cmdLook: { rows: 2, side: 0, pad: 8, padTop: 0, padBottom: 0, blank: 0, con: 10 },
+      theme: "slate",
     },
-    "every field is sent, so a save is self-contained - the seven, not only the four",
+    "every field is sent, so a save is self-contained - the eight, not only the seven",
   );
   assert.equal(page.state.projectHues.get("alpha"), 10, "the stored (wrapped) hue is what the page ends on");
 });

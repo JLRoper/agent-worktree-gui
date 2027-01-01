@@ -856,14 +856,94 @@ function applyTextStyle(kind, { save = false, color, size } = {}) {
   }
 }
 
+const THEME_KEY = "wtgui.theme";
+const THEME_IDS = Object.freeze([
+  "slate",
+  "nordic-frost",
+  "espresso-amber",
+  "catppuccin-mocha",
+  "linear-oled",
+  "paper-daylight",
+]);
+
+function normalizeThemeId(id) {
+  const s = typeof id === "string" ? id : String(id ?? "");
+  return THEME_IDS.includes(s) ? s : "slate";
+}
+
+function themeSetting() {
+  try {
+    return normalizeThemeId(localStorage.getItem(THEME_KEY));
+  } catch {
+    return "slate";
+  }
+}
+
+function activeThemeId() {
+  const docEl = document.documentElement;
+  const raw = docEl && docEl.dataset ? docEl.dataset.theme : "";
+  return normalizeThemeId(raw || "slate");
+}
+
+function applyTheme(id, { save = true } = {}) {
+  const value = normalizeThemeId(id);
+  const docEl = document.documentElement;
+  if (docEl) {
+    if (docEl.dataset) {
+      if (value === "slate") delete docEl.dataset.theme;
+      else docEl.dataset.theme = value;
+    } else if (value === "slate" && typeof docEl.removeAttribute === "function") {
+      docEl.removeAttribute("data-theme");
+    } else if (typeof docEl.setAttribute === "function") {
+      docEl.setAttribute("data-theme", value);
+    }
+  }
+  const sel = $("theme");
+  if (sel && sel.value !== value) sel.value = value;
+  const swatches = document.querySelectorAll ? document.querySelectorAll("[data-theme-set]") : [];
+  for (const btn of swatches) {
+    const on = btn.dataset && btn.dataset.themeSet === value;
+    if (btn.classList) btn.classList.toggle("is-active", on);
+    if (typeof btn.setAttribute === "function") btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  const isSlate = value === "slate";
+  const contrastInput = $("contrast");
+  if (contrastInput) {
+    contrastInput.disabled = !isSlate;
+    contrastInput.title = isSlate ? "" : "Panel contrast applies to the Slate theme";
+  }
+  const contrastRow = $("contrast-row");
+  if (contrastRow && contrastRow.classList) contrastRow.classList.toggle("is-theme-disabled", !isSlate);
+  const contrastNote = $("theme-contrast-note");
+  if (contrastNote) contrastNote.hidden = isSlate;
+  const root = docEl && docEl.style;
+  if (isSlate) {
+    if (typeof contrastSetting === "function") applyContrast(contrastSetting(), { save: false });
+  } else if (root && typeof root.removeProperty === "function" && typeof CONTRAST_MAX === "object" && CONTRAST_MAX) {
+    for (const name of Object.keys(CONTRAST_MAX)) root.removeProperty(name);
+    root.removeProperty("--path-ink");
+  }
+  if (save) {
+    try {
+      localStorage.setItem(THEME_KEY, value);
+    } catch {
+      /* private mode: the choice just will not persist */
+    }
+    if (typeof wtLooks === "object" && wtLooks) wtLooks.save({ theme: value });
+  }
+  return value;
+}
+
 function applyContrast(pct, { save = true } = {}) {
   const p = Math.max(0, Math.min(100, Math.round(Number(pct)) || 0));
   const k = p / 100;
   const root = document.documentElement.style;
-  for (const [name, target] of Object.entries(CONTRAST_MAX)) root.setProperty(name, contrastColor(target, k));
-  // The head path's ink is part of the same scale: it is lifted only where the raised surface it sits on needs it,
-  // so the path reads at every stop instead of failing above a third of the slider.
-  root.setProperty("--path-ink", contrastPathInk(k));
+  if (activeThemeId() === "slate") {
+    for (const [name, target] of Object.entries(CONTRAST_MAX)) root.setProperty(name, contrastColor(target, k));
+    // The head path's ink is part of the same scale: it is lifted only where the raised surface it sits on needs it,
+    // so the path reads at every stop instead of failing above a third of the slider.
+    root.setProperty("--path-ink", contrastPathInk(k));
+  }
   const input = $("contrast");
   if (input && Number(input.value) !== p) input.value = String(p);
   const label = $("contrast-pct");

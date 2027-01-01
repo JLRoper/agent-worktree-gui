@@ -1,0 +1,1381 @@
+/* public/core/themes.css
+   Panel colour themes (Settings > Display > Theme) and the Theme swatch bar.
+
+   Lives under public/core/ alongside pipeline-card.css and task-card.css, outside the 21 pinned split sheets.
+   Slate is the resting palette in base.css and sets no data-theme attribute; every theme override below is
+   scoped strictly to html[data-theme="<id>"] so Slate is completely untouched.
+   ------------------------------------------------------------------------------------------------ */
+
+/* ---- Theme swatch bar (Settings > Display) -------------------------------------------------- */
+.theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.theme-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--dim);
+  font: 10px/1.2 var(--ui);
+  cursor: pointer;
+  transition: border-color .12s ease, background .12s ease, color .12s ease;
+}
+.theme-swatch:hover {
+  border-color: var(--dim);
+  color: var(--text);
+  background: var(--hover);
+}
+.theme-swatch:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.theme-swatch.is-active,
+.theme-swatch[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--text);
+  background: var(--panel-2);
+  box-shadow: 0 0 0 1px var(--blue) inset;
+}
+.theme-swatch-chip {
+  display: flex;
+  width: 100%;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, .28);
+}
+.theme-swatch-chip > span { flex: 1 1 0; }
+.theme-swatch-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-row.is-theme-disabled {
+  opacity: .55;
+}
+.settings-row.is-theme-disabled input[type="range"] {
+  cursor: not-allowed;
+}
+.theme-contrast-note {
+  margin: 4px 0 0;
+  font: 10.5px/1.4 var(--ui);
+  color: var(--dimmer);
+}
+
+/* ---- Alternate theme palettes --------------------------------------------------------------- */
+
+html[data-theme="nordic-frost"] {
+  color-scheme: dark;
+  --bg: #242933;
+  --panel: #2e3440;
+  --panel-2: #353c4a;
+  --surface: #272d38;
+  --card: #2c323e;
+  --console: #1f242d;
+  --hover: #3b4252;
+  --band: #323947;
+  --line: #434c5e;
+  --text: #eceff4;
+  --dim: #b8c2d1;
+  --dimmer: #96a3b7;
+  --path-ink: #96a3b7;
+  --green: #a3be8c;
+  --green-bg: #2a3428;
+  --red: #d07078;
+  --red-bg: #3a262b;
+  --amber: #ebcb8b;
+  --amber-bg: #3a3426;
+  --blue: #88c0d0;
+  --blue-bg: #243540;
+  --violet: #b48ead;
+  --violet-bg: #352b38;
+  --theme-primary-bg: #5e81ac;
+  --theme-primary-hover: #6c8eb8;
+  --theme-primary-border: #81a1c1;
+  --theme-primary-ink: #eceff4;
+  --theme-accent-line: #5e81ac;
+  --theme-topbar-top: #2b313d;
+  --theme-topbar-bot: #242933;
+  --theme-scroll: #4c566a;
+  --theme-scroll-hover: #5e6a82;
+  --theme-scroll-active: #6e7b94;
+  --theme-shadow: rgba(10, 12, 18, .48);
+  --theme-soft-tint: rgba(236, 239, 244, .035);
+  --theme-soft-tint-strong: rgba(236, 239, 244, .06);
+  --theme-badge-ink: #1f242d;
+  --theme-green-border: #4e6346;
+  --theme-red-border: #7a4249;
+  --theme-amber-border: #7a663d;
+  --theme-blue-border: #4c7382;
+  --theme-violet-border: #6c5068;
+  --theme-scan-bg: #233330;
+  --theme-scan-border: #3f635b;
+  --theme-scan-ink: #a3d1c4;
+  --theme-meter-track: #1f242d;
+  --theme-collision-grad-a: #3a262b;
+  --theme-collision-grad-b: #322227;
+  --theme-code-bg: #232833;
+  --theme-focus: #88c0d0;
+  --theme-diff-del-bg: rgba(208, 112, 120, .14);
+  --theme-diff-add-bg: rgba(163, 190, 140, .14);
+  --theme-diff-mod-bg: rgba(235, 203, 139, .14);
+  --theme-console-overlay: rgba(31, 36, 45, .92);
+  --theme-search-hi-bg: #4c566a;
+  --theme-search-hi-ink: #eceff4;
+}
+
+html[data-theme="espresso-amber"] {
+  color-scheme: dark;
+  --bg: #141210;
+  --panel: #1c1915;
+  --panel-2: #24201b;
+  --surface: #171411;
+  --card: #1b1814;
+  --console: #0f0d0b;
+  --hover: #29241e;
+  --band: #221e19;
+  --line: #342e27;
+  --text: #f0e9db;
+  --dim: #bdb3a3;
+  --dimmer: #9c9282;
+  --path-ink: #9c9282;
+  --green: #6fb07c;
+  --green-bg: #1a281d;
+  --red: #e06c65;
+  --red-bg: #2e1b1a;
+  --amber: #e0a43b;
+  --amber-bg: #2d2312;
+  --blue: #58b4bc;
+  --blue-bg: #162628;
+  --violet: #c091db;
+  --violet-bg: #261c2e;
+  --theme-primary-bg: #b87d1e;
+  --theme-primary-hover: #ca8c26;
+  --theme-primary-border: #e0a43b;
+  --theme-primary-ink: #141210;
+  --theme-accent-line: #e0a43b;
+  --theme-topbar-top: #1a1713;
+  --theme-topbar-bot: #141210;
+  --theme-scroll: #3f3830;
+  --theme-scroll-hover: #52493f;
+  --theme-scroll-active: #63584b;
+  --theme-shadow: rgba(0, 0, 0, .58);
+  --theme-soft-tint: rgba(240, 233, 219, .035);
+  --theme-soft-tint-strong: rgba(240, 233, 219, .06);
+  --theme-badge-ink: #141210;
+  --theme-green-border: #33573b;
+  --theme-red-border: #6e3532;
+  --theme-amber-border: #78581f;
+  --theme-blue-border: #2c5b60;
+  --theme-violet-border: #5a3d6b;
+  --theme-scan-bg: #172620;
+  --theme-scan-border: #2c5243;
+  --theme-scan-ink: #91d1b2;
+  --theme-meter-track: #0f0d0b;
+  --theme-collision-grad-a: #2e1b1a;
+  --theme-collision-grad-b: #241615;
+  --theme-code-bg: #13110e;
+  --theme-focus: #e0a43b;
+  --theme-diff-del-bg: rgba(224, 108, 101, .14);
+  --theme-diff-add-bg: rgba(111, 176, 124, .14);
+  --theme-diff-mod-bg: rgba(224, 164, 59, .14);
+  --theme-console-overlay: rgba(15, 13, 11, .92);
+  --theme-search-hi-bg: #6b4c1c;
+  --theme-search-hi-ink: #f0e9db;
+}
+
+html[data-theme="catppuccin-mocha"] {
+  color-scheme: dark;
+  --bg: #181825;
+  --panel: #1e1e2e;
+  --panel-2: #252538;
+  --surface: #1b1b29;
+  --card: #1e1e2e;
+  --console: #11111b;
+  --hover: #313244;
+  --band: #232334;
+  --line: #313244;
+  --text: #cdd6f4;
+  --dim: #a6adc8;
+  --dimmer: #9399b2;
+  --path-ink: #9399b2;
+  --green: #a6e3a1;
+  --green-bg: #1f2e24;
+  --red: #f38ba8;
+  --red-bg: #311d29;
+  --amber: #f9e2af;
+  --amber-bg: #332c20;
+  --blue: #89b4fa;
+  --blue-bg: #1d2638;
+  --violet: #cba6f7;
+  --violet-bg: #291f38;
+  --theme-primary-bg: #89b4fa;
+  --theme-primary-hover: #9ec2fc;
+  --theme-primary-border: #b4befe;
+  --theme-primary-ink: #11111b;
+  --theme-accent-line: #89b4fa;
+  --theme-topbar-top: #1c1c2b;
+  --theme-topbar-bot: #181825;
+  --theme-scroll: #45475a;
+  --theme-scroll-hover: #585b70;
+  --theme-scroll-active: #6c7086;
+  --theme-shadow: rgba(10, 10, 18, .54);
+  --theme-soft-tint: rgba(205, 214, 244, .035);
+  --theme-soft-tint-strong: rgba(205, 214, 244, .06);
+  --theme-badge-ink: #11111b;
+  --theme-green-border: #3d6347;
+  --theme-red-border: #783f54;
+  --theme-amber-border: #75643f;
+  --theme-blue-border: #435e8c;
+  --theme-violet-border: #634d85;
+  --theme-scan-bg: #1b2c2a;
+  --theme-scan-border: #365955;
+  --theme-scan-ink: #94e2d5;
+  --theme-meter-track: #11111b;
+  --theme-collision-grad-a: #311d29;
+  --theme-collision-grad-b: #281822;
+  --theme-code-bg: #14141f;
+  --theme-focus: #89b4fa;
+  --theme-diff-del-bg: rgba(243, 139, 168, .13);
+  --theme-diff-add-bg: rgba(166, 227, 161, .13);
+  --theme-diff-mod-bg: rgba(249, 226, 175, .13);
+  --theme-console-overlay: rgba(17, 17, 27, .92);
+  --theme-search-hi-bg: #45475a;
+  --theme-search-hi-ink: #cdd6f4;
+}
+
+/* Slightly rounder corners for Catppuccin Mocha */
+html[data-theme="catppuccin-mocha"] .project,
+html[data-theme="catppuccin-mocha"] .agents-block .job,
+html[data-theme="catppuccin-mocha"] .settings,
+html[data-theme="catppuccin-mocha"] .ch-pop,
+html[data-theme="catppuccin-mocha"] .co-pop,
+html[data-theme="catppuccin-mocha"] .ph-pop,
+html[data-theme="catppuccin-mocha"] .deliver-pop,
+html[data-theme="catppuccin-mocha"] .rowchip-pop,
+html[data-theme="catppuccin-mocha"] .topstats-pop,
+html[data-theme="catppuccin-mocha"] #assistant.is-floating,
+html[data-theme="catppuccin-mocha"] .approval-dock {
+  border-radius: 12px;
+}
+html[data-theme="catppuccin-mocha"] .root-group { border-radius: 12px; }
+html[data-theme="catppuccin-mocha"] .root-group > .root-head { border-radius: 11px 11px 0 0; }
+html[data-theme="catppuccin-mocha"] .project > .project-head:first-child { border-radius: 11px 11px 0 0; }
+html[data-theme="catppuccin-mocha"] .collision-block,
+html[data-theme="catppuccin-mocha"] .bug-entry,
+html[data-theme="catppuccin-mocha"] .df-win,
+html[data-theme="catppuccin-mocha"] .code-box,
+html[data-theme="catppuccin-mocha"] .md-fence {
+  border-radius: 10px;
+}
+
+html[data-theme="linear-oled"] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --panel: #101014;
+  --panel-2: #17171c;
+  --surface: #0d0d10;
+  --card: #111115;
+  --console: #050507;
+  --hover: #1d1d24;
+  --band: #141419;
+  --line: #27272e;
+  --text: #f4f4f5;
+  --dim: #a1a1aa;
+  --dimmer: #8b8b96;
+  --path-ink: #8b8b96;
+  --green: #34d399;
+  --green-bg: #0c221b;
+  --red: #f87171;
+  --red-bg: #261214;
+  --amber: #fbbf24;
+  --amber-bg: #261e0d;
+  --blue: #818cf8;
+  --blue-bg: #161830;
+  --violet: #c084fc;
+  --violet-bg: #211530;
+  --theme-primary-bg: #6366f1;
+  --theme-primary-hover: #7275f4;
+  --theme-primary-border: #818cf8;
+  --theme-primary-ink: #ffffff;
+  --theme-accent-line: #818cf8;
+  --theme-topbar-top: #0e0e12;
+  --theme-topbar-bot: #09090b;
+  --theme-scroll: #30303a;
+  --theme-scroll-hover: #424250;
+  --theme-scroll-active: #525263;
+  --theme-shadow: rgba(0, 0, 0, .72);
+  --theme-soft-tint: rgba(244, 244, 245, .03);
+  --theme-soft-tint-strong: rgba(244, 244, 245, .055);
+  --theme-badge-ink: #09090b;
+  --theme-green-border: #1e5943;
+  --theme-red-border: #63272b;
+  --theme-amber-border: #664d16;
+  --theme-blue-border: #373c7a;
+  --theme-violet-border: #55327a;
+  --theme-scan-bg: #0b201b;
+  --theme-scan-border: #1c5446;
+  --theme-scan-ink: #5eead4;
+  --theme-meter-track: #050507;
+  --theme-collision-grad-a: #261214;
+  --theme-collision-grad-b: #1c0d0f;
+  --theme-code-bg: #08080a;
+  --theme-focus: #818cf8;
+  --theme-diff-del-bg: rgba(248, 113, 113, .13);
+  --theme-diff-add-bg: rgba(52, 211, 153, .13);
+  --theme-diff-mod-bg: rgba(251, 191, 36, .13);
+  --theme-console-overlay: rgba(5, 5, 7, .92);
+  --theme-search-hi-bg: #373c7a;
+  --theme-search-hi-ink: #f4f4f5;
+}
+
+html[data-theme="paper-daylight"] {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --panel-2: #eef1f5;
+  --surface: #f8f9fb;
+  --card: #ffffff;
+  --console: #f6f8fa;
+  --hover: #ebeff4;
+  --band: #f0f3f7;
+  --line: #d0d7de;
+  --text: #1f2328;
+  --dim: #4b5563;
+  --dimmer: #59636e;
+  --path-ink: #59636e;
+  --green: #1a7f37;
+  --green-bg: #dafbe1;
+  --red: #cf222e;
+  --red-bg: #ffebe9;
+  --amber: #9a6700;
+  --amber-bg: #fff8c5;
+  --blue: #0969da;
+  --blue-bg: #ddf4ff;
+  --violet: #8250df;
+  --violet-bg: #fbefff;
+  --theme-primary-bg: #0969da;
+  --theme-primary-hover: #0550ae;
+  --theme-primary-border: #0550ae;
+  --theme-primary-ink: #ffffff;
+  --theme-accent-line: #0969da;
+  --theme-topbar-top: #ffffff;
+  --theme-topbar-bot: #f4f6f8;
+  --theme-scroll: #c2cad3;
+  --theme-scroll-hover: #a7b1bd;
+  --theme-scroll-active: #8c96a3;
+  --theme-shadow: rgba(31, 35, 40, .14);
+  --theme-soft-tint: rgba(31, 35, 40, .03);
+  --theme-soft-tint-strong: rgba(31, 35, 40, .055);
+  --theme-badge-ink: #ffffff;
+  --theme-green-border: #82e596;
+  --theme-red-border: #ffaba8;
+  --theme-amber-border: #e3c258;
+  --theme-blue-border: #80ccff;
+  --theme-violet-border: #d8b9ff;
+  --theme-scan-bg: #dafbe1;
+  --theme-scan-border: #82e596;
+  --theme-scan-ink: #1a7f37;
+  --theme-meter-track: #eaeef2;
+  --theme-collision-grad-a: #ffebe9;
+  --theme-collision-grad-b: #fff3f2;
+  --theme-code-bg: #eef1f5;
+  --theme-focus: #0969da;
+  --theme-diff-del-bg: rgba(207, 34, 46, .10);
+  --theme-diff-add-bg: rgba(26, 127, 55, .10);
+  --theme-diff-mod-bg: rgba(154, 103, 0, .10);
+  --theme-console-overlay: rgba(246, 248, 250, .94);
+  --theme-search-hi-bg: #fff8c5;
+  --theme-search-hi-ink: #1f2328;
+}
+
+/* ---- Shared structural overrides for ALL 5 alternate themes --------------------------------- */
+/* Scoped strictly to html[data-theme] so Slate (no attribute) keeps every original declaration. */
+
+/* Scrollbars */
+html[data-theme] *::-webkit-scrollbar-thumb { background: var(--theme-scroll); }
+html[data-theme] *::-webkit-scrollbar-thumb:hover { background: var(--theme-scroll-hover); }
+html[data-theme] *::-webkit-scrollbar-thumb:active { background: var(--theme-scroll-active); }
+@supports not selector(::-webkit-scrollbar) {
+  html[data-theme] * { scrollbar-color: var(--theme-scroll) transparent; }
+}
+
+/* Focus rings */
+html[data-theme] #btn-assistant:focus-visible,
+html[data-theme] #btn-deliver:focus-visible,
+html[data-theme] #btn-bugs:focus-visible,
+html[data-theme] #btn-settings:focus-visible,
+html[data-theme] #btn-collapse-all:focus-visible,
+html[data-theme] #job-prompt:focus-visible,
+html[data-theme] #job-cwd:focus-visible,
+html[data-theme] #job-project:focus-visible {
+  outline-color: var(--theme-focus);
+}
+
+/* Top bar & chrome */
+html[data-theme] .topbar {
+  background: linear-gradient(180deg, var(--theme-topbar-top), var(--theme-topbar-bot));
+  border-bottom-color: var(--line);
+}
+html[data-theme] button {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--line);
+}
+html[data-theme] button:hover {
+  background: var(--hover);
+  border-color: var(--line);
+}
+html[data-theme] button.primary,
+html[data-theme] button.btn-reply {
+  background: var(--theme-primary-bg);
+  border-color: var(--theme-primary-border);
+  color: var(--theme-primary-ink);
+}
+html[data-theme] button.primary:hover,
+html[data-theme] button.btn-reply:hover {
+  background: var(--theme-primary-hover);
+  border-color: var(--theme-primary-border);
+}
+html[data-theme] .foot code {
+  background: var(--theme-code-bg);
+  color: var(--dim);
+}
+html[data-theme] .banner.ok {
+  background: var(--green-bg);
+  border-color: var(--theme-green-border);
+  color: var(--green);
+}
+html[data-theme] .update-chip {
+  background: var(--panel-2);
+  border-color: var(--theme-amber-border);
+  border-left-color: var(--amber);
+  box-shadow: 0 10px 26px var(--theme-shadow);
+}
+html[data-theme] .topstats-pop {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 12px 28px var(--theme-shadow);
+}
+html[data-theme] .btn-top-stats[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--dim);
+}
+html[data-theme] .btn-sweep.is-busy,
+html[data-theme] .btn-sweep.is-busy:disabled {
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+html[data-theme] .sweep-clock,
+html[data-theme] .sweep-form .sweep-clock { color: var(--amber); }
+
+/* Header pills */
+html[data-theme] .topbar #btn-clarify {
+  color: var(--violet);
+  border-color: var(--theme-violet-border);
+  background: var(--violet-bg);
+}
+html[data-theme] .topbar #btn-clarify:hover,
+html[data-theme] .topbar #btn-clarify[aria-expanded="true"],
+html[data-theme] .topbar #btn-clarify.has-unanswered {
+  color: var(--violet);
+  border-color: var(--violet);
+  background: var(--violet-bg);
+}
+html[data-theme] #clarify-badge {
+  background: var(--violet);
+  color: var(--theme-badge-ink);
+}
+html[data-theme] .topbar #btn-collisions {
+  color: var(--red);
+  border-color: var(--theme-red-border);
+  background: var(--red-bg);
+}
+html[data-theme] .topbar #btn-collisions:hover,
+html[data-theme] .topbar #btn-collisions[aria-expanded="true"],
+html[data-theme] .topbar #btn-collisions.has-waiting {
+  color: var(--red);
+  border-color: var(--red);
+  background: var(--red-bg);
+}
+html[data-theme] #collisions-badge {
+  background: var(--red);
+  color: var(--theme-badge-ink);
+}
+html[data-theme] .topbar #btn-permissions {
+  color: var(--amber);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme] .topbar #btn-permissions:hover,
+html[data-theme] .topbar #btn-permissions[aria-expanded="true"],
+html[data-theme] .topbar #btn-permissions.has-waiting {
+  color: var(--amber);
+  border-color: var(--amber);
+  background: var(--amber-bg);
+}
+html[data-theme] #permissions-badge {
+  background: var(--amber);
+  color: var(--theme-badge-ink);
+}
+html[data-theme] #btn-bugs.has-bugs {
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+html[data-theme] #btn-bugs.has-bugs:hover {
+  border-color: var(--amber);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+html[data-theme] #btn-bugs[aria-expanded="true"],
+html[data-theme] #btn-deliver[aria-expanded="true"] {
+  border-color: var(--blue);
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+html[data-theme] #bugs-badge {
+  background: var(--amber);
+  color: var(--theme-badge-ink);
+}
+html[data-theme] #btn-deliver.has-unseen {
+  border-color: var(--theme-green-border);
+  background: var(--green-bg);
+  color: var(--green);
+}
+html[data-theme] #btn-deliver.has-unseen:hover {
+  border-color: var(--green);
+  background: var(--green-bg);
+}
+html[data-theme] #btn-hot.is-hot {
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+html[data-theme] #hot-badge {
+  background: var(--amber);
+  color: var(--theme-badge-ink);
+}
+
+/* Settings window */
+html[data-theme] .settings {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 14px 34px var(--theme-shadow);
+}
+html[data-theme] .settings-body::-webkit-scrollbar-thumb {
+  background: var(--theme-scroll);
+  border-color: var(--panel);
+}
+html[data-theme] .settings-body::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-scroll-hover);
+}
+html[data-theme] .settings-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--theme-accent-line);
+}
+html[data-theme] .settings-tab-count,
+html[data-theme] .settings-info { color: var(--dimmer); }
+html[data-theme] ::highlight(settings-search-match) {
+  background: var(--theme-search-hi-bg);
+  color: var(--theme-search-hi-ink);
+}
+html[data-theme] .settings-row input[type="range"],
+html[data-theme] .settings-cols input,
+html[data-theme] .settings-remotes input,
+html[data-theme] .settings-repo-force-row input {
+  accent-color: var(--blue);
+}
+html[data-theme] .settings-row input[type="number"]:disabled {
+  background: var(--console);
+  color: var(--dimmer);
+}
+html[data-theme] .settings-preview.sample-console,
+html[data-theme] .settings-preview.sample-rows {
+  color: var(--con-color, var(--text));
+}
+html[data-theme] .settings-preview.sample-think {
+  color: var(--think-color, var(--violet));
+}
+html[data-theme] :where(#settings-panel-board) .settings-root-chip {
+  border-color: var(--theme-scan-border);
+  background: var(--theme-scan-bg);
+  color: var(--theme-scan-ink);
+}
+html[data-theme] :where(#settings-panel-board) .settings-root-chip.bad {
+  border-color: var(--theme-red-border);
+  background: var(--red-bg);
+  color: var(--red);
+}
+html[data-theme] .prompt-section {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme] .prompt-track {
+  background: var(--theme-meter-track);
+}
+html[data-theme] [data-settings-group="prompt"] code,
+html[data-theme] [data-settings-group="turnover"] code {
+  background: var(--theme-code-bg);
+  border-color: var(--line);
+  color: var(--text);
+}
+html[data-theme] .keys-pending {
+  color: var(--amber);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme] .settings-glossary,
+html[data-theme] .prompt-legend,
+html[data-theme] .prompt-box,
+html[data-theme] .prompt-def,
+html[data-theme] .prompt-brief,
+html[data-theme] .keys-group-head,
+html[data-theme] .settings-row.keys-row {
+  border-color: var(--line);
+}
+
+/* Board table, root groups, project cards & chips */
+html[data-theme] .root-group {
+  background: linear-gradient(180deg, var(--theme-soft-tint), transparent 120px);
+  border-color: var(--line);
+}
+html[data-theme] .root-search:focus {
+  border-color: var(--blue);
+  background: var(--panel);
+}
+html[data-theme] .root-search:not(:placeholder-shown) {
+  border-color: var(--line);
+  color: var(--text);
+}
+html[data-theme] button.btn-root-collapse:hover,
+html[data-theme] button.btn-root-recent:hover {
+  background: var(--hover);
+}
+html[data-theme] button.btn-root-recent.on {
+  background: var(--blue-bg);
+  border-color: var(--theme-blue-border);
+  color: var(--text);
+}
+html[data-theme] button.btn-root-clone {
+  background: var(--green-bg);
+  border-color: var(--theme-green-border);
+  color: var(--green);
+}
+html[data-theme] button.btn-root-clone:hover {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: var(--green);
+}
+html[data-theme] #projects section.project {
+  border-left-color: var(--theme-accent-line);
+}
+html[data-theme] .agents-block,
+html[data-theme] .sessions-block {
+  border-bottom-color: var(--line);
+}
+html[data-theme] .chip.scan {
+  color: var(--theme-scan-ink);
+  border-color: var(--theme-scan-border);
+  background: var(--theme-scan-bg);
+}
+html[data-theme] .chip.live,
+html[data-theme] .chip.hermes.on {
+  color: var(--violet);
+  border-color: var(--theme-violet-border);
+  background: var(--violet-bg);
+}
+html[data-theme] .chip.agents {
+  color: var(--violet);
+  border-color: var(--theme-violet-border);
+  background: var(--violet-bg);
+}
+html[data-theme] .chip.claude.on {
+  color: var(--amber);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme] .chip.chip-no-tree {
+  color: var(--amber);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme] .chip.chip-no-tree.is-never-started {
+  color: var(--dimmer);
+  border-color: var(--line);
+  background: var(--surface);
+}
+html[data-theme] .chip-hover {
+  box-shadow: 0 6px 18px var(--theme-shadow);
+}
+html[data-theme] .tally-track {
+  background: var(--theme-meter-track);
+}
+html[data-theme] .btn-artifacts,
+html[data-theme] .btn-child-tree,
+html[data-theme] .btn-start-turnover,
+html[data-theme] .btn-del-container-branch,
+html[data-theme] .btn-refresh-tree,
+html[data-theme] .btn-row-rename,
+html[data-theme] .btn-row-fold,
+html[data-theme] .btn-row-lock {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme] .btn-artifacts:hover,
+html[data-theme] .btn-refresh-tree:hover,
+html[data-theme] .btn-row-rename:hover,
+html[data-theme] .btn-row-fold:hover,
+html[data-theme] .btn-row-lock:hover {
+  background: var(--hover);
+  border-color: var(--dimmer);
+}
+html[data-theme] .btn-child-tree:hover,
+html[data-theme] .btn-start-turnover:hover {
+  background: var(--green-bg);
+  border-color: var(--theme-green-border);
+  color: var(--green);
+}
+html[data-theme] .btn-del-container-branch:hover {
+  background: var(--red-bg);
+  border-color: var(--theme-red-border);
+  color: var(--red);
+}
+html[data-theme] button.btn-row-agent,
+html[data-theme] button.btn-plus,
+html[data-theme] button.pill-complete,
+html[data-theme] .pill.pill-running {
+  color: var(--green);
+  border-color: var(--theme-green-border);
+  background: var(--green-bg);
+}
+html[data-theme] button.btn-row-agent:hover,
+html[data-theme] button.btn-plus:hover,
+html[data-theme] button.pill-complete:hover {
+  border-color: var(--green);
+  background: var(--green-bg);
+}
+html[data-theme] .sweep-form .sweep-plan {
+  background: var(--console);
+  border-color: var(--line);
+  color: var(--text);
+}
+html[data-theme] .sweep-form .sweep-remove,
+html[data-theme] button.btn-cleanup-drop-all {
+  color: var(--red);
+  border-color: var(--theme-red-border);
+  background: var(--red-bg);
+}
+html[data-theme] .sweep-form .sweep-remove:disabled {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--dimmer);
+}
+html[data-theme] button.btn-bugs {
+  background: var(--panel-2);
+  color: var(--dimmer);
+  border-color: var(--line);
+}
+html[data-theme] button.btn-bugs.has-bugs {
+  color: var(--amber);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme] button.btn-bugs.is-open {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--blue-bg);
+}
+html[data-theme] .bug-entry { background: var(--surface); }
+html[data-theme] .bug-entry.sev-blocker .bug-sev { color: var(--red); border-color: var(--theme-red-border); background: var(--red-bg); }
+html[data-theme] .bug-entry.sev-bug .bug-sev { color: var(--amber); border-color: var(--theme-amber-border); background: var(--amber-bg); }
+html[data-theme] .bug-entry.sev-clunky .bug-sev { color: var(--blue); border-color: var(--theme-blue-border); background: var(--blue-bg); }
+html[data-theme] .bug-entry .bug-input { background: var(--console); color: var(--text); }
+html[data-theme] .form label.chk code { background: var(--theme-code-bg); }
+html[data-theme] .approval-dock {
+  background: var(--panel);
+  border-color: var(--theme-amber-border);
+  box-shadow: 0 14px 36px var(--theme-shadow);
+}
+html[data-theme] .ap-dock-head {
+  background: var(--amber-bg);
+  border-bottom-color: var(--theme-amber-border);
+}
+html[data-theme] .approval-dock.is-quiet { border-color: var(--theme-green-border); }
+html[data-theme] .approval-dock.is-quiet .ap-dock-head {
+  background: var(--green-bg);
+  border-bottom-color: var(--theme-green-border);
+}
+
+/* Collision banners & blocks */
+html[data-theme] .collision-block {
+  border-color: var(--theme-red-border);
+  border-left-color: var(--red);
+  background: linear-gradient(180deg, var(--theme-collision-grad-a), var(--theme-collision-grad-b));
+}
+html[data-theme] .collision-block.is-ruled {
+  border-color: var(--theme-green-border);
+  border-left-color: var(--green);
+  background: var(--green-bg);
+}
+html[data-theme] .collision-block.is-absent {
+  border-color: var(--line);
+  border-left-color: var(--dimmer);
+  background: var(--surface);
+}
+html[data-theme] .collision-head h4,
+html[data-theme] .collision-acc-title { color: var(--red); }
+html[data-theme] .collision-block.is-ruled .collision-head h4 { color: var(--green); }
+html[data-theme] .collision-other,
+html[data-theme] .collision-say,
+html[data-theme] .collision-acc-line,
+html[data-theme] .collision-notes { color: var(--text); }
+html[data-theme] .collision-other b,
+html[data-theme] .collision-side-name { color: var(--text); }
+html[data-theme] .collision-side.is-mine {
+  border-color: var(--theme-red-border);
+  background: var(--red-bg);
+}
+html[data-theme] .collision-state,
+html[data-theme] .collision-state.is-reader,
+html[data-theme] .collision-task,
+html[data-theme] .collision-task-state {
+  border-color: var(--theme-red-border);
+  color: var(--red);
+  background: var(--red-bg);
+}
+html[data-theme] .collision-state.is-ruled,
+html[data-theme] .collision-task-state.is-done {
+  border-color: var(--theme-green-border);
+  color: var(--green);
+  background: var(--green-bg);
+}
+html[data-theme] .collision-task-state.is-running {
+  border-color: var(--theme-blue-border);
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+html[data-theme] .collision-task-state.is-parked {
+  border-color: var(--theme-amber-border);
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+html[data-theme] .collision-branch {
+  color: var(--red);
+  border-color: var(--theme-red-border);
+}
+html[data-theme] .collision-side-role,
+html[data-theme] .collision-task-who,
+html[data-theme] .collision-acc-chev { color: var(--dim); }
+html[data-theme] .collision-side-title .collision-task-name,
+html[data-theme] .collision-task-name { color: var(--text); }
+html[data-theme] .collision-accordion { border-top-color: var(--theme-red-border); }
+html[data-theme] .collision-acc { border-bottom-color: var(--theme-red-border); }
+html[data-theme] .collision-acc-head:hover { background: var(--red-bg); }
+html[data-theme] .collision-diamond.is-waiting,
+html[data-theme] .collision-diamond:hover {
+  color: var(--red);
+  border-color: var(--red);
+  background: var(--red-bg);
+  text-shadow: none;
+}
+html[data-theme] .collision-diamond.is-open {
+  color: var(--red);
+  border-color: var(--theme-red-border);
+  background: var(--red-bg);
+}
+html[data-theme] .collision-mark.is-reader {
+  color: var(--red);
+  text-shadow: none;
+}
+html[data-theme] tr.row.has-collision {
+  box-shadow: inset 2px 0 0 var(--red);
+}
+html[data-theme] tr.row.has-collision.has-review {
+  box-shadow: inset 2px 0 0 var(--red), inset 4px 0 0 var(--amber);
+}
+html[data-theme] .btn-collision-rule,
+html[data-theme] .btn-collision-ask {
+  background: var(--red-bg);
+  border-color: var(--theme-red-border);
+  color: var(--red);
+}
+html[data-theme] .btn-collision-rule:hover,
+html[data-theme] .btn-collision-ask:hover {
+  border-color: var(--red);
+  background: var(--red-bg);
+  color: var(--text);
+}
+
+/* Popovers: .ch-pop, .co-pop, .ph-pop, .deliver-pop, .rowchip-pop */
+html[data-theme] .ch-pop {
+  background: var(--panel);
+  border-color: var(--theme-violet-border);
+  box-shadow: 0 14px 36px var(--theme-shadow);
+}
+html[data-theme] .ch-pop .ch-head,
+html[data-theme] .ch-pop .ch-shapes,
+html[data-theme] .ch-pop .ch-filter,
+html[data-theme] .ch-pop .ch-foot {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+html[data-theme] .ch-pop .ch-dot {
+  color: var(--theme-badge-ink);
+  background: var(--violet);
+}
+html[data-theme] .ch-pop .ch-title { color: var(--violet); }
+html[data-theme] .ch-pop .ch-row {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme] .ch-pop .ch-row:hover {
+  background: var(--hover);
+  border-color: var(--dimmer);
+}
+html[data-theme] .ch-pop .ch-row:focus-visible,
+html[data-theme] .ch-pop .ch-row.is-active {
+  background: var(--violet-bg);
+  border-color: var(--violet);
+}
+html[data-theme] .ch-pop .ch-row.is-answered { background: var(--band); border-left-color: var(--dimmer); }
+html[data-theme] .ch-pop .ch-row.is-closed { background: var(--amber-bg); border-left-color: var(--amber); }
+html[data-theme] .ch-pop .ch-row.is-late,
+html[data-theme] .ch-pop .ch-row.is-replied { background: var(--violet-bg); border-left-color: var(--violet); }
+html[data-theme] .ch-pop .ch-mark-open,
+html[data-theme] .ch-pop .ch-mark-late,
+html[data-theme] .ch-pop .ch-mark-replied { color: var(--violet); background: var(--violet-bg); }
+html[data-theme] .ch-pop .ch-mark-answered { color: var(--dim); background: var(--panel-2); }
+html[data-theme] .ch-pop .ch-mark-closed { color: var(--amber); background: var(--amber-bg); }
+html[data-theme] .ch-pop .ch-choice,
+html[data-theme] .ch-pop button.ch-choice.ch-opt,
+html[data-theme] .ch-pop a.ch-chip,
+html[data-theme] .ch-pop .ch-answer,
+html[data-theme] .ch-pop .ch-attempt-toggle {
+  color: var(--text);
+  background: var(--violet-bg);
+  border-color: var(--theme-violet-border);
+}
+html[data-theme] .ch-pop .ch-choice.is-free {
+  color: var(--dim);
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+html[data-theme] .ch-pop .ch-reask {
+  color: var(--amber);
+  background: var(--amber-bg);
+  border-color: var(--theme-amber-border);
+}
+html[data-theme] .ch-pop input,
+html[data-theme] .ch-pop textarea {
+  background: var(--console);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-theme] .co-pop {
+  border-color: var(--theme-red-border);
+}
+html[data-theme] .co-pop .co-dot {
+  background: var(--red-bg);
+  color: var(--red);
+}
+html[data-theme] .co-pop .co-filter {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+html[data-theme] .co-pop .co-filter input,
+html[data-theme] .co-pop .co-note {
+  background: var(--console);
+  color: var(--text);
+  border-color: var(--line);
+}
+html[data-theme] .co-pop .co-row.is-waiting {
+  background: var(--red-bg);
+  border-left-color: var(--red);
+}
+html[data-theme] .co-pop .co-row.is-waiting:hover,
+html[data-theme] .co-pop .co-row.is-waiting.is-active {
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+html[data-theme] .co-pop .co-row.is-ruled { background: var(--green-bg); border-left-color: var(--green); }
+html[data-theme] .co-pop .co-row.is-superseded,
+html[data-theme] .co-pop .co-row.is-absent { background: var(--band); border-left-color: var(--dimmer); }
+html[data-theme] .co-pop .co-mark-waiting { color: var(--red); background: var(--red-bg); }
+html[data-theme] .co-pop .co-mark-ruled { color: var(--green); background: var(--green-bg); }
+html[data-theme] .co-pop .co-mark-history,
+html[data-theme] .co-pop .co-mark-queued { color: var(--dim); background: var(--panel-2); }
+html[data-theme] .co-pop .co-reason,
+html[data-theme] .co-pop .co-note-read { color: var(--text); }
+html[data-theme] .co-pop .co-rule {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--theme-red-border);
+}
+html[data-theme] .co-pop .co-open:hover,
+html[data-theme] .co-pop .co-open:focus-visible { color: var(--text); text-decoration-color: var(--red); }
+
+html[data-theme] .ph-pop {
+  background: var(--panel);
+  border-color: var(--theme-amber-border);
+  box-shadow: 0 14px 36px var(--theme-shadow);
+}
+html[data-theme] .ph-pop .ph-title { color: var(--amber); }
+html[data-theme] .ph-pop .ph-row {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme] .ph-pop .ph-row:hover { background: var(--hover); border-color: var(--dimmer); }
+html[data-theme] .ph-pop .ph-row:focus-visible,
+html[data-theme] .ph-pop .ph-row.is-active { background: var(--amber-bg); border-color: var(--amber); }
+html[data-theme] .ph-pop .ph-mark-open,
+html[data-theme] .ph-pop .ph-mark-expired { color: var(--amber); background: var(--amber-bg); }
+html[data-theme] .ph-pop .ph-mark-answered { color: var(--dim); background: var(--panel-2); }
+html[data-theme] .ph-pop .ph-answer { color: var(--text); }
+html[data-theme] .ph-pop .ph-policy { color: var(--amber); }
+html[data-theme] .ph-pop .ph-choice {
+  color: var(--amber);
+  background: var(--amber-bg);
+  border-color: var(--theme-amber-border);
+}
+html[data-theme] .ph-pop .ph-choice:hover {
+  color: var(--theme-badge-ink);
+  background: var(--amber);
+  border-color: var(--amber);
+}
+html[data-theme] .ph-pop .ph-choice.is-deny {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--theme-red-border);
+}
+html[data-theme] .ph-pop .ph-choice.is-deny:hover {
+  color: var(--theme-badge-ink);
+  background: var(--red);
+  border-color: var(--red);
+}
+
+html[data-theme] .deliver-pop {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 12px 32px var(--theme-shadow);
+}
+html[data-theme] .deliver-pop .dl-head {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+html[data-theme] .deliver-pop .dl-filter,
+html[data-theme] .deliver-pop .dl-kind {
+  background: var(--console);
+  color: var(--text);
+  border-color: var(--line);
+}
+html[data-theme] .deliver-pop .dl-kind:hover,
+html[data-theme] .deliver-pop .dl-close:hover {
+  background: var(--hover);
+  border-color: var(--blue);
+}
+html[data-theme] .deliver-pop .dl-kind[aria-pressed="false"] {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme] .deliver-pop .dl-row[aria-selected="true"] {
+  background: var(--blue-bg);
+  box-shadow: inset 0 0 0 1px var(--theme-blue-border);
+}
+html[data-theme] .deliver-pop .dl-name {
+  background: var(--blue-bg);
+  border-color: var(--theme-blue-border);
+  color: var(--blue);
+}
+html[data-theme] .deliver-pop .dl-name:hover .dl-title,
+html[data-theme] .deliver-pop .dl-name:hover::after {
+  color: var(--text);
+}
+html[data-theme] .deliver-pop .dl-clarify {
+  background: var(--violet-bg);
+  color: var(--violet);
+}
+html[data-theme] .deliver-pop .dl-agent { background: var(--surface); color: var(--dimmer); }
+html[data-theme] .deliver-pop .dl-hint code { color: var(--green); }
+html[data-theme] .deliver-pop .dl-err { color: var(--red); }
+
+html[data-theme] .rowchip-pop {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 18px 48px var(--theme-shadow);
+}
+html[data-theme] .rowchip-pop .rowchip-pop-x {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--blue);
+}
+html[data-theme] .rowchip-pop .rowchip-pop-x:hover {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--blue);
+}
+
+/* Jobs & console */
+html[data-theme] .job { border-bottom-color: var(--line); }
+html[data-theme] .agents-block .job { background: var(--card); border-color: var(--line); }
+html[data-theme] .agents-block .job:last-child { border-bottom-color: var(--line); }
+html[data-theme] .job.maximized {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 24px 70px var(--theme-shadow);
+}
+html[data-theme] .job-cwd .cwd-row { border-color: var(--line); }
+html[data-theme] button.btn-max:hover,
+html[data-theme] button.btn-rename:hover,
+html[data-theme] button.btn-attach:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+html[data-theme] input.rename-input {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--blue);
+}
+html[data-theme] button.btn-pin.is-on,
+html[data-theme] button.btn-think.is-on {
+  color: var(--violet);
+  border-color: var(--theme-violet-border);
+  background: var(--violet-bg);
+}
+html[data-theme] .jl { color: var(--dim); }
+html[data-theme] .jl-text { color: var(--con-color, var(--text)); }
+html[data-theme] .jl-init { color: var(--blue); }
+html[data-theme] .jl-result { color: var(--green); }
+html[data-theme] .jl-tool { color: var(--violet); }
+html[data-theme] .jl-think { color: var(--think-color, var(--violet)); }
+html[data-theme] .job-out strong,
+html[data-theme] .md-head-l { color: var(--text); }
+html[data-theme] .md-h4,
+html[data-theme] .md-h5,
+html[data-theme] .md-h6,
+html[data-theme] .md-code-l { color: var(--text); }
+html[data-theme] .md-fence { background: var(--theme-soft-tint); border-color: var(--line); }
+html[data-theme] .md-fence-lang { color: var(--blue); }
+html[data-theme] .md-table-grid thead th { color: var(--text); background: var(--theme-soft-tint); }
+html[data-theme] .tgrp { border-left-color: var(--line); }
+html[data-theme] .tgrp-row:hover,
+html[data-theme] .call-head:hover,
+html[data-theme] .subagents .sub-row:hover { background: var(--theme-soft-tint); }
+html[data-theme] .out-wrap > .to-bottom,
+html[data-theme] .copy-block {
+  background: var(--panel);
+  color: var(--dim);
+  border-color: var(--line);
+  box-shadow: 0 2px 8px var(--theme-shadow);
+}
+html[data-theme] .out-tool {
+  background: var(--theme-console-overlay);
+  color: var(--dim);
+  border-color: var(--line);
+}
+html[data-theme] .out-tool.is-on {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--blue-bg);
+}
+html[data-theme] .df-win,
+html[data-theme] .code-box {
+  background: var(--console);
+  border-color: var(--line);
+}
+html[data-theme] .df-head {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+html[data-theme] .df-row > .df-c:nth-child(2) { border-left-color: var(--line); }
+html[data-theme] .df-c.is-mod { color: var(--amber); background: var(--theme-diff-mod-bg); }
+html[data-theme] .df-c.is-del { color: var(--red); background: var(--theme-diff-del-bg); }
+html[data-theme] .df-c.is-add { color: var(--green); background: var(--theme-diff-add-bg); }
+html[data-theme] .df-label.is-minus { color: var(--red); }
+html[data-theme] .df-label.is-plus { color: var(--green); }
+html[data-theme] .df-label.is-hunk { color: var(--blue); }
+html[data-theme] .pill.cancelled,
+html[data-theme] .pill.interrupted,
+html[data-theme] button.pill-complete.is-asked {
+  background: var(--panel-2);
+  color: var(--dim);
+  border-color: var(--line);
+}
+html[data-theme] a.out-link { color: var(--blue); }
+html[data-theme] a.as-task-ref { color: var(--blue); border-bottom-color: var(--theme-blue-border); }
+html[data-theme] a.as-task-ref:hover { background: var(--hover); color: var(--text); }
+
+/* Assistant rail / float */
+html[data-theme] #assistant {
+  background: var(--panel);
+  border-left-color: var(--line);
+}
+html[data-theme] #assistant.is-floating {
+  border-color: var(--line);
+  box-shadow: 0 18px 48px var(--theme-shadow);
+}
+html[data-theme] #assistant > .as-bar {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border-bottom-color: var(--line);
+}
+html[data-theme] .as-glyph { color: var(--blue); }
+html[data-theme] .as-mode.is-auto { color: var(--green); border-color: var(--theme-green-border); background: var(--green-bg); }
+html[data-theme] .as-mode.is-safe { color: var(--amber); border-color: var(--theme-amber-border); background: var(--amber-bg); }
+html[data-theme] .ha-search-q { background: var(--console); color: var(--text); border-color: var(--line); }
+html[data-theme] .ha-search-pop .as-search-more { background: var(--panel-2); }
+html[data-theme] .as-alert.is-spawn {
+  border-left-color: var(--violet);
+  background: linear-gradient(180deg, var(--violet-bg), var(--card));
+}
+html[data-theme] .as-qpane .as-task-state.is-done { color: var(--green); background: var(--green-bg); border-color: var(--theme-green-border); }
+html[data-theme] .as-qpane .as-task-tally { background: var(--panel-2); border-color: var(--line); color: var(--dim); }
+html[data-theme] .as-qpane .as-task-tally.is-under { color: var(--green); background: var(--green-bg); border-color: var(--theme-green-border); }
+html[data-theme] .as-qpane .as-task-tally.is-close { color: var(--amber); background: var(--amber-bg); border-color: var(--theme-amber-border); }
+html[data-theme] .as-qpane .as-task-tally.is-over { color: var(--red); background: var(--red-bg); border-color: var(--theme-red-border); }
+
+/* Paper Daylight specific contrast refinements */
+html[data-theme="paper-daylight"] .job-out code,
+html[data-theme="paper-daylight"] .turn-question code {
+  background: var(--theme-code-bg);
+  border-color: var(--line);
+  color: var(--text);
+}
+html[data-theme="paper-daylight"] .turn-question {
+  color: var(--text);
+  border-color: var(--theme-violet-border);
+  background: var(--violet-bg);
+}
+html[data-theme="paper-daylight"] .turn-approval {
+  color: var(--text);
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme="paper-daylight"] .collision-block.is-absent .collision-head h4,
+html[data-theme="paper-daylight"] .collision-state.is-absent,
+html[data-theme="paper-daylight"] .collision-ruling-note.collision-absent {
+  color: var(--dim);
+}
+html[data-theme="paper-daylight"] .collision-ruling-note,
+html[data-theme="paper-daylight"] .collision-stood {
+  color: var(--green);
+}
+html[data-theme="paper-daylight"] .collision-block.is-ruled .collision-head .collision-mark,
+html[data-theme="paper-daylight"] .collision-mark.is-ruled,
+html[data-theme="paper-daylight"] .collision-mark.is-absent {
+  color: var(--dimmer);
+}
+html[data-theme="paper-daylight"] .project.has-hue {
+  border-color: hsl(var(--proj-hue) 42% 68%);
+  background: hsl(var(--proj-hue) 38% 97%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .project-head[data-toggle-project] {
+  background: linear-gradient(180deg, hsl(var(--proj-hue) 45% 93%), hsl(var(--proj-hue) 42% 89%));
+  border-bottom-color: hsl(var(--proj-hue) 38% 78%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .project-head[data-toggle-project] h2 {
+  color: hsl(var(--proj-hue) 55% 26%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .project-head[data-toggle-project] .chev {
+  color: hsl(var(--proj-hue) 45% 36%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .project-head[data-toggle-project] .path {
+  color: hsl(var(--proj-hue) 25% 36%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .project-head.meta-line {
+  background: hsl(var(--proj-hue) 38% 94%);
+  border-bottom-color: hsl(var(--proj-hue) 35% 82%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .wt-scroll > table > thead > tr > th {
+  background: hsl(var(--proj-hue) 35% 92%);
+  border-bottom-color: hsl(var(--proj-hue) 35% 80%);
+  color: hsl(var(--proj-hue) 28% 32%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .wt-scroll > table > tbody > tr.row:hover {
+  background: hsl(var(--proj-hue) 40% 92%);
+  --row-rest-bg: hsl(var(--proj-hue) 40% 92%);
+}
+html[data-theme="paper-daylight"] .project.has-hue > .legend {
+  background: hsl(var(--proj-hue) 35% 95%);
+  border-top-color: hsl(var(--proj-hue) 32% 82%);
+}
+html[data-theme="paper-daylight"] .reply-note,
+html[data-theme="paper-daylight"] .subagents .sub-head,
+html[data-theme="paper-daylight"] .subagents.is-compact,
+html[data-theme="paper-daylight"] .tgrp-name,
+html[data-theme="paper-daylight"] .call.is-folded .call-head > .jl {
+  color: var(--violet);
+}
+html[data-theme="paper-daylight"] .btn-revive,
+html[data-theme="paper-daylight"] button.btn-retry,
+html[data-theme="paper-daylight"] .btn-fix-first,
+html[data-theme="paper-daylight"] .attach-chip,
+html[data-theme="paper-daylight"] .turn-attach {
+  background: var(--blue-bg);
+  border-color: var(--theme-blue-border);
+  color: var(--blue);
+}
+html[data-theme="paper-daylight"] .turn-attach:hover,
+html[data-theme="paper-daylight"] .btn-revive:hover,
+html[data-theme="paper-daylight"] button.btn-retry:hover,
+html[data-theme="paper-daylight"] .btn-fix-first:hover {
+  background: var(--hover);
+  border-color: var(--blue);
+}
+html[data-theme="paper-daylight"] .banner.bad,
+html[data-theme="paper-daylight"] .warnline,
+html[data-theme="paper-daylight"] .copy-block.is-failed {
+  color: var(--red);
+  border-color: var(--theme-red-border);
+}
+html[data-theme="paper-daylight"] .banner.bad {
+  background: var(--red-bg);
+}
+html[data-theme="paper-daylight"] .copy-block.is-copied {
+  color: var(--green);
+  border-color: var(--theme-green-border);
+}
+html[data-theme="paper-daylight"] .latency-chip.is-figures { color: var(--dim); }
+html[data-theme="paper-daylight"] .latency-chip.is-park { color: var(--amber); border-color: var(--theme-amber-border); background: var(--amber-bg); }
+html[data-theme="paper-daylight"] .latency-chip.is-park[data-latency-kind="clarify"] { color: var(--violet); border-color: var(--theme-violet-border); background: var(--violet-bg); }
+html[data-theme="paper-daylight"] .subagents .sub-row.is-hung .sub-meta,
+html[data-theme="paper-daylight"] .push-repo-note,
+html[data-theme="paper-daylight"] .settings-repo-force,
+html[data-theme="paper-daylight"] .jl-gwait.is-silent,
+html[data-theme="paper-daylight"] .df-cut-hint {
+  color: var(--amber);
+}
+html[data-theme="paper-daylight"] .push-repo-note,
+html[data-theme="paper-daylight"] .settings-repo-force {
+  border-color: var(--theme-amber-border);
+  background: var(--amber-bg);
+}
+html[data-theme="paper-daylight"] .tal-none { background: var(--line); }
+html[data-theme="paper-daylight"] tr.row.is-locked td.name .row-name { color: var(--amber); }
+html[data-theme="paper-daylight"] tr.row.is-locked { box-shadow: inset 2px 0 0 var(--amber); }
+html[data-theme="paper-daylight"] .live-pulse.is-tool { color: var(--blue); border-color: var(--theme-blue-border); background: var(--blue-bg); }
+html[data-theme="paper-daylight"] .live-pulse.is-status,
+html[data-theme="paper-daylight"] .stuck-chip.is-compacting { color: var(--violet); border-color: var(--theme-violet-border); background: var(--violet-bg); }
+html[data-theme="paper-daylight"] .rw-record,
+html[data-theme="paper-daylight"] .rw-review-head,
+html[data-theme="paper-daylight"] .approval-dock.is-quiet .ap-dock-head #btn-dock-approvals {
+  color: var(--green);
+}
+html[data-theme="paper-daylight"] .rw-detail-val { color: var(--text); }
+html[data-theme="paper-daylight"] .rw-note,
+html[data-theme="paper-daylight"] #approval-list .turn-approval .ta-note { color: var(--amber); }
+html[data-theme="paper-daylight"] .rw-review button.rw-keep { background: var(--green-bg); border-color: var(--theme-green-border); color: var(--green); }
+html[data-theme="paper-daylight"] .rw-review .btn-deny { border-color: var(--theme-red-border); color: var(--red); }
+html[data-theme="paper-daylight"] .pm-card { --pm-canvas: #f6f8fa; }
+html[data-theme="paper-daylight"] .pm-card .pm-gates .tag { color: var(--green); border-color: var(--theme-green-border); background: var(--green-bg); }
+html[data-theme="paper-daylight"] .pm-card .pm-loops .tag[data-loop-source="inferred"] { color: var(--amber); border-color: var(--theme-amber-border); }

@@ -19,14 +19,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { startPanel, post, readSource } from "../tools/panel-testkit.mjs";
-import { TERM_SIZES, TERM_WEIGHT_IDS, ADDBAR_BRIGHT_DEFAULT, CMD_LOOK_DEFAULTS } from "../lib/looks.js";
+import {
+  TERM_SIZES,
+  TERM_WEIGHT_IDS,
+  ADDBAR_BRIGHT_DEFAULT,
+  CMD_LOOK_DEFAULTS,
+  THEME_IDS,
+  THEME_DEFAULT,
+  themeFrom,
+  LOOKS_FIELDS,
+  looksFrom,
+  looksCopy,
+  looksField,
+  describeLooks,
+} from "../lib/looks.js";
 
 const readConfig = async (panel) => JSON.parse(await readFile(panel.configPath, "utf8"));
 const state = async (panel) => (await fetch(`${panel.base}/api/state`)).json();
 const config = async (panel) => (await fetch(`${panel.base}/api/config`)).json();
-// The three fields a record carries that a request did not name: the compiled defaults (lib/looks.js), which is what
+// The four fields a record carries that a request did not name: the compiled defaults (lib/looks.js), which is what
 // the page is drawing for them already. Written out here rather than imported so a change to one is a red test.
-const UNNAMED = { addBarBright: ADDBAR_BRIGHT_DEFAULT, addBarTop: true, cmdLook: { ...CMD_LOOK_DEFAULTS } };
+const UNNAMED = { addBarBright: ADDBAR_BRIGHT_DEFAULT, addBarTop: true, cmdLook: { ...CMD_LOOK_DEFAULTS }, theme: THEME_DEFAULT };
 
 test("a looks save round-trips through config.json, /api/state's settings and the live config", async (t) => {
   const panel = await startPanel();
@@ -97,6 +110,10 @@ test("a value the picker cannot show is refused by name, and the file keeps its 
     [{ conRowSpace: 4 }, /console row spacing must be a number from 1.2 to 2.4/],
     [{ projectHues: "red" }, /project hues must be an object/],
     [{ projectHues: { alpha: "warm" } }, /project hues: "alpha" is not a number of degrees/],
+    [{ theme: "neon" }, new RegExp(`the panel theme must be one of ${THEME_IDS.join(", ")}`)],
+    [{ theme: "" }, new RegExp(`the panel theme must be one of ${THEME_IDS.join(", ")}`)],
+    [{ theme: 123 }, new RegExp(`the panel theme must be one of ${THEME_IDS.join(", ")}`)],
+    [{ theme: null }, new RegExp(`the panel theme must be one of ${THEME_IDS.join(", ")}`)],
   ];
   for (const [body, needle] of bad) {
     const refused = await post(panel.base, "/api/settings/looks", { body });
@@ -150,8 +167,33 @@ test("the one-time adoption writes only while the record is absent, and hands th
   assert.equal(partly.json.looks.addBarBright, 85, "the green this browser had is stored");
   assert.equal(partly.json.looks.addBarTop, false, "and its place");
   assert.deepEqual(partly.json.looks.cmdLook, { ...CMD_LOOK_DEFAULTS, side: 30, con: 22 }, "the card's two named rows, the other five from the record's own defaults");
+  assert.equal(partly.json.looks.theme, THEME_DEFAULT, "and the unheld theme still answers its default");
   assert.deepEqual(partly.json.looks.projectHues, { alpha: 120 }, "the colours the file already held are untouched by the adoption");
   assert.equal(partly.json.looks.termSize, 13, "and so is the console size");
+
+  // ...and theme is independently adoptable on its own without overwriting any of the seven existing fields.
+  const themeAdopted = await post(panel.base, "/api/settings/looks", {
+    body: { theme: "espresso-amber", adopt: true },
+  });
+  assert.equal(themeAdopted.status, 200, themeAdopted.text);
+  assert.equal(themeAdopted.json.adopted, true, "the absent theme is adopted independently");
+  assert.deepEqual(themeAdopted.json.adoptedFields, ["theme"]);
+  assert.deepEqual(themeAdopted.json.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook", "theme"]);
+  assert.equal(themeAdopted.json.looks.theme, "espresso-amber");
+  assert.deepEqual(themeAdopted.json.looks.projectHues, { alpha: 120 });
+  assert.equal(themeAdopted.json.looks.termSize, 13);
+  assert.equal(themeAdopted.json.looks.addBarBright, 85);
+  assert.equal(themeAdopted.json.looks.addBarTop, false);
+  assert.deepEqual(themeAdopted.json.looks.cmdLook, { ...CMD_LOOK_DEFAULTS, side: 30, con: 22 });
+
+  // ...and a second adopt of theme is refused: it is held now.
+  const themeAgain = await post(panel.base, "/api/settings/looks", {
+    body: { theme: "paper-daylight", adopt: true },
+  });
+  assert.equal(themeAgain.status, 200, themeAgain.text);
+  assert.equal(themeAgain.json.adopted, false, "a held theme is never overwritten by an adoption");
+  assert.deepEqual(themeAgain.json.adoptedFields, []);
+  assert.equal(themeAgain.json.looks.theme, "espresso-amber", "the adopted theme stands");
 
   // ...and a second adopt of the same names is refused: they are held now.
   const again = await post(panel.base, "/api/settings/looks", {
@@ -163,11 +205,21 @@ test("the one-time adoption writes only while the record is absent, and hands th
   assert.equal(again.json.looks.addBarTop, false);
 
   // After the record exists, a plain save is still the reader's to make: the refusal above is about ADOPTION only.
+  const themePatched = await post(panel.base, "/api/settings/looks", { body: { theme: "catppuccin-mocha" } });
+  assert.equal(themePatched.status, 200, themePatched.text);
+  assert.equal(themePatched.json.adopted, false);
+  assert.equal(themePatched.json.looks.theme, "catppuccin-mocha", "a deliberate save patches theme independently");
+  assert.deepEqual(themePatched.json.looks.projectHues, { alpha: 120 }, "and leaves the other fields untouched");
+  assert.equal(themePatched.json.looks.addBarBright, 85);
+  assert.equal((await readConfig(panel)).looks.theme, "catppuccin-mocha", "and lands in config.json");
+  assert.equal((await state(panel)).settings.looks.theme, "catppuccin-mocha", "and in /api/state");
+
   const edited = await post(panel.base, "/api/settings/looks", { body: { termSize: 12 } });
   assert.equal(edited.status, 200, edited.text);
   assert.equal(edited.json.adopted, false);
   assert.equal(edited.json.looks.termSize, 12, "a deliberate save moves the record after an adoption");
   assert.deepEqual(edited.json.looks.projectHues, { alpha: 120 }, "and leaves the adopted colours alone");
+  assert.equal(edited.json.looks.theme, "catppuccin-mocha", "and leaves the theme alone");
 });
 
 test("the picker's lists and the file's ranges are the same lists", () => {
@@ -189,4 +241,22 @@ test("the picker's lists and the file's ranges are the same lists", () => {
   const row = html.slice(html.indexOf('id="con-row-space"') - 400, html.indexOf('id="con-row-space"') + 400);
   assert.match(row, /min="1\.2"/, "the slider's minimum is the file's minimum");
   assert.match(row, /max="2\.4"/, "and its maximum is the file's maximum");
+});
+
+test("lib/looks.js exports theme helpers, validates strictly, and describes theme", () => {
+  assert.deepEqual(THEME_IDS, ["slate", "nordic-frost", "espresso-amber", "catppuccin-mocha", "linear-oled", "paper-daylight"]);
+  assert.equal(THEME_DEFAULT, "slate");
+  assert.equal(LOOKS_FIELDS[LOOKS_FIELDS.length - 1], "theme");
+  assert.equal(LOOKS_FIELDS.length, 8);
+  assert.equal(themeFrom("paper-daylight"), "paper-daylight");
+  assert.equal(themeFrom("unknown"), "slate");
+  assert.equal(themeFrom(undefined), "slate");
+  assert.equal(looksFrom({ theme: "linear-oled" }).theme, "linear-oled");
+  assert.equal(looksFrom({ theme: "bogus" }).theme, "slate");
+  assert.equal(looksCopy(looksFrom({ theme: "nordic-frost" })).theme, "nordic-frost");
+  assert.deepEqual(looksField("theme", "catppuccin-mocha"), { ok: true, value: "catppuccin-mocha" });
+  const bad = looksField("theme", "solarized");
+  assert.equal(bad.ok, false);
+  for (const id of THEME_IDS) assert.ok(bad.error.includes(id), `error lists allowed theme ${id}`);
+  assert.match(describeLooks(looksFrom({ theme: "espresso-amber" })), /theme espresso-amber$/);
 });

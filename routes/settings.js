@@ -43,7 +43,7 @@
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
 //   POST /api/settings/looks              {projectHues?, termSize?, termWeight?, conRowSpace?, addBarBright?,
-//                                         addBarTop?, cmdLook?, adopt?} - the panel's LOOKS, and the page's one-time
+//                                         addBarTop?, cmdLook?, theme?, adopt?} - the panel's LOOKS, and the page's one-time
 //                                         adoption (per name: an adopted field the file already holds is refused).
 //
 // The seam is the live config and the composition root's own facts. `getConfig` is a FUNCTION rather than the object
@@ -1285,7 +1285,7 @@ export function createSettingsRoutes({
         termWeight: next.termWeight,
         conRowSpace: next.conRowSpace,
       };
-      for (const field of ["addBarBright", "addBarTop", "cmdLook"]) {
+      for (const field of ["addBarBright", "addBarTop", "cmdLook", "theme"]) {
         if (merged[field] !== undefined) stored[field] = next[field];
       }
       try {
