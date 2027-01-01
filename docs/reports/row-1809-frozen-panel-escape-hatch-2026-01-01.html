@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.97.0">
 <title>The board cannot report its own freeze: a watchdog record and a notifier outside the panel (row 1809)</title>
 <style>
   :root {
@@ -70,7 +71,7 @@ reading its log by hand. This page is the measurement, the mechanism and the fou
 <div class="meta">
   <div><b>Row</b> 1809 - a frozen panel cannot raise its own card</div>
   <div><b>Tree</b> the feature's turnover tree for this row, branch <code>20270101_1731_ASSISTANT-3_frozenCard</code></div>
-  <div><b>Measured at</b> version 3.97.0 (the number this landing carries), on main at 3.96.14</div>
+  <div><b>Measured at</b> this landing's tree, which lands as 3.97.0; the throwaway panel the proofs ran against reported version 3.96.14, the number the tree carried when it booted</div>
   <div><b>Date</b> 2027-01-01</div>
   <div><b>Gate</b> <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>; the full suite was not run (the brief restricts this cut to targeted tests)</div>
 </div>
