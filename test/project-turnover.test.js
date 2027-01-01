@@ -844,6 +844,30 @@ test("a turnover list answers the same entries however many times it is asked, a
   assert.deepEqual(turnoverBranchesOf(twice).map((entry) => entry.branch), ["feature/one"]);
 });
 
+test("a list pushed into after it was read is re-read, never remembered", () => {
+  const record = { name: "memo-push", turnoverBranches: [] };
+  assert.deepEqual(turnoverBranchesOf(record).map((entry) => entry.branch), []);
+  // A CUT FILES ITS BRANCH BY PUSHING into the record's own array (`rememberTurnoverFor`), so the array's identity does
+  // not move when the list does. This is the shape that made a just-cut container fail to resolve in
+  // test/landing-cut.test.js, and the reason the memo compares the entries and not the array alone.
+  record.turnoverBranches.push({ branch: "20260101_0000_theCut", key: "task 31" });
+  assert.deepEqual(
+    turnoverBranchesOf(record).map((entry) => entry.branch),
+    ["20260101_0000_theCut"],
+    "the pushed entry is in the answer",
+  );
+  // A swap is the same length and a different list.
+  record.turnoverBranches[0] = { branch: "20260101_0001_otherCut", key: "task 32" };
+  assert.deepEqual(
+    turnoverBranchesOf(record).map((entry) => entry.branch),
+    ["20260101_0001_otherCut"],
+    "a swapped entry is re-read",
+  );
+  // A pop is the same story from the other side.
+  record.turnoverBranches.length = 0;
+  assert.deepEqual(turnoverBranchesOf(record).map((entry) => entry.branch), [], "a shortened list is re-read");
+});
+
 test("the list handed out is the caller's own: sorting one does not reorder what the next reader sees", () => {
   const record = { name: "memo-order", turnoverBranches: ["b/one", "b/two", "b/three"] };
   const mine = turnoverBranchesOf(record);

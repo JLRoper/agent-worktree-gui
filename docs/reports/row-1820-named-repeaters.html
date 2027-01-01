@@ -90,11 +90,18 @@ It still answers a FRESH array every call, because <code>snapshot</code> sorts t
 <li><code>lib/project-turnover.js:145</code> <code>releasedAtFrom</code> keeps its answer per input string (cap 4096
 values, values up to 128 characters), so the <code>Date.parse</code> the profile kept landing in runs once per distinct
 stamp instead of once per read.</li>
-<li><code>lib/project-turnover.js:333</code> <code>projectList</code> is the parsed list per project, keyed by name and
-invalidated by the identity of the two fields it was built from; <code>:360</code> <code>turnoverBranchesOf</code> returns a
-copy, so a caller that sorts what it was handed cannot reorder the memo; <code>:369</code> <code>turnoverMemoStats</code> is
-the readout the function table below quotes.</li>
+<li><code>lib/project-turnover.js:344</code> <code>projectList</code> is the parsed list per project, keyed by name and
+invalidated by the identity of the ENTRIES it was built from (one pointer compare each, no field read);
+<code>:371</code> <code>turnoverBranchesOf</code> returns a copy, so a caller that sorts what it was handed cannot
+reorder the memo; <code>:380</code> <code>turnoverMemoStats</code> is the readout the function table below quotes.</li>
 </ul>
+<p class="warn">THE FIRST VERSION OF THAT MEMO WAS WRONG, AND THE SUITE FOUND IT. It compared the array alone and
+assumed a turnover list is always replaced. A cut files its branch by PUSHING into the record's own array
+(<code>rememberTurnoverFor</code>), so the just-cut container resolved to nothing until the panel restarted:
+<code>test/landing-cut.test.js</code> test 2 read <code>''</code> where it wanted the branch it had just cut. The memo
+now compares the entries by identity, and <code>test/project-turnover.test.js</code> pins a push, a swap and a pop as
+re-reads. This is the one defect this landing found in its own work after the first gate run was green on everything
+except it.</p>
 <p>Neither function changes what it returns: <code>rowsFor</code> answers the same rows in the same order (the store's own
 insertion order), and the list is the same entries with the same fields. <code>test/store.test.js</code> and
 <code>test/project-turnover.test.js</code> prove it against a reference implementation of each.</p>
