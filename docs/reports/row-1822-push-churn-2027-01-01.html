@@ -112,7 +112,7 @@
 
 <h2>2. What a push allocates, pass by pass</h2>
 <p>
-  <code>broadcastSnapshot</code> (<code>server.js:2500</code> and following) measures the state in four places. Before this
+  <code>broadcastSnapshot</code> (<code>server.js:2488</code> and following) measures the state in four places. Before this
   landing each of them serialised the board from scratch:
 </p>
 <table>
@@ -203,7 +203,7 @@
 </div>
 <p>
   Neither grows, and the cap is the state's own size: <code>server.js:2516</code> rebases the ledger from the same
-  snapshot it compares against, and <code>lib/snapshot-delta.js:465</code> replaces the unit map wholesale
+  snapshot it compares against, and <code>lib/snapshot-delta.js:497</code> replaces the unit map wholesale
   (<code>units = next</code>) with a tombstone ring for the drops. So the row's "find what grows without a cap" has no
   answer in this process: <b>nothing here grows without a cap except <code>jobs.store</code></b>, which is 2.00 MB and
   named above. The bytes that filled the heap were never retained at all - they were a write path that measured the same
@@ -221,11 +221,11 @@
   arm's post-GC figure is +57.6 MB against a peak of +388.3 MB.
 </p>
 <p>
-  A full frame is built when a push has a tab that cannot take a delta (<code>server.js:2583</code>
+  A full frame is built when a push has a tab that cannot take a delta (<code>server.js:2586</code>
   <code>fullFrameTab || !useDelta</code>) and, far more often, when a poll finds the text the last write dropped
-  (<code>server.js:2567</code> <code>snapshotTextFresh()</code>, the cache's own build). This landing does not change when a
-  frame is built; it changes how many times the rows are measured on the way to one (the parts builder is now handed the
-  push's ledger, <code>server.js:2590</code>).
+  (<code>server.js:2311</code> <code>snapshotCache.freshText()</code>, which falls to <code>snapshotText()</code> and its own
+  build). This landing does not change when a frame is built; it changes how many times the rows are measured on the way
+  to one (the parts builder is now handed the push's ledger, <code>server.js:2590</code>).
 </p>
 
 <h2>6. What landed</h2>
