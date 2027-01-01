@@ -1586,7 +1586,25 @@ const snapshotFile = createSnapshotFile({ file: config.snapshotCacheFile, log })
 // A FULL REBUILD IS THE FALLBACK AND IT IS THE PANEL'S OLD FRAME: a value the parts module cannot vouch for, or a build
 // with no prints, answers one JSON.stringify - the same bytes, box to box.
 const snapshotFrameParts = createFrameParts();
-const snapshotPartsText = (value) => snapshotFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
+// THE PRINTS A FRAME BUILD IS HANDED (queue row 1822). Both text builders used to serialise every row again just to
+// learn whether the blob they held still described it - a third full pass of the same strings on a push that builds a
+// full frame. A caller that has already measured this state's rows (the push, whose ledger it is) hands them in
+// through `withFramePrints`, and the builders read them instead. The wrapper is SYNCHRONOUS by construction: the
+// prints belong to the state the caller measured, and no store can be written between the call and its return, so
+// nothing inside it can be looking at a different board. A row the map does not carry is still serialised by
+// lib/frame-parts.js itself (an unvouched project is re-serialised, never reused), so a wrong map costs bytes, never
+// a stale blob.
+let framePrints = null;
+function withFramePrints(prints, build) {
+  const held = framePrints;
+  framePrints = prints || null;
+  try {
+    return build();
+  } finally {
+    framePrints = held;
+  }
+}
+const snapshotPartsText = (value) => snapshotFrameParts.textFor(value, { prints: framePrints || snapshotRowPrints(value) });
 const snapshotCache = createSnapshotCache({
   build: () => syncTiming.measure("snapshot construction", snapshotBody),
   // THE ASYNC PATH BUILDS IT IN TWO TURNS (queue row 1641): the core, a turn for the loop, the panes. Same object, same
@@ -1616,7 +1634,7 @@ if (persistedSnapshot && snapshotCache.seedText(persistedSnapshot)) {
 // one blob here as well. Its own instance, not the snapshot's: the two caches are invalidated together but each answers
 // from what it last committed, and a shared cache would have one frame reusing the other's blobs mid-build.
 const boardFrameParts = createFrameParts();
-const boardPartsText = (value) => boardFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
+const boardPartsText = (value) => boardFrameParts.textFor(value, { prints: framePrints || snapshotRowPrints(value) });
 const boardCache = createSnapshotCache({
   build: () => syncTiming.measure("board construction", boardSnapshot),
   // THE BOARD IS BUILT ACROSS TURNS TOO (queue row 1819): the same walk as `boardSnapshot`, one step per turn budget,
@@ -2505,7 +2523,13 @@ function broadcastSnapshot() {
   // THE SEQUENCE THIS PUSH LEAVES EVERY TAB IN (queue row 1343). Every frame the panel serves is numbered, so a tab
   // that holds this state names it on its next poll: without a number on the push, the poll would have to guess what
   // the tab already has, which is the whole reason the poll was still sending the frame.
-  const pushSeq = stateSequence.observe(snap);
+  //
+  // THE PRINTS THIS PUSH ALREADY MEASURED GO WITH IT (queue row 1822). `observe` numbered the state by serialising
+  // every row a second time - 6.2 MB of identical strings on the live board, on the write path, on every write - so the
+  // push hands it the ledger it just built, and the baseline's own prints for the panes, the project fields and the job
+  // cards. Same state, same module's fingerprint, three fewer passes: what goes away is the duplicate, not a
+  // measurement.
+  const pushSeq = stateSequence.observe(snap, { rowPrints, baseline });
   if (delta) delta.seq = pushSeq;
   const deltaMs = msSince(deltaStartedAt);
   // THE DECISION PATH (row 1277), timed like the stringify it replaces the need for. It answers two questions from
@@ -2561,7 +2585,9 @@ function broadcastSnapshot() {
   // built-in's single JSON.stringify - see the note above the function.)
   if (fullFrameTab || !useDelta) {
     const stringifyStartedAt = process.hrtime.bigint();
-    text = snapshotTextFresh();
+    // THE LEDGER THIS PUSH BUILT IS THE FRAME'S INVALIDATION KEY (queue row 1822): the builder is handed the prints the
+    // push already measured instead of serialising the board a third time to learn the same thing.
+    text = withFramePrints(rowPrints, snapshotTextFresh);
     stringifyMs = msSince(stringifyStartedAt);
     if (leanFrame) useDelta = leanFrame.length < text.length;
   }
@@ -2623,7 +2649,8 @@ function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
 function noteAttachedFrame(snap) {
   const rowPrints = clients.size <= 1 ? snapshotRowPrints(snap) : null;
   const baseline = snapshotBaseline(snap, { rowPrints });
-  const attachedText = snapshotTextFresh();
+  // The same hand-off the push makes (queue row 1822): the prints this attach just measured key the frame it builds.
+  const attachedText = withFramePrints(rowPrints, snapshotTextFresh);
   lastPushed = { text: attachedText, bytes: attachedText.length, baseline };
   if (rowPrints) rebaseRowPrintsFrom(rowPrints);
 }
