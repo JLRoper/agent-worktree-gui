@@ -55,6 +55,11 @@ const BINDINGS = [
   // fails if the pass ever comes back onto the write's turn.
   "snapshotCore",
   "syncTiming",
+  // THE PRINTS SCOPE (queue row 1822). server.js:1598 declares `withFramePrints` above this slice and the push block
+  // calls it around its text builder at :2590 and :2653, so a harness built from the slice alone threw
+  // `withFramePrints is not defined` before a single case ran. The builder the slice hands it here is a stub, so
+  // what this binding owes the slice is the shape: a synchronous call that answers with the build's own result.
+  "withFramePrints",
 ];
 
 // A snapshot big enough that a one-pane delta is genuinely smaller than the full text - the fallback rule the push
@@ -115,6 +120,7 @@ function harness(clientsOf = []) {
     () => {},
     () => { calls.cores += 1; return step.snap; },
     createSyncTiming(),
+    (prints, build) => build(),
   );
   return { api, calls, clients, step };
 }
