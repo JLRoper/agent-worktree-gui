@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1664 releases from v0.1.0 (2026-10-20) to v3.96.7 (2027-01-01), 4709 commits listed between the tags. The landing's own version bump
+1665 releases from v0.1.0 (2026-10-20) to v3.96.8 (2027-01-01), 4712 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.8 — 2027-01-01 · 3 commits
+
+[`9e2a3d9`](https://github.com/JLRoper/agent-worktree-gui/commit/9e2a3d996c77d6ce90981ce9a9c219afb550dcdd) · [compare v3.96.7...v3.96.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.7...v3.96.8)
+
+### Fixed
+
+- fix(spawn): for the tree the cut is in, the head-tree check judges the LOCK alone (row 1806) ([`92a1b20`](https://github.com/JLRoper/agent-worktree-gui/commit/92a1b20313f9a65b5fafbf16b7d01191a11563cf))
+
+### Docs & tests
+
+- docs: render the changelog - 1664 releases ([`ab1f558`](https://github.com/JLRoper/agent-worktree-gui/commit/ab1f5584f97e42e788544b5f0d3c2e30597150d8))
+- docs(reports): row 1806 measured - the busy-head check only ran when the caller passed branch= ([`9bf4bb6`](https://github.com/JLRoper/agent-worktree-gui/commit/9bf4bb6be2acdc1dbbab9dfa8684a103b33cf86c))
 
 ## v3.96.7 — 2027-01-01 · 4 commits
 
