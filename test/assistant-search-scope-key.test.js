@@ -396,9 +396,13 @@ test("Ctrl+Q does not move the scope: the reader's standing choice survives the 
 
 test("no open of the float resets the scope, and the reset is gone from the page", () => {
   // The open block of toggleAssistant, taken whole: it repaints the chip it was left with and never rewrites the
-  // scope. The close half moves nothing either.
+  // scope. The close half moves nothing either. The guard reads the page's open flag through the page's one accessor
+  // (bug #23) - or through the local `page` the function already holds it in - so the anchor is the guard, not one
+  // spelling of it.
   const toggle = blockAt(source, "function toggleAssistant(open");
-  const openBlock = blockAt(toggle, "if (state.assistantOpen)");
+  const openAt = toggle.search(/if \((?:page|state|assistantStateHome\(\))\.assistantOpen\) \{/);
+  assert.ok(openAt >= 0, "the page still carries the open half's guard on its open flag");
+  const openBlock = blockAt(toggle.slice(openAt), "if");
   const elseAt = toggle.indexOf("else {");
   assert.ok(elseAt > 0, "the open and the close halves are still told apart");
   const closeBlock = blockAt(toggle.slice(elseAt), "else");
