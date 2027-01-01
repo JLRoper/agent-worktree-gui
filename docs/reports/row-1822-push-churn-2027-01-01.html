@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1822: the OOM that recovered - what the push allocates</title>
+<style>
+  :root { --bg:#0b0c0f; --panel:#14161b; --line:#24272f; --ink:#e8eaf0; --dim:#9aa0ad; --accent:#7cc4ff; --warn:#ffce6a; --good:#7ee2a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 14px; margin: 22px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; margin: 0 0 24px; }
+  .meta code { color: var(--ink); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .answer { border-left: 3px solid var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: 12.5px/1.4 ui-monospace, Consolas, monospace; background: #1b1e25; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background:#1b1e25; border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; font:12.5px/1.45 ui-monospace, Consolas, monospace; }
+  pre code { background:none; border:none; padding:0; }
+  .k { display:inline-block; min-width: 148px; color: var(--dim); font-size: 12.5px; }
+  .v { font-variant-numeric: tabular-nums; }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .dim { color: var(--dim); }
+  ul { margin: 8px 0 8px 18px; padding: 0; }
+  li { margin: 4px 0; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  footer { margin-top: 48px; color: var(--dim); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1822: the OOM that recovered - what a push allocates, and which retained set was holding it</h1>
+<p class="meta">
+  Queue row 1822, project agent-worktree-gui, turnover branch <code>20270101_1037_ASSISTANT-3_heapGrowth</code>, cut from
+  <code>origin/main</code> 30d380d6 (<code>package.json</code> 3.96.4). Measured 2027-01-01 on this host. The landing carries
+  3.96.5. A later main is a new page, never an edit to this one. Every number names the reading it came from: the live
+  panel's own <code>/api/diagnostics</code>, the live panel's own <code>/api/state</code>, and
+  <code>tools/measure-push-churn.mjs</code> at this branch's commit 807f57a2 against the same tool at the base.
+</p>
+
+<div class="card answer">
+  <h3 style="margin-top:0">The answer in one paragraph</h3>
+  <p>
+    The row asked which retained set grows and what holds it. Measured, none grows: on the live panel
+    <code>clientRowPrints</code> sat at 716 entries against a cap of 717 in two reads 45 s apart, <code>activity.memo</code>
+    at 707 of 1440, <code>activity.touched</code> at 7 of 300, and the only uncapped map, <code>jobs.store</code>, moved
+    3.4 KB in that window (2.00 MB against a 361 MB large_object_space, three orders of magnitude too small to be the
+    OOM). What the row's 21:27:40Z reading actually caught was <b>allocation churn on the write path</b>: a push measured
+    its own state four times - the ledger it keeps, the baseline the next push compares against, the sequence a poll
+    names, and the frame's parts - and on this board (141 projects, 716 rows, 6,545,034 bytes of row prints) that was
+    18.0 MB of print text for a lean push and 24.2 MB for one that also builds the frame, every string a duplicate of one
+    the same push had already written. A major GC reclaimed it and the panel came back from 635 MB to 307 MB, which is why
+    the row's spike recovered. The landing makes the push serialise the board once: 6.2 MB per push instead of 18.0 to
+    24.2, a full-frame write turn 106.1 ms to 72.5 ms, and the sequence's units now hold the ledger's strings instead of a
+    second copy, so the bytes the panel keeps after a major GC fall 10.5 MB. What it does <b>not</b> do is stop an OOM
+    made of full-frame rebuilds: that is the frame text, 6 MB of large_object_space per build, and it is named in section 5
+    with the measurement that separates it, not fixed here.
+  </p>
+</div>
+
+<h2>1. The row's numbers, re-read against the board as it is now</h2>
+<p>
+  Row 1822 was filed on three heap-OOMs at 20:02Z (pids 54428 and 3796 exit 134, 39844 a Windows status) and one reading
+  at 21:27:40Z of heapUsed 635 MB, rss 1.2 GB, largest space <code>large_object_space</code> 361 MB, against a 260-310 MB
+  baseline, followed by the same panel at 22:39Z reading heapUsed 307 MB, heapTotal 428 MB, rss 921 MB. A climb that
+  returns is not a leak, and the outside agent's landing (bb1a4d40, "eliminate event-loop stalls, async collision probes,
+  cache gzip/ETag, fix jobs cache key") did not change that shape: it changed the push's call sites, not the number of
+  passes. So the question this page answers is not "where is the leak" but "what fills the heap between two major GCs".
+</p>
+<div class="grid">
+  <div class="card">
+    <h3 style="margin-top:0">The live panel, read twice 45 s apart</h3>
+    <p class="dim" style="margin-top:0">version 3.96.0, <code>GET /api/diagnostics</code>, 2027-01-01T15:5xZ</p>
+    <p><span class="k">heapUsed</span><span class="v">278 MB then 272 MB</span></p>
+    <p><span class="k">rss</span><span class="v">873 MB then 882 MB</span></p>
+    <p><span class="k">clientRowPrints</span><span class="v">6,541,346 B, 716 entries, cap 717 (both reads)</span></p>
+    <p><span class="k">activity.memo</span><span class="v">173,144 B, 707 of 1440</span></p>
+    <p><span class="k">activity.touched</span><span class="v">48,458 B, 7 of 300</span></p>
+    <p><span class="k">jobs.store</span><span class="v">2,000,418 B then 2,003,782 B</span></p>
+    <p><span class="k">checkedAnswers</span><span class="v">0</span></p>
+    <p><span class="k">jobStatusSeen / jobTreeMisses</span><span class="v">5,700 B / 640 B (LRU bounded)</span></p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">The board the measurement drives</h3>
+    <p class="dim" style="margin-top:0">the live panel's own <code>GET /api/state</code>, held in memory, never committed</p>
+    <p><span class="k">projects</span><span class="v">141</span></p>
+    <p><span class="k">rows</span><span class="v">716</span></p>
+    <p><span class="k">job cards</span><span class="v">113</span></p>
+    <p><span class="k">state bytes</span><span class="v">5,929,111</span></p>
+    <p><span class="k">row-print text</span><span class="v">6,545,034 B</span></p>
+    <p><span class="k">sequence units</span><span class="v">5,806 (716 rows, 141 projects, their fields, 113 jobs, 7 panes)</span></p>
+    <p class="dim">The two figures that matter: one print pass is 6.5 MB of UTF-16 on this board, and the unit map is
+      11.7 MB of prints. The panel held both of those twice.</p>
+  </div>
+</div>
+<p>
+  <b>The one uncapped set is <code>jobs.store</code>, and it is not the OOM.</b> It is the only retained map with no bound
+  in memory - <code>KEEP_JOBS</code> caps the file it persists, not the Map it holds
+  (<code>server.js:1532</code>, and the note at <code>server.js:1517</code> says so for a reader). It grew 3,364 bytes in
+  45 s, which is the console lines of the four live runs on the board, and it stands at 2.00 MB. A 361 MB
+  <code>large_object_space</code> is not made of it.
+</p>
+
+<h2>2. What a push allocates, pass by pass</h2>
+<p>
+  <code>broadcastSnapshot</code> (<code>server.js:2500</code> and following) measures the state in four places. Before this
+  landing each of them serialised the board from scratch:
+</p>
+<table>
+  <thead><tr><th>pass</th><th>where it is</th><th>what it wrote per push, this board</th></tr></thead>
+  <tbody>
+    <tr><td>the ledger</td><td><code>server.js:2516</code> <code>snapshotRowPrints(snap)</code></td><td class="n">6.5 MB (716 prints)</td></tr>
+    <tr><td>the baseline</td><td><code>server.js:2517</code> <code>snapshotBaseline(snap, { rowPrints })</code></td><td class="n">5.2 MB (panes, project fields, jobs; rows are shared)</td></tr>
+    <tr><td>the sequence</td><td><code>server.js:2532</code> <code>stateSequence.observe(snap)</code></td><td class="n">11.7 MB (every unit printed again)</td></tr>
+    <tr><td>the frame's parts</td><td><code>server.js:2590</code> via <code>snapshotPartsText</code></td><td class="n">6.5 MB when a full frame is needed</td></tr>
+  </tbody>
+</table>
+<p>
+  <code>observe</code> printed the rows a second time (<code>lib/snapshot-delta.js:422</code> before this landing), and
+  <code>lib/frame-parts.js</code> was handed a fresh <code>snapshotRowPrints</code> by its own caller
+  (<code>server.js:1589</code> before). The strings are identical by construction: same rows, same
+  <code>rowFingerprint</code>, taken microseconds apart on the same state.
+</p>
+
+<h2>3. The measurement, before and after</h2>
+<p>
+  <code>tools/measure-push-churn.mjs</code> drives the panel's own modules in the order <code>broadcastSnapshot</code> runs
+  them - <code>snapshotRowPrints</code>, <code>snapshotBaseline</code>, <code>snapshotDelta</code>,
+  <code>stateSequence.observe</code>, <code>createFrameParts().textFor</code> - over the live panel's own
+  <code>/api/state</code>, one row changing per push (an <code>ageMs</code> move, the field a clock tick touches), and a new
+  state object per push so the sequence really observes. Two arms per shape: <b>today</b> is the call sites as the row
+  found them, <b>shared</b> is the landing's. <b>40 pushes per arm, 9 samples per arm, median of 3 runs.</b> The same tool
+  and the same board file were run at the base commit and at 807f57a2.
+</p>
+<table>
+  <thead><tr><th>arm</th><th class="n">print text serialised per push</th><th class="n">ms per push</th><th class="n">heapUsed climb over 40 pushes</th><th class="n">after a major GC</th><th class="n">large_object_space peak</th></tr></thead>
+  <tbody>
+    <tr><td>lean push, base 3.96.4</td><td class="n">18.0 MB</td><td class="n">73.9</td><td class="n">211.4 MB</td><td class="n">+31.1 MB</td><td class="n">19.4 MB</td></tr>
+    <tr><td>lean push, landing 3.96.5</td><td class="n good">6.2 MB</td><td class="n good">47.8</td><td class="n">203.2 MB</td><td class="n good">+20.6 MB</td><td class="n">19.1 MB</td></tr>
+    <tr><td>full-frame push, base 3.96.4</td><td class="n">24.2 MB</td><td class="n">106.1</td><td class="n">388.3 MB</td><td class="n">+57.6 MB</td><td class="n">191.5 MB</td></tr>
+    <tr><td>full-frame push, landing 3.96.5</td><td class="n good">6.2 MB</td><td class="n good">72.5</td><td class="n">358.4 MB</td><td class="n good">+47.4 MB</td><td class="n warn">229.5 MB</td></tr>
+  </tbody>
+</table>
+<p class="dim">
+  Read the columns for what each can carry. <b>Print text serialised</b> and <b>after a major GC</b> are deterministic:
+  the first is the sum of the strings the passes wrote, the second is what the heap holds once the garbage is gone
+  (identical to the byte in all three runs of every arm). <b>heapUsed climb</b> and <b>large_object_space peak</b> are
+  single samples of a sawtooth - the collector's timing decides which tooth a 40-push window catches - so the
+  <span class="warn">229.5 MB</span> in the last row is sampling luck, not a regression, and no claim is made from it.
+</p>
+<h3>The series, both shapes, every sample</h3>
+<table>
+  <thead><tr><th>sample</th><th class="n">base lean heapUsed</th><th class="n">base lean LOS</th><th class="n">landing lean heapUsed</th><th class="n">landing lean LOS</th></tr></thead>
+  <tbody>
+    <tr><td>start (after two GCs)</td><td class="n">13.2</td><td class="n">0.1</td><td class="n">13.3</td><td class="n">0.1</td></tr>
+    <tr><td>push 5</td><td class="n">98.6</td><td class="n">5.4</td><td class="n">102.4</td><td class="n">16.5</td></tr>
+    <tr><td>push 10</td><td class="n">205.1</td><td class="n">16.2</td><td class="n">102.6</td><td class="n">6.1</td></tr>
+    <tr><td>push 15</td><td class="n">115.3</td><td class="n">8.5</td><td class="n">160.8</td><td class="n">12.0</td></tr>
+    <tr><td>push 20</td><td class="n">222.2</td><td class="n">19.4</td><td class="n">49.8</td><td class="n">2.3</td></tr>
+    <tr><td>push 25</td><td class="n">116.8</td><td class="n">8.6</td><td class="n">104.9</td><td class="n">8.3</td></tr>
+    <tr><td>push 30</td><td class="n">222.9</td><td class="n">19.4</td><td class="n">167.9</td><td class="n">14.1</td></tr>
+    <tr><td>push 35</td><td class="n">101.5</td><td class="n">5.4</td><td class="n">223.8</td><td class="n">19.1</td></tr>
+    <tr><td>push 40</td><td class="n">203.7</td><td class="n">17.2</td><td class="n">91.0</td><td class="n">5.9</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>sample</th><th class="n">base full-frame heapUsed</th><th class="n">base full-frame LOS</th><th class="n">landing full-frame heapUsed</th><th class="n">landing full-frame LOS</th></tr></thead>
+  <tbody>
+    <tr><td>start (after two GCs)</td><td class="n">13.2</td><td class="n">0.1</td><td class="n">13.2</td><td class="n">0.1</td></tr>
+    <tr><td>push 5</td><td class="n">232.0</td><td class="n">86.6</td><td class="n">156.4</td><td class="n">53.8</td></tr>
+    <tr><td>push 10</td><td class="n">401.7</td><td class="n">191.5</td><td class="n">267.9</td><td class="n">141.6</td></tr>
+    <tr><td>push 15</td><td class="n">263.4</td><td class="n">107.0</td><td class="n">119.6</td><td class="n">53.9</td></tr>
+    <tr><td>push 20</td><td class="n">115.5</td><td class="n">21.8</td><td class="n">243.9</td><td class="n">127.1</td></tr>
+    <tr><td>push 25</td><td class="n">287.3</td><td class="n">103.2</td><td class="n">145.0</td><td class="n">47.5</td></tr>
+    <tr><td>push 30</td><td class="n">167.2</td><td class="n">48.5</td><td class="n">255.3</td><td class="n">147.0</td></tr>
+    <tr><td>push 35</td><td class="n">333.6</td><td class="n">126.2</td><td class="n">371.6</td><td class="n">229.5</td></tr>
+    <tr><td>push 40</td><td class="n">200.3</td><td class="n">59.9</td><td class="n">190.0</td><td class="n">110.6</td></tr>
+  </tbody>
+</table>
+<p class="dim">
+  All figures in MB, one sample per label, every label one push. The sawtooth is the point: a 40-push window catches a
+  major GC four or five times, and the height of the tallest tooth is where the collector happened to fall. That is also
+  why the row's own reading was 635 MB at 21:27:40Z and 307 MB at 22:39Z on the same process.
+</p>
+
+<h2>4. The retained sets, across the window</h2>
+<p>
+  Every one of the 9 samples of every arm shows the same two sets:
+</p>
+<div class="card">
+  <p><span class="k">ledger entries</span><span class="v">716 at samples 1 through 9, cap 716 (the rows the state stores)</span></p>
+  <p><span class="k">sequence units</span><span class="v">5,806 at samples 1 through 9</span></p>
+  <p><span class="k">sequence print bytes</span><span class="v">11.7 MB before the landing, 12.0 MB of units after it - the same strings, held once (section 3, "after a major GC")</span></p>
+</div>
+<p>
+  Neither grows, and the cap is the state's own size: <code>server.js:2516</code> rebases the ledger from the same
+  snapshot it compares against, and <code>lib/snapshot-delta.js:465</code> replaces the unit map wholesale
+  (<code>units = next</code>) with a tombstone ring for the drops. So the row's "find what grows without a cap" has no
+  answer in this process: <b>nothing here grows without a cap except <code>jobs.store</code></b>, which is 2.00 MB and
+  named above. The bytes that filled the heap were never retained at all - they were a write path that measured the same
+  state three or four times.
+</p>
+
+<h2>5. What sits in large_object_space, and why</h2>
+<p>
+  The two shapes in section 3 differ in exactly one thing: the full-frame arms build the frame text every push, and the
+  lean arms do not. large_object_space peaks at <b>19.4 MB</b> without it and <b>191.5-229.5 MB</b> with it, over the same
+  40 pushes, on the same board. That is the engine of the row's 361 MB: the frame text is one string per build, way past
+  V8's large-object threshold, plus the per-project blobs it is assembled from
+  (<code>lib/frame-parts.js:142</code> <code>[${blobs.join(",")}]</code>), and large-object pages are only reclaimed by a
+  major GC. 60 full-frame builds between two major GCs is 361 MB of it, and a major GC returns all of it - the full-frame
+  arm's post-GC figure is +57.6 MB against a peak of +388.3 MB.
+</p>
+<p>
+  A full frame is built when a push has a tab that cannot take a delta (<code>server.js:2583</code>
+  <code>fullFrameTab || !useDelta</code>) and, far more often, when a poll finds the text the last write dropped
+  (<code>server.js:2567</code> <code>snapshotTextFresh()</code>, the cache's own build). This landing does not change when a
+  frame is built; it changes how many times the rows are measured on the way to one (the parts builder is now handed the
+  push's ledger, <code>server.js:2590</code>).
+</p>
+
+<h2>6. What landed</h2>
+<ul>
+  <li><code>lib/snapshot-delta.js</code>: <code>observe(snapshot, { rowPrints, baseline })</code> reads the prints the push
+    already took - the ledger keyed by row, and the baseline's per-pane, per-field and per-job prints - instead of
+    serialising them again (<code>lib/snapshot-delta.js:422</code>). A unit neither of them carries is still printed by the
+    sequence itself, so a value it did not measure is never reported unchanged. <code>stats()</code> now reports
+    <code>rows</code>, <code>printBytes</code> and <code>printed</code> (<code>lib/snapshot-delta.js:604</code>): the bytes
+    the units retain and how many values the sequence had to serialise itself, which is the readout that makes the next
+    duplicate visible in a log line instead of only in a profile.</li>
+  <li><code>server.js</code>: the push hands both to the sequence (<code>server.js:2532</code>), and
+    <code>withFramePrints</code> (<code>server.js:1598</code>) hands the push's ledger to the parts builder for the frame it
+    builds (<code>server.js:2590</code>, and the attach frame at <code>server.js:2653</code>). The wrapper is synchronous
+    by construction, and an unvouched project is still re-serialised by <code>lib/frame-parts.js</code> rather than reused,
+    so a wrong map costs bytes and never a stale blob.</li>
+  <li><code>tools/measure-push-churn.mjs</code>: the measurement in section 3, runnable against any saved
+    <code>/api/state</code> body or a live panel.</li>
+  <li>Three tests in <code>test/poll-delta-sequence.test.js</code>: the read (<code>:311</code>), the fallback for a row the
+    handed map does not carry (<code>:340</code>), and the retained readout (<code>:359</code>).</li>
+</ul>
+<h3>Shown failing when the reuse is removed</h3>
+<pre><code># the `reused` helper made to always print, nothing else changed:
+const reused = (value, handed) =&gt; printValue(value);   # was: handed === undefined ? printValue(value) : handed
+
+node --test test/poll-delta-sequence.test.js      # abridged: the six tests above it stayed green
+  ✔ a row that leaves and comes back is still named to the client that missed the drop
+  ✔ the sequence's frame is the frame snapshotDelta builds for the same pair of states
+  ✖ the sequence reads the prints a push already measured instead of serialising the board a second time
+      AssertionError [ERR_ASSERTION]: the sequence serialised nothing: the push had measured every unit it numbers
+      368 !== 0
+  ✔ a row the handed ledger does not carry is serialised by the sequence itself
+  ✔ the sequence reports the bytes its units retain, so the next duplicate is a readout rather than a guess
+  ℹ pass 8  ℹ fail 1
+
+# restored:
+node --test test/poll-delta-sequence.test.js
+  ℹ pass 9  ℹ fail 0</code></pre>
+
+<h2>7. What this page will not claim</h2>
+<ul>
+  <li><b>It does not claim the OOM is fixed.</b> The peak of a write storm barely moved (388.3 to 358.4 MB across 40
+    full-frame pushes), because the frame text - not the prints - is what fills large_object_space. Section 5 names the
+    engine and the code that decides when a frame is built; bounding that is a separate landing, and it is not a cap on a
+    payload a reader depends on.</li>
+  <li><b>It does not claim a live panel was soaked.</b> The measurement drives the panel's own modules on the live panel's
+    own board, in one process, at 40 pushes per arm; it is a reproduction of the write path's allocation, not a 60-minute
+    live soak. A live soak would need a second panel on a copied fleet, which is a different row's budget.</li>
+  <li><b>It does not claim the outside agent's landing caused or cured this.</b> bb1a4d40 changed the push's call sites
+    (<code>clients.size &lt;= 1</code> gating for the prints); the pass count this page measures is the same before and
+    after it, which is why the base arm here is 30d380d6.</li>
+  <li><b>It does not shrink anything a reader receives.</b> Every print, every baseline and every frame here is
+    byte-identical to the base's: <code>test/poll-delta-sequence.test.js:311</code> compares the sequence's frame for a
+    state with the frame it builds from its own pass, and <code>test/snapshot-delta.test.js</code> has held prints and
+    deltas to the same bytes since row 1834.</li>
+</ul>
+
+<footer>
+  Row 1822, agent-worktree-gui. Base 30d380d6 (3.96.4), landing 807f57a2 (3.96.5). Measurement:
+  <code>node --expose-gc tools/measure-push-churn.mjs --state &lt;a saved /api/state body&gt; --pushes 40 --sample-every 5 --repeats 3</code>.
+  The state body is the live panel's own answer, held in memory; no fixture and no machine path is committed.
+</footer>
+</main>
+</body>
+</html>
