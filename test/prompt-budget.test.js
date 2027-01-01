@@ -124,7 +124,7 @@ test("the model draws the first turn of a session, an ordinary turn and the four
     assert.ok(turn.system >= standing && turn.system - standing <= turn.sections.length, `${turn.key}: the standing half's sections add up to it (${standing} vs ${turn.system})`);
     // The turn half's sections exclude the newlines that join them; the total is the assembled text.
     const turnSections = sum(turn.sections.filter((s) => s.half === "turn"));
-    assert.ok(turnSections <= turn.turn && turn.turn - turnSections <= 4, `${turn.key}: the turn's sections add up to it (${turnSections} vs ${turn.turn})`);
+    assert.ok(turnSections <= turn.turn && turn.turn - turnSections <= 8, `${turn.key}: the turn's sections add up to it (${turnSections} vs ${turn.turn})`);
     for (const section of turn.sections) {
       assert.ok(section.share > 0 || section.chars === 0, `${turn.key}/${section.key}: a share is a real fraction`);
       assert.ok(section.share <= 1, `${turn.key}/${section.key}: no section is over 100%`);
@@ -190,14 +190,18 @@ test("the gates move exactly the sections they govern, and nothing else", async 
   // join them, so the difference between the two diagrams is allowed those few characters.
   const queueBytes = sectionOf(first, "queue").chars;
   const charterSaved = sectionOf(first, "charter").chars - sectionOf(ordinary, "charter").chars;
+  const dynamicSaved = ["projects", "rules", "landing", "notes", "watches"].reduce(
+    (acc, key) => acc + (sectionOf(first, key).chars - sectionOf(ordinary, key).chars),
+    0,
+  );
   const boardSaved = 0; // the board's tail is the same block on every turn, so it saves nothing and costs nothing
   assert.ok(
     Math.abs(fourth.total - (ordinary.total + queueBytes + boardSaved)) <= 4,
     `the fourth wake's extra bytes are the queue and the board's full digest (${fourth.total} vs ${ordinary.total} + ${queueBytes} + ${boardSaved})`,
   );
   assert.ok(
-    Math.abs(ordinary.total - (first.total - queueBytes - charterSaved - boardSaved)) <= 4,
-    `the ordinary turn's saved bytes are the queue, the charter text and the board digest (${ordinary.total} vs ${first.total} - ${queueBytes} - ${charterSaved} - ${boardSaved})`,
+    Math.abs(ordinary.total - (first.total - queueBytes - charterSaved - dynamicSaved - boardSaved)) <= 8,
+    `the ordinary turn's saved bytes are the queue, charter, dynamic sections, and board digest (${ordinary.total} vs ${first.total} - ${queueBytes} - ${charterSaved} - ${dynamicSaved} - ${boardSaved})`,
   );
 });
 

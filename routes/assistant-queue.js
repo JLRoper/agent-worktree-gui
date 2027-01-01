@@ -122,6 +122,43 @@ function pageOf(params) {
   return { done: params.get("done"), before: params.get("before") };
 }
 
+function queueIndexPipelineRun(run) {
+  if (run == null) return undefined;
+  if (typeof run !== "object" || Array.isArray(run)) return run;
+  const out = {};
+  if (typeof run.pipeline === "string") out.pipeline = run.pipeline;
+  if (typeof run.stage === "string") out.stage = run.stage;
+  return out;
+}
+
+function queueIndexTask(task = {}) {
+  const out = {
+    id: task.id,
+    title: task.title,
+    state: task.state,
+    summary: true,
+  };
+  if (task.owner) out.owner = task.owner;
+  if (task.order != null) out.order = task.order;
+  if (task.notice) out.notice = true;
+  const pipelineRun = queueIndexPipelineRun(task.pipelineRun);
+  if (pipelineRun !== undefined) out.pipelineRun = pipelineRun;
+  return out;
+}
+
+function queueIndexView(view = {}) {
+  return {
+    assistantId: view.assistantId,
+    name: view.name,
+    found: view.found,
+    error: view.error ?? null,
+    stamp: view.stamp || "",
+    counts: view.counts || {},
+    index: true,
+    tasks: Array.isArray(view.tasks) ? view.tasks.map(queueIndexTask) : [],
+  };
+}
+
 export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, authorised } = {}) {
   if (!assistant) throw new Error("createQueueRoutes needs the Assistant instance");
   // The transport helpers travel in from the composition root rather than being imported here: this module then owns
@@ -162,6 +199,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       // it. It is how a reader waiting on the tab gets the two numbers that say where the wait went: the list read's
       // milliseconds, and how many tree stats and reads are behind them.
       const wanted = String(params.get("profile") || "") === "1";
+      const indexOnly = String(params.get("index") || "") === "1";
       // THE WARM HEAD AND THE ONE ROW (queue row 1615). Both are OPTIONS on the same read, and neither changes what a
       // caller that sends neither gets:
       //
@@ -224,19 +262,21 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             return one;
           }
           if (id) {
-            const one = {
-              queue: timeSync("queue views", () => (head ? assistant.queueView(id, context, { head }) : assistant.queueView(id, context))),
-            };
-            // A HEAD ANSWER CARRIES NO ASSISTANT STATE, and says so with `head` so a caller can tell the two shapes
-            // apart without reading the queue. The full read keeps the payload it has always had.
-            if (!head) one.assistant = assistant.state();
+            const raw = timeSync("queue views", () => (head ? assistant.queueView(id, context, { head }) : assistant.queueView(id, context)));
+            const one = { queue: indexOnly && !head ? queueIndexView(raw) : raw };
+            // A HEAD OR INDEX ANSWER CARRIES NO ASSISTANT STATE, and says so with `head` or `index` so a caller can
+            // tell the shapes apart without reading the queue. The full read keeps the payload it has always had.
+            if (!head && !indexOnly) one.assistant = assistant.state();
             if (wanted) one.profile = profileReport();
             return one;
           }
           // The list form: one view per assistant, the same shape a single read returns. The digest is computed here
           // rather than in the page so the preamble and the tab cannot disagree about what "top of the queue" means.
-          const queues = timeSync("queue views", () => (assistant.assistants || []).map((rec) => assistant.queueView(rec.id, context)));
-          const list = { queues, assistant: assistant.state() };
+          // `?index=1` returns the slim task index with no assistant state and no digests.
+          const rawQueues = timeSync("queue views", () => (assistant.assistants || []).map((rec) => assistant.queueView(rec.id, context)));
+          const list = indexOnly
+            ? { queues: rawQueues.map(queueIndexView), index: true }
+            : { queues: rawQueues, assistant: assistant.state() };
           if (wanted) list.profile = profileReport();
           return list;
         });

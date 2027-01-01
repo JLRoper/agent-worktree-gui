@@ -103,41 +103,50 @@ async function panel(t, { settings = {}, rows = [makeRow()] } = {}) {
 
 const SWEEP = { kind: "assistant-wake", rule: "quiet", reason: "sweep" };
 
-test("the standing briefing is the run's system text, and nothing that moves rides in it", async (t) => {
+test("the standing briefing is the run's system text, and dynamic sections ride in the turn half", async (t) => {
   const { assistant, created } = await panel(t, { settings: { queueSweepEveryNWakes: 1 } });
   await assistant.say(QUESTION, { origin: SWEEP });
   const [job] = created;
 
-  // The standing blocks are in `system`.
+  // Truly standing blocks are in `system`.
   for (const standing of [
     "You are the assistant watching this panel's agent board",
     "Your task queue is YOURS",
-    RULE,
-    NOTE,
-    "Standing rules (written by the reader",
-    "Projects you can SPAWN in",
     "A restart re-attaches runs",
+    "Check /api/jobs?lines=0",
+    "maxTurns: 12",
+    "budget: 900s",
     "SPAWN ", // the action grammar
   ]) {
     assert.ok(job.system.includes(standing), `the system text carries: ${standing}`);
   }
 
-  // …and the two blocks that move on a schedule are NOT in it: at the head of the prompt they would change the prefix
-  // and cost the cache for the whole thread behind them.
-  assert.ok(!job.system.includes("The board tail (one message this turn):"), "the board is not standing text");
-  assert.ok(!job.system.includes("Charter —"), "nor is the charter");
+  // Dynamic sections are NOT in `system` so editing them never busts the cached prefix.
+  for (const dynamic of [
+    "The board tail (one message this turn):",
+    "Charter —",
+    RULE,
+    NOTE,
+    "Standing rules (written by the reader",
+    "Projects you can SPAWN in",
+    "Per-project landing rules",
+    "Watches you are keeping:",
+  ]) {
+    assert.ok(!job.system.includes(dynamic), `system text does not carry dynamic section: ${dynamic}`);
+  }
 
-  // The per-turn input is the digest, the board, the charter and the question. None of the standing text is repeated.
+  // On turn 1, `preamble` carries the digest, board, charter, and full dynamic sections; standing prose is not repeated.
   assert.ok(job.preamble.includes("Your task queue (1 queued"), "the turn carries the queue digest");
   assert.ok(job.preamble.includes("The board tail (one message this turn):"), "and the board");
   assert.ok(job.preamble.includes("Charter — the long tier"), "and the charter, whole on the first turn");
-  assert.ok(!job.preamble.includes("Standing rules (written by the reader"), "the rules are not appended to the thread");
-  assert.ok(!job.preamble.includes(NOTE), "nor the scratchpad");
-  assert.ok(!job.preamble.includes("Projects you can SPAWN in"), "nor the projects list");
-  assert.ok(job.preamble.length < job.system.length / 2, "and the turn is less than half the standing text");
+  assert.ok(job.preamble.includes(RULE), "the rules ride in the turn on turn 1");
+  assert.ok(job.preamble.includes(NOTE), "and the notes");
+  assert.ok(job.preamble.includes("Projects you can SPAWN in"), "and the projects list");
+  assert.ok(!job.preamble.includes("You are the assistant watching this panel's agent board"), "standing identity is not repeated in input");
+  assert.ok(!job.preamble.includes("Your task queue is YOURS"), "standing directive is not repeated in input");
 });
 
-test("a wake that skips the digest appends the board and the charter and nothing else", async (t) => {
+test("a wake that skips the digest appends the board, charter, and unchanged markers for dynamic sections", async (t) => {
   const { assistant, created } = await panel(t);
   // Four wakes, N=2 (the default): the digest is due on the even ticks only.
   for (let i = 0; i < 4; i += 1) await assistant.say(QUESTION, { origin: SWEEP });
@@ -148,11 +157,13 @@ test("a wake that skips the digest appends the board and the charter and nothing
   assert.equal(without.length, 2, "and two skip it");
   for (const job of without) {
     assert.ok(!job.preamble.includes("Your task queue is YOURS"), "the standing directive is never appended");
-    assert.ok(!job.preamble.includes(RULE), "nor the standing rules");
     assert.match(job.preamble, /The board tail \(one message this turn\):/, "the skipped wake still says what the board is");
     assert.match(job.preamble, /Charter — the long tier/, "and where the charter stands");
   }
-  for (const job of created) assert.ok(job.system.includes(RULE), "every wake still carries the standing text");
+  assert.ok(created[0].preamble.includes(RULE), "turn 1 sends the full rule text");
+  assert.ok(!created[1].preamble.includes(RULE), "unchanged rules collapse to a marker on turn 2");
+  assert.match(created[1].preamble, /Standing rules \(written by the reader, plus any you added\): unchanged \(sha256:/);
+  for (const job of created) assert.ok(!job.system.includes(RULE), "system text stays free of dynamic rules");
 });
 
 test("queueSweepEveryNWakes defaults to 2 and the setting still overrides it", async (t) => {
@@ -284,10 +295,12 @@ test("the POST carries the standing briefing as `instructions`, and the moving b
   const body = gw.submitted[0];
   assert.ok(body, "a run was posted to the stub");
 
-  assert.ok(String(body.instructions || "").includes(RULE), "the standing rules ride on `instructions`");
+  assert.ok(String(body.instructions || "").includes("Your task queue is YOURS"), "standing directive rides on `instructions`");
+  assert.ok(!String(body.instructions || "").includes(RULE), "dynamic rules do not ride on `instructions`");
   assert.ok(!String(body.instructions || "").includes("The board tail (one message this turn):"), "the board does not");
   assert.ok(!String(body.instructions || "").includes("Charter —"), "and neither does the charter");
-  assert.ok(!String(body.input || "").includes(RULE), "and not in the run's input");
+  assert.ok(String(body.input || "").includes(RULE), "dynamic rules ride in the turn input on turn 1");
+  assert.ok(!String(body.input || "").includes("Your task queue is YOURS"), "standing directive is not repeated in input");
   assert.ok(String(body.input || "").includes("Your task queue (1 queued"), "the input carries the queue digest");
   assert.ok(String(body.input || "").includes("The board tail (one message this turn):"), "and the board");
   assert.ok(String(body.input || "").includes("Charter — the long tier"), "and the charter");
@@ -329,4 +342,15 @@ test("the system block is the same bytes on every wake of a session", async (t) 
   assert.equal(created.filter((job) => job.preamble.includes("[Board unchanged")).length, 0, "there is no marker any more: the gate it belonged to is gone");
   assert.equal(created.filter((job) => job.preamble.includes("CHARTER-BODY: the append tax")).length, 1, "the charter whole once, on the first turn");
   assert.equal(created.filter((job) => job.preamble.includes("unchanged and withheld this turn")).length, 7, "and the marker on the other seven");
+});
+
+test("systemBriefing() stays byte-identical across queue, note, watch, and rule mutations", async (t) => {
+  const { assistant } = await panel(t);
+  const before = assistant.systemBriefing(PRIMARY_ASSISTANT);
+  assistant.queueMutate(PRIMARY_ASSISTANT, "add", { title: "a new row" }, { by: "assistant" });
+  assistant.notes = "UPDATED-NOTE: should not move instructions";
+  assistant.watches.push({ id: "w1", thread: "wtgui-x", title: "watching", state: "watching", minutes: 10 });
+  assistant.addRuleFor(PRIMARY_ASSISTANT, "NEW-RULE: should not move instructions", "assistant");
+  const after = assistant.systemBriefing(PRIMARY_ASSISTANT);
+  assert.equal(after, before, "systemBriefing() stays byte-identical after mutating dynamic state");
 });

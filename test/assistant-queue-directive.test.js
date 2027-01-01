@@ -51,7 +51,7 @@ async function panel(t) {
 // thing being pinned.
 const OPENER = "Your task queue is YOURS — this is a standing instruction for every assistant, not only Assistant #1.";
 const BEHAVIOURS = [
-  "Read it on every wake",
+  "Read the provided queue digest when this turn carries it",
   "Start what can be parallelised",
   "Never leave a queued task you could be doing",
   "Mark a task done only when its PR reads MERGED",
@@ -214,10 +214,10 @@ function routeFor(assistant) {
   };
 }
 
-test("the directive names the one-row door in full, and the line it gives reads a real row", async (t) => {
+test("the directive names the one-row door in full with a static <n> placeholder, and the door reads a real row", async (t) => {
   const { assistant } = await panel(t);
-  // A queue with an OPEN row and a NEWER done one: the example must be the open row, because a brief is written for
-  // work and not for a closed record.
+  // A queue with an OPEN row and a NEWER done one: the standing directive keeps `row=<n>` so `systemBriefing()` stays
+  // byte-identical across queue mutations (prompt-cache stability), while the door itself still answers row 1749.
   const queueFile = assistant.queuePathOf(assistant.assistantRecord(PRIMARY_ASSISTANT));
   writeQueueFile(
     queueFile,
@@ -241,17 +241,17 @@ test("the directive names the one-row door in full, and the line it gives reads 
   assert.ok(line && !line.includes("\r"), "the line is one paragraph");
   assert.ok(line.length < 520, `the line stays short (${line.length} chars)`);
 
-  // THE COPYABLE EXAMPLE, AND IT IS THIS ASSISTANT'S ROW.
+  // THE COPYABLE EXAMPLE uses static <n>, and substituting row=1749 reads that exact row from the route.
   const url = copyUrlOf(line);
   assert.ok(url, "the line carries a copyable curl");
   const parsed = new URL(url);
   assert.equal(parsed.origin, "http://127.0.0.1:7331", "the panel's own port is in the URL (the default, no port set)");
   assert.equal(parsed.pathname, "/api/assistant/queue", "the path is the door's, in full");
   assert.equal(parsed.searchParams.get("assistantId"), PRIMARY_ASSISTANT, "the queue is this assistant's own");
-  assert.equal(parsed.searchParams.get("row"), "1749", "the id is the newest OPEN row, not the newer closed one");
+  assert.equal(parsed.searchParams.get("row"), "<n>", "the standing directive keeps a static <n> placeholder");
 
-  // THE READ, FROM THE LINE ITSELF, THROUGH THE REAL ROUTE: status, and the one row it named, in full.
-  const answer = await routeFor(assistant)(url);
+  // THE READ, substituting a real row id into the directive's URL template, through the real route: status, and the one row in full.
+  const answer = await routeFor(assistant)(url.replace("row=<n>", "row=1749"));
   assert.equal(answer.status, 200, "the line the directive gives answers 200");
   assert.equal(answer.body.row, 1749, "and names the row that was asked for");
   assert.equal(answer.body.queue.tasks.length, 1, "one row, not a page");
@@ -259,7 +259,7 @@ test("the directive names the one-row door in full, and the line it gives reads 
   assert.equal(answer.body.assistant, undefined, "and no assistant state rides with it");
 });
 
-test("a second assistant's line names its own queue and its own row, never #1's", async (t) => {
+test("a second assistant's line names its own queue id and keeps the static <n> placeholder", async (t) => {
   const { assistant } = await panel(t);
   const second = assistant.createAssistant({ roleId: "assistant-agent-manager", name: "Reviewer" }).created.id;
   for (const [id, row] of [[PRIMARY_ASSISTANT, 1749], [second, 1801]]) {
@@ -269,10 +269,11 @@ test("a second assistant's line names its own queue and its own row, never #1's"
   const url1 = copyUrlOf(assistant.preamble(PRIMARY_ASSISTANT));
   const url2 = copyUrlOf(assistant.preamble(second));
   assert.equal(new URL(url1).searchParams.get("assistantId"), PRIMARY_ASSISTANT);
-  assert.equal(new URL(url1).searchParams.get("row"), "1749");
+  assert.equal(new URL(url1).searchParams.get("row"), "<n>");
   assert.equal(new URL(url2).searchParams.get("assistantId"), second, "#2 is handed its own queue id");
-  assert.equal(new URL(url2).searchParams.get("row"), "1801", "and its own row");
+  assert.equal(new URL(url2).searchParams.get("row"), "<n>", "and stays static across queue rows");
   assert.ok(!url2.includes("1749"), "#2 is never pointed at #1's row");
+  assert.ok(!url1.includes("1749"), "nor #1 at a dynamic row id");
 });
 
 test("a queue with no row still gets a whole, followable line, with <n> where the id would be", async (t) => {

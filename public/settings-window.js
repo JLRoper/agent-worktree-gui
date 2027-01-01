@@ -1788,7 +1788,7 @@ async function loadBundles() {
           if (!r.ok) throw new Error((body && body.error) || `the catalogue answered ${r.status}`);
           return body;
         }),
-        apiFetch("/api/assistant/queue").then(async (r) => {
+        apiFetch("/api/assistant/queue?index=1").then(async (r) => {
           const body = await r.json().catch(() => null);
           if (!r.ok) throw new Error((body && body.error) || `the queues answered ${r.status}`);
           return body;

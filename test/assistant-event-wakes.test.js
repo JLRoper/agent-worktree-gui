@@ -240,3 +240,24 @@ test("the class is a list of SWEEPS, and a kind nobody has classified is an even
   assert.equal(invented.queued, true, "an unclassified kind is admitted — it cannot silently become droppable");
   assert.equal(assistant.pendingWake.length, 1);
 });
+
+test("hourly sweep wake budget is scoped per assistant, never leaking across assistants", async (t) => {
+  const { assistant } = await board(t, 1);
+  const second = assistant.createAssistant({ roleId: "assistant-agent-manager", name: "Helper" }).created.id;
+  assistant.setSettingsFor(second, { enabled: true, maxWakesPerHour: 1 });
+
+  // Spend #2's single sweep wake for the hour.
+  const firstTwo = assistant.wake("quiet for #2", null, "quiet", { assistantId: second, exact: true });
+  assert.equal(firstTwo.queued, true, "#2's first sweep is queued");
+  await assistant.flushWake();
+  assert.equal(assistant.wakesByAssistant.get(second)?.length, 1, "#2 spent its own budget");
+  assert.equal(assistant.wakes.length, 0, "#1's budget stayed at zero");
+
+  // #2 is now throttled, while #1 still gets its own sweep wake.
+  const refusedTwo = assistant.wake("second quiet for #2", null, "quiet", { assistantId: second, exact: true });
+  assert.equal(refusedTwo.refused, "budget", "#2 is capped at 1/h");
+  const firstOne = assistant.wake("quiet for #1", null, "quiet", { assistantId: "assistant-1", exact: true });
+  assert.equal(firstOne.queued, true, "#1 is unaffected by #2's spent budget");
+  await assistant.flushWake();
+  assert.equal(assistant.wakes.length, 1, "#1 spent its own budget");
+});

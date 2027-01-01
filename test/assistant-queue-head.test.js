@@ -1055,3 +1055,71 @@ test("an old id with the newest stamp is still carried by a page, exactly once: 
   assert.equal(seen.size, ROWS - OPEN, `every finished row was carried once (${seen.size} of ${ROWS - OPEN})`);
   assert.match(String(seen.get(10)), /^page \d+$/, `the old id with the newest stamp was carried by a page (${seen.get(10)})`);
 });
+
+test("?index=1 returns the slim task index with no assistant state, no digest, and minimal task fields", async (t) => {
+  const { assistant, queueFile } = await seat(t);
+  const store = readQueueFile(queueFile);
+  const first = store.tasks.find((x) => x.id === 1);
+  first.owner = "assistant-1";
+  first.order = 7;
+  first.notice = true;
+  first.pipelineRun = {
+    pipeline: "feature",
+    stage: "build",
+    trees: [{ path: `${TREES}huge-tree`, branch: "b" }],
+    history: [{ note: "heavy" }],
+  };
+  const second = store.tasks.find((x) => x.id === 2);
+  second.pipelineRun = { trees: [{ path: `${TREES}missing-id` }] };
+  const third = store.tasks.find((x) => x.id === 3);
+  third.pipelineRun = "unreadable";
+  writeQueueFile(queueFile, store.tasks, ROWS + 1);
+
+  const { read } = routeFor(assistant);
+  const full = (await read("/api/assistant/queue")).body;
+  const idx = (await read("/api/assistant/queue?index=1")).body;
+  const oneIdx = (await read("/api/assistant/queue?assistantId=assistant-1&index=1")).body;
+
+  assert.equal(full.index, undefined, "default list read is unchanged");
+  assert.ok(full.assistant && typeof full.assistant === "object", "default list read still carries assistant state");
+  assert.equal(idx.index, true);
+  assert.equal(idx.assistant, undefined, "index read omits assistant state");
+  assert.equal(oneIdx.assistant, undefined, "single-queue index read omits assistant state");
+  assert.equal(oneIdx.queue.index, true);
+
+  const q = idx.queues.find((x) => x.assistantId === "assistant-1");
+  const fullQ = full.queues.find((x) => x.assistantId === "assistant-1");
+  assert.equal(q.index, true);
+  assert.equal(q.name, fullQ.name);
+  assert.equal(q.found, fullQ.found);
+  assert.equal(q.error, null);
+  assert.equal(q.stamp, fullQ.stamp);
+  assert.deepEqual(q.counts, fullQ.counts);
+  assert.equal(q.digest, undefined, "index read omits digest");
+  assert.equal(q.thread, undefined, "index read omits queue thread");
+  assert.equal(q.file, undefined, "index read omits queue file");
+  assert.equal(q.tasks.length, ROWS, "index carries every row id across the whole queue");
+
+  const t1 = q.tasks.find((x) => x.id === 1);
+  assert.deepEqual(t1, {
+    id: 1,
+    title: first.title,
+    state: first.state,
+    summary: true,
+    owner: "assistant-1",
+    order: 7,
+    notice: true,
+    pipelineRun: { pipeline: "feature", stage: "build" },
+  });
+  const t2 = q.tasks.find((x) => x.id === 2);
+  assert.deepEqual(t2.pipelineRun, {}, "object pipelineRun without pipeline name stays an empty object for unresolved rendering");
+  const t3 = q.tasks.find((x) => x.id === 3);
+  assert.equal(t3.pipelineRun, "unreadable", "non-object pipelineRun is preserved verbatim");
+
+  const t200 = q.tasks.find((x) => x.id === 200);
+  for (const field of ["detail", "trees", "threadTrees", "cut", "files", "worktree", "threads", "thread", "agentRows", "initiatives"]) {
+    assert.equal(t200[field], undefined, `index row omits ${field}`);
+  }
+  const ratio = bytes(full) / bytes(idx);
+  assert.ok(ratio > 10, `index payload is ${ratio.toFixed(1)}x smaller (${bytes(idx)} bytes against ${bytes(full)})`);
+});

@@ -91,7 +91,7 @@ function rulesBlock(system) {
   const lines = system.split("\n");
   const start = lines.findIndex((line) => line.startsWith("Standing rules"));
   assert.ok(start >= 0, "the standing text carries the rules block");
-  const end = lines.findIndex((line, i) => i > start && line.startsWith("Notes"));
+  const end = lines.findIndex((line, i) => i > start && (line.startsWith("Per-project landing rules") || line.startsWith("Notes")));
   assert.ok(end > start, "the rules block ends where the notes begin");
   return lines.slice(start + 1, end);
 }
@@ -102,7 +102,7 @@ test("thirty assistant-written rules cannot displace a reader rule added before 
   const assistant = await panel(t, { rules: store({ assistant: 30 }) });
   assert.equal(assistant.rulesFor().length, 31, "the store holds the reader's rule and the thirty the assistant wrote");
 
-  const block = rulesBlock(assistant.systemBriefing());
+  const block = rulesBlock(assistant.turnBriefing());
   const shown = numbered(block);
 
   assert.equal(shown.length, RULE_BRIEFING_MAX, "the block still shows exactly twelve rules");
@@ -138,7 +138,7 @@ test("a reader list that fills the window still leaves the assistant's newest ru
   // so the case would be measuring the store's cap instead of the window this file is about.
   const assistant = await panel(t, { rules: store({ reader: thirteen, assistant: 27 }) });
   assert.equal(assistant.rulesFor().length, 40, "the fixture sits exactly at the store's cap, nothing trimmed on load");
-  const block = rulesBlock(assistant.systemBriefing());
+  const block = rulesBlock(assistant.turnBriefing());
   const shown = numbered(block);
 
   // THE ASSISTANT'S OWN CORRECTION KEEPS A QUARTER OF THE WINDOW (queue row 1585). A list is per assistant, and a
