@@ -305,13 +305,33 @@ forth). They hold **two trees**, one each:
   is held by a live run or went stale cuts a fresh tree BESIDE it and says why on the card (queue row 935,
   `docs/spawn-reuse.md`): reusing a row's worktree is a preference, never a requirement.
 
-`GET /api/assistant/spawn-check?task=<id>&tree=<path>` answers all three before the line is written: it asks the
-runs API for the DEAD verdict, reads the board's verdict for a landed tree and recognises a coder/reviewer pair,
-so the pre-flight and the cut cannot disagree. A row asked WITHOUT a tree is a fresh cut, and the answer also runs
-the cut's own file-overlap test (queue row 1143): the row's `files` field against what each LIVE tree already holds
-(its branch diff and its working tree, a bare directory read as a prefix), answered with the cut's own reason and
-remedy - the tree, the file, and the thread to wait for. On 2026-12-16 that call answered ok for row #1142 and the
+`GET /api/assistant/spawn-check?task=<id>&tree=<path>&kind=<word>` answers all three before the line is written: it
+asks the runs API for the DEAD verdict, reads the board's verdict for a landed tree and recognises a coder/reviewer
+pair, so the pre-flight and the cut cannot disagree. A row asked WITHOUT a tree is a fresh cut, and the answer also
+runs the cut's own file-overlap test (queue row 1143): the row's `files` field against what each LIVE tree already
+holds (its branch diff and its working tree, a bare directory read as a prefix), answered with the cut's own reason
+and remedy - the tree, the file, and the thread to wait for. On 2026-12-16 that call answered ok for row #1142 and the
 next cut of it was refused for exactly that overlap; it cannot any more.
+
+FOUR MORE REASONS, AND ONE WORD THAT DECIDES WHICH (queue row 1764). Measured 2026-12-31: this call answered
+`ok: true` for row 1726 with no reason, and the cut refused the same line for a feature's turnover branch that had
+already landed, killing two runs with no tree and no final message. A fresh cut now meets the same four checks the
+cut runs, in the cut's own order, and every sentence is the cut's own by construction (`cutRefusalFor` in
+`lib/spawn-check.js` picks the first, and both doors call it):
+
+- **the container** - a `turnover` row (or `kind=turnover`) whose project's turnover branch for its key has already
+  landed on main is refused by name: a landed branch is not a container, so a KIND turnover cut cannot stand on it.
+  The remedy is a new task id, or removing that branch from the project's turnover list;
+- **the caps** - the assistant's live-tree cap and the turnover branch's child cap, with the trees that hold them
+  named and the run ids to wait on (`tree_cap_assistant`, `tree_cap_branch`);
+- **the row's live run** - a row a live run already carries (`task-live`), which this call has always answered;
+- **the tree's recorded kind** - a standing tree cut with one kind and a line that states another (`kind-tree`): a
+  tree that already stands keeps the kind it was cut with.
+
+`kind` is optional and adds no field to the answer: it is the word the line would state, and a query that leaves it
+out is answered for the word the ROW records, which is what the cut holds a line to (`kind-mismatch`). A row filed as
+`turnover` therefore gets the container answer without naming the kind at all.
+
 
 A **named tree** is measured directly from git, not read off the board's scanned row (that row can be minutes old,
 or absent for a tree the scan has not reached). The answer carries `treeState`: `ahead` - the commits the tree

@@ -4,18 +4,51 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.18 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.20 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1629 releases from v0.1.0 (2026-10-20) to v3.92.18 (2026-12-31), 4605 commits listed between the tags. The landing's own version bump
+1631 releases from v0.1.0 (2026-10-20) to v3.92.20 (2026-12-31), 4615 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.20 — 2026-12-31 · 3 commits
+
+[`3561653`](https://github.com/JLRoper/agent-worktree-gui/commit/3561653fdcf8037a520b5cf5368c05cc3ee48299) · [compare v3.92.19...v3.92.20](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.19...v3.92.20)
+
+### Performance
+
+- perf(agent): freeze system briefing, fix sweep backoff and per-assistant wakes, slim queue reads ([`b17fae6`](https://github.com/JLRoper/agent-worktree-gui/commit/b17fae60c46a63bdc7ce8d8ac83d63c217941c63))
+
+### Docs & tests
+
+- docs: render the changelog - 1630 releases ([`24f6776`](https://github.com/JLRoper/agent-worktree-gui/commit/24f6776653bd412247411cf02b4753e4f86e0f82))
+- test(queue): inject assistantStateHome stub in sweep backoff pane eval ([`0458168`](https://github.com/JLRoper/agent-worktree-gui/commit/04581683c9ac29808ba232b25e1d459219545456))
+
+## v3.92.19 — 2026-12-31 · 7 commits
+
+[`ee057d9`](https://github.com/JLRoper/agent-worktree-gui/commit/ee057d924ed7dfe8a443bc71f6bff362d7a430ea) · [compare v3.92.18...v3.92.19](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.18...v3.92.19)
+
+### Fixed
+
+- fix: the board and snapshot invalidation coalesces into one rebuild per floor (row 1819) ([`840479e`](https://github.com/JLRoper/agent-worktree-gui/commit/840479ed60cbecd723779cda68b85ee9f917e238))
+
+### Docs & tests
+
+- docs: render the changelog - 1629 releases ([`ddbdd43`](https://github.com/JLRoper/agent-worktree-gui/commit/ddbdd43b6f53c240665d1773fbbbf1e5524c615f))
+- docs: the row 1819 report names the release that carries it ([`d0b2fc2`](https://github.com/JLRoper/agent-worktree-gui/commit/d0b2fc230e350a3ec16045eccdce612487391604))
+- docs: the landing version the page now names ([`c65fb57`](https://github.com/JLRoper/agent-worktree-gui/commit/c65fb573332ad6b831f9d084248c600d4adb4f6e))
+- docs: the landing version the page now names ([`dba2ad0`](https://github.com/JLRoper/agent-worktree-gui/commit/dba2ad035d32b2f704223d7812d0c6246efacbaf))
+- docs: the landing version the page now names ([`8d307d1`](https://github.com/JLRoper/agent-worktree-gui/commit/8d307d15a8d1bf310f27275fddd4a1ffb446cfa9))
+
+### Other
+
+- chore: 3.92.18 - the version this landing carries ([`da0b164`](https://github.com/JLRoper/agent-worktree-gui/commit/da0b16471ef8d88b3a10c7528cf931df64f69e1c))
 
 ## v3.92.18 — 2026-12-31 · 2 commits
 

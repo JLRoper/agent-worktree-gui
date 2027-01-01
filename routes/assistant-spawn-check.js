@@ -1,11 +1,16 @@
 // The pre-flight a SPAWN gets BEFORE its line is written: would the cut refuse it, and what would fix it.
 //
-//   GET /api/assistant/spawn-check?task=<id>&project=<name>&tree=<path>&branch=<head branch>&assistantId=<id>
+//   GET /api/assistant/spawn-check?task=<id>&project=<name>&tree=<path>&branch=<head branch>&assistantId=<id>&kind=<word>
 //     -> { ok, reason, remedy, checks: [{check, code, reason, remedy}], task, project, tree, resolved, treeState, headTree }
 //
 //   GET  /api/assistant/spawn-check?line=<a raw SPAWN line>&assistantId=<id>
 //   POST /api/assistant/spawn-check   { line, assistantId? }
 //     -> { ok, reason, remedy, code, checks, line, spec, treeState }
+//
+// `kind` is the WORD the line would state (`research`, `implementation` or `turnover`). It is optional, and a query
+// that leaves it out is answered for the kind the ROW itself records - which is the word the cut holds a line to
+// (`kind-mismatch`), so a row filed as `turnover` is checked for the container cut and no other. It changes no field
+// a caller must read: the answer is still `ok`, `reason` and `remedy`, and `kind` only decides which cuts are asked.
 //
 // THE LINE FORM IS THE ONE A WRITER USES. `Assistant#spawnLineCheck` parses the raw line with the harvest's own
 // `parseActions`, builds the cut's own spec (`spawnSpecFromAction`), asks the cut's own gates (`spawnSpecPrep`), and
@@ -301,6 +306,10 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       taskId: task || null,
       project: project || resolved?.project || null,
       tree: resolved?.path || null,
+      // THE WORD THE LINE WOULD STATE (queue row 1764). It decides which cut is answered: a `turnover` word (or a
+      // row that records one) is the container cut, whose branch may already have landed; a standing tree's recorded
+      // kind is compared to it. Absent, the row's own kind answers, and a SPAWN with neither is checked as before.
+      kind: String(url.searchParams.get("kind") || "").trim() || null,
     });
     // THE HEAD TREE: which OTHER tree is on the branch this cut is about, and is it busy at this moment. `branch=`
     // names the head branch when it is not the named tree's own (a landing started here for a PR whose head a
