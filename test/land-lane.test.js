@@ -77,7 +77,7 @@ const take = (dir, clock, extra = {}) =>
   acquireLandingLane({
     stateDir: dir,
     repo: REPO,
-    tree: "C:/t/one",
+    tree: "tree-one",
     host: HOST,
     now: clock.now,
     sleep: clock.sleep,
@@ -170,7 +170,7 @@ test("acquire: the lane is keyed by repository, so two repositories never queue 
   try {
     const clock = clockAt();
     const mine = take(dir, clock, { pr: 1838, pid: 4242 });
-    const theirs = take(dir, clock, { repo: OTHER_REPO, pr: 12, row: 4, pid: 5555, tree: "C:/t/two" });
+    const theirs = take(dir, clock, { repo: OTHER_REPO, pr: 12, row: 4, pid: 5555, tree: "tree-two" });
     assert.equal(mine.ok, true, mine.error);
     assert.equal(theirs.ok, true, theirs.error);
     assert.notEqual(mine.key, theirs.key);
@@ -216,7 +216,7 @@ test("a dead holder: a pid that is gone on this host is broken by name, kept asi
   const dir = stateDir();
   try {
     const clock = clockAt();
-    const file = seedHolder(dir, { pr: 1838, row: 1823, pid: DEAD, tree: "C:/t/dead", phase: "pre-flight", started_at: "2027-01-01T19:00:00.000Z", at: "2027-01-01T19:00:00.000Z" });
+    const file = seedHolder(dir, { pr: 1838, row: 1823, pid: DEAD, tree: "tree-dead", phase: "pre-flight", started_at: "2027-01-01T19:00:00.000Z", at: "2027-01-01T19:00:00.000Z" });
     const lines = [];
     const taken = take(dir, clock, { pr: 1839, row: 1824, pid: 5555, waitMs: 600_000, onLine: (l) => lines.push(l) });
     assert.equal(taken.ok, true, taken.error);
@@ -246,7 +246,7 @@ test("a live holder is never broken: the wait runs out, the refusal names it, an
   const dir = stateDir();
   try {
     const clock = clockAt();
-    const file = seedHolder(dir, { pr: 1838, row: 1823, pid: 4242, tree: "C:/t/live", phase: "pre-flight proved", started_at: "2027-01-01T19:59:00.000Z", at: "2027-01-01T20:00:00.000Z" });
+    const file = seedHolder(dir, { pr: 1838, row: 1823, pid: 4242, tree: "tree-live", phase: "pre-flight proved", started_at: "2027-01-01T19:59:00.000Z", at: "2027-01-01T20:00:00.000Z" });
     const before = readFileSync(file, "utf8");
     const held = readLandingLane(dir, key());
     const asked = [];
