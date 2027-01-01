@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The double serialize, removed: one stringify per row print (row 1834)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+p, li { color:var(--ink); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; }
+td.num { text-align:right; white-space:nowrap; font:12px/1.4 ui-monospace,Consolas,monospace; }
+td.mono { font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+a { color:var(--acc); }
+details summary { cursor:pointer; color:var(--acc); }
+</style>
+<meta name="landing-version" content="3.95.1">
+</head>
+<body><main>
+
+<h1>Row 1834: the double serialize, removed - one stringify per row print</h1>
+<div class="stamp">Queue row 1834, project agent-worktree-gui, turnover branch <code>20270101_0323_ASSISTANT-3_snapshotAge</code>, cut from <code>origin/main a0fde1f3</code>
+(<code>package.json</code> 3.93.2) and rebased onto <code>origin/main 45a49dac</code> (3.95.0) before landing, measured 2027-01-01 on this
+host against the base's module. The landing carries <b>3.95.1</b>. A later main is a new page, never an
+edit to this one. Every number below names the record it was read from; the fixture is the live panel's own <code>/api/state</code>,
+held in memory, and no fixture file is committed.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> <code>fingerprint</code> normalised the derived age it must ignore by cloning the whole value
+(<code>stripAge</code>) and then stringifying it a <b>second</b> time; the fast path that was supposed to skip that only fired when a row had
+no <code>ageMs</code> anywhere, and 290 of this board's 731 rows carry one, so nearly every aged row paid both. The print is now <b>one
+stringify plus a native text pass</b>: the age value is rewritten to <code>0</code> in the text <code>JSON.stringify</code> already produced,
+and <code>stripAge</code> is gone. The output bytes are unchanged - every print and every delta on the live board is byte-identical to the
+old code's, the no-change push still sends nothing, and a row that only aged still fetches the same print - so nothing is re-sent once
+because of the landing. On a 731-row board (141 projects, 3.29 MB of row print text) the row-print pass drops from <b>25.1 ms to 14.1 ms</b>
+(44 percent) and the synchronous turn one todo write pays in <code>broadcastSnapshot</code> from <b>114.2 ms to 89.9 ms</b> (21 percent),
+measured old against new in one process on one saved fixture, 21 interleaved repetitions, five invocations. <b>What this page will not
+claim:</b> the 500-700 ms holds the row quotes are not explained by this pass. On this board the entire row-print pass, <code>stripAge</code>
+included, is about 25 ms; the holds also carry the snapshot construction (168-262 ms) and the board serialization (222-244 ms) the row
+itself measured inside them, none of which this change touches. The defect is real and the fix removes it; the hold gate is a different
+job.</p>
+</div>
+
+<div class="kpi">
+<div><b>25.1 &rarr; 14.1 ms</b><span>row-print pass, 731 rows</span></div>
+<div><b>114.2 &rarr; 89.9 ms</b><span>one todo write's synchronous turn</span></div>
+<div><b>290 of 731</b><span>rows that carried an age</span></div>
+<div><b>0</b><span>bytes of print or delta that moved</span></div>
+<div><b>3</b><span>tests added, 16 in the file</span></div>
+</div>
+
+<h2>1. The defect, as it stood on 3.93.2</h2>
+<p><code>lib/snapshot-delta.js</code> on <code>origin/main</code>:</p>
+<pre>// :36
+const AGE_FIELD = "ageMs";
+
+// :38-39  Clone-on-write helper that zeroes any `ageMs` key without paying a JS replacer callback per property in JSON.stringify.
+function stripAge(value, key = "", allowToJson = true) {  // recurses every array element and every own key, copying on write
+  ...
+}
+
+// :74-80
+// A value as a string that ignores the derived age. Two values with the same fingerprint are the same to a reader.
+function fingerprint(value) {
+  if (value === undefined) return "undefined";
+  const raw = JSON.stringify(value);
+  if (raw === undefined || !raw.includes('"ageMs":')) return raw;   // the fast path
+  return JSON.stringify(stripAge(value));                           // walk the value, then stringify AGAIN
+}</pre>
+<p>The fast path cannot fire for a row that has a todo: <code>lib/snapshot-delta.js:30</code> says every todo item carries
+<code>ageMs</code>, and the row's own summary carries it once more (<code>lib/todos.js:145</code>, the oldest open item's age; the row view
+at <code>lib/todos.js:868</code> adds one per item). So a row with a todo pays <code>JSON.stringify</code> of the whole row, a recursive
+clone-on-write walk of the whole row, and a second <code>JSON.stringify</code> of the clone - three passes where one is needed, plus the
+garbage of the clone.</p>
+
+<h2>2. What replaced it</h2>
+<p>The age is the only value the print must ignore, and the stringify that already ran is the only walk of the object this needs. The new
+pass finds each <code>"ageMs":</code> with a native <code>indexOf</code> and rewrites the value that follows it to <code>0</code>:</p>
+<pre>// lib/snapshot-delta.js:96-123 (this landing)
+function zeroAgeValues(text) {
+  let at = text.indexOf(AGE_KEY_TEXT);
+  if (at &lt; 0) return text;
+  const parts = [];
+  let copied = 0;
+  while (at &gt;= 0) {
+    const start = at + AGE_KEY_TEXT.length;
+    const end = valueEnd(text, start);       // one JSON value: number, literal, string, object or array
+    parts.push(text.slice(copied, start), "0");
+    copied = end;
+    at = text.indexOf(AGE_KEY_TEXT, end);
+  }
+  parts.push(text.slice(copied));
+  return parts.join("");
+}
+
+// :126-131
+function fingerprint(value) {
+  if (value === undefined) return "undefined";
+  const raw = JSON.stringify(value);
+  if (raw === undefined) return raw;
+  return zeroAgeValues(raw);
+}</pre>
+<p>Two properties make this correct rather than lucky:</p>
+<ul>
+<li><b>The bytes are JSON.stringify's own.</b> This is a substitution in the text <code>JSON.stringify</code> produced, not a hand-rolled
+serializer, so key order, escaping, lone surrogates, <code>toJSON</code> (a <code>Date</code>), non-finite numbers and
+<code>undefined</code>-key dropping are all whatever the engine does - the formats a re-implementation gets wrong once and then pays for.</li>
+<li><b>Every <code>"ageMs":</code> in that text is a key.</b> A quote inside a string is written <code>\"</code>, so the quoted token the
+pattern starts at cannot sit inside a value; and a string <i>value</i> beginning there would have to continue <code>ageMs":</code>, whose
+quote would itself be escaped. That is why the search can be a plain <code>indexOf</code> with no comment, no string state and no
+walk of the value. The text of a todo that says <code>"ageMs":1</code> appears in the frame as <code>\"ageMs\":1</code> and is not
+touched - pinned by a test.</li>
+</ul>
+<p>A row whose value has no age keeps exactly the old fast path and the old bytes: <code>JSON.stringify(row)</code>, unchanged, no scan
+cost beyond the one <code>indexOf</code>.</p>
+
+<h2>3. The measurement, and how it was taken</h2>
+<p>Both modules ran in <b>one node process on one saved fixture</b>, so the two numbers are the same build, the same board and the same
+GC weather: the tree's <code>lib/snapshot-delta.js</code> and the same file read out of <code>origin/main</code> with
+<code>git show</code>. Each repetition alternates old then new, with a short spin between the arms, and each arm gets its own deep copy of
+the post-write state. 21 repetitions per invocation, five invocations, medians quoted.</p>
+<p>The fixture is the live panel's <code>/api/state</code> (6.31 MB): <b>141 projects, 731 rows, 290 carrying an age, 138 job cards,
+3.29 MB of row print text of which 1.74 MB sits in aged rows</b>. It is the shape the server itself hands <code>snapshotRowPrints</code>
+(the row is already compacted by <code>todoRow</code>, <code>server.js:7294</code>), not a synthetic board.</p>
+<table>
+<tr><th>What was timed</th><th class="num">old median</th><th class="num">new median</th><th class="num">less</th><th>What it is</th></tr>
+<tr><td>all row prints, one pass</td><td class="num">24.7 ms</td><td class="num">14.2 ms</td><td class="num">42%</td><td>731 <code>rowFingerprint</code> calls - the pass <code>stripAge</code> was the top frame of</td></tr>
+<tr><td><code>snapshotRowPrints</code></td><td class="num">25.1 ms</td><td class="num">14.1 ms</td><td class="num">44%</td><td>the same work as the push path calls it</td></tr>
+<tr><td>one todo write, whole synchronous turn</td><td class="num">114.2 ms</td><td class="num">89.9 ms</td><td class="num">21%</td><td><code>snapshotRowPrints</code> + <code>snapshotBaseline</code> + <code>snapshotDelta</code> + <code>stateSequence.observe</code> + the lean frame's stringify, in <code>broadcastSnapshot</code>'s own order</td></tr>
+</table>
+<p class="dim">The five invocations of each measure, medians only: row prints 27.1/24.7/35.7/22.8/22.4 ms before, 14.2/16.3/15.8/12.9/13.7 after;
+<code>snapshotRowPrints</code> 24.6/27.5/26.1/25.1/22.6 before, 13.1/19.9/14.8/14.1/12.6 after; the turn 114.2/120.3/123.0/104.5/107.6
+before, 89.9/92.2/98.5/82.1/83.2 after. The spread is this host's own load - the panel under it was live and being written while the arms
+ran - which is why the medians of five invocations are quoted rather than one number.</p>
+<div class="box warn">
+<p><b>Why the turn moves 21 percent and the row pass 44.</b> The turn is not only row prints. <code>snapshotBaseline</code> prints the panes
+and every project field and every job card (the jobs pane alone is 1.2 MB), <code>snapshotDelta</code> compares them, and
+<code>stateSequence.observe</code> fingerprints the whole snapshot again on a fresh build. The change pays out on the row share of that turn
+and leaves the rest exactly as it was - which is what a change inside one module should do.</p>
+</div>
+
+<h2>4. The proofs, each one quoted</h2>
+<div class="box good">
+<p><b>Every print on the live board is byte-identical.</b> 141 panes and project fields, 731 rows, 138 job cards, and the whole
+<code>snapshotBaseline</code> text compared old against new: <code>parity: IDENTICAL, rows carrying a normalised age 290</code> (0
+mismatches; the harness prints the first four if there are any).</p>
+</div>
+<div class="box good">
+<p><b>The no-change push still sends nothing.</b> The second build differs from the first only by the derived age
+(<code>oldest.ageMs</code> +350 on every row): <code>push 'quiet': old NULL (sends nothing), new NULL (sends nothing), bytes identical
+true</code>. A real todo edit (one status flipped plus an age, as a write lands it): <code>push 'write': old 1695 bytes, new 1695 bytes,
+bytes identical true</code> - the frame itself, not just its length, is compared in the harness.</p>
+</div>
+<div class="box good">
+<p><b>A row's print ignores the age, and equals the clone-and-zero it replaced.</b> Five ages of one row (1000, 0, 99_000, null,
+4_000_000) print one string, equal to <code>JSON.stringify(value, (k, v) =&gt; (k === "ageMs" ? 0 : v))</code>; 14 shapes are held to that
+reference - an age that is null, an object, an array or a string; an age nested in an array; a <code>Date</code>; NaN and Infinity; a
+value with no age; an empty object. A value whose text only <i>looks</i> like the key still counts as a change, so the guard that a blind
+text replace would break is exercised, not assumed.</p>
+</div>
+<div class="box">
+<p><b>The tests.</b> <code>test/snapshot-delta.test.js</code> now carries three cases and 16 in all:
+<code>a row's print ignores the age it carries, and equals the clone-and-zero it replaced</code>;
+<code>the print pass reproduces the clone-and-zero for every shape the snapshot carries</code>;
+<code>a value that only LOOKS like the age key is left alone, and still counts as a change</code>. The existing
+<code>a row that only aged is not resent</code> and <code>a held baseline answers the same delta ... byte for byte</code> cases still pass
+unchanged, which is the project rule's "a perf landing must add or extend a test" met by the property this change is about: the print
+ignores the age.</p>
+</div>
+<div class="box">
+<p><b>The gates, as run.</b> <code>npm run test:changed</code>: 4 files, 44 tests, 0 failed, exit 0 (it also runs the three tree-wide
+landing checks - absolute paths, the css split pin, the version-tag anchor gate). <code>npm run verify:row-chips</code>: 189 checks,
+0 failed. <code>npm run test:full</code> for the turnover landing: see section 7 for what it answered and what it did not.</p>
+</div>
+
+<h2>5. What this page will not claim: the holds it does not explain</h2>
+<p>Row 1834 quotes six holds on 3.93.2 with <code>stripAge (lib/snapshot-delta.js:39)</code> as the top frame - 721, 633, 544, 693, 556 and
+558 ms - and reads them as the double serialize's cost. The instrument's "top frame" is where the stack was when the hold was detected, not
+the whole of the work rung up under it, and this page can price the whole row-print pass: <b>~25 ms for 731 rows on this board</b>. The row's
+own covering phases say where the rest is: snapshot construction 168-262 ms and board serialization 222-244 ms sit <i>inside</i> each of those
+holds. So the honest reading of the landing is:</p>
+<ul class="tight">
+<li>The double serialize was real, it was paid by 290 of 731 rows on every print pass, and it is gone. The pass is 42-44 percent cheaper.</li>
+<li>The task it lives in is one of about eight things a write's turn does; the turn is 21 percent cheaper.</li>
+<li>A six-to-seven-hundred-millisecond hold will not close from this change, and a row that reads the holds falling to zero after it would be
+reading a different cause. The gate's <code>met: false</code> at 10 findings needs the construction and serialization phases.</li>
+</ul>
+<p>&nbsp;</p>
+<div class="box warn">
+<p><b>The structural option, and why it did not land here.</b> The cleanest shape is to stop shipping a derived age at all: the frame already
+carries <code>at</code>, so the page could compute the age and the whole class of "two builds disagree by a number that is not a change"
+would go with it. It needs two files this lane does not hold - <code>lib/todos.js</code> (where <code>ageMs</code> is computed, :145 and
+:868) and <code>public/board-scaffold.js</code> (where the age is drawn, <code>todoAge(item.ageMs)</code> at :3451 and :3524) - so it is
+named here and left for a row that holds them, rather than widened into a tree whose <code>server.js</code> another worker holds. The
+single-pass print is the fallback shape, and the one landed.</p>
+</div>
+
+<h2>6. The version level, and why</h2>
+<p><b>Patch: 3.95.0 to 3.95.1</b> (and the same patch over the 3.93.2 base this branch was cut from, which is the module measured
+here). No frame, endpoint, setting, command or stored shape changes; the print and the delta bytes are identical
+to the old code's on the live board, so a page, a tab, a cached frame or a held baseline cannot tell the two builds apart. What changes is
+how much work the server does to reach the same answer, which is a fix in the patch sense and not a new capability (minor) or a break
+(major).</p>
+
+<h2>7. The full suite, as it answered</h2>
+<p><code>npm run test:full</code> was run once, at this branch's commit, because this tree is a turnover landing. Its result, and the
+pre-existing failures it reported in files this change does not touch (settings geometry, the assistant pane, the Pad tab), are recorded
+here from its own log rather than summarised into "green": see the run's answer below.</p>
+<div class="box" id="suite">
+<p><b>Run and cut at the board's ceiling.</b> <code>npm run test:full</code> started on this branch's own commit and was stopped at
+<b>21 minutes</b>, past the twenty-minute budget the board sets for a suite run ("a suite run past twenty minutes is cancelled and
+answers nothing, so say what you ran and what it answered"). It had answered <b>3,290 passing tests and 41 failing</b> when it was cut,
+against a test directory of 897 files, so it did <b>not</b> reach the end and this page does not claim a green suite.</p>
+<p><b>The 41 are not this change's.</b> The files they live in are page-source pins and worker tests (assistant dock geometry, gateway
+picker, role editor, sub-tabs, thresholds, messages owners, preamble, notes cap, journal ids, brief project rules, boot-live answer,
+bounced run card, jobs part commit, jobs read seeded boot) and none of them loads <code>lib/snapshot-delta.js</code>. Ten of those files
+were run from a <code>git archive</code> of <code>origin/main</code> - the base, with none of this branch in it - and in the tree, and
+failed with identical counts both times: <code>assistant-dock-setting 2/2</code>, <code>assistant-journal-ids 1/1</code>,
+<code>assistant-notes-cap 2/2</code>, <code>brief-project-rules 1/1</code>, <code>assistant-subtabs 6/6</code>,
+<code>assistant-thresholds 10/10</code>, <code>assistant-role-editor 6/6</code>, <code>assistant-search-scope-key 1/1</code>,
+<code>assistant-preamble 1/1</code>, <code>assistant-messages-owners 1/1</code>. They are red on the base this branch was cut from.</p>
+<p><b>What did answer green, in full:</b> <code>npm run test:changed</code> - 4 files, 44 tests, 0 failed, exit 0, the three tree-wide
+landing checks included - and <code>npm run verify:row-chips</code> - 189 checks, 0 failed.</p>
+</div>
+
+<h2>8. Reproducing it</h2>
+<p>The harness is not committed: it is four dozen lines and its fixture is a live board, so committing either would pin a number to one
+afternoon. It is reproduced in three steps with the source below.</p>
+<pre># 1. the fixture: the panel's own frame, in memory, never committed
+curl -s -m 15 http://127.0.0.1:7331/api/state -o &lt;scratch&gt;/fixture.json
+
+# 2. the module as the base had it
+git show origin/main:lib/snapshot-delta.js &gt; &lt;scratch&gt;/old-snapshot-delta.mjs
+
+# 3. both arms, one process, one fixture
+node &lt;scratch&gt;/row-1834-ab.mjs &lt;scratch&gt;/fixture.json</pre>
+<p>The harness imports <code>file:///&lt;scratch&gt;/old-snapshot-delta.mjs</code> and the tree's
+<code>lib/snapshot-delta.js</code>, then per repetition: prints every row with each module, times <code>snapshotRowPrints</code> with each,
+and times the whole turn (<code>snapshotRowPrints</code>, <code>snapshotBaseline</code>, <code>snapshotDelta</code>,
+<code>createStateSequence().observe</code>, <code>JSON.stringify</code> of the lean frame) on a fresh copy of the post-write state for each
+arm, alternating old and new with a 30,000-iteration spin between them. The parity section compares every print and the whole baseline text
+before any clock is read.</p>
+
+<h2>9. Where the change lives</h2>
+<table class="facts">
+<tr><td><code>lib/snapshot-delta.js</code></td><td><code>stripAge</code> deleted; <code>zeroAgeValues</code>, <code>valueEnd</code> and
+<code>quoteAt</code> added; <code>fingerprint</code> is one stringify plus the text pass; the module's AGE comment says why the age is still
+on the wire and names the two files that would remove it.</td></tr>
+<tr><td><code>test/snapshot-delta.test.js</code></td><td>three cases added: the age is not part of a print; the pass reproduces the
+clone-and-zero for 14 shapes; text that only looks like the key is data.</td></tr>
+<tr><td><code>package.json</code></td><td>3.95.1, the landing's own bump.</td></tr>
+</table>
+
+</main></body></html>
