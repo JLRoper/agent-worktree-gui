@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="landing-version" content="3.95.12">
+<title>The done gate's fourth landing shape: an instance read-back (row 1775)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+p, li { color:var(--ink); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; white-space:pre-wrap; word-break:break-word; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:13px; }
+th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+ul { margin:8px 0 8px 22px; }
+li { margin:4px 0; }
+</style>
+</head><body><main>
+
+<h1>The done gate's fourth landing shape: an instance read-back</h1>
+<div class="stamp">queue row 1775 &middot; measured on branch <code>20270101_0747_KEY-741984_doneGateInstanceEvidence</code> at <code>3.95.12</code> &middot; frozen at that version: a later main is a new report, never an edit to this one</div>
+
+<div class="lead">
+<p><strong>Answer, in one sentence.</strong> A finished row whose deliverable is a live instance can now be closed, on a named read-back that a later reader can re-run, and a repository row still cannot be closed without its pull request and a green landing receipt.</p>
+</div>
+
+<h2>The measurement this starts from</h2>
+
+<p>Row 1741 had genuinely finished. Its deliverable was five workflow rows imported onto the DEV n8n instance; nothing of it landed in a repository. Its <code>done</code> was refused with:</p>
+
+<pre>#1741 is refused for MISSING LANDING EVIDENCE: it records no reviewPr, no selfLanded.pr and no
+landing receipt written for row 1741</pre>
+
+<p>All three of those records are a pull request, or a receipt about one. A row that lands nothing in a repository can never produce any of them, so the gate had no shape for it: the row was finished and unclosable, which reads as unfinished to every later reader. The same gate had refused two other rows the same day for the narrower reason that no <code>reviewPr</code> was recorded (<code>lib/landing-receipt.js</code> lines 44 to 52, and the two earlier rows 1735 and 1749 the file's header records).</p>
+
+<h2>Why the declaration is a named field, and not <code>project</code> or <code>kind</code></h2>
+
+<p>The row the shape exists for is the proof that neither inference is honest:</p>
+
+<table>
+<tr><th>row 1741 field</th><th>value</th><th>what a guess from it would say</th></tr>
+<tr><td class="path">project</td><td class="path">n8n-workflow</td><td>a repository, so close it on a PR - wrong: the DEV instance is the deliverable</td></tr>
+<tr><td class="path">kind</td><td class="path">turnover</td><td>a turnover tree, so it lands by pull request - wrong for the same reason</td></tr>
+<tr><td class="path">deliverable</td><td class="path">(absent today)</td><td>nothing, which the gate reads as a repository row and judges exactly as it did before</td></tr>
+</table>
+
+<p>So the model gains two fields, not one: <code>deliverable</code> says what the work is (<code>"instance"</code> or <code>"repo"</code>; absent reads as a repository row), and <code>instanceReadback</code> records how the instance was read. Keeping them apart is what lets the gate see a read-back on a repository row and refuse it, instead of a single field silently re-classifying the row into the shape it wanted.</p>
+
+<h2>The shape: four facts, or none</h2>
+
+<table>
+<tr><th>fact</th><th>what it must name</th><th>example</th></tr>
+<tr><td class="path">system</td><td>the live system the work landed in</td><td class="path">DEV n8n instance (n8n.prog.sefl.com)</td></tr>
+<tr><td class="path">objects[]</td><td>each object touched, with its version or signature</td><td class="path">poc-stage-1 v7 / updatedAt 2027-01-01T11:40:12.000Z</td></tr>
+<tr><td class="path">at</td><td>the moment of measurement, as an ISO instant</td><td class="path">2027-01-01T11:45:00.000Z</td></tr>
+<tr><td class="path">command</td><td>the command or route that reproduces the read</td><td class="path">curl -s -H "X-N8N-API-KEY: $N8N_KEY" https://n8n.prog.sefl.com/api/v1/workflows?limit=250 | jq ...</td></tr>
+</table>
+
+<p>The point is not to vouch for the claim; it is to hand a later reader the thing to RUN. A read-back with no command is not this shape - it is a claim with a timestamp, which is exactly what the receipt gate was built to stop. A partial read-back normalises to absent on read (the schema also reads a hand-edited file) and the edit door refuses it by name, naming the missing facts, while the author is still there to supply them (<code>lib/assistant/queue.js</code> lines 1377 to 1396).</p>
+
+<h3>The worked example, as the door takes it</h3>
+
+<pre>POST /api/assistant/queue {"action":"edit","id":1741,"deliverable":"instance","instanceReadback":{
+  "system": "DEV n8n instance (n8n.prog.sefl.com)",
+  "objects": [
+    {"ref": "poc-stage-1", "version": "v7 / updatedAt 2027-01-01T11:40:12.000Z"},
+    {"ref": "poc-stage-2", "version": "v4 / updatedAt 2027-01-01T11:41:03.000Z"},
+    {"ref": "poc-stage-3", "version": "v6 / updatedAt 2027-01-01T11:41:55.000Z"},
+    {"ref": "poc-stage-4-parity", "version": "v3 / updatedAt 2027-01-01T11:42:31.000Z"}
+  ],
+  "at": "2027-01-01T11:45:00.000Z",
+  "command": "curl -s -H \"X-N8N-API-KEY: $N8N_KEY\" https://n8n.prog.sefl.com/api/v1/workflows?limit=250 | jq -r '.data[] | select(.name|startswith(\"poc-stage\")) | \"\\(.name) v\\(.versionId) \\(.updatedAt)\"'"
+}}</pre>
+
+<p>and the state write that follows, which is the whole close:</p>
+
+<pre>POST /api/assistant/queue {"action":"state","id":1741,"state":"done","by":"assistant-2"}</pre>
+
+<p>which records this into the row's own detail, so the record says what was read and how to check it:</p>
+
+<pre>instance read-back: DEV n8n instance (n8n.prog.sefl.com) - 4 objects read back (poc-stage-1 v7 /
+updatedAt 2027-01-01T11:40:12.000Z, poc-stage-2 v4 / updatedAt 2027-01-01T11:41:03.000Z, poc-stage-3 v6
+/ updatedAt 2027-01-01T11:41:55.000Z and 1 more), measured 2027-01-01T11:45:00.000Z, reproduced by:
+curl -s -H "X-N8N-API-KEY: $N8N_KEY" https://n8n.prog.sefl.com/api/v1/workflows?limit=250 | jq -r
+'.data[] | select(.name|startswith("poc-stage")) | "\(.name) v\(.versionId) \(.updatedAt)"'. The row
+closes on the instance, not on a pull request - re-run that command to check it.</pre>
+
+<h2>The four fixtures, as they printed</h2>
+
+<p>Run pure, against <code>doneReceiptRefusal</code> with no panel, in <code>test/instance-readback-gate.test.js</code>; the same four are then driven through the real <code>POST /api/assistant/queue</code> door at the end of that file.</p>
+
+<div class="box good">
+<h3>1. An instance-only row carrying a read-back CLOSES</h3>
+<p>verdict <code>{ok:true}</code>, with the note above. The row that was unclosable while finished is closed, and the record names the system, all four objects with their versions, the moment and the command.</p>
+</div>
+
+<div class="box bad">
+<h3>2. An instance-only row with nothing REFUSES, naming the read-back</h3>
+<pre>#1741 is refused for MISSING LANDING EVIDENCE: it declares its deliverable an instance (`deliverable:
+"instance"`), so it does not close on a pull request - it closes on a NAMED, RE-CHECKABLE INSTANCE
+READ-BACK, and it records none. That read-back is four facts: the SYSTEM the work landed in, the
+OBJECTS touched with their version or signature, the MOMENT of measurement, and the COMMAND or route
+that reproduces the read. Record it: POST /api/assistant/queue {"action":"edit","id":1741,
+"instanceReadback":{"system":"&lt;the DEV n8n instance, cluster or database&gt;","objects":[{"ref":"&lt;name
+or id&gt;","version":"&lt;its version, updatedAt or signature&gt;"}],"at":"&lt;ISO moment&gt;",
+"command":"&lt;the command that reproduces it&gt;"}} and close the row again</pre>
+<p>A read-back missing only one fact is refused by the same sentence, with the fact named ("it names no COMMAND or route that reproduces the read (command)").</p>
+</div>
+
+<div class="box bad">
+<h3>3. A repository row with no PR REFUSES exactly as today</h3>
+<pre>#1751 is refused for MISSING LANDING EVIDENCE: it records no reviewPr, no selfLanded.pr and no landing
+receipt written for row 1751. Its detail quotes PR #86, and a number quoted in prose is a citation, not
+a landing - a brief cites pull requests for every reason there is, so this gate does not judge that
+number and no receipt for it can settle this row. Record the pull request this row landed:
+POST /api/assistant/queue {"action":"edit","id":1751,"reviewPr":"&lt;owner&gt;/&lt;repo&gt;#&lt;n&gt;"} accepts
+that ref, a bare number or the PR's URL and reports the value it stored; or write a receipt stamped
+with the row's id (npm run verify:landing -- &lt;pr&gt; --row 1751). Then close the row again</pre>
+<p>Word for word what it was: the test pins the sentence's own opening, and asserts the fourth shape is not offered in it at all.</p>
+</div>
+
+<div class="box bad">
+<h3>4. A repository row carrying only an instance read-back REFUSES too</h3>
+<pre>#1752 is refused for MISSING LANDING EVIDENCE: it records an instance read-back for DEV n8n instance
+(n8n.prog.sefl.com), but its deliverable is a repository - the row does not declare `deliverable:
+"instance"`, so that shape cannot close it. A read-back proves a live instance, and a repository row's
+landing is a merged PR read back at origin/main. Record the pull request this row landed:
+POST /api/assistant/queue {"action":"edit","id":1752,"reviewPr":"&lt;owner&gt;/&lt;repo&gt;#&lt;n&gt;"} accepts
+that ref, a bare number or the PR's URL and reports the value it stored; or write a receipt stamped
+with the row's id (npm run verify:landing -- &lt;pr&gt; --row 1752). Then close the row again</pre>
+<p>Before this change such a row closed untouched, because it recorded nothing the gate looked at. The shape cannot be smuggled across kinds, and the door still stores the field - so the gate can SEE the mistake and name it rather than hide it.</p>
+</div>
+
+<h2>What did not change</h2>
+
+<ul>
+<li><strong>The merge-shaped close proves what it proved.</strong> A repository row with a green post-merge receipt still closes (<code>doneReceiptRefusal</code> returns null, no note), and a red or missing receipt still refuses with its own sentence. A repository row that names a green PR and also carries a stray read-back still closes on the merge: the read-back neither helps nor wedges it.</li>
+<li><strong>An instance row that names a pull request still has that PR judged.</strong> The read-back is accepted only after the named PR's receipt is green; a red receipt refuses the close and quotes its reason.</li>
+<li><strong>The reader is never blocked</strong>, and a row that names no landing at all - a research row - still closes untouched.</li>
+<li><strong>The gate did not become "a reason is present".</strong> An instance row with no usable read-back is refused, and a repository row with no PR is refused in the same words as before.</li>
+</ul>
+
+<h2>The gates this ran</h2>
+
+<table>
+<tr><th>gate</th><th>result</th></tr>
+<tr><td class="path">npm run verify:landing-gates</td><td>PASS - 8 of 8 readings ran and passed, 0 refused; 3 version-tag findings are inherited from another change and named by the gate, none of them this landing's</td></tr>
+<tr><td class="path">npm run verify:row-chips</td><td>189 checks, 0 failed (real panel, real git fixture, headless Chromium at 1440x900; screenshots written to the run's own <code>.shots</code>)</td></tr>
+<tr><td class="path">queue, spawn-check and landing test families</td><td>858 of 859 pass. One failure, <code>test/queue-archive.test.js</code>, was a Windows <code>EPERM</code> on a temp-file rename inside the test's own fixture; the file passes 5 of 5 when run alone (1.2 s), so the failure is the host's file lock and not this change. <code>test/instance-readback-gate.test.js</code> is 7 of 7.</td></tr>
+<tr><td class="path">focused set (13 files: the gate, the row model, the edit door, the head, the queue door, the superseded field, the landing gates)</td><td>193 tests, 193 pass, 0 fail</td></tr>
+</table>
+
+<h2>Where it lives</h2>
+
+<table>
+<tr><th>file</th><th>what</th></tr>
+<tr><td class="path">lib/landing-receipt.js:44</td><td>the header's statement of the fourth shape, and why the other three could not serve it</td></tr>
+<tr><td class="path">lib/landing-receipt.js:544</td><td><code>normDeliverable</code>, <code>deliverableOf</code>, <code>declaresInstanceDeliverable</code></td></tr>
+<tr><td class="path">lib/landing-receipt.js:600</td><td><code>normInstanceReadback</code> and <code>readbackMissing</code>: four facts or none</td></tr>
+<tr><td class="path">lib/landing-receipt.js:642</td><td><code>instanceReadbackOf</code>, <code>instanceNote</code>, and the two refusals (no read-back; read-back on a repository row)</td></tr>
+<tr><td class="path">lib/landing-receipt.js:850</td><td><code>doneReceiptRefusal</code>: the instance branch, and the anti-smuggling check at line 874</td></tr>
+<tr><td class="path">lib/assistant/queue.js:734</td><td>the schema's two fields; the edit door's two branches at 1354 and 1377, each refusing by name</td></tr>
+<tr><td class="path">lib/assistant/queue-ops.js:261</td><td><code>instanceReadback</code> on the head's drop list (a body) and <code>deliverable</code> at 292 on its keep list (a word)</td></tr>
+<tr><td class="path">routes/assistant-queue.js:396</td><td>the two refused-by-name codes answered 400, not 500</td></tr>
+<tr><td class="path">docs/queue-row-model.md:308</td><td>the row model's own page: the shape, the declaration rule and the worked example</td></tr>
+<tr><td class="path">test/instance-readback-gate.test.js</td><td>the four fixtures pure and through the door, the partial read-back, the bad word, and a PR-shaped close still proving its merge</td></tr>
+</table>
+
+</main></body></html>
