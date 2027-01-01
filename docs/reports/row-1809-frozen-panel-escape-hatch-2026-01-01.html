@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The board cannot report its own freeze: a watchdog record and a notifier outside the panel (row 1809)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta {
+    margin: 18px 0 8px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .kpi { display: flex; gap: 14px; flex-wrap: wrap; margin: 16px 0; }
+  .kpi div { flex: 1 1 210px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .kpi b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink); }
+  .kpi span { color: var(--faint); font-size: 12.4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: #11151b; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 12.6px; color: #cfe3ff; }
+  pre { background: #11151b; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.4px; line-height: 1.55; color: #cfe3ff; }
+  .cite { color: var(--faint); font-size: 12.6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .good { color: var(--good); }
+  .bad { color: var(--bad); }
+  .warn { color: var(--warn); }
+  .note { margin: 16px 0; padding: 12px 16px; background: #141a22; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font-size: 13.6px; }
+  footer { margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.4px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A frozen panel cannot raise its own card, so the watchdog now writes a record the panel does not own</h1>
+
+<p class="lede">Row 1809. Every alerting path on this board ends inside the panel: the card, the approval, the queue
+row, the queued wake. A panel that is frozen, wedged in a long synchronous pass or dead takes all of them with it,
+which is why the one fault the board is least able to report is its own. The watchdog has no such problem - it is a
+scheduled task, outside the panel's process - but until this landing it had no surface a person could look at without
+reading its log by hand. This page is the measurement, the mechanism and the four proofs.</p>
+
+<div class="meta">
+  <div><b>Row</b> 1809 - a frozen panel cannot raise its own card</div>
+  <div><b>Tree</b> the feature's turnover tree for this row, branch <code>20270101_1731_ASSISTANT-3_frozenCard</code></div>
+  <div><b>Measured at</b> version 3.97.0 (the number this landing carries), on main at 3.96.14</div>
+  <div><b>Date</b> 2027-01-01</div>
+  <div><b>Gate</b> <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>; the full suite was not run (the brief restricts this cut to targeted tests)</div>
+</div>
+
+<div class="kpi">
+  <div><b>4</b><span>pass codes the record names: pass, fail, usage, did-not-run</span></div>
+  <div><b>2</b><span>failed passes in a row before anything is raised</span></div>
+  <div><b>15 min</b><span>with no entry at all before the record reads stale (3 task cycles)</span></div>
+  <div><b>1</b><span>process outside the panel that raises and clears the signal</span></div>
+</div>
+
+<h2>1. The fault, as it stood on main</h2>
+
+<p>The check and its launcher already tell the two facts apart. The check exits <code>1</code> for a failure it
+observed - a timeout, an unreachable panel, a stale tick - and prints why:</p>
+
+<pre><span class="cite">tools/panel-watchdog.ps1:48-52</span>
+POLICY: LOG AND EXIT NON-ZERO. Exit 0 is a pass, 1 is a failure THIS CHECK OBSERVED (timeout,
+unreachable, no stamp, sampler stopped, or a stale counter), 2 is a usage error or a shell this
+check refuses to run under. Code 3 never comes from this file: it is the LAUNCHER's own code for
+"this check did not run" (a killed or unstartable pwsh), which is a different fact from a panel
+fault and must never arrive on the board as one.</pre>
+
+<p>The launcher propagates that code as the task's Last Result, and the board's one reader of it says plainly that
+it cannot be the reader's surface while the panel is the fault:</p>
+
+<pre><span class="cite">lib/watchdog-result.js:39-45</span>
+// THE HARD CASE, written down rather than papered over. When the PANEL is the thing that is broken, the panel
+// cannot raise its own wake: this rule runs inside the process it is reporting on. A frozen loop runs no
+// sentry pass, writes no card and starts no turn, so while the panel is dead the ONLY record is the task's
+// Last Result and its log line - which is where row 1572 started. What this rule buys is the moment the panel
+// is back: the first read after a boot sees the non-zero result, the pass predates the boot, and the wake
+// goes out naming the code, the pass time and the log line. A panel that never comes back is still a person
+// having to look, and no rule inside the panel can change that.</pre>
+
+<p>On this host, before the landing, the state folder held no watchdog file at all. The command and its answer:</p>
+
+<pre>ls "$USERPROFILE/.wag/state" | grep -i -E 'watchdog|watch|alarm|status'
+<span class="warn">panel-restart-watch.json</span>
+<span class="warn">panel-watch.json</span></pre>
+
+<p>Neither file is the watchdog's: one is the panel's restart record, the other is <code>tools/panel-watch.mjs</code>'s
+sweep state. The watchdog's own verdict existed in exactly two places - a log line under <code>~/.wag/logs/panel-watchdog.log</code>
+and Task Scheduler's Last Result, which is read with <code>schtasks /Query /V</code>. That is the defect: a fact that
+needs a person to go and read a log is not a surface. Tonight's question - why was the watchdog failing often - was
+answered by opening that log by hand, which is the shape the row was filed on.</p>
+
+<div class="note"><b>Re-verification, as the row asked for it.</b> The row named four commits an outside agent landed
+between filing and this cut (the event-loop stall work, the collision probe moved off the loop, the done-gate
+read-back, and the turnover refusal). None of them touches a watchdog file: <code>git show --stat</code> on each names
+no path under <code>tools/panel-watchdog*</code> or <code>lib/watchdog*.js</code>, so the defect survived them for the
+plain reason - they changed the panel, and the missing surface is outside the panel. Nothing in this landing reverts,
+rewrites or tidies any of them.</div>
+
+<h2>2. What was built, and where each piece sits</h2>
+
+<p>The mechanism is four facts, each in the smallest place that can hold it. Nothing here is a new service, a resident
+process or a panel route.</p>
+
+<table>
+  <tr><th>Piece</th><th>Where</th><th>What it does</th></tr>
+  <tr>
+    <td>The record</td>
+    <td><code>tools/panel-watchdog-launch.py</code> runs <code>tools/panel-watchdog-notify.mjs pass</code> after every check</td>
+    <td>Appends one entry to <code>panel-watchdog-status.json</code> in the state folder: when the pass ended, its code, the verdict that code means, the check's own last line, how long the pass took, and the gap since the previous entry. Written atomically (temp file plus rename) so a reader never sees half of it.</td>
+  </tr>
+  <tr>
+    <td>The rule</td>
+    <td><code>tools/panel-watchdog-notify.mjs</code> (<code>judgeStatus</code>)</td>
+    <td>Raises on three shapes: a record with no entry for 3 task cycles (stale), two failed entries in a row (failing), or a gap longer than the stale mark between two entries (a host that slept, a task that stopped and started). One timeout is held, not raised.</td>
+  </tr>
+  <tr>
+    <td>The alarm and the visible signal</td>
+    <td>the same tool</td>
+    <td>Writes <code>panel-watchdog-alarm.json</code> beside the record, showing exactly one toast through <code>powershell.exe</code>, and exits 1 while an alarm stands. The alarm file records what the toast channel answered, so "the notification did not appear" is readable rather than guessed.</td>
+  </tr>
+  <tr>
+    <td>The recovery</td>
+    <td>the same tool</td>
+    <td>A healthy pass removes the alarm file and says which earlier alarm it cleared. Remove, not downgrade: a red badge nobody can clear is the failure mode this rule is written against.</td>
+  </tr>
+</table>
+
+<p>The thresholds are named constants, not tuning in place: <code>STALE_PASSES = 3</code>,
+<code>FAIL_STREAK = 2</code>, <code>DEFAULT_CADENCE_SECONDS = 300</code> (the installed task's own cycle). The streak
+is derived from the entries the record keeps, never carried forward from a counter a previous writer left, so it
+cannot drift from its own history.</p>
+
+<p>Two rules hold the design together. <b>The signal is not produced by the panel</b>: the launcher, the notifier and the
+toast all run outside it, and the notifier reads no panel route, opens no socket and needs no token. <b>The notifier
+never changes the task's Last Result</b>: the code is the check's verdict, which the in-panel reader treats as a fact
+about the panel, so a notifier that raised an alarm - or failed to start - is a log line and a file, never a rewritten
+code.</p>
+
+<h2>3. Why this mechanism and not the alternatives</h2>
+
+<p><b>A panel route that serves the verdict</b> was rejected first and by rule, not by taste: it is the panel, and the
+panel is exactly what is missing when the panel is the fault.</p>
+
+<p><b>A tray item, a second window or a small GUI of its own</b> is a process to keep alive, start at logon and repair
+when it dies - a new service, which the row asked not to add. A toast is one line of PowerShell, needs no resident
+process, and lands where a person already looks.</p>
+
+<p><b>A second log file inside the watched folder</b> is the thing nobody read tonight. What makes this different is
+that the file is a record <i>with a verdict</i> and a rule that reads it, so <code>judge</code> can be run by anything -
+a scheduled task, a shortcut, a person at a console - and answers in one exit code.</p>
+
+<p><b>The toast is shown by Windows PowerShell, not by pwsh 7.</b> That is measured on this host, not assumed: the WinRT
+notification types are not reachable from PowerShell 7, and the same script answers
+<code>Unable to find type [Windows.UI.Notifications.ToastNotificationManager ...]</code> there while
+<code>powershell.exe</code> shows it. The script travels to the shell base64-encoded with the two strings in the
+environment, so a detail line carrying a quote or a bracket can never become code.</p>
+
+<h2>4. The proofs</h2>
+
+<p>Each block below is verbatim output from the run named above it. The panel in these proofs is a real
+<code>server.js</code> booted from this tree on a spare port with its own state folder (<code>tools/panel-testkit.mjs</code>),
+not the live board on port 7331: the live board is the one serving this run's own console, and freezing it would have
+destroyed the evidence as it was taken. The freeze is a real freeze - <code>ntdll NtSuspendProcess</code> stops every
+thread of the panel process, so the socket still listens and the request path answers nothing, which is exactly the
+fault the row describes. Windows has no SIGSTOP, so this is that door.</p>
+
+<h3>P1. The record is rewritten by a real check, with its timestamps</h3>
+
+<pre>=== BEFORE THE FREEZE - a real check against a live panel: launcher exit 0 in 5106 ms
+2027-01-01 17:43:59 PASS pid=41056 version=3.96.14 samples 10 -> 40 delta=30 min=1 window=3s
+record: at=2027-01-01T22:44:00.964Z code=0 verdict=pass consecutive=0 gapMs=null
+record.detail: 2027-01-01 17:43:59 PASS pid=41056 version=3.96.14 samples 10 -> 40 delta=30 min=1 window=3s
+alarm: (none)</pre>
+
+<p>The record's <code>at</code> is the instant the pass ended (UTC), <code>passMs</code> how long it took,
+<code>gapMs</code> the silence before it, and <code>detail</code> the check's own last line. The first pass has no gap
+because there was no previous entry.</p>
+
+<h3>P2. The panel's request path is frozen, and the notifier fires while it cannot answer</h3>
+
+<pre>frozen: suspend pid=41056 rc=0
+panel request path while suspended: <span class="bad">did not answer within 2500 ms (TimeoutError)</span> after 2514 ms
+
+=== FREEZE, PASS 1 - the check times out, one failure is held: launcher exit 1 in 5204 ms
+2027-01-01 17:44:10 FAIL TIMEOUT after 3029ms (bound 3000ms, connect 3000ms) - A task was canceled.;
+  a held event loop cannot answer, so this is a failure, not a pass startupMs=533
+record: at=2027-01-01T22:44:11.670Z code=1 verdict=fail consecutive=1 gapMs=10706
+alarm: <span class="good">(none)</span>
+
+=== FREEZE, PASS 2 - the second failure raises the alarm: launcher exit 1 in 5861 ms
+record: at=2027-01-01T22:44:16.847Z code=1 verdict=fail consecutive=2 gapMs=5177
+alarm: { "version": 1, "kind": "panel-watchdog-alarm", "alarm": "failing",
+         "raisedAt": "2027-01-01T22:44:16.847Z",
+         "sentence": "2 watchdog passes in a row did not pass (fail 1, the last pass ended
+           2027-01-01T22:44:16.847Z): 2027-01-01 17:44:15 FAIL check failed at
+           http://127.0.0.1:63672 with window=3s minTicks=1 timeout=3s connect=3s startupMs=595",
+         "code": 1, "verdict": "fail", "consecutive": 2, "staleMs": 900000,
+         "channels": { "toast": { "attempted": true, "ok": true,
+                                  "detail": "powershell.exe showed the toast" } } }</pre>
+
+<p>Two things were true at that moment, and they are the whole point of the row: the panel could not answer a request
+in 2.5 seconds, and a file outside it said so, on screen, with the check's own words. The toast was shown -
+<code>ok: true</code> is what the channel answered, recorded in the alarm beside the sentence it carried.</p>
+
+<h3>P3. One timeout is not enough to cry wolf</h3>
+
+<p>The first frozen pass is in the block above: <code>consecutive=1</code>, and <code>alarm: (none)</code>. The rule's
+own sentence for that pass, from the launcher's log:</p>
+
+<pre>2027-01-01 17:44:11 NOTIFY panel-watchdog-notify: ok - one fail pass (1, the last pass ended
+  2027-01-01T22:44:11.670Z); 2 in a row is what raises, so this is held for the next pass</pre>
+
+<h3>P4. The panel comes back and the signal clears</h3>
+
+<pre>resumed: resume pid=41056 rc=0
+panel request path after resume: HTTP 200, version 3.96.14, loopLag.samples 84
+
+=== RECOVERY - the next pass is healthy and clears the alarm: launcher exit 0 in 5175 ms
+2027-01-01 17:44:24 PASS pid=41056 version=3.96.14 samples 91 -> 121 delta=30 min=1 window=3s
+record: at=2027-01-01T22:44:25.350Z code=0 verdict=pass consecutive=0 gapMs=8503
+alarm: <span class="good">(none)</span>
+2027-01-01 17:44:25 NOTIFY panel-watchdog-notify: CLEARED - the record is current: the last pass
+  ended 2027-01-01T22:44:25.350Z and the check passed
+2027-01-01 17:44:25 NOTIFY panel-watchdog-notify: the panel-watchdog-alarm alarm raised at
+  2027-01-01T22:44:16.847Z is cleared; the file is gone
+
+alarm file after recovery: gone</pre>
+
+<h3>P5. The test that pins stale against fresh</h3>
+
+<p><code>test/panel-watchdog-notify.test.js</code> pins the decision in both directions, and the CLI's effect on both
+files. The two cases the row asked for by name:</p>
+
+<pre>✔ a FRESH healthy record does not raise the signal
+✔ a STALE record raises the signal, and names the age and the bound
+✔ one failed pass is held, two in a row raise, and a timeout alone never cries wolf
+✔ a healthy pass CLEARS a standing alarm rather than crying wolf forever
+✔ `judge` on a stale record exits 1 and writes the alarm beside the record
+✔ the toast is one encoded PowerShell command, with the text in the environment rather than in the script
+
+tests 16 / pass 16 / fail 0   (node --test test/panel-watchdog-notify.test.js)</pre>
+
+<p>The deploy test grew the other half: the launcher writes the record for a pass <i>and</i> for a pass that never
+started pwsh, and neither can change the code the task reports.
+<code>test/panel-watchdog-deploy.test.js</code>: 11 of 11 pass, including
+<i>the launcher records every pass, and its exit code stays the check's</i>.</p>
+
+<h3>P6. What the host runs after a deploy</h3>
+
+<pre>npm run watchdog:sync    -> three files written and read back by hash
+npm run watchdog:check   -> 3 of 3 deployed files are the repo's
+                            pair one protocol: the check prints the first-GET marker, the launcher parses it,
+                            3 is the launcher's did-not-run code, and the notifier records and judges every pass</pre>
+
+<p>The protocol reading is the part that matters for a host left behind: a machine carrying the check and the launcher
+but not the notifier would read green every five minutes while recording nothing, and
+<code>tools/sync-panel-watchdog.mjs</code> now refuses that set by name.</p>
+
+<h2>5. What is left for the reader to decide</h2>
+
+<p>This landing builds the mechanism and picks no policy a person should own. Three decisions are open, and the first
+is the one that limits what the mechanism can see:</p>
+
+<table>
+  <tr><th>Decision</th><th>Why it is the reader's</th><th>What exists today</th></tr>
+  <tr>
+    <td><b>The notifier's own clock</b></td>
+    <td>The launcher runs the notifier at the end of every pass, so a silence no pass interrupts cannot be noticed by it. A second clock closes that gap; installing a second scheduled task is a change to the machine, and a noise budget the reader owns.</td>
+    <td><code>npm run watchdog:notify</code> is the verb it would run. It needs no arguments, exits 1 while an alarm stands, and reads only the record.</td>
+  </tr>
+  <tr>
+    <td><b>The channel</b></td>
+    <td>A toast is one press and no service, but a locked session or notifications switched off is a channel that silently did not fire - the alarm file records that honestly, and whether that is enough is the reader's judgement.</td>
+    <td>The toast is attempted on every raise and its outcome is written into the alarm.</td>
+  </tr>
+  <tr>
+    <td><b>The noise policy for a gap</b></td>
+    <td>A host that slept for hours raises one <code>gap</code> alarm on the first pass after it, cleared by the next. That is one toast per sleep; a reader who does not want it can say so, and the rule has its own kind so the change is one line and not a redesign.</td>
+    <td>The gap alarm exists, is separate from <code>failing</code> and <code>stale</code>, and clears on the next healthy pass.</td>
+  </tr>
+</table>
+
+<h2>6. The files, and how to run it</h2>
+
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>tools/panel-watchdog-notify.mjs</code></td><td>new: the record, the rule, the alarm, the toast, and the <code>pass</code> / <code>judge</code> / <code>state</code> verbs</td></tr>
+  <tr><td><code>tools/panel-watchdog-launch.py</code></td><td>records every pass through the notifier on every terminal path, including the ones that never started pwsh; never changes its own exit code for it</td></tr>
+  <tr><td><code>tools/sync-panel-watchdog.mjs</code></td><td>deploys three files and refuses a set whose launcher does not run the notifier or whose notifier carries no rule</td></tr>
+  <tr><td><code>test/panel-watchdog-notify.test.js</code></td><td>new: 16 cases over the rule, the CLI's files and the toast's argv</td></tr>
+  <tr><td><code>test/panel-watchdog-deploy.test.js</code></td><td>the three-file deploy, the protocol cases, and the launcher's recording end to end</td></tr>
+  <tr><td><code>package.json</code></td><td><code>watchdog:notify</code> and <code>watchdog:status</code> - the rule and the record as one command each</td></tr>
+</table>
+
+<pre>npm run watchdog:status        # the record and the alarm, in words
+npm run watchdog:notify        # judge the record as it stands (exit 1 while an alarm stands)
+npm run watchdog:sync          # deploy the three files the task runs
+npm run watchdog:check         # which bytes the task runs, and whether they agree
+
+node tools/panel-watchdog-notify.mjs pass --code 1 --detail "TIMEOUT after 3204ms" --status &lt;file&gt; --alarm &lt;file&gt; --no-toast</pre>
+
+<p class="note"><b>Not claimed by this page.</b> The full suite was not run: the brief for this cut restricts it to
+targeted tests, so the evidence here is the two test files above plus <code>npm run test:changed</code> and the row's
+<code>verify:row-chips</code>. No panel alert rule was touched: <code>lib/watchdog-result.js</code> and the panel's own
+sweep are exactly as they landed. Nothing here starts, restarts or stops the panel or the scheduled task.</p>
+
+<footer>
+  Row 1809 - frozen panel escape hatch. Measured and written in the turnover tree
+  <code>20270101_1731_ASSISTANT-3_frozenCard</code> at version 3.97.0, on 2027-01-01.
+</footer>
+
+</main>
+</body>
+</html>
