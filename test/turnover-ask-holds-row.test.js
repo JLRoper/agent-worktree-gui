@@ -32,6 +32,7 @@ import { ParentBook } from "../lib/parents.js";
 import { planTurnoverCut } from "../lib/project-turnover.js";
 import { RemoteWrites } from "../lib/remote-writes.js";
 import { allowTurnoverAsk, permissionStateOf, queueOwnerOf, TURNOVER_ASK_CODE } from "../lib/turnover-ask.js";
+import { stampPattern } from "./helpers/clock-stamp.mjs";
 
 const EMAIL = ["tester", "example.invalid"].join(String.fromCharCode(64));
 const PROMPT = "fix the push gate in lib/push-permissions.js";
@@ -152,7 +153,12 @@ async function answerCard(p, id, choice) {
 // ---- 1. ASK ------------------------------------------------------------------------------------------------
 test("1. an ask PARKS the row on the permission record and leaves no failed job", async (t) => {
   const p = panel(t);
+  // ROW 1836: the branch is stamped from the clock at the cut, so the expectation is built from the same clock over
+  // the window the cut ran in. A literal year here is green for one calendar year and red for every one after it,
+  // which is what turned this gate red on 2027-01-01 for a tree the fixture had just created.
+  const before = Date.now();
   const made = await spawnRow(p.assistant);
+  const stamp = stampPattern(before, Date.now());
 
   assert.equal(made.asked, true, "the spawner answered an ask, not a run");
   assert.equal(made.id, null, "no job was started");
@@ -169,9 +175,10 @@ test("1. an ask PARKS the row on the permission record and leaves no failed job"
   // only a real ticket keeps its id in front of the phrase. A row whose key NAMES its assistant - every SPAWN cut does
   // now (`task assistant-1#1`, so two assistants' row 1 are two campaigns) - keeps that one segment and nothing else:
   // the TASK-1 half the old pin expected is gone on purpose, and the assistant is the part that tells the rows apart.
-  // Row 1's title is "fix the push gate", so the phrase is `fixPushGate`.
-  assert.match(row.reason, /2026\d{4}_\d{4}_ASSISTANT-1_fixPushGate\b/, "and the branch the answer will make, named for whose row it is");
-  assert.doesNotMatch(row.reason, /2026\d{4}_\d{4}_TASK-1_/, "with no TASK- half: a row's own branch is named for what it does");
+  // Row 1's title is "fix the push gate", so the phrase is `fixPushGate`. The stamp is the minute the plan was made
+  // in, which is one of the minutes this fixture read off the clock around the spawn (row 1836).
+  assert.match(row.reason, new RegExp(`${stamp}_ASSISTANT-1_fixPushGate\\b`), "and the branch the answer will make, named for whose row it is");
+  assert.doesNotMatch(row.reason, /\d{8}_\d{4}_TASK-1_/, "with no TASK- half: a row's own branch is named for what it does");
 
   assert.equal(jobsNow(p.jobs).length, 0, "NO job exists at all - not a failed one, none");
   assert.equal(existsSync(path.join(p.dir, ".worktrees")), false, "nothing was cut: the tree comes after the answer");
@@ -291,14 +298,16 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
 
   // 5b. free: a brand new branch is made at once, no card, and the worker stands on it.
   const q = panel(t, { policy: "free" });
+  const beforeFree = Date.now();
   const free = await spawnRow(q.assistant);
+  const freeStamp = stampPattern(beforeFree, Date.now());
   assert.notEqual(free.asked, true, "a free project never asks");
   assert.ok(free.id);
   assert.equal(q.askedCount(), 0);
   assert.equal(q.remoteWrites.list().length, 0);
   assert.equal(rowNow(q.assistant).state, "running");
   const freeRun = q.jobs.get(free.id);
-  assert.match(String(freeRun.branch), /^2026\d{4}_\d{4}_ASSISTANT-1_fixPushGate$/, "the container is the branch the cut made itself, named for the assistant whose row asked");
+  assert.match(String(freeRun.branch), new RegExp(`^${freeStamp}_ASSISTANT-1_fixPushGate$`), "the container is the branch the cut made itself, named for the assistant whose row asked");
   const book = JSON.parse(readFileSync(path.join(q.dir, "logs", "branch-parents.json"), "utf8"));
   const rec = Object.values(book).find((x) => x.branch === freeRun.branch);
   assert.equal(rec.kind, "turnover", "the lone turnover is the container");
