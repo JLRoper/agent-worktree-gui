@@ -23,11 +23,14 @@
   ul { margin: 6px 0 6px 18px; padding: 0; }
   li { margin: 3px 0; }
 </style>
-  <meta name="landing-version" content="3.95.4">
 </head>
 <body>
 <h1>The soak, paired: the holds are the collision book, not the board build</h1>
-<p class="sub">Queue row 1826, agent-worktree-gui. Measured on 3.95.3 (<span class="mono">37d2452</span>). One sandbox panel
+<p class="sub">Queue row 1826, agent-worktree-gui. Measured on 3.95.3 (<span class="mono">37d2452</span>), the base this
+branch was cut from, and <b>frozen there</b>: <span class="mono">origin/main</span> has since carried 3.95.4 and 3.95.5, and
+<span class="mono">fd4cdc8e</span> (<span class="mono">perf(todos): the whole-store write leaves the request's turn</span>, row
+1821) changed the very write this page puts between its windows - so the after-write number below belongs to 3.95.3, and a
+window on 3.95.5 is a new measurement rather than an edit to this one. One sandbox panel
 over a copy of the reader's store and the reader's scan roots, two windows of 600 s with the same load and one todo write
 between them. Every number below was read from <span class="mono">/api/diagnostics</span>, from the panel's own log, or from
 the run's own JSON - none is restated from the row.</p>
