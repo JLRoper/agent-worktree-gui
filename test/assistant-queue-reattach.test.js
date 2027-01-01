@@ -139,7 +139,7 @@ test("the press clears the fence, starts ONE short turn, and the card names that
     '<div class="as-task-note is-good" role="status" title="cleared 2 wedged run(s), run run_new started">cleared 2 wedged run(s), run run_new started</div>',
     "the card says what happened, and which run it became",
   );
-  assert.ok(fetches.includes("/api/jobs"), "the chip's word is re-read from /api/jobs");
+  assert.ok(fetches.includes("/api/jobs?lines=0"), "the chip's word is re-read from /api/jobs?lines=0");
   assert.ok(paints.includes("assistant-2:queue"), "…and the pane is repainted from it");
   assert.ok(!posts.some((p) => /restart/i.test(p.route)), "nothing restarts the panel or the gateway");
 });

@@ -991,12 +991,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // was a page whose rows went running while the pane kept a view up to twenty seconds old. The twenty-second clock
     // stays as the fallback for a payload that names no stamp (an older server, a queue file that is not there).
     const stamp = queueStampOf(id);
+    const isIndex = before?.view?.index === true && !before?.error;
     const moved = Boolean(stamp) && String(before?.view?.stamp || "") !== stamp;
     // THE FLOOR ON A MOVED STAMP (queue row 1615): see QUEUE_MOVED_GUARD_MS in public/board/queue-row.js. The answer's own
     // repaint must never start the next read of the same disagreement, and the head's frame/backstop read is what carries
     // freshness now. Everything else this gate had - a first read, a press, the twenty-second clock - is unchanged.
     const due = Date.now() - Number(before?.at || 0);
-    if (force || !before || (moved && due > QUEUE_MOVED_GUARD_MS) || due > 20_000) void loadQueue(id);
+    if (force || !before || isIndex || (moved && due > QUEUE_MOVED_GUARD_MS) || due > 20_000) void loadQueue(id);
     // The agents' statuses come from their own route, and a paint asks for it at most every few seconds: the pane is
     // repainted by the board poll, so a read per paint would be the request loop the queue pane was fixed for once.
     if (!queueJobs.at || Date.now() - queueJobs.at > 5_000) void loadQueueJobs();
@@ -1595,7 +1596,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
   // every repaint.
   function loadQueueJobs() {
     if (queueJobs.inflight) return queueJobs.inflight;
-    const read = apiFetch("/api/jobs")
+    const read = apiFetch("/api/jobs?lines=0")
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);

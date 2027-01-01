@@ -144,12 +144,13 @@ test("a rule added to assistant-3 is readable from its own path and rides its ne
   assert.ok(textsOf(record.rules).includes(NEW_RULE), "and the record in assistants.json holds it after the write");
 
   // 3. Its NEXT preamble carries it, which is the whole point: a rule stored but never shown is a correction lost.
-  const system = assistant.systemBriefing(THIRD);
-  assert.ok(system.includes(NEW_RULE), "assistant-3's next preamble shows the rule it just wrote");
+  const turn = assistant.turnBriefing(THIRD);
+  assert.ok(turn.includes(NEW_RULE), "assistant-3's next turn briefing shows the rule it just wrote");
+  assert.ok(!assistant.systemBriefing(THIRD).includes(NEW_RULE), "dynamic rules do not ride in systemBriefing()");
   // The block is still the twelve-seat window, not a list that grew to fit.
-  const lines = system.split("\n");
+  const lines = turn.split("\n");
   const start = lines.findIndex((line) => line.startsWith("Standing rules"));
-  const end = lines.findIndex((line, i) => i > start && line.startsWith("Notes"));
+  const end = lines.findIndex((line, i) => i > start && (line.startsWith("Per-project landing rules") || line.startsWith("Notes")));
   assert.equal(lines.slice(start + 1, end).filter((line) => /^\d+\. /.test(line)).length, 12, "the preamble still shows twelve rules");
 });
 
@@ -159,5 +160,5 @@ test("a rule added to assistant-3 does not reach assistant-1's list or preamble"
   assistant.addRuleFor(THIRD, NEW_RULE, "assistant");
 
   assert.ok(!textsOf(assistant.rulesFor(PRIMARY_ASSISTANT)).includes(NEW_RULE), "Assistant #1's list does not hold it");
-  assert.ok(!assistant.systemBriefing(PRIMARY_ASSISTANT).includes(NEW_RULE), "and Assistant #1's preamble does not show it");
+  assert.ok(!assistant.turnBriefing(PRIMARY_ASSISTANT).includes(NEW_RULE), "and Assistant #1's turn briefing does not show it");
 });

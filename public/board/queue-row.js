@@ -256,7 +256,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     if (taskIndex.inflight) return taskIndex.inflight;
     if (taskIndex.at && Date.now() - taskIndex.at < TASK_INDEX_TTL) return Promise.resolve(false);
     taskIndex.at = Date.now();
-    const read = apiFetch("/api/assistant/queue")
+    const read = apiFetch("/api/assistant/queue?index=1")
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);

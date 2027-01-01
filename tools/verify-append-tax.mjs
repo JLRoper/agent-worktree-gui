@@ -101,9 +101,39 @@ try {
   // The rule must be one of SWEEP_WAKE_RULES or every wake is an EVENT turn and the board is sent in full on all eight
   // (`queuesweep`, the name this harness used to carry, is not in that set: the run it printed was eight full boards
   // and described a board gate that never fired).
+  // Simulate realistic wakes: mix flushWakes()'s actual origin shape (no `origin.rule`, explicit `event: false`/`true`,
+  // `reason`, `alerts`) with a legacy `origin.rule` sweep, and mutate queue rows / notes / watches / projects / rules
+  // between turns to verify `system` (`instructions`) remains byte-identical across ALL of them.
   const question = "Sweep your queue. Nothing needs a decision; say what you make of the board in one line.";
+  const origins = [
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+    { kind: "assistant-wake", rule: "quiet", reason: "sweep" },
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+    { kind: "assistant-wake", rule: "quiet", reason: "sweep" },
+    { kind: "assistant-wake", event: false, reason: "sweep", alerts: [] },
+  ];
+  const mutatedTurns = new Set();
   for (let i = 0; i < 8; i += 1) {
-    await assistant.say(question, { origin: { kind: "assistant-wake", rule: "quiet", reason: "sweep" } });
+    if (i === 2) {
+      assistant.queueMutate(PRIMARY_ASSISTANT, "add", { title: "append-tax probe row" }, { by: "assistant" });
+      mutatedTurns.add(i + 1);
+    } else if (i === 3) {
+      assistant.notes = `${assistant.notes || ""}\n- append-tax note edit`.trim();
+      mutatedTurns.add(i + 1);
+    } else if (i === 4) {
+      assistant.watches.push({ id: "w-probe", thread: "wtgui-probe", title: "append-tax watch", state: "watching", minutes: 5 });
+      mutatedTurns.add(i + 1);
+    } else if (i === 5) {
+      projects.push({ name: "append-tax-repo", path: "fixtures/append-tax-repo" });
+      mutatedTurns.add(i + 1);
+    } else if (i === 6) {
+      assistant.addRuleFor(PRIMARY_ASSISTANT, "append-tax probe rule", "assistant");
+      mutatedTurns.add(i + 1);
+    }
+    await assistant.say(question, { origin: origins[i] });
   }
   if (created.length !== 8) throw new Error(`expected 8 created turns, got ${created.length}`);
 
@@ -114,42 +144,62 @@ try {
     const appended = body.preamble ? `${String(body.preamble).trim()}${sep}${body.prompt}` : String(body.prompt);
     const system = body.system ? String(body.system) : "";
     const board = /The board tail \(one message this turn\):/.test(appended) ? "tail" : "none";
+    const charter = /Charter — the long tier, read in full this turn/.test(appended)
+      ? "full"
+      : /Charter — the long tier is unchanged and withheld this turn/.test(appended)
+        ? "marker"
+        : "none";
     return {
       turn: i + 1,
       appended: bytes(appended),
       system: bytes(system),
       systemText: system,
       hasDigest: /Your task queue \(/.test(appended),
-      // The panel's OWN line, anchored at a line start, so a charter that happens to quote a rules heading cannot be
-      // read as the standing block being appended. This flag is the proof that the standing half stays in `system`.
-      hasRules: /(^|\n)Standing rules \(written by the reader/.test(appended),
+      hasStandingInSystem:
+        system.includes("Your task queue is YOURS") &&
+        system.includes("How this board reads your replies") &&
+        system.includes("A restart re-attaches runs"),
+      hasStandingInAppended:
+        appended.includes("Your task queue is YOURS") ||
+        appended.includes("How this board reads your replies"),
+      hasDynamicInSystem:
+        /(^|\n)Standing rules \(written by the reader/.test(system) ||
+        /(^|\n)Projects you can SPAWN in/.test(system) ||
+        /(^|\n)Per-project landing rules/.test(system) ||
+        /(^|\n)Notes( \(empty\))?:/.test(system) ||
+        /(^|\n)Watches you are keeping:/.test(system),
+      hasRulesInAppended: /(^|\n)Standing rules \(written by the reader/.test(appended),
+      hasRuleMarker: /Standing rules \(written by the reader, plus any you added\): unchanged \(sha256:/.test(appended),
       board,
-      hasCharter: /Charter — the long tier/.test(appended),
+      charter,
+      hasCharter: charter !== "none",
+      mutated: mutatedTurns.has(i + 1),
     };
   });
 
-  const ordinary = rows.slice(1); // turn 1 of a session carries the charter in full; every later sweep is the steady shape
+  const ordinary = rows.slice(1); // turn 1 of a session carries everything in full; turns 2-8 are the delta shape
   const avgAppended = Math.round(ordinary.reduce((n, r) => n + r.appended, 0) / ordinary.length);
   const avgSystem = Math.round(ordinary.reduce((n, r) => n + r.system, 0) / ordinary.length);
   const first = rows[0];
-  const fullBriefing = ordinary[0].system + ordinary[0].appended;
+  const fullBriefing = first.system + first.appended;
   const meanAppended = Math.round(rows.reduce((n, r) => n + r.appended, 0) / rows.length);
 
   console.log("");
-  console.log("  turn | appended to the thread | sent as system text | queue digest | board  | charter");
+  console.log("  turn | appended to the thread | sent as system text | queue digest | board | charter | rules");
   for (const r of rows) {
+    const ruleState = r.hasRuleMarker ? "marker" : r.hasRulesInAppended ? "full" : "none";
     console.log(
-      `  ${String(r.turn).padStart(4)} | ${fmt(r.appended).padStart(21)} B | ${fmt(r.system).padStart(19)} B | ${(r.hasDigest ? "yes" : "no").padEnd(12)} | ${r.board.padEnd(6)} | ${r.hasCharter ? "yes" : "no"}`,
+      `  ${String(r.turn).padStart(4)} | ${fmt(r.appended).padStart(21)} B | ${fmt(r.system).padStart(19)} B | ${(r.hasDigest ? "yes" : "no").padEnd(12)} | ${r.board.padEnd(5)} | ${r.charter.padEnd(7)} | ${ruleState}`,
     );
   }
   console.log("");
   console.log(`  ordinary sweep (turns 2-8): ${fmt(avgAppended)} B appended (${fmt(Math.ceil(avgAppended / 4))} est. tokens), ${fmt(avgSystem)} B as system text`);
-  console.log(`  first turn of a session: ${fmt(first.appended)} B appended, ${fmt(first.system)} B as system text (the charter is sent whole)`);
+  console.log(`  first turn of a session: ${fmt(first.appended)} B appended, ${fmt(first.system)} B as system text (full charter + dynamic sections)`);
   console.log(`  all eight turns: ${fmt(meanAppended)} B appended on average`);
   console.log(`  digest carried on ${rows.filter((r) => r.hasDigest).length} of ${rows.length} wakes`);
   const distinctSystems = new Set(rows.map((r) => r.systemText));
   console.log(`  distinct system blocks across ${rows.length} wakes: ${distinctSystems.size}${distinctSystems.size === 1 ? " (one constant string)" : ""}`);
-  console.log(`  ordinary turn's appended share of its briefing: ${((avgAppended / fullBriefing) * 100).toFixed(1)}%`);
+  console.log(`  ordinary turn's appended share of turn-1 briefing: ${((avgAppended / fullBriefing) * 100).toFixed(1)}%`);
 
   // ---- the store's own figure: uncached input per API call on the assistant threads ----
   console.log("");
@@ -173,26 +223,26 @@ try {
   console.log("== the gate ==");
   const hasSplit = typeof assistant.systemBriefing === "function" && typeof assistant.turnBriefing === "function";
   check(
-    "the standing briefing is sent as system text, not appended to the thread",
-    hasSplit && rows.every((r) => r.system > 0 && !r.hasRules),
+    "the truly standing instructions live in system text, not appended to the thread",
+    hasSplit && rows.every((r) => r.system > 0 && r.hasStandingInSystem && !r.hasStandingInAppended),
     hasSplit ? `${fmt(avgSystem)} B per turn as instructions` : "no system block on this tree: the whole briefing is appended",
   );
   check(
-    "the system block is one constant string across the session",
-    distinctSystems.size === 1,
+    "the system block is byte-identical across queue, note, watch, project, and rule mutations",
+    distinctSystems.size === 1 && rows.every((r) => !r.hasDynamicInSystem),
     distinctSystems.size === 1
-      ? `${fmt(avgSystem)} B, byte-identical on all ${rows.length} wakes`
+      ? `${fmt(avgSystem)} B, byte-identical on all ${rows.length} wakes (no dynamic sections in system)`
       : `${distinctSystems.size} distinct system blocks over ${rows.length} wakes: the head of the prompt moved, so nothing behind it can be cached`,
   );
   check(
     "the board and the charter ride the turn, on every wake",
-    rows.every((r) => r.board !== "none" && r.hasCharter),
-    `${rows.filter((r) => r.board === "full").length} full boards, ${rows.filter((r) => r.board === "marker").length} markers, charter on ${rows.filter((r) => r.hasCharter).length} of ${rows.length}`,
+    rows.every((r) => r.board === "tail" && r.hasCharter),
+    `${rows.filter((r) => r.board === "tail").length} tail boards, ${rows.filter((r) => r.charter === "full").length} full charter, ${rows.filter((r) => r.charter === "marker").length} charter markers`,
   );
   check(
-    "the per-turn input is the moving text, not the standing text",
-    rows.every((r) => !r.hasRules),
-    rows.some((r) => r.hasRules) ? "the standing rules are still in the user message" : "the standing rules ride in the system block",
+    "dynamic rules send full on turn 1 / rule edit and collapse to a marker when unchanged",
+    rows[0].hasRulesInAppended && !rows[0].hasRuleMarker && rows[1].hasRuleMarker && rows[6].hasRulesInAppended && !rows[6].hasRuleMarker && rows[7].hasRuleMarker,
+    `turn 1 full, turn 2 marker, turn 7 (rule edit) full, turn 8 marker`,
   );
   check(
     "the turn's appended input is under half the briefing it used to carry",

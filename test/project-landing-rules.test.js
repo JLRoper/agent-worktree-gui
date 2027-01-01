@@ -258,7 +258,7 @@ test("the assistant's standing text carries each project's rules beside the stan
   });
   t.after(() => sweep(dir));
 
-  const text = assistant.systemBriefing(PRIMARY_ASSISTANT);
+  const text = assistant.turnBriefing(PRIMARY_ASSISTANT);
   const standing = text.indexOf("Standing rules (written by the reader");
   const landing = text.indexOf("Per-project landing rules");
   assert.ok(standing >= 0, "the standing rules are there");
@@ -269,7 +269,7 @@ test("the assistant's standing text carries each project's rules beside the stan
 
   // A panel where nothing carries rules says so in one line, and still carries the heading's neighbours untouched.
   projects = [{ name: "plain-repo", path: "/repos/plain-repo" }];
-  const bare = assistant.systemBriefing(PRIMARY_ASSISTANT);
+  const bare = assistant.turnBriefing(PRIMARY_ASSISTANT);
   assert.match(bare, /Per-project landing rules[^\n]*\n\(none - no project carries landing rules\)/);
   assert.doesNotMatch(bare, /LANDING RULES FOR /, "no project rules, no paragraphs");
 });

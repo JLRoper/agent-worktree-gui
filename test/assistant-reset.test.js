@@ -363,7 +363,7 @@ test("the resolve body is built from a fresh GET, never the card's cache, and th
   assert.equal(assistant.queueView(two.id).tasks.length, 1, "the reader's queue row is kept");
   assert.equal(out.body.kept.queue.rows, 1);
   assert.equal(assistant.forceSweepFor.has(two.id), true, "the next sweep may re-raise a dropped condition even at the cap");
-  assistant.wakes = Array.from({ length: 100 }, () => Date.now());
+  assistant.wakesByAssistant.set(two.id, Array.from({ length: 100 }, () => Date.now()));
   const afterReset = assistant.wake("a sweep after the reset", null, "quiet", { assistantId: two.id });
   assert.equal(afterReset.queued, true, "the reset's one-shot force outranks the hourly budget");
   assert.equal(afterReset.refused, undefined);

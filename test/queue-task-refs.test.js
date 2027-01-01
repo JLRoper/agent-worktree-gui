@@ -213,7 +213,7 @@ test("an id one queue owns is placed; an id nobody owns, or two queues both own,
 test("the index reads every queue ONCE, fills the caches, and says so", async () => {
   const p = page({
     read: async (url) => {
-      if (String(url) === "/api/assistant/queue") {
+      if (String(url) === "/api/assistant/queue?index=1") {
         return reply({ queues: [viewOf("assistant-1", [task(405)]), viewOf("assistant-2", [task(406)])] });
       }
       throw new Error(`unexpected read ${url}`);
@@ -242,6 +242,26 @@ test("a cached queue is not replaced by the index answer - the pane's own read i
   assert.equal(p.api.taskOwnerOf("405"), "assistant-1", "the loaded queue still owns 405");
   assert.equal(p.api.taskOwnerOf("999"), null, "the index answer did not paint over a queue this tab holds");
   assert.equal(p.api.taskOwnerOf("406"), "assistant-2", "and the queue it DID fill is used");
+});
+
+test("opening a queue cached from the slim index upgrades it with a head read even when the stamp matches", async () => {
+  const p = page({
+    read: async (url) => {
+      if (String(url) === "/api/assistant/queue?index=1") {
+        return reply({ queues: [viewOf("assistant-1", [task(405)], { index: true, stamp: "100:10" })] });
+      }
+      if (String(url).includes("assistantId=assistant-1&head=")) {
+        return reply({ queue: viewOf("assistant-1", [task(405)], { head: 30, stamp: "100:10" }) });
+      }
+      throw new Error(`unexpected read ${url}`);
+    },
+  });
+  await p.api.ensureTaskIndex();
+  assert.equal(p.api.queueCache.get("assistant-1").view.index, true);
+  p.api.renderAssistantQueue("assistant-1");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(p.calls.some((u) => String(u).includes("assistantId=assistant-1&head=")), "renderAssistantQueue upgrades the index entry via loadQueue");
+  assert.equal(p.api.queueCache.get("assistant-1").view.index, undefined, "head response replaces the index marker");
 });
 
 // THE READER'S OWN PRESS (queue row 1700). The queue's read carries the row, it is the 19th of the finished ones (so

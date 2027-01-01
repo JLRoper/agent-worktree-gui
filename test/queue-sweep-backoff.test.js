@@ -699,3 +699,38 @@ test("the pane draws the sweep clock read-only - its writer is the Settings > Ge
   assert.match(firstCadence, /backoff <b>1\.00 \(default\)<\/b>/, "and the backoff its own");
   assert.match(firstCadence, /<input[^>]*data-as-cadfor="assistant-1"[^>]*value="0"/, "and the heartbeat is 0: none");
 });
+
+test("checkQueueIdle running before checkCadence still advances exponential sweep backoff", async (t) => {
+  const { assistant } = await panel(t);
+  await t.seedRow("queued");
+  assistant.saveProfile(PRIMARY_ASSISTANT, { queueSweepMinMinutes: 30, queueSweepMaxMinutes: 180, queueSweepBackoff: 2.0 });
+  const start = assistant.bootedAt;
+  const pass = (min) => {
+    const idle = assistant.checkQueueIdle(start + min * MINUTE, []);
+    const cad = assistant.checkCadence(start + min * MINUTE);
+    return { idle, cad };
+  };
+
+  // Look 1 at 30m takes the mark, interval remains 30.
+  const p1 = pass(30);
+  assert.ok(p1.idle, "first idle pass fires");
+  assert.equal(p1.cad, null, "cadence shares the clock and does not double-wake");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 30, "first look leaves interval at floor");
+
+  // Look 2 at 60m backs off 30 -> 60.
+  const p2 = pass(60);
+  assert.ok(p2.idle, "second idle pass fires at 60m");
+  assert.equal(p2.cad, null, "still one wake");
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 60, "backoff advanced 30 -> 60");
+
+  // At 90m (only 30m after 60m), neither fires because interval is now 60m.
+  const p90 = pass(90);
+  assert.equal(p90.idle, null, "idle failsafe respects backed-off 60m interval");
+  assert.equal(p90.cad, null, "cadence also waits until 120m");
+
+  // Look 3 at 120m backs off 60 -> 120.
+  const p3 = pass(120);
+  assert.ok(p3.idle, "third pass fires at 120m");
+  assert.equal(p3.cad, null);
+  assert.equal(assistant.sweepInterval.get(PRIMARY_ASSISTANT), 120, "backoff advanced 60 -> 120");
+});
