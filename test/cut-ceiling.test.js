@@ -203,12 +203,13 @@ test("a half-cut tree the panel's own cut left is taken back off the disk: direc
   git(repo, "worktree", "add", "-q", "-b", branch, tree, "main");
   git(repo, "worktree", "lock", "--reason", "initializing", tree);
   assert.match(git(repo, "worktree", "list", "--porcelain"), /locked initializing/, "the fixture must carry the lock a killed add leaves");
-  // AND IT IS EXACTLY THE TREE THE SPAWN CHECK CALLS FINISHED: 0 commits of its own, nothing dirty.
+  // AND IT IS EXACTLY THE TREE THE SPAWN CHECK REFUSES BY NAME: 0 commits of its own, nothing dirty - the shape
+  // queue row 1817 reads as a tree that HOLDS NOTHING.
   assert.equal(git(repo, "rev-list", "--count", `main..${branch}`).trim(), "0");
   assert.equal(git(tree, "status", "--porcelain").trim(), "");
   const refused = landedTreeCut({ row: { path: slash(tree), branch, verdict: "NO COMMITS", ahead: 0, dirty: 0 }, taskId: 1468, mainBranch: "main" });
   assert.equal(refused.refusal.code, "tree_landed");
-  assert.match(refused.refusal.reason, /already finished \(NO COMMITS, branch wtgui\/half-cut-abc123, 0 commits ahead of main\)/);
+  assert.match(refused.refusal.reason, /holds nothing \(NO COMMITS, branch wtgui\/half-cut-abc123, 0 commits ahead of main, and nothing uncommitted\)/);
 
   const out = await discardHalfCutTree({ projectPath: repo, target: tree, branch, startSha: mainSha, createdBranch: true });
   assert.equal(out.ok, true, out.error);

@@ -15,7 +15,7 @@
 // code path the panel runs.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,7 +24,8 @@ import test from "node:test";
 import { Jobs } from "../lib/jobs.js";
 import { Assistant } from "../lib/assistant.js";
 import { createSpawn } from "../lib/features/spawn.js";
-import { landedTreeCut, priorWorkBrief, reissueRefusal, reviewRoundName, reviewRoundOf, runVerdict, sameBranchRefusal, stagePair, stagePairFor } from "../lib/reuse-policy.js";
+import { parseActions, spawnSpecFromAction } from "../lib/assistant/actions.js";
+import { holdsNothingOf, landedTreeCut, landedTreeOf, priorWorkBrief, reissueRefusal, reviewRoundName, reviewRoundOf, runVerdict, sameBranchRefusal, stagePair, stagePairFor } from "../lib/reuse-policy.js";
 import { reuseDecision } from "../lib/spawn-reuse.js";
 import { SPAWN_CHECK_PATH, createSpawnCheckRoutes } from "../routes/assistant-spawn-check.js";
 
@@ -403,12 +404,115 @@ test("a fresh cut for a row says it inherits no attachment, and the landed rule 
   assert.equal(landedTreeCut({ row: { path: "checkout-under-test", branch: "main", verdict: "ON MAIN", ahead: 0 }, taskId: 313, projectPath: "checkout-under-test" }).refusal, null);
 });
 
-// GIT STATUS IS READ AS WELL AS THE COMMIT COUNT (queue row 952). Measured 2026-12-04 14:12: row 935's tree held
+// ---- case 3b: a tree that HOLDS NOTHING is a first cut, not a re-issue (queue row 1817) -------------------------
+//
+// MEASURED 2026-12-31 21:50Z and 21:51Z on row 1814: a row whose recorded tree carried NO COMMITS and was clean could
+// not be cut again. A plain `SPAWN AS <phrase> #1814` (no IN) was re-pointed INTO that empty tree by the reuse
+// preference and then refused by this guard, whose remedy was "write the SPAWN without IN" - the very line it had
+// just refused. The two cases are read apart now, and the tables here pin the difference.
+
+test("a tree that holds nothing is told apart from a landed one, and each remedy names a line that runs (queue row 1817)", () => {
+  // THE PREDICATE. A MEASURED zero of commits and nothing uncommitted, with no live run, is the only shape that
+  // counts: an absent count is not a zero (a tree nobody measured may hold work), and a live run is a hold, not an
+  // empty tree.
+  assert.equal(holdsNothingOf({ commits: 0, dirty: 0, live: false }), true);
+  assert.equal(holdsNothingOf({ ahead: 0, dirty: 0 }), true, "the scanned row's own field is read too");
+  assert.equal(holdsNothingOf({ commits: 2, dirty: 0 }), false, "commits of its own: a re-issue, never a first cut");
+  assert.equal(holdsNothingOf({ commits: 0, dirty: 3 }), false, "uncommitted files: the RECOVERY case (queue row 899)");
+  assert.equal(holdsNothingOf({ commits: 0, dirty: 0, live: true }), false, "a live run holds it whatever it holds");
+  assert.equal(holdsNothingOf({ ahead: null, dirty: 0 }), false, "an unmeasured count is not a zero");
+  assert.equal(holdsNothingOf({}), false);
+  assert.equal(holdsNothingOf(null), false);
+
+  // THE CLASSIFICATION: the same verdict, two facts.
+  const emptyTree = landedTreeOf({ path: "checkout/.worktrees/empty-aaaaaa", branch: "wtgui/empty-aaaaaa", verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0 });
+  assert.equal(emptyTree.empty, true);
+  assert.equal(emptyTree.landed, false);
+  assert.equal(emptyTree.recovery, false);
+  const landedTree = landedTreeOf({ path: "checkout/.worktrees/landed-cccccc", branch: "wtgui/landed-cccccc", verdict: "MERGED (3 commits)", ahead: 3, dirty: 0 });
+  assert.equal(landedTree.empty, false);
+  assert.equal(landedTree.landed, true);
+  const recovery = landedTreeOf({ path: "checkout/.worktrees/wip-dddddd", branch: "wtgui/wip-dddddd", verdict: "NO COMMITS", ahead: 0, dirty: 4, untracked: 0 });
+  assert.equal(recovery.recovery, true, "seven modified files are a resume, and stay one");
+  assert.equal(recovery.empty, false);
+
+  // THE SENTENCES. An empty tree is not described as finished, and its remedy is the plain line - which the reuse
+  // decision now lets perform instead of pointing it back at this tree.
+  const emptyCut = landedTreeCut({ row: { path: "checkout/.worktrees/empty-aaaaaa", branch: "wtgui/empty-aaaaaa", verdict: "NO COMMITS", ahead: 0, dirty: 0 }, taskId: 1814, mainBranch: "main" });
+  assert.equal(emptyCut.refusal.code, "tree_landed", "the code the card and the journal already read");
+  assert.match(emptyCut.refusal.reason, /holds nothing \(NO COMMITS, branch wtgui\/empty-aaaaaa, 0 commits ahead of main, and nothing uncommitted\)/);
+  assert.match(emptyCut.refusal.reason, /it is not a re-issue/);
+  assert.doesNotMatch(emptyCut.refusal.reason, /already finished/, "the case is not called finished any more");
+  assert.match(emptyCut.refusal.remedy, /write the SPAWN for row #1814 without IN/);
+  assert.match(emptyCut.refusal.remedy, /treats that tree as absent, makes a FRESH tree from main at current HEAD/);
+  assert.doesNotMatch(emptyCut.refusal.remedy, /\(write the SPAWN without IN\) and leave the finished tree alone/, "the old remedy told the reader to write the line it had refused");
+
+  const mergedCut = landedTreeCut({ row: { path: "checkout/.worktrees/landed-cccccc", branch: "wtgui/landed-cccccc", verdict: "MERGED (3 commits)", ahead: 3, dirty: 0 }, taskId: 1814, mainBranch: "main" });
+  assert.match(mergedCut.refusal.reason, /is already finished \(MERGED \(3 commits\), branch wtgui\/landed-cccccc, 3 commits ahead of main\)/);
+  assert.match(mergedCut.refusal.remedy, /cut row #1814 a FRESH tree from main at current HEAD \(write the SPAWN without IN\) and leave the finished tree alone/, "a landed branch keeps its own sentence");
+});
+
+test("the line the panel printed for an empty tree is a FIRST cut, and the same row is cut fresh and named (queue row 1817)", async (t) => {
+  const p = await fixture(t);
+  // The row's recorded tree: cut from main, clean, and holding nothing - the shape row 1814's tree had.
+  const tree = p.trees.landed;
+  const branch = "wtgui/landed-tree-cccccc";
+  p.rows.push({ id: 1814, title: "the row the panel would not reuse", path: tree, branch, parent: "main", verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0, live: false, project: "proj" });
+  const rowTask = p.assistant.queueMutate("assistant-1", "add", { title: "the row the panel would not reuse", worktree: tree }).task;
+  // The turnover policy and the project record the cut reads, so a KIND turnover line is not parked on a permission
+  // card here: this test is about the TREE the cut chooses, not about the ask.
+  p.project.turnoverPolicy = "free";
+  p.jobs.projectRecordFor = (name) => (name === p.project.name ? p.project : null);
+
+  // 1. THE GUARD STILL REFUSES A LINE THAT NAMES THE EMPTY TREE, and its sentence is the new one.
+  const named = await ask(p, { task: rowTask.id, tree });
+  assert.equal(named.body.ok, false);
+  assert.match(named.body.reason, /holds nothing \(NO COMMITS, branch wtgui\/landed-tree-cccccc, 0 commits ahead of main, and nothing uncommitted\)/);
+  assert.match(named.body.reason, /it is not a re-issue/);
+  assert.match(named.body.remedy, /write the SPAWN for row #\d+ without IN/);
+  await assert.rejects(
+    () => p.assistant.startSpawn({ prompt: "an unrelated new row in an empty tree", taskId: rowTask.id, existing: true, target: tree, project: "proj", assistantId: "assistant-1" }),
+    (err) => {
+      assert.match(err.message, /holds nothing/);
+      assert.match(err.message, /without IN/);
+      return true;
+    },
+    "an explicit SPAWN IN into the empty tree is still refused, in the same sentence the pre-flight gave",
+  );
+
+  // 2. THE SAME ROW, CUT BY A PLAIN LINE: the recorded tree is ABSENT to this cut, so the pre-flight answers ok and
+  //    says why the tree was left, instead of refusing a tree the line never named.
+  const line = `SPAWN AS turnFoldGate KIND turnover BUDGET 3000 #${rowTask.id} proj | Read the gate and rebuild the fold.`;
+  const dry = await p.assistant.spawnLineCheck({ line, assistantId: "assistant-1" });
+  assert.equal(dry.ok, true, `the plain line is accepted: ${dry.reason || ""}`);
+  assert.equal(dry.checks.some((c) => c.code === "tree_landed"), false, "nothing refuses the row's recorded tree");
+  const fresh = dry.checks.find((c) => c.code === "reuse_fresh");
+  assert.ok(fresh, `the fresh cut is reported: ${JSON.stringify(dry.checks)}`);
+  assert.match(fresh.reason, /row #\d+'s tree .*cannot take the job \(it holds no commit of its own and nothing uncommitted, so this is a FIRST cut rather than a re-issue\)/);
+  assert.match(fresh.reason, /a fresh tree is cut beside it/);
+
+  // 3. THE CUT: a FRESH tree is made and named, the worker is posted into it, and the empty tree is left where it is.
+  const before = p.stub.submitted.length;
+  const action = parseActions(line).spawn[0];
+  const job = await p.assistant.startSpawn(spawnSpecFromAction(action), { source: "test", assistantId: "assistant-1" });
+  assert.equal(p.stub.submitted.length, before + 1, "the worker was posted");
+  assert.equal(job.asked, undefined, "nothing was parked on a card: the cut ran");
+  const made = p.jobs.get(job.id);
+  assert.equal(made.existing, false, "a fresh cut, not a run in the recorded tree");
+  const madeTree = slash(made.worktreePath || made.cwd);
+  assert.notEqual(madeTree, tree, "the empty tree is not the tree this run stands in");
+  assert.match(path.basename(madeTree), /turnFoldGate$/, "the fresh tree is named with the phrase the line spelled");
+  assert.equal(readdirSync(path.join(p.repo, ".worktrees")).filter((n) => n === path.basename(tree)).length, 1, "the empty tree is still on disk");
+  assert.match(p.stub.last(), /Read the gate and rebuild the fold/, "the worker carries the brief");
+  assert.ok(readdirSync(path.join(p.repo, ".worktrees")).length >= 2, "one fresh tree beside the empty one");
+});
+
 // SEVEN modified files and no commit after a panel restart, and the scanned row still read NO COMMITS with dirty 0.
 // The check answered "already finished ... cut a FRESH tree" over the work a resume should continue. Both halves
 // are proved against REAL git here: seven modified files resumes in the SAME tree, and a genuinely empty tree
-// (zero modified, zero commits) still refuses by name.
-test("a NO COMMITS row over seven modified files resumes, and an empty tree still refuses (queue row 952)", async (t) => {
+// (zero modified, zero commits) refuses a line that NAMES it - now saying that it holds nothing rather than that it
+// finished, because a tree with nothing in it is a FIRST cut (queue row 1817).
+test("a NO COMMITS row over seven modified files resumes, and an empty tree still refuses a NAMED cut (queue rows 952, 1817)", async (t) => {
   const p = await fixture(t);
   const tree = p.trees.landed;
   const branch = "wtgui/landed-tree-cccccc";
@@ -416,18 +520,19 @@ test("a NO COMMITS row over seven modified files resumes, and an empty tree stil
   p.rows.push({ id: 952, title: "continue the killed run", path: tree, branch, parent: "main", verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0, project: "proj" });
   const first = p.assistant.queueMutate("assistant-1", "add", { title: "continue the killed run" }).task;
 
-  // ---- ZERO MODIFIED, ZERO COMMITS: a genuinely empty tree is finished, and is refused ----
+  // ---- ZERO MODIFIED, ZERO COMMITS: a genuinely empty tree holds nothing, and a line that names it is refused ----
   const empty = await ask(p, { task: first.id, tree });
   assert.equal(empty.body.treeState.source, "git", "the route measured the tree itself");
   assert.equal(empty.body.treeState.dirty, 0);
   assert.equal(empty.body.ok, false, "nothing in the tree and nothing committed is not a resume");
   assert.equal(empty.body.checks.find((c) => c.code === "tree_landed")?.allowed, undefined, "the landed check is the refusal");
-  assert.match(empty.body.reason, /is already finished \(NO COMMITS/);
+  assert.match(empty.body.reason, /holds nothing \(NO COMMITS/);
+  assert.match(empty.body.reason, /it is not a re-issue/);
   const before = p.stub.submitted.length;
   await assert.rejects(
     () => p.assistant.startSpawn({ prompt: "an unrelated new row in an empty tree", taskId: first.id, existing: true, target: tree, project: "proj", assistantId: "assistant-1" }),
     (err) => {
-      assert.match(err.message, /is already finished/);
+      assert.match(err.message, /holds nothing/);
       assert.match(err.message, /FRESH tree from main/);
       return true;
     },

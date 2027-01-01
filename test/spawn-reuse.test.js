@@ -142,6 +142,96 @@ test("a row whose own tree has landed cuts a fresh tree beside it, and the note 
   assert.equal(decision.phrase, null, "no phrase was spelled, so the row's title names the cut");
 });
 
+test("a row whose recorded tree holds nothing is a FIRST cut, and one that holds commits is still the re-issue (queue row 1817)", () => {
+  // THE SHAPE ROW 1814's TREE HAD: cut from main, clean, no commit of its own.
+  const empty = treeRow("row828OnMain", "78d7f9", { verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0 });
+  const decision = reuseDecision({ phrase: "turnFoldGate", row: { id: 828, worktree: empty.path }, rows: [empty], project: PROJECT, mainBranch: "main" });
+  assert.equal(decision.reuse, null, "a tree with nothing in it is not a tree to go into");
+  assert.equal(decision.refusal, null, "and the row is not refused: this is the hand-off, not an obstacle");
+  assert.equal(decision.left[0].kind, "empty", "the case is named, so a reader can tell it from landed work");
+  assert.match(decision.note, /row #828's tree .*cannot take the job \(it holds no commit of its own and nothing uncommitted, so this is a FIRST cut rather than a re-issue\)/);
+  assert.match(decision.note, /a fresh tree is cut beside it/);
+  assert.equal(decision.phrase, "turnFoldGate", "the phrase the line spelled still names the fresh cut");
+
+  // A TREE THAT HOLDS COMMITS IS UNCHANGED: the re-issue, reused, with the row's own note.
+  const working = treeRow("row828OnMain", "78d7f9");
+  const reissue = reuseDecision({ row: { id: 828, worktree: working.path }, rows: [working], project: PROJECT, mainBranch: "main" });
+  assert.equal(reissue.rule, REUSE_RULES.ROW);
+  assert.equal(reissue.reuse?.path, working.path, "commits of its own: the same tree takes the worker, as before");
+
+  // AN UNMEASURED COUNT IS NOT A ZERO: nobody counted this tree's commits, so it is never cut over on a guess.
+  const unmeasured = treeRow("row828OnMain", "78d7f9", { ahead: null, verdict: "" });
+  const guess = reuseDecision({ row: { id: 828, worktree: unmeasured.path }, rows: [unmeasured], project: PROJECT, mainBranch: "main" });
+  assert.equal(guess.reuse?.path, unmeasured.path, "a tree whose commits nobody counted is reused, never replaced");
+
+  // THE PHRASE THAT NAMES THE ROW'S OWN EMPTY TREE: the family is spent, so the hand-off is named by the row's title
+  // - a second `turnFoldGate-<tag>` would make one phrase name two directories.
+  const phrased = treeRow("turnFoldGate", "78d7f9", { verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0 });
+  const owned = reuseDecision({ phrase: "turnFoldGate", row: { id: 828, worktree: phrased.path }, rows: [phrased], project: PROJECT, mainBranch: "main" });
+  assert.equal(owned.reuse, null);
+  assert.equal(owned.refusal, null, "the row's own empty tree is never a refusal");
+  assert.equal(owned.phrase, null, "the phrase is spent on the empty directory it names");
+  assert.match(owned.note, /the phrase `turnFoldGate` keeps naming/);
+  assert.match(owned.note, /named from the row's own title/);
+
+  // THE PHRASE STILL NAMES AN EMPTY TREE IT GIVES (queue row 1817): the key the reader spelled is the tree the line
+  // asked for, so a second dispatch of one phrase goes back into the tree that phrase already names - even with no
+  // commit in it yet. The ROW is where an empty tree is left, and this phrase names no row's tree here.
+  const foreign = treeRow("turnFoldGate", "98aabb", { verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0 });
+  const named = reuseDecision({ phrase: "turnFoldGate", rows: [foreign], project: PROJECT, mainBranch: "main" });
+  assert.equal(named.refusal, null, "an empty tree the phrase names is not a refusal: the phrase owns it");
+  assert.equal(named.reuse?.path, foreign.path, "the phrase's own tree takes the worker, as it always did");
+  assert.equal(named.rule, REUSE_RULES.PHRASE);
+
+  // ---- and the counts are GIT'S, never the stale row's (queue rows 952 and 1817) -----------------------------
+  // The scanned row says NO COMMITS with `ahead: 0` and `dirty: 0` a minute after a worker committed. The empty-tree
+  // rule reads exactly those two numbers, so on the row alone it would cut a fresh tree beside the work.
+  const stale = treeRow("row828OnMain", "78d7f9", { verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0 });
+  const committed = reuseDecision({
+    row: { id: 828, worktree: stale.path },
+    rows: [stale],
+    project: PROJECT,
+    mainBranch: "main",
+    measured: () => ({ read: true, ahead: 1, dirty: 0, behind: 0, branch: stale.branch }),
+  });
+  assert.equal(committed.reuse?.path, stale.path, "git counted a commit: this is the RE-ISSUE, not a first cut");
+  assert.equal(committed.left.length, 0, "and the tree was not passed over");
+
+  const sevenFiles = reuseDecision({
+    row: { id: 828, worktree: stale.path },
+    rows: [stale],
+    project: PROJECT,
+    mainBranch: "main",
+    measured: () => ({ read: true, ahead: 0, dirty: 7, behind: 0, branch: stale.branch }),
+  });
+  assert.equal(sevenFiles.reuse?.path, stale.path, "seven modified files are the RESUME (queue row 899), never a first cut");
+  assert.equal(sevenFiles.left.length, 0, "nothing was left behind on the way");
+
+  // The other direction, so a stale row cannot send a worker back into a tree that holds nothing either.
+  const optimistic = treeRow("row828OnMain", "78d7f9", { verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 0 });
+  const emptied = reuseDecision({
+    row: { id: 828, worktree: optimistic.path },
+    rows: [optimistic],
+    project: PROJECT,
+    mainBranch: "main",
+    measured: () => ({ read: true, ahead: 0, dirty: 0, behind: 0, branch: optimistic.branch }),
+  });
+  assert.equal(emptied.reuse, null, "git says nothing is in the tree: a first cut, not a re-issue");
+  assert.equal(emptied.left[0].kind, "empty");
+
+  // A count git could not read is UNMEASURED, and an unmeasured tree is never cut over: the row's count stands and
+  // the tree is reused, which leaves the work where it is.
+  const unread = reuseDecision({
+    row: { id: 828, worktree: optimistic.path },
+    rows: [optimistic],
+    project: PROJECT,
+    mainBranch: "main",
+    measured: () => ({ read: false, ahead: null, dirty: 0, behind: null, branch: null }),
+  });
+  assert.equal(unread.reuse?.path, optimistic.path, "a read that failed says nothing about the tree");
+  assert.equal(unread.left.length, 0);
+});
+
 test("a live run in the row's tree hands that job off to a fresh tree, naming the run that holds it", () => {
   const mine = treeRow("row828OnMain", "78d7f9");
   const jobs = [jobIn(mine, { id: "job-5962", status: "running", thread: "thread-abc" })];
@@ -471,7 +561,58 @@ test("a row whose tree has landed cuts a fresh tree beside it, named from the ro
 });
 
 // ---------------------------------------------------------------------------------------------
-// 9. a phrase whose tree is only in the store reuses it (no board row yet)
+// 9. a row whose recorded tree HOLDS NOTHING is cut FRESH by a plain line (queue row 1817)
+// ---------------------------------------------------------------------------------------------
+test("a plain line for a row whose tree holds nothing cuts a fresh tree, names it, and leaves the empty one alone", async (t) => {
+  const p = await panel(t);
+  // A tree the row records, cut from main and holding NOTHING: the shape the measured defect refused twice.
+  const emptyDir = slash(path.join(p.r.tree, ".worktrees", "row828OnMain-78d7f9"));
+  const emptyBranch = "wtgui/row828OnMain-78d7f9";
+  p.r.git("worktree", "add", "-q", "-b", emptyBranch, emptyDir);
+  p.rows.push({ path: emptyDir, branch: emptyBranch, verdict: "NO COMMITS", ahead: 0, dirty: 0, untracked: 0, live: false, project: "demo" });
+
+  const file = p.assistant.queuePathOf(p.assistant.assistantRecord("assistant-1"));
+  const added = addTask([], { title: "the row the panel would not reuse", worktree: emptyDir, project: "demo" }, { nextId: 1817 });
+  writeQueueFile(file, added.tasks, added.nextId);
+
+  // The plain line: a row, a phrase, and no IN. This is the line the panel's own grammar prints.
+  const job = await p.assistant.startSpawn({ taskId: 1817, project: "demo", kind: "research", phrase: "turnFoldGate", prompt: "Read the gate and rebuild the fold" }, { source: "assistant" });
+  const made = p.record(job);
+
+  assert.equal(made.existing, false, "the row's recorded tree is ABSENT to this cut: a fresh tree, not a run in it");
+  const fresh = path.basename(slash(made.worktreePath));
+  assert.match(fresh, /^turnFoldGate-[0-9a-f]{6}$/, "the fresh tree is named with the phrase the line spelled");
+  assert.notEqual(slash(made.worktreePath), emptyDir);
+  assert.equal(p.trees().includes(path.basename(emptyDir)), true, "the empty tree is left where it is");
+  assert.equal(p.trees().length, 2, "one fresh tree beside it, and nothing reused");
+  assert.match(p.cardText(job), /cannot take the job/, "the card says the recorded tree was left");
+  assert.match(p.cardText(job), /it holds no commit of its own and nothing uncommitted, so this is a FIRST cut rather than a re-issue/);
+  assert.match(p.cardText(job), /a fresh tree is cut beside it/);
+  assert.equal(made.origin.reused, undefined, "nothing was reused, and the card does not claim a reuse");
+
+  // THE ROW MOVED WITH THE CUT, which is what makes the next line for it an ordinary re-issue: it now records the
+  // fresh tree, and the empty one is no longer the row's tree at all.
+  const rowNow = p.assistant.queueView("assistant-1").tasks.find((x) => Number(x.id) === 1817);
+  assert.equal(slash(rowNow.worktree), slash(made.worktreePath), "the row records the tree its run stands in");
+
+  // A TREE THAT HOLDS COMMITS IS STILL THE RE-ISSUE (the contrast the brief asks for): a run's work in that tree makes
+  // the next plain line for the row REUSE it, with no third tree cut - exactly what the row preference did before.
+  const freshTree = slash(made.worktreePath);
+  writeFileSync(path.join(freshTree, "work.txt"), "work\n");
+  p.r.git("-C", freshTree, "add", "-A");
+  p.r.git("-C", freshTree, "commit", "-q", "-m", "the work");
+  p.settle(job);
+  p.rows.push({ path: freshTree, branch: made.branch, verdict: "UNMERGED (1 commit)", ahead: 1, dirty: 0, untracked: 0, live: false, project: "demo" });
+  const again = await p.assistant.startSpawn({ taskId: 1817, project: "demo", kind: "research", prompt: "continue the work that tree now holds" }, { source: "assistant" });
+  const second = p.record(again);
+  assert.equal(second.existing, true, "a tree that HOLDS COMMITS is a re-issue into that tree, as before");
+  assert.equal(slash(second.cwd), freshTree, "the run went back into the tree that carries the work");
+  assert.equal(p.trees().length, 2, "no third tree was cut");
+  assert.match(p.cardText(again), /reused the tree row #1817 already had/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 10. a phrase whose tree is only in the store reuses it (no board row yet)
 // ---------------------------------------------------------------------------------------------
 test("a SPAWN AS phrase reuses the tree the store shows under its own name, before the scan sees it", async (t) => {
   const p = await panel(t);
