@@ -4,18 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1659 releases from v0.1.0 (2026-10-20) to v3.96.2 (2027-01-01), 4692 commits listed between the tags. The landing's own version bump
+1661 releases from v0.1.0 (2026-10-20) to v3.96.4 (2027-01-01), 4697 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.4 — 2027-01-01 · 2 commits
+
+[`37986c7`](https://github.com/JLRoper/agent-worktree-gui/commit/37986c77d98fc83e707a65259a0017feb374f040) · [compare v3.96.3...v3.96.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.3...v3.96.4)
+
+### Fixed
+
+- fix(spawn): a run is held in its tree before the POST, not after the answer (row 1808) ([`4c7c376`](https://github.com/JLRoper/agent-worktree-gui/commit/4c7c376a8ec7713bf98a00bb072f23492668a792))
+
+### Docs & tests
+
+- docs: v3.96.3 - the landing's changelog entry and the number its pages name ([`dd6d091`](https://github.com/JLRoper/agent-worktree-gui/commit/dd6d091950f90b920722f9d9969f42e2d2960c61))
+
+## v3.96.3 — 2027-01-01 · 3 commits
+
+[`4348e21`](https://github.com/JLRoper/agent-worktree-gui/commit/4348e21302708710ba117b003ed7991218dc8e5c) · [compare v3.96.2...v3.96.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.2...v3.96.3)
+
+### Performance
+
+- perf(skills): read the skill walk in waves of 32 instead of one synchronous block ([`0f930fe`](https://github.com/JLRoper/agent-worktree-gui/commit/0f930fe10a90a30f1e66b3ec9a54fca39e1efef3))
+
+### Docs & tests
+
+- docs: render the changelog - 1659 releases ([`42a28a6`](https://github.com/JLRoper/agent-worktree-gui/commit/42a28a618ac4f70a84925861a4e178a761dba1fa))
+- docs(reports): the skills walk measured - parseSkillText is 0.02 ms a call, the block around it was 66 (row 1848) ([`334cd67`](https://github.com/JLRoper/agent-worktree-gui/commit/334cd67f02332cff0fe421ad93b17882a6e59e4b))
 
 ## v3.96.2 — 2027-01-01 · 2 commits
 

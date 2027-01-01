@@ -787,6 +787,110 @@ test("a run with its own red keeps its refusal and still names what it inherited
   assert.match(text, /^ {2}inherited {2}report-versions +docs\/reports\/stale\.html /m, text);
 });
 
+// ---------- row 1807: a page main already carries is never a page this change adds ----------
+
+// THE SHAPE A SQUASH LANDING LEAVES, AND THE SHAPE MAIN CARRIED WHEN THIS ROW WAS FILED. The page lands on main and is
+// tagged; the branch that did the work keeps its OWN add commit - a sha main has never seen - and stands behind main
+// with a byte-identical copy of the page still in its tree. `git diff --diff-filter=A main...HEAD` calls that page
+// ADDED, and the gate refused the landing for a page main already carried: one refusal each on rows 1799 and 1738, so
+// neither run learned anything about its own code. The tests below read that diff back, because a fixture whose diff
+// said nothing would prove nothing about this reading.
+async function behindMainPageFixture(t) {
+  const repo = await fixture(t);
+  const files = {};
+  for (const rel of [
+    "tools/report-landing-version.mjs",
+    "tools/land-version.mjs",
+    "tools/changelog.mjs",
+    "tools/changelog-scope.mjs",
+    "tools/release-history.mjs",
+    "tools/version-number.mjs",
+    "lib/landing-receipt.js",
+  ]) {
+    files[rel] = await readFile(path.join(ROOT, rel), "utf8");
+  }
+  const reportPage = (version, body = "a page") =>
+    `<!doctype html>\n<html lang="en"><head>\n<meta charset="utf-8">\n<meta name="landing-version" content="${version}">\n<title>t</title>\n</head><body>\n<p>${body}</p>\n</body></html>\n`;
+  const pkg = (version) => `${JSON.stringify({ name: "fixture", version }, null, 2)}\n`;
+
+  // the trunk the branch is cut from: no report page yet
+  await commit(repo, { ...files, "package.json": pkg("3.92.5"), "README.md": "the base\n" });
+  const cut = git(repo, "rev-parse", "HEAD");
+  // main gains the page and the release that carries it, then moves on: this landing writes 3.92.9
+  await commit(repo, { "package.json": pkg("3.92.7"), "docs/reports/head-tree-cut.html": reportPage("3.92.7") });
+  git(repo, "tag", "-a", "v3.92.7", "-m", "v3.92.7");
+  await commit(repo, { "package.json": pkg("3.92.8") });
+  // the branch: cut before the page, and carrying its own copy of that same work behind main
+  git(repo, "checkout", "-q", "-b", "work", cut);
+  await commit(repo, { "package.json": pkg("3.92.9"), "docs/reports/head-tree-cut.html": reportPage("3.92.7") });
+  return { repo, cut, reportPage };
+}
+
+test("a page main already carries is not added by a branch that stands behind main (row 1807)", async (t) => {
+  const { repo } = await behindMainPageFixture(t);
+  // THE FIXTURE IS THE DEFECT, IN GIT'S OWN WORDS: the diff calls the page ADDED against main, and main carries it.
+  assert.deepEqual(
+    git(repo, "diff", "--diff-filter=A", "--name-only", "main...HEAD", "--", "docs/reports").split("\n").filter(Boolean),
+    ["docs/reports/head-tree-cut.html"],
+    "the fixture's diff really does report the page as added by this branch",
+  );
+  assert.match(git(repo, "ls-tree", "-r", "--name-only", "main", "--", "docs/reports"), /head-tree-cut\.html/, "and main really does carry that page");
+
+  const gate = reportVersionsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, true, `a page main carries is never this landing's refusal\n${gate.lines.join("\n")}`);
+  assert.equal(gate.inherited, 0, "the page is judged as the release's own: there is nothing wrong with it to inherit");
+  // AND IT IS JUDGED AS THE RELEASE'S PAGE, not as the page this landing is about to write: a page judged "in flight"
+  // would put the landing's own number against a page that shipped two releases ago.
+  assert.match(
+    gate.summary,
+    /^report-versions: green - 1 landing-time report under docs\/reports, 1 naming the release that carries it$/,
+    gate.summary,
+  );
+});
+
+test("a page on disk that main carries is not this change's page either (row 1807)", async (t) => {
+  // THE ROW'S OTHER ROUTE: a tree that stands behind main may hold main's page on disk without carrying it at HEAD.
+  // The reading used to call every such page added by this change, and refused the landing for a page this branch
+  // never wrote. It is main's page, on main's release, and the branch is not asked to repair it.
+  const { repo, cut, reportPage } = await behindMainPageFixture(t);
+  git(repo, "checkout", "-q", "--detach", cut);
+  await mkdir(path.join(repo, "docs/reports"), { recursive: true });
+  await writeFile(path.join(repo, "docs/reports/head-tree-cut.html"), reportPage("3.92.7"), "utf8");
+
+  const gate = reportVersionsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, true, `a page HEAD does not carry but main does is main's\n${gate.lines.join("\n")}`);
+  assert.equal(gate.inherited, 0, "nothing is wrong with the page, so nothing is inherited");
+});
+
+test("a genuinely new page with a stale claim still refuses behind main (row 1807)", async (t) => {
+  const { repo, reportPage } = await behindMainPageFixture(t);
+  // the branch's own page, stamped with a number this landing will not write: the refusal this gate exists for
+  await commit(repo, { "docs/reports/mine.html": reportPage("3.92.0") });
+
+  const set = landingGates({ root: repo, base: "main" });
+  assert.equal(set.ok, false, "the false refusal is gone; the true one is not");
+  assert.equal(set.refused, 1, set.lines.join("\n"));
+  const text = set.lines.join("\n");
+  assert.match(text, /^report-versions: REFUSED - /m, text);
+  assert.match(text, /^ {2}mismatch +docs\/reports\/mine\.html claims 3\.92\.0, but this landing will write 3\.92\.9 - this change adds the page$/m, text);
+});
+
+test("a page main carries, rewritten by this change, is still judged on its own release (row 1807)", async (t) => {
+  // THE GUARD AGAINST LOOSENING IT ONE STEP TOO FAR: a page main carries is not this change's to ADD, but a page this
+  // change rewrites is still read against the release that carried it - and a wrong claim still refuses.
+  const { repo, reportPage } = await behindMainPageFixture(t);
+  await commit(repo, { "docs/reports/head-tree-cut.html": reportPage("3.91.0", "the branch's own rewording") });
+
+  const gate = reportVersionsGate({ root: repo, base: "main" });
+  const text = gate.lines.join("\n");
+  assert.equal(gate.ok, false, `a page this change rewrites is this change's to get right\n${text}`);
+  assert.match(
+    text,
+    /^ {2}mismatch +docs\/reports\/head-tree-cut\.html claims 3\.91\.0, but the version it landed as is 3\.92\.7 \(the release that carries it, v3\.92\.7 at [0-9a-f]{10}\) - this change touches the page$/m,
+    text,
+  );
+});
+
 test("the shapes gate's standing hits reach the block, so a green run on a page change names them", async (t) => {
   const page = "docs/notes/record.html";
   const repo = await shapesRepo(t, { [page]: `<p>the record was written at ${DIGIT_RUN}</p>\n` });
