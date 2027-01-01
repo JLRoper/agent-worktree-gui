@@ -393,7 +393,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
             ? 404
             : err && err.code === "queue-write-failed"
               ? 500
-              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|queue-wave|queue-superseded|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
+              : err && /^(queue-state|queue-title|queue-owner|queue-hold|queue-order|queue-budget|queue-wave|queue-superseded|queue-deliverable|queue-readback|pipeline-bundle|pipeline-id|pipeline-stage|pipeline-clock)$/.test(String(err.code || ""))
                 ? 400
                 : 500;
         sendJson(res, code, { error: String((err && err.message) || err) });

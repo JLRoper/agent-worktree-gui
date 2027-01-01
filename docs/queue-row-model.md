@@ -186,7 +186,9 @@ old sentence - its detail quotes PR 86 as the case it documents, and the refusal
 receipt is RED" because a same-numbered PR in the row's own repository had a red receipt on disk. The remedy is the
 field, and the edit door now takes it: `POST /api/assistant/queue {action:"edit", id, reviewPr}` accepts
 `<owner>/<repo>#<n>`, a bare number (read in the row's own repository) and the PR's URL, and reports the value it
-stored. A row that quotes no PR at all closes untouched, so a research row is unaffected.
+stored. A row that quotes no PR at all closes untouched, so a research row is unaffected. A row whose deliverable is a
+live INSTANCE instead of a repository closes on a fourth shape - `deliverable` plus `instanceReadback` - described in
+"A row whose deliverable is an instance closes on a read-back, not on a pull request" under the closing rules below.
 
 WHEN SEVERAL RECEIPTS NAME ONE ROW, ITS OWN GREEN ONE WINS (queue row 1749). A red receipt for a number that can never
 be green again - a merge whose files were later deleted - must not answer for a row whose own landing is proved: a
@@ -303,6 +305,56 @@ turnover.
 Unchanged: `roundOwesAssembly(t)` leaves the row alone. A live round is settled by its own stage runs and the driver's
 assembly, not by one stage tree's PR.
 
+### A row whose deliverable is an instance closes on a read-back, not on a pull request
+
+The three records the done gate accepts are a pull request, the panel's record that one landed, or a receipt about one -
+and a row whose work landed in a live INSTANCE has none of them and never will. Row 1741 is the measured case: its
+deliverable is five workflow rows imported onto the DEV n8n instance, nothing in a repository, and its done was refused
+with "it records no reviewPr, no selfLanded.pr and no landing receipt written for row 1741" while the work was finished.
+The model has a fourth shape for it, carried in two fields:
+
+| field | what it says | example |
+| --- | --- | --- |
+| `deliverable` | what the row's work delivers: `"instance"` for work that landed in a live system, `"repo"` for work that lands as a commit; absent reads as a repository row | `"instance"` |
+| `instanceReadback` | the named, re-checkable read-back: `{system, objects[], at, command}` | below |
+
+THE DECLARATION IS THE ROW'S OWN WORD, and it is a named field rather than an inference. `project` cannot carry it - row
+1741's project is `n8n-workflow`, a repository, and the DEV instance is exactly what its row delivers - and `kind`
+cannot either, because a row's kind names its TREE (turnover there) and a turnover tree lands by pull request as it
+always did. So neither is guessed: a row without `deliverable: "instance"` is judged as a repository row, exactly as it
+was before the field existed.
+
+THE READ-BACK IS FOUR FACTS OR NONE: the **system** the work landed in, the **objects** touched with each one's version
+or signature, the **moment** of measurement, and the **command** that reproduces the read. The point is not to vouch for
+the claim but to hand a later reader the thing to RUN, which is why a read-back with no command is not this shape - it
+is a claim with a timestamp. A partial one reads as absent in the schema (which also reads a hand-edited file) and the
+edit door refuses it by name, with the facts it is missing, while the author is still there to supply them.
+
+A worked example, the write that closed row 1741's shape of row:
+
+```json
+POST /api/assistant/queue {"action":"edit","id":1741,"deliverable":"instance","instanceReadback":{
+  "system": "DEV n8n instance (n8n.prog.sefl.com)",
+  "objects": [
+    {"ref": "poc-stage-1", "version": "v7 / updatedAt 2027-01-01T11:40:12.000Z"},
+    {"ref": "poc-stage-2", "version": "v4 / updatedAt 2027-01-01T11:41:03.000Z"}
+  ],
+  "at": "2027-01-01T11:45:00.000Z",
+  "command": "curl -s -H \"X-N8N-API-KEY: $N8N_KEY\" https://n8n.prog.sefl.com/api/v1/workflows?limit=250 | jq -r '.data[] | select(.name|startswith(\"poc-stage\")) | \"\\(.name) v\\(.versionId) \\(.updatedAt)\"'"
+}}
+```
+
+and the note the close then writes into the row's detail, so the record itself says what was read and how to check it:
+
+`instance read-back: DEV n8n instance (n8n.prog.sefl.com) - 2 objects read back (poc-stage-1 v7 / updatedAt ..., poc-stage-2 v4 / updatedAt ...), measured 2027-01-01T11:45:00.000Z, reproduced by: curl -s -H "X-N8N-API-KEY: $N8N_KEY" https://n8n.prog.sefl.com/api/v1/workflows?limit=250 | jq ... The row closes on the instance, not on a pull request - re-run that command to check it.`
+
+WHAT THE FOURTH SHAPE DOES NOT DO. A repository row with no PR is still refused for MISSING LANDING EVIDENCE in the
+same words, and a repository row that carries an instance read-back is refused too: the shape cannot be smuggled across
+kinds, because a read-back proves a live instance and a repository row's landing is a merge read back at origin/main. A
+row that declares an instance and also names a pull request still has that PR judged by the receipt rule, so a
+merge-shaped close proves exactly what it proved. And an instance row with no usable read-back is refused with a
+sentence naming the four facts it lacks - the gate did not become "a reason is present".
+
 ## The reap refuses a tree its owning branch does not share with the remote
 
 `lib/steward.js` `deletable` now requires, for a tree landed in its parent, that the parent branch read `exists` on the
@@ -313,7 +365,10 @@ deletes.
 ## Where the rules are enforced
 
 - `lib/assistant/queue.js` - the five words, `TASK_READER_STATES`, `readyAt`, the READY refusal in `setTaskState`, and
-  `linkTaskRun`'s write of the tree walk (`trees`).
+  `linkTaskRun`'s write of the tree walk (`trees`), plus the two fields of the fourth landing shape (`deliverable`,
+  `instanceReadback`), their edit branches and their by-name refusals.
+- `lib/landing-receipt.js` - the landing shapes and the done gate: `doneReceiptRefusal`, the three PR records, and the
+  fourth shape's `deliverableOf`, `normInstanceReadback`, `instanceReadbackOf`, `instanceNote` and its two refusals.
 - `lib/row-trees.js` - `normTrees`, `noteTree` and `noteLanding`: the walk's schema and its two writers' one rule.
 - `lib/assistant/queue-read.js` - `staleVerdict`, `readyProof`, `readyFacts`, `childrenOf`, `childrenRefusal`, and the
   settle's closes (each close appends the landing entry to the walk).
@@ -340,3 +395,4 @@ deletes.
 | `test/queue-thread-trees.test.js` | the per-agent facts carry the PR's own merge fields |
 | `test/queue-row-trees.test.js` | a cut appends one walk entry, a re-link in the same tree appends nothing, a second cut appends in order, a row with no `trees` reads and reuses its `worktree`, the schema's cap and path drop, and the landing entry's `landed at <sha>` (and no duplicate on a re-run) |
 | `test/waves-lane.test.js` | a member's word is drawn from the same five |
+| `test/instance-readback-gate.test.js` | the fourth landing shape: an instance row with a read-back closes and the note names system, objects, moment and command; an instance row with nothing is refused naming the read-back and its four facts; a repository row with no PR is refused in the same words it always was (and the shape never appears in that sentence); a repository row carrying only a read-back is refused, both as a pure gate and through the real POST door; the edit door refuses a partial read-back and a word that is neither kind by name, writing nothing; and a green post-merge receipt still closes a PR-shaped row |
