@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1826 - the soak, paired: where a hold's time goes on 3.95.3</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde5;
+    font: 14px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1180px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #fff; }
+  h2 { font-size: 16px; margin: 32px 0 10px; color: #9fd0ff; border-bottom: 1px solid #2a2f38; padding-bottom: 6px; }
+  h3 { font-size: 13px; margin: 20px 0 6px; color: #b9c6d8; text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: #8b95a3; margin: 0 0 24px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 6px; }
+  th, td { text-align: left; padding: 5px 9px; border-bottom: 1px solid #232833; font-variant-numeric: tabular-nums; vertical-align: top; }
+  th { color: #8b95a3; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+  td.bad, .bad { color: #ff9b9b; }
+  td.good, .good { color: #8ee39b; }
+  .dim { color: #6f7a89; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #b9c6d8; }
+  .note { background: #1b1f26; border-left: 3px solid #46617f; padding: 10px 14px; margin: 12px 0; }
+  .warn { background: #241d1b; border-left: 3px solid #c9772f; padding: 10px 14px; margin: 12px 0; }
+  ul { margin: 6px 0 6px 18px; padding: 0; }
+  li { margin: 3px 0; }
+</style>
+  <meta name="landing-version" content="3.95.4">
+</head>
+<body>
+<h1>The soak, paired: the holds are the collision book, not the board build</h1>
+<p class="sub">Queue row 1826, agent-worktree-gui. Measured on 3.95.3 (<span class="mono">37d2452</span>). One sandbox panel
+over a copy of the reader's store and the reader's scan roots, two windows of 600 s with the same load and one todo write
+between them. Every number below was read from <span class="mono">/api/diagnostics</span>, from the panel's own log, or from
+the run's own JSON - none is restated from the row.</p>
+
+<div class="note">
+<strong>What this page answers.</strong> (1) the hold count, its max and the per-phase split before and after a single todo
+write; (2) which phase is the largest and what inside it is synchronously blocking, named from stack samples and not from
+the phase label; (3) loopLag p50, p99 and max over the window with its sample count, and whether the gate reads met. The
+soak itself is <span class="bad">still unmet</span>: the gate read <span class="mono">met: false</span> at the end of both
+windows.
+</div>
+
+<div class="warn">
+<strong>The one-line finding, and it is not the row's suspect.</strong> The two windows are the same within noise
+(11 holds and 1046 ms max before the write, 9 holds and 960 ms after;
+61 board builds before, 60 after). 18 of the 20 holds that are not
+the boot pass began inside <span class="mono">lib/collision-book.js</span> - the book is walked once per row, twice per
+build, and each walk re-enters <span class="mono">viewsFor</span> which loads and settles the whole record set again.
+The board build is where the wall time is (61 builds at 489 ms p50), but the
+board build is not what holds the loop for 500 ms: its own synchronous steps are ~180 ms, and the holds name the
+collision step.
+</div>
+
+<h2>1. What was measured, and what it is not</h2>
+<p>One sandbox panel of this checkout (<span class="mono">node server.js</span> from the worktree at 3.95.3), booted by
+<span class="mono">tools/panel-testkit.mjs</span> on a free port with <span class="mono">PANEL_CONFIG</span> pointing at a
+scratch directory. Its store is a copy of the reader's state (jobs, assistants and their queues and settings, collisions,
+initiatives, waves, todos' book, the projects cache - 14 files plus four assistants' <span class="mono">queue.json</span> and
+<span class="mono">settings.json</span>), and its <span class="mono">scanRoots</span> and every background cadence are the
+reader's own. The board it served was <b>133 projects, 784 worktree rows and
+80 job rows</b>, <span class="mono">/api/state</span> 3.94 MB
+on the first read.</p>
+<p>Three deliberate differences from the reader's panel, each of which bounds what the numbers can claim:</p>
+<ul>
+<li><strong>The assistant queues are parked</strong> (each assistant's sentry interval is set to 3600 s in the copy), so no
+agent turn, worker or gateway call starts in the sandbox. The reader's panel carries four assistants with live turns; that
+write traffic is not in this measurement.</li>
+<li><strong>One reader is attached, and it is not a browser.</strong> The probe holds one <span class="mono">/api/stream</span>
+connection and reads <span class="mono">/api/state</span> on the page's own 30 s anti-entropy clock
+(<span class="mono">public/app.js</span> registers <span class="mono">wtClock.add("resync", 30000, ...)</span>). An attached
+client matters for the write path: <span class="mono">broadcastSnapshot</span> returns at
+<span class="mono">server.js:2489</span> when nobody is attached, and the todo write would then pay no snapshot at all.</li>
+<li><strong>No rendering.</strong> No page is attached, so the frame loop, painting and the page's own long tasks are outside
+this window; the panel's server loop is the whole subject.</li>
+</ul>
+
+<h3>The windows, in this run</h3>
+<table>
+<tr><th>window</th><th>span</th><th>holds</th><th>max</th><th>sum</th><th>named / unnamed</th><th>stacked</th><th>ticks (100 ms)</th><th>exact max</th><th>probe p50 / p99 / max</th><th>gate</th></tr>
+<tr><td><b>boot</b></td><td>96 s</td><td>5</td><td>27047 ms</td><td>30549 ms</td><td>5 / 0</td><td>5</td><td>526</td><td>27047 ms</td><td>2 / 27047 / 27047 <span class="dim">(n=65)</span></td><td><span class="good">met</span></td></tr>
+<tr><td><b>settle</b></td><td>112 s</td><td>3</td><td>1353 ms</td><td>3096 ms</td><td>2 / 1</td><td>3</td><td>907</td><td>1353 ms</td><td>2 / 1059 / 1353 <span class="dim">(n=106)</span></td><td><span class="bad">not met</span></td></tr>
+<tr><td><b>A</b></td><td>600 s</td><td>11</td><td>1046 ms</td><td>7356 ms</td><td>0 / 11</td><td>11</td><td>5354</td><td>1046 ms</td><td>1 / 456 / 1046 <span class="dim">(n=583)</span></td><td><span class="bad">not met</span></td></tr>
+<tr><td><b>B</b></td><td>600 s</td><td>9</td><td>960 ms</td><td>5467 ms</td><td>0 / 9</td><td>9</td><td>5293</td><td>960 ms</td><td>1 / 451 / 960 <span class="dim">(n=588)</span></td><td><span class="bad">not met</span></td></tr>
+</table>
+<p>The windows are a <b>within-panel pair</b>: boot (96 s, from the first answer to a read board), settle (112 s, until no
+slow phase had appeared for 90 s - the copied store carried a backlog of collision notices the sweep owed), window <b>A</b>
+(600 s, no writes at all), <b>one</b> <span class="mono">POST /api/todos</span> (op <span class="mono">add</span>, answered
+200 in 288 ms), window <b>B</b> (600 s, the same load). One panel, one load, one difference.</p>
+
+<h2>2. The instrument's trap: <span class="mono">byPhase</span> counts only the holds a phase explained</h2>
+<p>The row's premise - "its holds cluster in snapshot construction and board serialization" - comes from the finder's own
+<span class="mono">byPhase</span>. That map is written only inside <span class="mono">if (hold.named)</span>
+(<span class="mono">lib/hold-finder.js:168</span>), and <span class="mono">named</span> means a synchronous phase covered at
+least half the hold (<span class="mono">lib/hold-finder.js:132</span>). A hold that no wrapped phase covered is counted as a
+finding and never enters the map, so <span class="mono">byPhase</span> is the composition of the <em>explained</em> holds,
+not of the holds.</p>
+<p>The reader's own panel, read for this page (<span class="mono">GET /api/diagnostics</span>,
+version 3.94.0, uptime 5214 s):</p>
+<table>
+<tr><th>reading</th><th>value</th></tr>
+<tr><td>holds (count / max / named / unnamed)</td><td><b>173</b> / 1997 ms / <b>4</b> / <b>169</b></td></tr>
+<tr><td>findings (holds nothing named)</td><td>169</td></tr>
+<tr><td>the finder's byPhase</td><td class="mono">{"snapshot construction":{"n":2,"maxMs":1571},"board serialization":{"n":1,"maxMs":850},"collision notice close":{"n":1,"maxMs":1749}}</td></tr>
+<tr><td>gate</td><td class="mono">{"thresholdMs":500,"holds":173,"named":4,"unnamed":169,"met":false}</td></tr>
+<tr><td>stack answers / tick count / tick max</td><td>57 of 173 answered / 43290 / 1997 ms</td></tr>
+</table>
+<p>So the cluster the row names is <b>4 holds out of 173</b> on that panel. The other
+169 are the count, and until
+<span class="mono">byPhase</span> is written for every hold the map cannot say where they went. That is a finding about the
+instrument, and it has its own row below; this page uses the <b>stack</b> and the <b>step ledger</b> instead.</p>
+
+<h2>3. Answer (1): the hold count, its max, and the split, before and after the write</h2>
+<p>Window A, 600 s, nothing written: <b>11 holds, max 1046 ms, 7356 ms in total,
+0 named and 11 unnamed, 11 of 11 with a stack</b>. Window B,
+600 s, starting on the one todo write: <b>9 holds, max 960 ms, 5467 ms,
+0 named and 9 unnamed, 9 of 9 with a stack</b>. Every hold in
+both windows is a finding: no synchronous phase was open across more than a few percent of any of them.</p>
+
+<h3>The phase the finder credited, per window</h3>
+<table>
+<tr><th>window</th><th>credited phase</th><th>holds</th><th>max</th></tr>
+<tr><td><b>A</b></td><td>collision rows (2, max 1046 ms), (none) (2, max 881 ms), activity full scan (1, max 813 ms), row extras (1, max 769 ms), activity row scan (3, max 663 ms), response JSON.stringify (2, max 538 ms)</td><td>11</td><td>1046 ms</td></tr>
+<tr><td><b>B</b></td><td>activity row scan (1, max 960 ms), (none) (7, max 743 ms), response JSON.stringify (1, max 507 ms)</td><td>9</td><td>960 ms</td></tr>
+<tr><td>boot</td><td>collision notice close (5, max 27047 ms)</td><td>5</td><td>27047 ms</td></tr>
+<tr><td>settle</td><td>collision notice close (2, max 1353 ms), (none) (1, max 684 ms)</td><td>3</td><td>1353 ms</td></tr>
+</table>
+<p>The classification splits the same way: A is <span class="mono">loop-pause 9, descheduled 2</span>,
+B is <span class="mono">loop-pause 9</span> - a held loop, not a suspend and not a
+GC pause.</p>
+
+<h3>Every hold in A and B, with the chain the sampler answered</h3>
+<p>The sampler is V8's own profiler armed at 1 ms (<span class="mono">server.js:1238</span>), read for each hold's own window,
+up to four app frames deep, leaf first. The count beside a frame is how many samples that chain took; "idle" is samples with no
+app frame (a native wait - a blocking file write, a child process), which is how a hold with 90% idle reads.</p>
+<table>
+<tr><th>ms</th><th>started (UTC)</th><th>credited phase</th><th>kind</th><th>cpu</th><th>samples</th><th>the leaf frames it was in (samples)</th></tr>
+<tr><td><b>506</b></td><td class="mono">10:39:20.304</td><td>(none) </td><td>loop-pause</td><td>90%</td><td>296 <span class="dim">(217 idle)</span></td><td><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">10</span><br><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">9</span><br><span class="mono">versionOnDisk (lib/collision-book.js:130)</span> <span class="dim">9</span></td></tr>
+<tr><td><b>503</b></td><td class="mono">10:39:46.584</td><td>(none) </td><td>loop-pause</td><td>62%</td><td>269 <span class="dim">(167 idle)</span></td><td><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">11</span><br><span class="mono">versionOnDisk (lib/collision-book.js:130)</span> <span class="dim">7</span><br><span class="mono">panelTrees (server.js:6012)</span> <span class="dim">5</span></td></tr>
+<tr><td><b>546</b></td><td class="mono">10:39:50.062</td><td>(none) </td><td>loop-pause</td><td>40%</td><td>227 <span class="dim">(175 idle)</span></td><td><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">13</span><br><span class="mono">projectRootOf (lib/collision-detect.js:933)</span> <span class="dim">9</span><br><span class="mono">rootAgainstWorktree (lib/collision-detect.js:943)</span> <span class="dim">5</span></td></tr>
+<tr><td><b>506</b></td><td class="mono">10:40:14.518</td><td>(none) </td><td>descheduled</td><td>12%</td><td>193 <span class="dim">(187 idle)</span></td><td><span class="mono">save (lib/parents.js:294)</span> <span class="dim">2</span><br><span class="mono">touch (lib/store.js:289)</span> <span class="dim">1</span><br><span class="mono">normCollisionPath (lib/collision-detect.js:318)</span> <span class="dim">1</span></td></tr>
+<tr><td><b>663</b></td><td class="mono">10:40:16.214</td><td>(none) </td><td>loop-pause</td><td>35%</td><td>247 <span class="dim">(195 idle)</span></td><td><span class="mono">rootAgainstWorktree (lib/collision-detect.js:943)</span> <span class="dim">10</span><br><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">7</span><br><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">5</span></td></tr>
+<tr><td><b>1046</b></td><td class="mono">10:40:18.831</td><td>(none) </td><td>loop-pause</td><td>39%</td><td>214 <span class="dim">(171 idle)</span></td><td><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">10</span><br><span class="mono">normCollisionPath (lib/collision-detect.js:318)</span> <span class="dim">6</span><br><span class="mono">staleVersionVerdict (lib/collision-book.js:156)</span> <span class="dim">6</span></td></tr>
+<tr><td><b>813</b></td><td class="mono">10:40:19.977</td><td>(none) </td><td>loop-pause</td><td>44%</td><td>185 <span class="dim">(112 idle)</span></td><td><span class="mono">fingerprint (lib/snapshot-delta.js:127)</span> <span class="dim">16</span><br><span class="mono">serialize (lib/frame-parts.js:58)</span> <span class="dim">9</span><br><span class="mono">textFor (lib/frame-parts.js:150)</span> <span class="dim">5</span></td></tr>
+<tr><td><b>769</b></td><td class="mono">10:40:21.487</td><td>(none) <span class="dim">1%</span></td><td>loop-pause</td><td>47%</td><td>345 <span class="dim">(219 idle)</span></td><td><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">12</span><br><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">11</span><br><span class="mono">normCollisionPath (lib/collision-detect.js:318)</span> <span class="dim">11</span></td></tr>
+<tr><td><b>585</b></td><td class="mono">10:41:50.390</td><td>(none) <span class="dim">1%</span></td><td>loop-pause</td><td>91%</td><td>175 <span class="dim">(120 idle)</span></td><td><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">9</span><br><span class="mono">staleVersionVerdict (lib/collision-book.js:156)</span> <span class="dim">7</span><br><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">6</span></td></tr>
+<tr><td><b>538</b></td><td class="mono">10:44:20.477</td><td>(none) </td><td>loop-pause</td><td>78%</td><td>233 <span class="dim">(129 idle)</span></td><td><span class="mono">(anonymous) (server.js:8006)</span> <span class="dim">14</span><br><span class="mono">percentile (lib/sync-timing.js:60)</span> <span class="dim">13</span><br><span class="mono">buildTreeIndex (lib/todos.js:58)</span> <span class="dim">10</span></td></tr>
+<tr><td><b>881</b></td><td class="mono">10:44:35.051</td><td>(none) </td><td>descheduled</td><td>2%</td><td>568 <span class="dim">(566 idle)</span></td><td><span class="mono">save (lib/parents.js:294)</span> <span class="dim">2</span></td></tr>
+<tr><td><b>960</b></td><td class="mono">10:45:50.560</td><td>(none) </td><td>loop-pause</td><td>52%</td><td>352 <span class="dim">(220 idle)</span></td><td><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">21</span><br><span class="mono">normCollisionPath (lib/collision-detect.js:318)</span> <span class="dim">13</span><br><span class="mono">shortHead (lib/collision-detect.js:926)</span> <span class="dim">12</span></td></tr>
+<tr><td><b>507</b></td><td class="mono">10:45:51.620</td><td>(none) </td><td>loop-pause</td><td>43%</td><td>63 <span class="dim">(10 idle)</span></td><td><span class="mono">fingerprint (lib/snapshot-delta.js:127)</span> <span class="dim">16</span><br><span class="mono">zeroAgeValues (lib/snapshot-delta.js:110)</span> <span class="dim">7</span><br><span class="mono">serialize (lib/frame-parts.js:58)</span> <span class="dim">7</span></td></tr>
+<tr><td><b>505</b></td><td class="mono">10:46:48.326</td><td>(none) </td><td>loop-pause</td><td>71%</td><td>274 <span class="dim">(171 idle)</span></td><td><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">17</span><br><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">7</span><br><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">7</span></td></tr>
+<tr><td><b>743</b></td><td class="mono">10:48:27.625</td><td>(none) </td><td>loop-pause</td><td>29%</td><td>282 <span class="dim">(146 idle)</span></td><td><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">10</span><br><span class="mono">tagOf (lib/tree-names.js:35)</span> <span class="dim">8</span><br><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">8</span></td></tr>
+<tr><td><b>518</b></td><td class="mono">10:49:04.847</td><td>(none) </td><td>loop-pause</td><td>75%</td><td>226 <span class="dim">(140 idle)</span></td><td><span class="mono">(anonymous) (lib/collision-book.js:1242)</span> <span class="dim">9</span><br><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">9</span><br><span class="mono">staleVersionVerdict (lib/collision-book.js:156)</span> <span class="dim">8</span></td></tr>
+<tr><td><b>559</b></td><td class="mono">10:53:47.706</td><td>(none) </td><td>loop-pause</td><td>87%</td><td>329 <span class="dim">(225 idle)</span></td><td><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">12</span><br><span class="mono">rootAgainstWorktree (lib/collision-detect.js:943)</span> <span class="dim">8</span><br><span class="mono">recordedParentFor (lib/worktrees.js:713)</span> <span class="dim">7</span></td></tr>
+<tr><td><b>609</b></td><td class="mono">10:53:50.796</td><td>(none) </td><td>loop-pause</td><td>59%</td><td>340 <span class="dim">(221 idle)</span></td><td><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">11</span><br><span class="mono">forTree (lib/collision-book.js:1177)</span> <span class="dim">10</span><br><span class="mono">normTodoPath (lib/todos.js:48)</span> <span class="dim">7</span></td></tr>
+<tr><td><b>530</b></td><td class="mono">10:54:16.621</td><td>(none) </td><td>loop-pause</td><td>47%</td><td>235 <span class="dim">(161 idle)</span></td><td><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">17</span><br><span class="mono">viewsFor (lib/collision-book.js:1190)</span> <span class="dim">7</span><br><span class="mono">verdictOf (lib/collision-book.js:440)</span> <span class="dim">6</span></td></tr>
+<tr><td><b>536</b></td><td class="mono">10:54:17.762</td><td>(none) </td><td>loop-pause</td><td>41%</td><td>271 <span class="dim">(146 idle)</span></td><td><span class="mono">serialize (lib/frame-parts.js:58)</span> <span class="dim">20</span><br><span class="mono">snapshotRowPrints (lib/snapshot-delta.js:144)</span> <span class="dim">15</span><br><span class="mono">settleSuppressed (lib/collision-book.js:469)</span> <span class="dim">13</span></td></tr>
+</table>
+<p><b>18 of those 20 holds</b> were inside <span class="mono">lib/collision-book.js</span> or
+<span class="mono">lib/collision-detect.js</span> in one of the chains the sampler answered. By the top chain: 
+<span class="mono">viewsFor (lib/collision-book.js:1190)</span> five, <span class="mono">settleSuppressed
+(lib/collision-book.js:469)</span> four, <span class="mono">verdictOf (lib/collision-book.js:440)</span> three,
+<span class="mono">(anonymous) (lib/collision-book.js:1242)</span> one, <span class="mono">rootAgainstWorktree
+(lib/collision-detect.js:943)</span> one. The rest: <span class="mono">fingerprint (lib/snapshot-delta.js:127)</span> two,
+<span class="mono">serialize (lib/frame-parts.js:58)</span> one, <span class="mono">save (lib/parents.js:294)</span> two (one of
+them 566 of 568 samples idle, which is a blocking write and not JS), and <span class="mono">(anonymous) (server.js:8006)</span>
+one.</p>
+
+<div class="note">
+<strong>What the write did, and did not do.</strong> The one <span class="mono">POST /api/todos</span> was answered in
+288 ms and produced no hold of its own (a hold is a tick at or over 500 ms;
+<span class="mono">server.js:1225</span>). The window after it carries <b>fewer</b> holds and a lower max than the window
+before it (9 vs 11, 960 vs 1046 ms), and the same number of board builds
+(60 vs 61) and snapshot builds (69 vs 62). On this build,
+under this load, <b>a todo write is not where the time goes</b>.
+</div>
+
+<h2>4. Answer (2): the largest phase, and what inside it is synchronously blocking</h2>
+<p>Two ledgers answer this and they must be read differently. <span class="mono">syncTiming.measure</span> wraps a
+synchronous call and leaves an interval, so its number is work the loop did. <span class="mono">syncTiming.note</span> is
+handed a duration by a caller whose pass awaits inside itself, and it leaves <b>no interval</b>
+(<span class="mono">lib/sync-timing.js:105</span>) - so its number is wall time and the hold finder can never credit it.
+The board and snapshot builds use <span class="mono">note</span> on the async path
+(<span class="mono">server.js:2389</span>, <span class="mono">:2394</span>, <span class="mono">:8522</span>,
+<span class="mono">:8525</span>, <span class="mono">:8536</span>, <span class="mono">:8539</span>), which is exactly the
+"the phase window now spans the turns it yields" half of the row. The table marks each phase <span class="bad">wall</span>
+or <span class="good">work</span>.</p>
+
+<h3>Window A: every phase with calls, by its estimated total (calls x p50)</h3>
+<table>
+<tr><th>phase</th><th>kind</th><th>calls</th><th>p50</th><th>p95</th><th>max</th><th>calls x p50</th></tr>
+<tr><td class="mono">activity full scan (pass)</td><td><span class="bad">wall</span></td><td>5</td><td>10167</td><td>64299</td><td>85347</td><td>50.8 s</td></tr>
+<tr><td class="mono">snapshot core</td><td><span class="bad">wall</span></td><td>62</td><td>459</td><td>1183</td><td>2856 <span class="dim">(from an earlier window)</span></td><td>28.5 s</td></tr>
+<tr><td class="mono">board construction</td><td><span class="bad">wall</span></td><td>61</td><td>464</td><td>1308</td><td>2406</td><td>28.3 s</td></tr>
+<tr><td class="mono">snapshot step collisions</td><td><span class="bad">wall</span></td><td>62</td><td>182</td><td>385</td><td>769</td><td>11.3 s</td></tr>
+<tr><td class="mono">board step collisions</td><td><span class="bad">wall</span></td><td>61</td><td>177</td><td>347</td><td>560</td><td>10.8 s</td></tr>
+<tr><td class="mono">row extras</td><td><span class="good">work</span></td><td>3601</td><td>1</td><td>1</td><td>99</td><td>3.6 s</td></tr>
+<tr><td class="mono">activity row scan</td><td><span class="good">work</span></td><td>2066</td><td>1</td><td>1</td><td>56</td><td>2.1 s</td></tr>
+<tr><td class="mono">collision detect</td><td><span class="good">work</span></td><td>59</td><td>17</td><td>29</td><td>96</td><td>1.0 s</td></tr>
+<tr><td class="mono">snapshot step parent lines</td><td><span class="bad">wall</span></td><td>62</td><td>9</td><td>24</td><td>131</td><td>558 ms</td></tr>
+<tr><td class="mono">snapshot panes</td><td><span class="bad">wall</span></td><td>62</td><td>8</td><td>134</td><td>380 <span class="dim">(from an earlier window)</span></td><td>496 ms</td></tr>
+<tr><td class="mono">board step parent lines</td><td><span class="bad">wall</span></td><td>61</td><td>8</td><td>21</td><td>83</td><td>488 ms</td></tr>
+<tr><td class="mono">snapshot step tree names</td><td><span class="bad">wall</span></td><td>62</td><td>6</td><td>9</td><td>14</td><td>372 ms</td></tr>
+<tr><td class="mono">snapshot step live agents</td><td><span class="bad">wall</span></td><td>62</td><td>5</td><td>8</td><td>48</td><td>310 ms</td></tr>
+<tr><td class="mono">board step todos</td><td><span class="bad">wall</span></td><td>61</td><td>5</td><td>94</td><td>513</td><td>305 ms</td></tr>
+<tr><td class="mono">snapshot step todos</td><td><span class="bad">wall</span></td><td>62</td><td>4</td><td>38</td><td>118 <span class="dim">(from an earlier window)</span></td><td>248 ms</td></tr>
+<tr><td class="mono">snapshot step tree kinds</td><td><span class="bad">wall</span></td><td>62</td><td>4</td><td>10</td><td>96 <span class="dim">(from an earlier window)</span></td><td>248 ms</td></tr>
+<tr><td class="mono">board step tree kinds</td><td><span class="bad">wall</span></td><td>61</td><td>4</td><td>13</td><td>30 <span class="dim">(from an earlier window)</span></td><td>244 ms</td></tr>
+<tr><td class="mono">collision rows</td><td><span class="good">work</span></td><td>59</td><td>4</td><td>9</td><td>13</td><td>236 ms</td></tr>
+<tr><td class="mono">activity full scan</td><td><span class="good">work</span></td><td>236</td><td>1</td><td>1</td><td>105</td><td>236 ms</td></tr>
+</table>
+<p><b>Largest by wall: <span class="mono">activity full scan (pass)</span></b>, 5 calls at 10,167 ms p50 - an async pass that
+awaits git over the scan roots, so its 135 s of "wall phases" are not loop time at all;
+it is in this table because the ledger cannot tell a reader that. <b>Largest bounded build: <span class="mono">board
+construction</span></b>, 61 builds at 489 ms p50 (1047 p95,
+1836 max), with <span class="mono">snapshot core</span> at 459 ms p50
+on 62 calls. Those two are ~9.5% of the 600 s window.</p>
+
+<h3>Inside the build: the step that is actually synchronous</h3>
+<table>
+<tr><th>step</th><th>window A calls / p50 / p95 / max</th><th>window B calls / p50 / p95 / max</th></tr>
+<tr><td class="mono">board step collisions</td><td>61 / 177 / 347 / 560 ms</td><td>61 / 177 / 323 / 747 ms</td></tr>
+<tr><td class="mono">snapshot step collisions</td><td>62 / 182 / 385 / 769 ms</td><td>70 / 184 / 406 / 780 ms</td></tr>
+<tr><td class="mono">board step todos</td><td>61 / 5 / 94 / 513 ms</td><td>61 / 5 / 83 / 513 ms</td></tr>
+<tr><td class="mono">board serialization</td><td colspan="2">7 calls in the whole run, p50 211 ms, max 265 ms - most reads are answered from the text cache, so serialization is rare and never the hold.</td></tr>
+</table>
+<p>The <span class="mono">collisions</span> step is where the build's synchronous time is: <b>177 ms p50</b>
+and 560 ms max in window A, essentially the same in B, called
+once per board build and once per snapshot build - so ~22.081 s of
+the 600 s window in 61+62 blocks of ~177 ms.</p>
+<p>What runs in that step, from the source and from the stacks:</p>
+<ul>
+<li><span class="mono">withCollisions(snap)</span> (<span class="mono">server.js:7320</span>) walks every row and calls
+<span class="mono">collisions.forTree(row.path)</span> and <span class="mono">collisions.historyFor(row.path)</span> - two calls
+per row, 784 rows on this board.</li>
+<li>Both land in <span class="mono">viewsFor(treePath, {history})</span> (<span class="mono">lib/collision-book.js:1190</span>),
+which calls <span class="mono">this.load()</span> and <span class="mono">this.settleSuppressed({save:false})</span> on every
+call, then loops the whole record set comparing normalised paths.</li>
+<li>The stacks agree with the ledger: <span class="mono">viewsFor</span> is the top chain of five of the twenty holds, with
+<span class="mono">settleSuppressed (lib/collision-book.js:469)</span> and <span class="mono">verdictOf (lib/collision-book.js:440)</span>
+behind it, and <span class="mono">normCollisionPath (lib/collision-detect.js:318)</span>,
+<span class="mono">projectRootOf (lib/collision-detect.js:933)</span> and
+<span class="mono">rootAgainstWorktree (lib/collision-detect.js:943)</span> in the same chains.</li>
+</ul>
+
+<h3>The boot pass, for completeness: the drain is a synchronous write per notice</h3>
+<p>Boot, 96 s: 5 holds, max <b>27047 ms</b>, all credited to
+<span class="mono">collision notice close</span>; the ledger records <b>24 calls of <span class="mono">collision notice
+close</span> summing 16,904 ms</b> (max 1,213 ms), each one
+<span class="mono">closeCollisionNotice</span> (<span class="mono">server.js:6888</span>) writing an assistant's queue file.
+The 27 s hold is the first read of the board: 526 ticks in 96 s where 960 were due, so ~43 s of the boot never reached the
+timer. This is a boot cost on a store carrying a backlog, and it is not the steady state - after the settle, no
+<span class="mono">collision notice close</span> reaches 250 ms again in either window.</p>
+
+<h2>5. Answer (3): loopLag p50, p99, max, and the gate</h2>
+<table>
+<tr><th>window</th><th>sampler ticks (100 ms)</th><th>exact max</th><th>probe samples</th><th>p50</th><th>p99</th><th>max</th><th>ticks at or over 500 ms</th><th>gate at close</th></tr>
+<tr><td><b>A</b></td><td>5354</td><td>1046 ms</td><td>583</td><td>1 ms</td><td>456 ms</td><td>1046 ms</td><td>11 of 5354 = 0.21%</td><td class="bad">not met</td></tr>
+<tr><td><b>B</b></td><td>5293</td><td>960 ms</td><td>588</td><td>1 ms</td><td>451 ms</td><td>960 ms</td><td>9 of 5293 = 0.17%</td><td class="bad">not met</td></tr>
+</table>
+<p><b>How each of those is measured, because the three are not the same instrument.</b></p>
+<ul>
+<li><b>ticks</b> is the panel's own sampler count over the window (<span class="mono">loopLag.samples</span>, a 100 ms timer,
+<span class="mono">server.js:1250</span>), exact.</li>
+<li><b>exact max</b> is the largest <span class="mono">loopLag.maxMs10s</span> seen by any of the window's diagnostic reads -
+the sampler's own maximum over a 10 s slice, so every slice of the window is covered and the maximum is exact.</li>
+<li><b>p50 / p99</b> are read from the probe's 583 one-per-second <span class="mono">GET /api/diagnostics</span>
+samples of <span class="mono">loopLag.currentMs</span> - the delay of the tick that ran when the read was answered. That is a
+<b>1-in-10 sample of a 100 ms series</b>, and it is biased upward in the tail: a read that arrives during a hold is answered
+in the tick that carries the hold's own lateness. So the p50 (1 ms in both windows) is a solid statement about the ordinary
+tick and the p99 (456 / 451 ms) is a screen, not the sampler's own percentile.</li>
+<li><b>ticks at or over 500 ms</b> is the exact tail rate, from the finder's own count. In this run it is
+0.21% and 0.17% - under 1%, so the arithmetic does
+<em>not</em> force p99 to 500 ms, and the probe's ~450 ms p99 is consistent with that.</li>
+</ul>
+<p><b>The gate.</b> It reads <span class="mono">met: false</span> at the close of both windows: at the end of B the panel
+counted 28 holds since boot, 7 named, <b>21 unnamed</b>,
+21 findings. The soak's bar is not met on this build, and the shortfall is the unnamed holds, not
+the max.</p>
+
+<h2>6. What this soak does NOT prove</h2>
+<ul>
+<li><strong>It does not measure the reader's panel.</strong> That panel is 3.94.0 with four assistants running
+turns; this sandbox is 3.95.3 with the queues parked. The live panel's holds are dominated by assistant write traffic
+(<span class="mono">storeBody (lib/jobs/persist.js:371)</span>, <span class="mono">writeAssistantFile
+(lib/assistant/store-file.js:189)</span>, <span class="mono">(anonymous) (lib/assistant/queue-ops.js:1203)</span> in its own
+recent ring), and none of that is generated here.</li>
+<li><strong>It does not measure a browser.</strong> No page is attached; rendering, the frame loop and the page's long tasks
+are outside it. An attached tab changes the write path (it is why <span class="mono">server.js:2489</span> matters), but it
+adds no rendering work to this window.</li>
+<li><strong>A zero-hold window is not "no latency".</strong> The floor is 500 ms by design, so a 499 ms block is invisible
+here; the 61 builds at 489 ms p50 are a cost a reader feels as a slow first paint even
+when no tick is ever 500 ms late.</li>
+<li><strong>It does not prove the collision book is a defect.</strong> It proves the step is the biggest synchronous block
+in a build and that the stacks land there. Whether the per-row walk can be indexed, and whether an index can be added
+without a delete on write (this project's own rule), is a design question this page does not settle.</li>
+<li><strong>It does not settle the boot's 27 s hold.</strong> One boot, on a copied store carrying a collision backlog, on a
+shared host; it says the drain is synchronous writes and names the files, not why this host spent 27 s in the first read.</li>
+<li><strong>It does not test a heap or a leak.</strong> No heap series was taken; the row's slope number is a different
+instrument and is untouched here.</li>
+<li><strong>One write is one write.</strong> A single <span class="mono">POST /api/todos</span> on a copied store is not the
+set of writes a page makes; it is the write this row asked to put between the windows.</li>
+</ul>
+
+<h2>7. What this asks for, and does not fix here</h2>
+<p>This is a measurement, so nothing is changed by it. Three things have their own rows:</p>
+<ul>
+<li><strong>The finder's <span class="mono">byPhase</span> should count every hold.</strong> Today it is written only for
+named holds (<span class="mono">lib/hold-finder.js:168</span>), so the map that a reader uses to ask "where do the holds
+cluster" answers with 4 of 173 on the live panel. A per-hold <span class="mono">credit</span>
+(coverage percentage and the phase it credited, named or not) is the shape that would have answered this row without stacks.</li>
+<li><strong>The <span class="mono">collisions</span> step is worth its own row.</strong> <span class="mono">withCollisions</span>
+walks every row through <span class="mono">forTree</span> and <span class="mono">historyFor</span>, and each of those re-enters
+<span class="mono">viewsFor</span>, which loads and settles the whole record set per call: 177 ms
+p50 twice per build, 61+62 times per window,
+and the leaf frame of 18 of the 20 holds that are not the boot pass.</li>
+<li><strong>The boot drain is worth its own row if boot latency matters.</strong> 24 <span class="mono">collision notice
+close</span> calls, 16.9 s of synchronous queue writes, one 27 s first read. Whether that is a backlog a store should carry
+at all is a different question from this row's steady state.</li>
+</ul>
+
+<h2>Citations</h2>
+<ul>
+<li><span class="mono">server.js:1225</span> <span class="mono">createHoldFinder({thresholdMs: 500, findingMs: 500})</span>;
+<span class="mono">server.js:1238</span> the stack sampler (1 ms, rotated every 10 s); <span class="mono">server.js:1250</span>
+<span class="mono">sampleMs: 100</span>.</li>
+<li><span class="mono">lib/hold-finder.js:132</span> <span class="mono">named: coverageMs >= ms / 2</span>;
+<span class="mono">:168</span> <span class="mono">if (hold.named)</span> the only place <span class="mono">byPhase</span> is
+written; <span class="mono">:202</span> the gate.</li>
+<li><span class="mono">lib/sync-timing.js:105</span> "There is NO interval for a noted phase"; <span class="mono">:106</span>
+<span class="mono">note(phase, ms)</span>.</li>
+<li><span class="mono">server.js:2375</span> <span class="mono">boardBodyAsync</span> and <span class="mono">:2394</span>
+<span class="mono">syncTiming.note("board construction", ...)</span>; <span class="mono">server.js:8511</span>
+<span class="mono">snapshotBodyAsync</span> and <span class="mono">:8525</span>, <span class="mono">:8539</span> its notes;
+<span class="mono">server.js:2357</span> the synchronous <span class="mono">measure("board serialization", ...)</span>.</li>
+<li><span class="mono">server.js:2489</span> <span class="mono">if (!clients.size) return;</span> in
+<span class="mono">broadcastSnapshot</span> - a write with no tab attached skips the snapshot.</li>
+<li><span class="mono">server.js:7320</span> <span class="mono">withCollisions</span>; <span class="mono">lib/collision-book.js:1177</span>
+<span class="mono">forTree</span>, <span class="mono">:1188</span> <span class="mono">historyFor</span>, <span class="mono">:1190</span>
+<span class="mono">viewsFor</span> (its <span class="mono">load()</span> and <span class="mono">settleSuppressed</span> per call),
+<span class="mono">:469</span> <span class="mono">settleSuppressed</span>, <span class="mono">:440</span> <span class="mono">verdictOf</span>.</li>
+<li><span class="mono">lib/collision-detect.js:318</span> <span class="mono">normCollisionPath</span>, <span class="mono">:933</span>
+<span class="mono">projectRootOf</span>, <span class="mono">:943</span> <span class="mono">rootAgainstWorktree</span>.</li>
+<li><span class="mono">server.js:6888</span> <span class="mono">closeCollisionNotice</span>; <span class="mono">lib/collision-flow.js:1384</span>
+the measured <span class="mono">collision notice close</span>.</li>
+<li><span class="mono">lib/snapshot-delta.js:127</span> <span class="mono">fingerprint</span>; <span class="mono">lib/frame-parts.js:58</span>
+<span class="mono">serialize</span>; <span class="mono">lib/parents.js:294</span> <span class="mono">save</span>.</li>
+<li><span class="mono">public/app.js</span> <span class="mono">wtClock.add("resync", 30000, tickAntiEntropy)</span> - the 30 s read the
+probe copies.</li>
+<li>The run: one sandbox panel of 3.95.3 over a copy of the store, windows A 600 s and B 600 s,
+5354 and 5293 sampler ticks, 583 and 588 probe samples, one
+<span class="mono">POST /api/todos</span> between them. The probe is a throwaway outside the repository; the run's JSON is not
+committed, and every number in this page came from it.</li>
+</ul>
+</body>
+</html>

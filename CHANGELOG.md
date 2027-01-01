@@ -4,18 +4,53 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.95.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1647 releases from v0.1.0 (2026-10-20) to v3.95.3 (2027-01-01), 4657 commits listed between the tags. The landing's own version bump
+1650 releases from v0.1.0 (2026-10-20) to v3.95.6 (2027-01-01), 4665 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.95.6 — 2027-01-01 · 3 commits
+
+[`8cf9d1a`](https://github.com/JLRoper/agent-worktree-gui/commit/8cf9d1a6233c9514d959c8d504ed03487078ce63) · [compare v3.95.5...v3.95.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.5...v3.95.6)
+
+### Docs & tests
+
+- docs: render the changelog - 1649 releases ([`57ad58b`](https://github.com/JLRoper/agent-worktree-gui/commit/57ad58b59344d82592d3b9279c09e5db96f985ac))
+- docs: the file that never finishes does not hang - 39 pass, 5m 24s (row 1840) ([`4c10e72`](https://github.com/JLRoper/agent-worktree-gui/commit/4c10e72b91d6627ec4bc2ed962ad943f13cd4589))
+- docs: the page declares the release that carries it (3.95.6) ([`1aec7af`](https://github.com/JLRoper/agent-worktree-gui/commit/1aec7af73c697178caea2b8fb8677c85e4dd1f7f))
+
+## v3.95.5 — 2027-01-01 · 2 commits
+
+[`f6e1a72`](https://github.com/JLRoper/agent-worktree-gui/commit/f6e1a728157e0f7fc2285f66b118177a790b2095) · [compare v3.95.4...v3.95.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.4...v3.95.5)
+
+### Performance
+
+- perf(todos): the whole-store write leaves the request's turn (row 1821) ([`fd4cdc8`](https://github.com/JLRoper/agent-worktree-gui/commit/fd4cdc8e2d67f4ec8bdcc9fa24451acc93537d87))
+
+### Docs & tests
+
+- docs: render the changelog - 1648 releases ([`cda150a`](https://github.com/JLRoper/agent-worktree-gui/commit/cda150a4a12ac9921dadfe8c7ece3a80882a3cd6))
+
+## v3.95.4 — 2027-01-01 · 3 commits
+
+[`74158f6`](https://github.com/JLRoper/agent-worktree-gui/commit/74158f67fe0cd1627ba1733e966e7d90bb684bf5) · [compare v3.95.3...v3.95.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.3...v3.95.4)
+
+### Fixed
+
+- fix(land-pr): stamp only text report pages, and never decode a binary (row 1770) ([`947f347`](https://github.com/JLRoper/agent-worktree-gui/commit/947f347e276f78d36d08c4d25f13a1f1089a4853))
+
+### Docs & tests
+
+- docs: render the changelog - 1647 releases ([`37d2452`](https://github.com/JLRoper/agent-worktree-gui/commit/37d245279031b48eccf31fff2e9ff4f1e6f21451))
+- docs: the landing version the page now names ([`0660e58`](https://github.com/JLRoper/agent-worktree-gui/commit/0660e584ba94a4558564db6ee2cb7cc90011ddfb))
 
 ## v3.95.3 — 2027-01-01 · 2 commits
 
