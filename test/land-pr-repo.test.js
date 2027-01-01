@@ -35,12 +35,11 @@ const KIT = "land-pr-repo.test.js";
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title";
 // THE TWO HOST READS EVERY UNMERGED RUN MAKES BEFORE IT DECIDES ANYTHING (queue row 1855): the pull request itself
 // (`gh pr view`, whose field list does NOT carry rebaseable - asking for it answers Unknown JSON field and the whole
-// read fails) and the one narrow GraphQL read for that field. A MERGED pull request is read once: GitHub stops
-// computing the field and there is no merge left to gate.
-const REBASEABLE_QUERY = "query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){rebaseable}}}";
+// read fails) and the REST pull request object, which is where the field actually lives. A MERGED pull request is read
+// once: GitHub stops computing the field and there is no merge left to gate.
 const READS = (pr = 7, slug = "JTest/sandbox") => [
   `pr view ${pr} --json ${VIEW_JSON}`,
-  `api graphql -f query=${REBASEABLE_QUERY} -f owner=${slug.split("/")[0]} -f name=${slug.split("/")[1]} -F n=${pr}`,
+  `api repos/${slug}/pulls/${pr}`,
 ];
 
 // A CAPTURE THE LANDING CARRIES, AS BYTES (row 1770). A real 4x3 PNG, built here so the fixture's bytes are this
@@ -384,11 +383,11 @@ if (argv[0] === "pr" && argv[1] === "view") {
   console.log(JSON.stringify(view));
   process.exit(0);
 }
-if (argv[0] === "api" && argv[1] === "graphql") {
-  // THE FIELD gh pr view DOES NOT CARRY (queue row 1855): the stand-in answers the one narrow GraphQL read with the
-  // pull request's own rebaseable, and with an explicit null when the case set none - which is "not said", not a no.
+if (argv[0] === "api" && String(argv[1] || "").startsWith("repos/")) {
+  // THE FIELD gh pr view DOES NOT CARRY (queue row 1855): the REST pull request object is where rebaseable lives, and
+  // the stand-in answers it with the case's own value - or an explicit null, which is "not said" and not a no.
   const said = state.view && typeof state.view.rebaseable === "boolean" ? state.view.rebaseable : null;
-  console.log(JSON.stringify({ data: { repository: { pullRequest: { rebaseable: said } } } }));
+  console.log(JSON.stringify({ number: state.view.number, mergeable: state.view.mergeable, rebaseable: said }));
   process.exit(0);
 }
 if (argv[0] === "pr" && argv[1] === "merge") {
@@ -1711,10 +1710,13 @@ test("a squash that did not carry the branch is refused before the checkout move
 // THE FIELD THE LANDER NEVER READ (queue row 1855). PR #1876 read `rebaseable: false` while `mergeable: true` because
 // its head carried a merge commit of main, and the ruleset requires linear history. The lander's only merge is
 // `--rebase`, so that merge could only ever be refused - and it was refused with a sentence about a base nobody had
-// touched. The plan now reads the field and refuses that head BY NAME before anything is attempted, with the remedy.
+// touched. The plan now refuses that head BY NAME before anything is attempted, with the remedy.
+//
+// THIS CASE SETS NO FIELD AT ALL (`rebaseable: null` on the stand-in), because GitHub computes it lazily: the refusal
+// has to fire from the branch's own history, which is the same condition read locally.
 test("a head carrying a merge commit of its base is refused by name with the remedy, and no merge is attempted", { timeout: TEST_TIMEOUT_MS }, async (t) => {
   const box = await buildSandbox(
-    { state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: false },
+    { state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: null },
     { mergeCommitHead: true },
   );
   try {
@@ -1727,15 +1729,33 @@ test("a head carrying a merge commit of its base is refused by name with the rem
     t.diagnostic(`the refusal, verbatim: ${refusal}`);
     assert.match(
       text,
-      /land-pr: refused - PR #7 is not rebaseable \(rebaseable: false\) - the head carries a merge commit of its base, so it cannot be linearised; rebuild it merge-free/,
+      /land-pr: refused - PR #7 is not rebaseable \(1 merge commit in origin\/main\.\.HEAD\) - the head carries a merge commit of its base, so it cannot be linearised; rebuild it merge-free/,
     );
     assert.match(text, /git log --merges origin\/main\.\.HEAD names each merge to drop, then push the branch/);
-    assert.match(text, /and run this again; no merge was attempted/);
+    assert.match(text, /and run this again; no merge was attempted, and --squash --admin lands this head as it stands/);
     // NO MERGE IS ASKED FOR: the refusal is the plan's, made before anything is asked of the host on the branch.
     assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), [], "the refused head sends no merge, and no fallback");
     // And nothing moved: the base still carries what it carried, and the branch was not rewritten to suit the tool.
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "main"]));
     assert.equal(git(box.work, ["rev-parse", "origin/feature"]), git(box.work, ["rev-parse", "feature"]));
+  } finally {
+    box.done();
+  }
+});
+
+// THE SAME REFUSAL FROM THE HOST'S OWN ANSWER, on a branch whose history really is merge-free: this is the field path
+// firing by itself, so neither half of the guard depends on the other.
+test("a host that reads the head as rebaseable false is refused by name even when the branch is merge-free", { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const box = await sandbox({ state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: false });
+  try {
+    assert.equal(git(box.linked, ["rev-list", "--count", "--merges", "origin/main..HEAD"]), "0", "the branch carries no merge commit");
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    t.diagnostic(`the refusal, verbatim: ${text.split("\n").filter((l) => /not rebaseable/.test(l)).join("\n")}`);
+    assert.match(text, /land-pr: refused - PR #7 is not rebaseable \(rebaseable: false\) - the head carries a merge commit of its base, so it cannot be linearised; rebuild it merge-free/);
+    assert.match(text, /no merge was attempted, and --squash --admin lands this head as it stands/);
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), [], "the refused head sends no merge");
   } finally {
     box.done();
   }
