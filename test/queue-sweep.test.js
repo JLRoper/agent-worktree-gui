@@ -303,16 +303,17 @@ test("one queued row still fires the alert, and a manual park beside it is not c
   const alert = assistant.checkQueueIdle(assistant.bootedAt + 31 * MINUTE, []);
   assert.ok(alert && alert.rule === "queuesweep", "a queued row is work left on a quiet board");
   assert.match(alert.title, /1 row still open/, "the park does not make it two");
-  assert.match(alert.detail, /#42/, "the row that is work is named");
-  assert.doesNotMatch(alert.detail, /#116/, "and the manual park is not");
+  assert.match(alert.detail, /its queue holds #42 - open work/, "the row that is work is named");
+  assert.doesNotMatch(alert.detail, /its queue holds [^;]*#116/, "and the manual park is not in the open list");
+  assert.match(alert.detail, /1 row parked and counted apart, never as open work: #116/, "it is named as parked, which is what it is");
   await wait();
   assert.equal(said.length, 1, "the sweep still goes out");
   assert.match(said[0].text, /2\. Every RUNNING row/, "carrying the same four checks");
 });
 
-// The other half of the rule: a park that NAMES a blocker row is a row the sweep can unpark, so it stays open
-// and the alert names it.
-test("a parked row that names its blocker is still open work, and is named in the alert", async (t) => {
+// The other half of the rule: a park that NAMES a blocker row is a row the sweep can unpark, so it still raises the
+// sweep - but it is PARKED, and this notice counts it on its own side of the line and never as open work (row 1832).
+test("a parked row that names its blocker still raises the sweep, and is counted apart from the open rows", async (t) => {
   const rows = [
     { id: 60, title: "the blocker", state: "queued" },
     { id: 61, title: "waits on the blocker", state: "parked", hold: { kind: "task", value: "#60" }, reason: "after #60" },
@@ -320,15 +321,105 @@ test("a parked row that names its blocker is still open work, and is named in th
   const { assistant, said } = await board(t, { tasks: rows });
   const alert = assistant.checkQueueIdle(assistant.bootedAt + 31 * MINUTE, []);
   assert.ok(alert && alert.rule === "queuesweep", "a park with a named blocker is work a sweep can act on");
-  assert.match(alert.title, /2 rows still open/);
-  assert.match(alert.detail, /#61/, "the parked row is named, so the sweep knows which park to test");
+  assert.match(alert.title, /1 row still open/, "and the park is not one of the open rows");
+  assert.match(alert.title, /1 row is parked/, "the park is counted on its own side of the headline");
+  assert.match(alert.detail, /its queue holds #60 - open work/, "the open list names only the row that can run");
+  assert.match(alert.detail, /1 row parked and counted apart, never as open work: #61/, "the park is named, so the sweep knows which park to test");
   assert.ok(
-    alert.evidence.some((e) => e.label === "#61" && /parked/.test(e.value)),
+    alert.evidence.some((e) => e.label === "#61" && /parked/.test(e.value) && /task #60/.test(e.value)),
     "and it reads as parked on its blocker",
   );
   await wait();
   assert.equal(said.length, 1);
   assert.match(said[0].text, /4\. Every PARKED row: is the row it names as its blocker done\?/, "the four checks are unchanged");
+});
+
+// ROW 1832, SHAPE ONE: A QUEUE THAT IS PARKED, NOT IDLE. The notice fired "21 rows still open" at a queue holding 19
+// or 20 parks with a reason on each, and named #1810 and #1814 after both had read abandoned. Its counts and its id
+// list are the digest's read now: open is queued or running, parked is counted apart, and a closed row is in no list.
+test("a queue of parks and no queued row says nothing can run, counts the parks apart, and names no closed row", async (t) => {
+  const rows = [
+    // The two rows the notice used to name hours after they were closed: abandoned is closed, so it is in no list.
+    { id: 1810, title: "the abandoned one", state: "abandoned" },
+    { id: 1814, title: "the other abandoned one", state: "abandoned", doneAt: new Date().toISOString() },
+    { id: 1901, title: "waits on the blocker", state: "parked", hold: { kind: "task", value: "#1900" }, reason: "after #1900" },
+    { id: 1902, title: "waits on a thread", state: "parked", hold: { kind: "thread", value: "wtgui-waiting-aaa111" }, reason: "that run has to end" },
+    { id: 1903, title: "the reader's own park", state: "parked", hold: { kind: "manual", value: "" }, reason: "not before the release" },
+    { id: 1904, title: "a park with a reason and no hold", state: "parked", reason: "later" },
+    { id: 1905, title: "a park nobody wrote down", state: "parked" },
+  ];
+  const { assistant, said } = await board(t, { tasks: rows });
+  const alert = assistant.checkQueueIdle(assistant.bootedAt + 31 * MINUTE, []);
+  assert.ok(alert && alert.rule === "queuesweep", "a queue a sweep can still unpark is a queue worth a notice");
+  assert.equal(alert.title, "nothing has run for 30 min - nothing can run: 5 rows are parked", "the headline says what is true");
+  assert.doesNotMatch(alert.title, /still open/, "and never that parked rows are open work");
+  assert.match(alert.detail, /nothing is queued and nothing is running/, "the shape is stated before the counts");
+  assert.match(alert.detail, /5 rows parked and counted apart, never as open work: #1901, #1902, #1903, #1904, #1905/, "the parks are their own list");
+  assert.doesNotMatch(alert.detail, /its queue holds/, "no open list is printed for a queue with nothing open");
+  // A CLOSED ROW IS IN NO LIST AT ALL: not the headline, not the detail, not one chip.
+  assert.doesNotMatch(JSON.stringify(alert), /#1810|#1814/, "a row that reads abandoned is not named as work");
+  assert.ok(!alert.evidence.some((e) => /abandoned|done/.test(String(e.value))), "and no chip reports a closed state");
+  assert.ok(alert.evidence.some((e) => e.label === "#1901" && /parked · .* · task #1900/.test(e.value)), "each park carries what releases it");
+  assert.ok(alert.evidence.some((e) => e.label === "#1904" && /parked · .* · later/.test(e.value)), "a park the reader explained carries that reason");
+  assert.ok(alert.evidence.some((e) => e.label === "#1905" && /no hold and no reason recorded/.test(e.value)), "a park nobody wrote down says so");
+  await wait();
+  assert.equal(said.length, 1, "the notice still goes out: it is the one alarm that catches a board gone quiet");
+  assert.match(said[0].text, /\[queuesweep\] nothing has run for 30 min - nothing can run: 5 rows are parked/, "the wake carries the same sentence");
+  assert.doesNotMatch(said[0].text, /#1810|#1814/, "and no closed id rides in the wake text either");
+});
+
+// ROW 1832, SHAPE TWO: ONE ROW THAT CAN RUN IS STILL THE ALARM IT ALWAYS WAS. The fix is the count's SOURCE, not the
+// alarm, so a queued row with nothing running keeps the line the rule has raised since it existed.
+test("one queued row and nothing running still raises the alarm the old line raises", async (t) => {
+  const rows = [
+    { id: 42, title: "start the sweep", state: "queued" },
+    { id: 116, title: "parked for the reader", state: "parked", hold: { kind: "manual", value: "" }, reason: "later" },
+    { id: 1810, title: "the abandoned one", state: "abandoned" },
+    { id: 1811, title: "the landed one", state: "done", doneAt: new Date().toISOString() },
+  ];
+  const { assistant, said } = await board(t, { tasks: rows });
+  const alert = assistant.checkQueueIdle(assistant.bootedAt + 31 * MINUTE, []);
+  assert.ok(alert && alert.rule === "queuesweep", "a queued row is work left on a quiet board");
+  assert.equal(alert.title, "nothing has run for 30 min - 1 row still open · 1 row is parked", "the old alarm, word for word");
+  assert.doesNotMatch(alert.title, /nothing can run/, "a row that can run is not a parked queue");
+  assert.match(alert.detail, /no live run of Assistant #1 for 30 minutes; its queue holds #42 - open work, so sweep it before the board goes any quieter/, "the reason names the row that is work");
+  assert.doesNotMatch(alert.detail, /its queue holds [^;]*#116/, "the park is not in the open list");
+  assert.doesNotMatch(JSON.stringify(alert), /#1810|#1811/, "and no closed row is named");
+  await wait();
+  assert.equal(said.length, 1);
+  assert.match(said[0].text, /\[queuesweep\] nothing has run for 30 min - 1 row still open/, "the wake still says the alarm's own words");
+});
+
+// THE PIN: the two shapes are one read and two headlines, and a refactor that merges them again has to fail here.
+test("the parked shape and the open shape cannot merge: one read, two headlines, no closed id in either", async (t) => {
+  const parkBoard = await board(t, {
+    tasks: [{ id: 1901, title: "waits on the blocker", state: "parked", hold: { kind: "task", value: "#1900" }, reason: "after #1900" }],
+  });
+  const queuedBoard = await board(t, {
+    tasks: [
+      { id: 42, title: "start the sweep", state: "queued" },
+      { id: 1901, title: "waits on the blocker", state: "parked", hold: { kind: "task", value: "#1900" }, reason: "after #1900" },
+    ],
+  });
+  const parked = parkBoard.assistant.checkQueueIdle(parkBoard.assistant.bootedAt + 31 * MINUTE, []);
+  const queued = queuedBoard.assistant.checkQueueIdle(queuedBoard.assistant.bootedAt + 31 * MINUTE, []);
+  assert.equal(parked?.title, "nothing has run for 30 min - nothing can run: 1 row is parked", "a park alone is the parked shape");
+  assert.equal(queued?.title, "nothing has run for 30 min - 1 row still open · 1 row is parked", "the same park beside a queued row is the open shape");
+  // The park is the SAME ROW on both boards: parked on one, parked and counted apart on the other. Never open.
+  assert.doesNotMatch(parked.title, /still open/);
+  assert.doesNotMatch(queued.title, /nothing can run/);
+  assert.match(parked.detail, /1 row parked and counted apart, never as open work: #1901/);
+  assert.match(queued.detail, /its queue holds #42 - open work/);
+  assert.doesNotMatch(queued.detail, /its queue holds [^;]*#1901/, "the park is not an open row on either shape");
+  // Both shapes are the notice's own read: the count on the headline is the number of parked rows the same read named.
+  for (const alert of [parked, queued]) {
+    const parks = alert.evidence.filter((e) => /^parked ·/.test(String(e.value))).length;
+    assert.equal(parks, 1, "the read names exactly the one park");
+    assert.doesNotMatch(JSON.stringify(alert), /"done"|abandoned/);
+  }
+  await wait();
+  assert.equal(parkBoard.said.length, 1);
+  assert.equal(queuedBoard.said.length, 1);
 });
 
 test("a sweep never becomes a second run on a live thread", async (t) => {
