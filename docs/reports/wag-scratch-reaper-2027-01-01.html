@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The wag scratch tree: measured, and reaped by a rule - row 1813</title>
+<style>
+  :root { color-scheme: light dark; --ink:#1b1d22; --dim:#5b6270; --line:#d8dce4; --panel:#f6f7f9; --accent:#0b6b52; --warn:#8a4b00; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e7e9ee; --dim:#a2a9b6; --line:#2c313b; --panel:#151920; --accent:#57d0a4; --warn:#e0a458; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 64px; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: Canvas; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 18px 0 8px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
+  .card b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .card span { color: var(--dim); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  .rule { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin: 12px 0; }
+  .note { border-left: 3px solid var(--warn); padding: 2px 0 2px 12px; margin: 12px 0; color: var(--ink); }
+  .cite { color: var(--dim); font-size: 12.5px; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  footer { margin-top: 40px; color: var(--dim); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The wag scratch tree: measured, and reaped by a rule</h1>
+  <p class="sub">Queue row 1813. Measured at <code>3.92.11</code> on base <code>3417aa80</code>, 2027-01-01. The tree is the panel's own scratch root, <code>&lt;tmpdir&gt;/wag</code>.</p>
+
+  <div class="strip">
+    <div class="card"><b>66.32 GB</b><span>before, 1,137,865 files</span></div>
+    <div class="card"><b>24.68 GB</b><span>after, 488,685 files</span></div>
+    <div class="card"><b>452 folders</b><span>named by the dry run, all removed</span></div>
+    <div class="card"><b>39,740 MiB</b><span>41.7 GB, 650,224 files</span></div>
+    <div class="card"><b>232 folders kept</b><span>each with the rule that kept it</span></div>
+  </div>
+
+  <h2>1. The defect, in numbers</h2>
+  <p>A run died with <em>"Hermes couldn't save this conversation to disk, so it stopped rather than lose your messages"</em> on a disk that was not full. It was the scratch tree: every run is told to keep its throwaway files in <code>&lt;scratchDir&gt;/&lt;job id&gt;</code>, the only thing that removes one is <code>sweepRunScratch</code>, called when a run <em>settles</em> (<span class="cite">lib/paths.js:819</span>), and a killed run, a restored board or an install older than that sweep leaves its folder standing with nothing ever looking again.</p>
+  <p>The census (<code>node tools/reap-wag-scratch.mjs --measure</code>, <span class="cite">tools/reap-wag-scratch.mjs:621</span>), before anything was touched:</p>
+  <table>
+    <tr><th>reading</th><th class="n">before</th><th class="n">after</th></tr>
+    <tr><td>bytes under the root</td><td class="n">66.32 GB</td><td class="n">24.68 GB</td></tr>
+    <tr><td>files (one inode each)</td><td class="n">1,137,865</td><td class="n">488,685</td></tr>
+    <tr><td>folders</td><td class="n">123,369</td><td class="n">72,408</td></tr>
+    <tr><td>job folders (eight hex characters)</td><td class="n">683 holding 65.92 GB</td><td class="n">233 holding 24.28 GB</td></tr>
+    <tr><td>other folders, and loose files at the root</td><td class="n">11 and 94 (78 MB)</td><td class="n">11 and 94</td></tr>
+    <tr><td>age by the newest write inside: under 1 day</td><td class="n">135 (6.50 GB)</td><td class="n">134 (5.72 GB)</td></tr>
+    <tr><td>1 to 7 days</td><td class="n">332 (35.53 GB)</td><td class="n">48 (10.79 GB)</td></tr>
+    <tr><td>7 to 30 days</td><td class="n">205 (23.89 GB)</td><td class="n">40 (7.77 GB)</td></tr>
+    <tr><td>over 30 days</td><td class="n">11 (0.00 GB, empty)</td><td class="n">11 (0.00 GB, empty)</td></tr>
+  </table>
+  <p>The age is read from the newest <em>file</em> inside each folder, never from the folder's own timestamp: a folder's timestamp moves when a child is added or removed, so it reports a folder as fresh while a file inside it was written a week ago.</p>
+  <p>The ten largest before the sweep: 2.91 GB (<code>e2e4749a</code>, 48,645 files), 1.55 GB, 1.29 GB, 1.28 GB, 1.27 GB, 1.21 GB, 1.16 GB, 1.14 GB, 1.09 GB, 0.98 GB. Nine of the ten were removed; the tenth is a folder holding a fixture repository and is kept by the git rule below.</p>
+
+  <h2>2. The rule, and why it cannot take the wrong folder</h2>
+  <p>A folder is a candidate when its name is exactly eight lowercase hex characters (the panel's job id shape, <span class="cite">tools/reap-wag-scratch.mjs:61</span>). Then, in this order, four refusals and two conditions (<code>judgeEntry</code>, <span class="cite">tools/reap-wag-scratch.mjs:329</span>):</p>
+
+  <div class="rule"><strong>1. A folder a live run holds is never taken.</strong> Three independent reads, none of them a clock: the job store's status for that id must be a settled one (<code>done</code>, <code>failed</code>, <code>cancelled</code>, <code>interrupted</code>, <code>crashed</code>, <code>error</code>, <code>lost</code>, <code>killed</code> - <span class="cite">tools/reap-wag-scratch.mjs:64</span>); no job the store lists as live may have its <code>cwd</code>, <code>ownerPath</code>, <code>worktreePath</code> or <code>tree.path</code> inside the folder; and no live process's command line may name it (<span class="cite">tools/reap-wag-scratch.mjs:355</span>). If this host will not read its process table, every folder is kept and the report says so.</div>
+
+  <div class="rule"><strong>2. A folder a queue row names as its tree is never taken.</strong> Every <code>state/assistants/&lt;id&gt;/queue.json</code> is read from disk, with no server running, and every path a row names is collected - <code>worktree</code>, <code>trees[]</code>, <code>threadTrees</code>, <code>agentRows</code>, <code>row.path</code>, <code>files</code>. A folder that is one of those paths, holds one, or sits inside one is kept and the row is named in the reason (<span class="cite">tools/reap-wag-scratch.mjs:368</span>). On this tree the rows named 1,700 paths and none of them was inside a job folder.</div>
+
+  <div class="rule"><strong>3. Nothing under a path that is a git worktree or a repository is taken.</strong> Checked on disk rather than by a list: a <code>.git</code> entry anywhere inside the folder - a directory for a clone, a file for a worktree - keeps the whole folder, at any depth (<span class="cite">tools/reap-wag-scratch.mjs:285</span>, <span class="cite">tools/reap-wag-scratch.mjs:389</span>). The depth limit is deliberately absent: the first reading found 8 folders holding a repository four and five levels down, inside a test kit's fixture (<code>&lt;job&gt;/run132/fixture/repos/proj-001/.git</code>), and a rule that took one would delete a repository somebody can still open. The panel's own project roots (<code>projects.json</code>, 133 paths) and every job record's worktree path are checked in both directions as well.</div>
+
+  <div class="rule"><strong>4. A folder a landing receipt or a deliverable still points at is never taken.</strong> Both stores are read as text and every path under the root is collected; a path is under the root only at a directory boundary, so a proving box beside the tree that merely shares the name prefix (<code>&lt;tmpdir&gt;/wag-verify-landing-...</code>) is not read as a record (<span class="cite">tools/reap-wag-scratch.mjs:224</span>, <span class="cite">tools/reap-wag-scratch.mjs:395</span>).</div>
+
+  <div class="rule"><strong>Then, and only then, the two conditions that allow a reap.</strong> (a) The job store records the id with a settled status - or, under the widening, the store does not know the id at all. (b) Nothing has been written inside the folder for longer than the stated bound, 24 hours by default (<span class="cite">tools/reap-wag-scratch.mjs:407</span>). The age bound is a second condition, never the first: a timestamp cannot tell a finished run from a quiet one.</div>
+
+  <h3>Why "the store does not know it" needs a widening, and what the widening refuses</h3>
+  <p>The store keeps the newest 80 conversations by start time (<span class="cite">lib/jobs/persist.js:119</span>), so 664 of the 683 folders on this host had no record left. Absence from a store that evicts by start time is not by itself proof of a finished run, so those folders are kept unless the reader widens the rule with <code>--unrecorded-age &lt;hours&gt;</code> - the same deliberate widening <code>tools/sweep-landing-scratch.mjs</code> gives an unstamped proving box. The widening refuses anything under two hours, because the panel caps a run's wall clock at <code>jobMaxRuntimeSeconds</code> (one hour by default, <span class="cite">lib/jobs.js:1340</span>) and a folder written to inside that window could still be a live run's.</p>
+
+  <h2>3. The dry run, against the real tree</h2>
+  <p>Default reading (no widening, 24 hour bound). It names nothing, and that is the rule working: every folder on the tree is kept by a rule, and the report says which.</p>
+  <pre>readings: job store 80 job(s), 2 live; queue rows name 1,700 path(s); projects 133;
+          receipts/deliverables 308 file(s) name 0 path(s) under the root; processes 537
+entries: 684 job folder(s), 105 other entry(ies) not judged
+NAMED: nothing. Every job folder is kept by a rule, listed below.
+KEPT 572 by unrecorded: no job record names it, and the widening that would take a forgotten one is off
+KEPT  96 by git: it holds a git checkout (repro/.git), and no reaper takes a worktree or a clone
+KEPT  14 by too-new: its newest write is 2.23 h old, inside the 24 h bound
+KEPT   2 by live-job: the job store still lists job 0958505f as live</pre>
+
+  <p>The widened reading (<code>--unrecorded-age 24</code>), which is the one that was applied:</p>
+  <pre>entries: 684 job folder(s), 105 other entry(ies) not judged
+NAMED 00e244a0  11.5 MB  36 file(s)  - unrecorded: the job store has forgotten job 00e244a0
+        (it keeps the newest 80) and nothing has written to it for 36.4 h, past the 24 h widening
+NAMED 018e192b  1124.2 MB  52504 file(s) - unrecorded: ... nothing has written to it for 69.61 h
+NAMED 01b08aa4  3.0 MB  40 file(s)  - unrecorded: ... nothing has written to it for 225.47 h
+... 449 more, each printed with its own id, size, file count and age ...
+named total: 452 folder(s), 39740.0 MB, 650224 file(s)
+KEPT 116 by too-new: its newest write is 16.76 h old, inside the 24 h bound
+KEPT 104 by git: it holds a git checkout (repro/.git), and no reaper takes a worktree or a clone
+KEPT  11 by no-writes: it holds no file, so it has no write to age
+KEPT   1 by live-job: the job store still lists job 0958505f as live
+kept total: 232 folder(s), 23149.9 MB, 473874 file(s)</pre>
+
+  <p class="note">The live folder named in that last line is this run's own: <code>0958505f</code> is the job writing this report, the store lists it as running, and the reaper kept it. That is the "a live run's folder is kept" proof, from the real tree and not from a fixture.</p>
+
+  <h2>4. The live run</h2>
+  <p><code>--apply</code> refuses to run without a plan, so the only list a live run can act on is the one the dry run printed. <code>--plan &lt;file&gt;</code> writes it; <code>--apply --plan &lt;file&gt;</code> walks that list, re-reads the cheap guards for each entry (a folder that became a live job's, a row's tree, a git checkout or a record's target between the two reads is skipped and said so), and removes nothing that is not on it.</p>
+  <pre>reap-wag-scratch --apply: (plan made 17:41:08, applied 18:11:58)
+  removed 452 of 452 planned folder(s), 39740.0 MB, 650224 file(s);
+  skipped 0, failed 0, already gone 0</pre>
+  <p>The same plan applied a second time, 24 minutes later:</p>
+  <pre>removed 0 of 452 planned folder(s), 0.0 MB, 0 file(s); skipped 0, failed 0, already gone 452</pre>
+  <p>Nothing was deleted by hand at any point in this run: the 452 folders above are the whole of the removal, and the census confirms it (66.32 GB down to 24.68 GB, 1,137,865 files down to 488,685).</p>
+  <p>A dry run taken immediately after the apply named two folders, <code>4ecf9a4b</code> (494.2 MB) and <code>e8cd2272</code> (256.1 MB), both at 24.02 and 24.03 hours of quiet. They are not regrowth: they were 23.5 hours old when the plan was made and crossed the bound while the apply was running. A rule with an age bound keeps finding folders as time passes, which is what makes it a rule rather than a one-time mop; the next sweep owns them.</p>
+
+  <h2>5. What was kept, and why</h2>
+  <table>
+    <tr><th>rule</th><th class="n">folders</th><th>what it means</th></tr>
+    <tr><td><code>git</code></td><td class="n">104</td><td>holds a <code>.git</code> anywhere inside: a landing clone, a worktree, or a test kit's fixture repository.</td></tr>
+    <tr><td><code>too-new</code></td><td class="n">116</td><td>written to inside the 24 hour bound, whatever the job store says about it.</td></tr>
+    <tr><td><code>no-writes</code></td><td class="n">11</td><td>holds no file at all, so there is no write to measure an age from. Kept rather than guessed at.</td></tr>
+    <tr><td><code>live-job</code></td><td class="n">1</td><td>this run's own folder: the store lists job <code>0958505f</code> as running.</td></tr>
+  </table>
+
+  <h2>6. The test</h2>
+  <p><code>test/reap-wag-scratch.test.js</code>, seven claims, run as <code>node --test test/reap-wag-scratch.test.js</code> (7 pass, 0 fail). The fixture the brief asked for is claim 1: a running job's folder (<code>bbbbbbbb</code>, the store says running), a folder holding a live worktree (<code>cccccccc</code>, <code>work/.git</code>) and a folder holding a fixture repository four levels down (<code>a1b2c3d4</code>) sit beside a done job's folder (<code>aaaaaaaa</code>), and the dry run names exactly one of them:</p>
+  <pre>NAMED aaaaaaaa  0.0 MB  1 file(s)  - job-record: the job store records job aaaaaaaa as done
+KEPT   1 by live-job: the job store still lists job bbbbbbbb as live
+KEPT   2 by git: it holds a git checkout (work/.git), and no reaper takes a worktree or a clone</pre>
+  <p>The other six: a queue row that names the folder as its tree keeps it even when the record says done; a forgotten folder is kept by default and named only under the widening; the age bound keeps a settled job's folder written to inside it; the live run refuses to run without a plan, skips a folder that became live, and removes nothing on a second pass; the census counts bytes, files and folders and never follows a link; a receipt pointing inside a folder keeps it while a sibling that shares the name prefix does not.</p>
+
+  <h2>7. The other store, named and not touched</h2>
+  <p><code>~/.hermes/state.db</code> measured 11,092,226,048 bytes (11.09 GB) during this run. It is the gateway's own conversation store, not the panel's, and this row does not touch it. Pruning it is a different change with a different owner: the gateway would need a retention rule of its own (delete settled sessions and their messages, then <code>VACUUM</code> to return the pages), and nothing in the panel can do that safely from outside.</p>
+
+  <h2>8. What this landing does not do</h2>
+  <ul>
+    <li>It does not schedule itself. Row 1813 asks for a boot-time or scheduled sweep with a size cap; this is the rule and its dry run, which is what a schedule should call. The widening is off by default, so a scheduled run must pass <code>--unrecorded-age</code> to reclaim anything the store has forgotten.</li>
+    <li>It does not add the panel's diagnostics line. The census is one command (<code>--measure</code>), and reading it on a page is a separate surface this landing stays out of.</li>
+    <li>It leaves the 11 empty folders and the 116 folders written to inside the bound. Both are decisions for a later reading, not omissions.</li>
+  </ul>
+
+  <h2>How to run it</h2>
+  <pre>node tools/reap-wag-scratch.mjs                       the dry run: every folder named, by rule
+node tools/reap-wag-scratch.mjs --measure             the census: bytes, files, folders, age bands
+node tools/reap-wag-scratch.mjs --unrecorded-age 24 --plan plan.json    the widening, and its list
+node tools/reap-wag-scratch.mjs --apply --plan plan.json                remove exactly that list</pre>
+
+  <footer>
+    Measured on 2027-01-01 at <code>3.92.11</code>, base <code>3417aa80</code>, on a 506.3 GB volume that ended the run with 83.0 GB free (the run that died had 50 GB free). Every number above comes from <code>node tools/reap-wag-scratch.mjs</code> run against the live tree, and the rule it enforces is <code>tools/reap-wag-scratch.mjs</code> with <code>test/reap-wag-scratch.test.js</code> beside it.
+  </footer>
+</main>
+</body>
+</html>
