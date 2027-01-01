@@ -606,6 +606,7 @@ function paneFor(records, id = "assistant-1") {
     // at slice load, so each has to resolve.
     "openInitiativeCard",
     "openInitiativesTab",
+    "assistantStateHome",
     `${region}; return { renderAssistantSettings, renderWatchdog, FIRST_ASSISTANT };`,
   )(
     document,
@@ -633,6 +634,7 @@ function paneFor(records, id = "assistant-1") {
     () => {},
     () => {},
     () => {},
+    () => state,
   );
   api.renderAssistantSettings(id, true);
   return hosts.get(id === "assistant-1" ? "as-settings" : `as-settings-${id.replace(/^assistant-/, "")}`).innerHTML;
