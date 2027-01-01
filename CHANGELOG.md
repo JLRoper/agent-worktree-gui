@@ -4,18 +4,49 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.21 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.23 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1632 releases from v0.1.0 (2026-10-20) to v3.92.21 (2026-12-31), 4617 commits listed between the tags. The landing's own version bump
+1634 releases from v0.1.0 (2026-10-20) to v3.92.23 (2026-12-31), 4628 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.23 — 2026-12-31 · 2 commits
+
+[`a8eb04d`](https://github.com/JLRoper/agent-worktree-gui/commit/a8eb04d7252418bef3469594ee3c2f5558127985) · [compare v3.92.22...v3.92.23](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.22...v3.92.23)
+
+### Performance
+
+- perf(backend): eliminate event-loop stalls, async collision probes, cache gzip/ETag, fix jobs cache key ([`bb1a4d4`](https://github.com/JLRoper/agent-worktree-gui/commit/bb1a4d40cead05a14dc0835fef680e22c3b2a504))
+
+### Docs & tests
+
+- docs: render the changelog - 1633 releases ([`66555d5`](https://github.com/JLRoper/agent-worktree-gui/commit/66555d52af4b22c45dd55a5fd21fe516a625c717))
+
+## v3.92.22 — 2026-12-31 · 9 commits
+
+[`dac967d`](https://github.com/JLRoper/agent-worktree-gui/commit/dac967d36e69fddd0139d6ec1eae137af98227ef) · [compare v3.92.21...v3.92.22](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.21...v3.92.22)
+
+### Fixed
+
+- fix(store): rowsFor answers from a per-project index, and a project's turnover list is parsed once (row 1820) ([`1f47e58`](https://github.com/JLRoper/agent-worktree-gui/commit/1f47e58b8efa3a9f58c6f7ab9f3ca4cbe86d8b8f))
+- fix(project-turnover): the list memo compares the entries, not the array identity (row 1820) ([`a795f34`](https://github.com/JLRoper/agent-worktree-gui/commit/a795f3443e97db48ec46e79b0c0171e1cd4e42ea))
+
+### Docs & tests
+
+- docs: render the changelog - 1632 releases ([`16b7e62`](https://github.com/JLRoper/agent-worktree-gui/commit/16b7e624ebff70efdcf40e9d0939fc89208339a5))
+- docs: the row 1820 reading - the live 20-minute window before the change, and the two holders at the function in both trees ([`80adc03`](https://github.com/JLRoper/agent-worktree-gui/commit/80adc0370e614a74a33854a28541f6a0d5c6521b))
+- test(store): the index cases name their rows relative to the store, not with a drive letter ([`ceea942`](https://github.com/JLRoper/agent-worktree-gui/commit/ceea94286cac6480a473deafaaf717355db89518))
+- docs: the row 1820 page names the release this landing writes - v3.92.19 ([`3c90a21`](https://github.com/JLRoper/agent-worktree-gui/commit/3c90a21067186228ca73f38feb8f78007d410d2b))
+- docs: the row 1820 page names the release this landing writes - v3.92.20 ([`4c36992`](https://github.com/JLRoper/agent-worktree-gui/commit/4c369923b5a0707f9ed566d852ce2b4ff961dbfe))
+- docs: the row 1820 page names the release this landing writes - v3.92.21 ([`6efbdf7`](https://github.com/JLRoper/agent-worktree-gui/commit/6efbdf7e59fc29052ba8612599143b323787881b))
+- docs: the row 1820 page names the release this landing writes - v3.92.22 ([`f9f854c`](https://github.com/JLRoper/agent-worktree-gui/commit/f9f854c7c793b0e2e466813ed23ad6194e4bddff))
 
 ## v3.92.21 — 2026-12-31 · 2 commits
 
