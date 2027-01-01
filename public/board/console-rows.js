@@ -617,12 +617,38 @@ function dropThoughtPreviews(turn) {
   if (keep.length !== buf.length) state.jobLines.set(turn.id, keep);
 }
 
+const MAX_JOB_LINE_VERSIONS = 500;
+
+// Drop stale per-turn version counters once their turn is no longer in state.jobs or state.jobLines, and bound
+// settled unbuffered entries so a long-lived tab cannot accumulate keys indefinitely.
+function pruneJobLineVersions() {
+  const versions = state.jobLineVersion;
+  if (!versions || !versions.size) return 0;
+  let dropped = 0;
+  for (const id of [...versions.keys()]) {
+    if (state.jobs?.has(id) || state.jobLines?.has(id)) continue;
+    versions.delete(id);
+    dropped += 1;
+  }
+  if (versions.size > MAX_JOB_LINE_VERSIONS) {
+    for (const id of [...versions.keys()]) {
+      if (versions.size <= MAX_JOB_LINE_VERSIONS) break;
+      if (state.jobLines?.has(id)) continue;
+      if (state.jobs?.has(id) && typeof turnLive === "function" && turnLive(state.jobs.get(id))) continue;
+      versions.delete(id);
+      dropped += 1;
+    }
+  }
+  return dropped;
+}
+
 // A store read changes ROWS of the console, so the console is what is repainted. The version bump is the
 // repaint's licence: paintStreamConsole skips a console whose own appends have drawn the current record, and
 // a store read is not an append.
 function repaintThoughts(turn) {
   if (!state.jobLineVersion) state.jobLineVersion = new Map();
   state.jobLineVersion.set(turn.id, (state.jobLineVersion.get(turn.id) || 0) + 1);
+  if (state.jobLineVersion.size > MAX_JOB_LINE_VERSIONS) pruneJobLineVersions();
   paintStreamConsole(turn, "");
   if (document.querySelector(`pre.job-out[data-out="${CSS.escape(turn.id)}@pin"]`)) paintStreamConsole(turn, "@pin");
 }

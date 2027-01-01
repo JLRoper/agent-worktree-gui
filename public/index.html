@@ -2577,11 +2577,38 @@
           await load();
         }
       });
-      void load();
-      setInterval(() => {
-        if (document.hidden) return;
-        void load();
-      }, 5000);
+      const settingsEl = document.getElementById("settings");
+      const gatewayEl = document.getElementById("settings-panel-gateway");
+      const isVisible = () =>
+        !document.hidden &&
+        Boolean(settingsEl) &&
+        !settingsEl.classList.contains("hidden") &&
+        Boolean(gatewayEl) &&
+        !gatewayEl.hidden;
+      let pollTimer = 0;
+      const syncPoll = () => {
+        if (isVisible()) {
+          if (!pollTimer) {
+            void load();
+            pollTimer = setInterval(() => {
+              if (!isVisible()) return;
+              void load();
+            }, 5000);
+          }
+          return;
+        }
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = 0;
+        }
+      };
+      if (typeof MutationObserver === "function") {
+        const obs = new MutationObserver(syncPoll);
+        if (settingsEl) obs.observe(settingsEl, { attributes: true, attributeFilter: ["class"] });
+        if (gatewayEl) obs.observe(gatewayEl, { attributes: true, attributeFilter: ["hidden"] });
+      }
+      document.addEventListener("visibilitychange", syncPoll);
+      syncPoll();
     })();
   </script>
 </body>

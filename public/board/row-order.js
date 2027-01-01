@@ -453,17 +453,69 @@ const DETAIL_VOLATILE = new Set([
   "live", "liveWhy", "signals", "lastAliveAt", "ageMs", "nextReadAt", "pollSeconds", "scannedAt", "tookMs", "activityAt",
 ]);
 function stableStringify(v) {
-  if (v == null || typeof v !== "object") return JSON.stringify(v);
+  if (v === null) return "null";
+  const t = typeof v;
+  if (t === "boolean") return v ? "true" : "false";
+  if (t === "number") return Number.isFinite(v) ? String(v) : "null";
+  if (t !== "object") return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
   return `{${Object.keys(v)
     .sort()
     .map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`)
     .join(",")}}`;
 }
+function detailValueEqual(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
+  const aArr = Array.isArray(a);
+  if (aArr !== Array.isArray(b)) return false;
+  if (aArr) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!detailValueEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  let aDef = 0;
+  for (let i = 0; i < ak.length; i += 1) {
+    const k = ak[i];
+    if (a[k] === undefined) continue;
+    aDef += 1;
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !detailValueEqual(a[k], b[k])) return false;
+  }
+  let bDef = 0;
+  for (let i = 0; i < bk.length; i += 1) if (b[bk[i]] !== undefined) bDef += 1;
+  return aDef === bDef;
+}
+function rowDetailEqual(a, b) {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return a === b;
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  let aDef = 0;
+  for (let i = 0; i < ak.length; i += 1) {
+    const k = ak[i];
+    if (DETAIL_VOLATILE.has(k) || a[k] === undefined) continue;
+    aDef += 1;
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !detailValueEqual(a[k], b[k])) return false;
+  }
+  let bDef = 0;
+  for (let i = 0; i < bk.length; i += 1) {
+    const k = bk[i];
+    if (!DETAIL_VOLATILE.has(k) && b[k] !== undefined) bDef += 1;
+  }
+  return aDef === bDef;
+}
 function rowDetailSig(row) {
-  const keep = {};
-  for (const k of Object.keys(row || {})) if (!DETAIL_VOLATILE.has(k)) keep[k] = row[k];
-  return stableStringify(keep);
+  const keys = Object.keys(row || {}).filter((k) => !DETAIL_VOLATILE.has(k)).sort();
+  let out = "{";
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (i) out += ",";
+    out += `${JSON.stringify(k)}:${stableStringify(row[k])}`;
+  }
+  return `${out}}`;
 }
 
 function queueRow(project, row, opts) {
@@ -653,15 +705,25 @@ function placeRowBoard(project, row, { flash = false } = {}) {
   // slot, and a move is a remove-then-insert: each scroll box inside the card comes back at its first line and a
   // selection is dropped. With several agents in one row every scanner pass disturbed all of them. So the detail is
   // kept — its cards left exactly where they are — unless something it draws actually changed.
-  const detailSig = rowDetailSig(row);
-  const keepDetail = Boolean(oldDetail && oldDetail.isConnected && oldDetail.dataset.dsig === detailSig);
+  const openRow = rowDrawsOpen(key);
+  const hasDetail = Boolean(oldDetail && oldDetail.isConnected && oldDetail.dataset.dsig);
+  let detailSig = "";
+  let keepDetail = false;
+  if (openRow && hasDetail && oldDetail._detailRow && oldDetail._detailRow !== row && rowDetailEqual(oldDetail._detailRow, row)) {
+    keepDetail = true;
+    oldDetail._detailRow = row;
+  } else if (openRow) {
+    detailSig = rowDetailSig(row);
+    keepDetail = Boolean(oldDetail && oldDetail.isConnected && oldDetail.dataset.dsig === detailSig);
+    if (keepDetail) oldDetail._detailRow = row;
+  }
   // Only when the detail is really leaving: this detaches its child consoles into a holder to be re-attached below.
   const heldSubs = oldDetail && !keepDetail ? holdSubConsoles(oldDetail) : [];
   // A detail carrying cards is not taken down before its cards are carried out of it. fillAgentSlots() reads each
   // console's place off the node it is about to move, and a node that has already left the page reports 0 - the top,
   // which is the wrong answer for a reader who parked it. The rebuilt detail is attached below, the cards move into it
   // while the old one is still on screen, and only then does the old one go.
-  const cardOut = Boolean(oldDetail && oldDetail.isConnected && rowDrawsOpen(key) && !keepDetail);
+  const cardOut = Boolean(oldDetail && oldDetail.isConnected && openRow && !keepDetail);
   beginDomMove();
   if (oldDetail && !keepDetail && !cardOut) oldDetail.remove();
   // Any other copy for this key is a stray from an earlier render: one row, one detail.
@@ -672,7 +734,7 @@ function placeRowBoard(project, row, { flash = false } = {}) {
   if (old) old.replaceWith(newTr);
   else tbody.appendChild(newTr);
   state.rowEls.set(key, newTr);
-  if (rowDrawsOpen(key) && keepDetail) {
+  if (openRow && keepDetail) {
     // Nothing the detail draws changed: keep the element — and every console inside it — exactly where it is.
     state.detailEls.set(key, oldDetail);
     // `old.replaceWith(newTr)` already leaves the detail as the new row's next sibling. Only move it if some other
@@ -682,11 +744,14 @@ function placeRowBoard(project, row, { flash = false } = {}) {
       newTr.after(oldDetail);
       releaseScrolls(held);
     }
-  } else if (rowDrawsOpen(key)) {
+  } else if (openRow) {
     const h2 = document.createElement("tbody");
     h2.innerHTML = detailHtml(row);
     const dEl = h2.firstElementChild;
-    if (dEl) dEl.dataset.dsig = detailSig;
+    if (dEl) {
+      dEl.dataset.dsig = detailSig;
+      dEl._detailRow = row;
+    }
     // The detail hangs under this row: it is hidden with it when its group is folded, and a rebuild of the row
     // must not drop that.
     markUnder(dEl, key);

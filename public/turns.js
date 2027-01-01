@@ -91,14 +91,57 @@ function turnState() {
 const turnOrder = (a, b) =>
   (Date.parse(a.startedAt || "") || 0) - (Date.parse(b.startedAt || "") || 0) || (a.turn || 0) - (b.turn || 0);
 
+// Memoize grouped/sorted conversations against the live jobs Map and the fields grouping, sorting, or archiving read.
+// Kept inside this block so tests slicing from `turnOrder` to `turnSeqOf` receive the helpers together.
+let convMemo = null;
+function sameConvJobs(jobs, snap) {
+  if (!snap || jobs.size !== snap.refs.length) return false;
+  let i = 0;
+  for (const j of jobs.values()) {
+    if (
+      j !== snap.refs[i] ||
+      j.id !== snap.ids[i] ||
+      (j.thread || j.id) !== snap.threads[i] ||
+      (j.startedAt || "") !== snap.started[i] ||
+      (j.turn || 0) !== snap.turns[i] ||
+      (j.archivedAt || "") !== snap.archived[i]
+    ) {
+      return false;
+    }
+    i += 1;
+  }
+  return true;
+}
+
 function allConversations() {
+  const jobs = turnState().jobs;
+  if (convMemo && convMemo.jobs === jobs && sameConvJobs(jobs, convMemo.snap)) {
+    return convMemo.all;
+  }
+  const refs = [];
+  const ids = [];
+  const threads = [];
+  const started = [];
+  const turnNums = [];
+  const archived = [];
+  const startedMs = new Map();
   const groups = new Map();
-  for (const j of turnState().jobs.values()) {
+  for (const j of jobs.values()) {
     const key = j.thread || j.id;
+    const rawStarted = j.startedAt || "";
+    const turnNum = j.turn || 0;
+    refs.push(j);
+    ids.push(j.id);
+    threads.push(key);
+    started.push(rawStarted);
+    turnNums.push(turnNum);
+    archived.push(j.archivedAt || "");
+    startedMs.set(j, Date.parse(rawStarted) || 0);
     const arr = groups.get(key) || [];
     arr.push(j);
     groups.set(key, arr);
   }
+  const cmp = (a, b) => (startedMs.get(a) - startedMs.get(b)) || (a.turn || 0) - (b.turn || 0);
   const out = [];
   for (const [thread, turns] of groups) {
     // By the clock, not by `turn`. That counter is `siblings.length + 1` over the jobs KEEP_JOBS still holds, so
@@ -106,10 +149,18 @@ function allConversations() {
     // it replaced was still 8, and the card drew "turn 7 · running" ABOVE "turn 8 · interrupted" — running on top
     // of interrupted, which is exactly what a reader reads as a contradiction (measured live on 7473). The clock
     // only moves forward, so it orders the list; the counter is the tiebreaker for one millisecond.
-    turns.sort(turnOrder);
+    turns.sort(cmp);
     out.push({ thread, turns, first: turns[0], latest: turns[turns.length - 1] });
   }
   out.sort((a, b) => String(b.latest.startedAt).localeCompare(String(a.latest.startedAt)));
+  convMemo = {
+    jobs,
+    snap: { refs, ids, threads, started, turns: turnNums, archived },
+    all: out,
+    filtered: null,
+    showArch: false,
+    agentArchivedFn: null,
+  };
   return out;
 }
 
@@ -124,7 +175,23 @@ function conversations() {
   // A script that runs before app.js has executed has neither predicate yet (a classic page is one scope, and app.js
   // declares both): nothing is filtered on that page, which is the behaviour every build before this one had.
   if (typeof showArchivedAgents !== "function" || typeof agentArchived !== "function") return all;
-  return showArchivedAgents() ? all : all.filter((c) => !agentArchived(c.latest));
+  const showArch = Boolean(showArchivedAgents());
+  if (
+    convMemo &&
+    convMemo.all === all &&
+    convMemo.filtered &&
+    convMemo.showArch === showArch &&
+    convMemo.agentArchivedFn === agentArchived
+  ) {
+    return convMemo.filtered;
+  }
+  const filtered = showArch ? all : all.filter((c) => !agentArchived(c.latest));
+  if (convMemo && convMemo.all === all) {
+    convMemo.showArch = showArch;
+    convMemo.agentArchivedFn = agentArchived;
+    convMemo.filtered = filtered;
+  }
+  return filtered;
 }
 
 // The number a turn is drawn under (see `turnHead`): its place in the thread by the clock. The one-second clock tick

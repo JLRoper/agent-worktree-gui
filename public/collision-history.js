@@ -70,7 +70,7 @@ const CO_GAP = 6;
 const CO_SLOP = 3;
 const CO_RECT_KEY = "wtgui.collisions.rect";
 const CO_POLL_MS = 5000;
-const CO_COUNT_MS = 4000;
+const CO_COUNT_MS = 30_000;
 const CO_COUNT_AFTER_FRAME_MS = 1200;
 
 const coGeo = { rect: null, sized: false, drag: null, resize: null };
@@ -379,34 +379,34 @@ async function collisionHistoryRefreshCount() {
   }
 }
 
-// The two frames that can change this number: a JOB frame (a side's task closed, so the pair may have stood down) and a
-// SNAPSHOT frame (the sweep filed, settled or handed a pair over and told every open page). Debounced, so a burst of
-// frames costs one request rather than one per frame.
+// Job and snapshot frames can change this number. Debounced, so a burst costs one request.
 function collisionHistoryHookStream() {
   const es = typeof state !== "undefined" ? state?.es : null;
-  if (!es || typeof es.addEventListener !== "function" || es.__collisionCount) return;
+  if (!es || typeof es.addEventListener !== "function" || es.__collisionCount) return Boolean(es && es.__collisionCount);
   es.__collisionCount = true;
   const soon = () => {
+    if (document.hidden) return;
     clearTimeout(collisionHist.pendingOnce);
-    collisionHist.pendingOnce = setTimeout(() => void collisionHistoryRefreshCount(), CO_COUNT_AFTER_FRAME_MS);
+    collisionHist.pendingOnce = setTimeout(() => { if (!document.hidden) void collisionHistoryRefreshCount(); }, CO_COUNT_AFTER_FRAME_MS);
   };
   es.addEventListener("jobs", soon);
   es.addEventListener("snapshot", soon);
+  return true;
 }
 
 function collisionHistoryCountStart() {
-  collisionHistoryHookStream();
-  void collisionHistoryRefreshCount();
+  if (!collisionHistoryHookStream()) {
+    const wait = setInterval(() => { if (collisionHistoryHookStream()) clearInterval(wait); }, 1000);
+  }
+  if (!document.hidden) void collisionHistoryRefreshCount();
+  const run = () => { collisionHistoryHookStream(); if (!document.hidden) void collisionHistoryRefreshCount(); };
   clearInterval(collisionHist.pendingTick);
-  collisionHist.pendingTick = setInterval(() => {
-    collisionHistoryHookStream();
-    if (document.hidden) return; // a hidden page has nobody reading the button, and the next focus reads again
-    void collisionHistoryRefreshCount();
-  }, CO_COUNT_MS);
+  if (typeof wtClock !== "undefined" && typeof wtClock.add === "function") { collisionHist.pendingTick = null; wtClock.add("collision-count", CO_COUNT_MS, run); }
+  else collisionHist.pendingTick = setInterval(run, CO_COUNT_MS);
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) void collisionHistoryRefreshCount();
+  if (!document.hidden) { if (collisionHist.open) void collisionHistoryFetch(); void collisionHistoryRefreshCount(); }
 });
 
 // ---- open, close, and the shared press ------------------------------------------------------------------------

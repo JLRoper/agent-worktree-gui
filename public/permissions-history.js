@@ -460,7 +460,7 @@ async function permissionsReask(btn) {
 // it (measured 2026-11-26: a live "waiting on you" card beside a badge with no number), and the same route read is
 // what the popup's own footer counts - so a read that has not landed yet can only make the button late, never make a
 // waiting request invisible.
-const PH_COUNT_MS = 4000;
+const PH_COUNT_MS = 60_000;
 const PH_COUNT_AFTER_FRAME_MS = 1200;
 
 function setPermissionsPending(n) {
@@ -497,35 +497,35 @@ async function permissionsHistoryRefreshCount() {
   }
 }
 
-// A frame is the moment a request arrives, is answered or expires. The read is debounced so a burst of frames (a run
-// starting, a tree landing) costs one request rather than one per frame. Same debounce, same slow tick, same painting
-// as the Clarify button: this is not a second notification path.
+// A frame is the moment a request arrives, is answered or expires. Debounced so a burst costs one request.
 function permissionsHistoryHookStream() {
   const es = typeof state !== "undefined" ? state?.es : null;
-  if (!es || typeof es.addEventListener !== "function" || es.__permissionsCount) return;
+  if (!es || typeof es.addEventListener !== "function" || es.__permissionsCount) return Boolean(es && es.__permissionsCount);
   es.__permissionsCount = true;
   const after = () => {
+    if (document.hidden) return;
     clearTimeout(permissionsHist.pendingOnce);
-    permissionsHist.pendingOnce = setTimeout(() => void permissionsHistoryRefreshCount(), PH_COUNT_AFTER_FRAME_MS);
+    permissionsHist.pendingOnce = setTimeout(() => { if (!document.hidden) void permissionsHistoryRefreshCount(); }, PH_COUNT_AFTER_FRAME_MS);
   };
   es.addEventListener("jobs", after);
   es.addEventListener("approval", after);
   es.addEventListener("approval-answered", after);
+  es.addEventListener("approval-orphaned", after);
+  return true;
 }
 
 function permissionsHistoryCountStart() {
-  permissionsHistoryHookStream();
-  void permissionsHistoryRefreshCount();
-  clearInterval(permissionsHist.pendingTick);
-  permissionsHist.pendingTick = setInterval(() => {
-    permissionsHistoryHookStream();
-    if (document.hidden) return; // a hidden page has nobody reading the button, and the next focus reads again
-    void permissionsHistoryRefreshCount();
-  }, PH_COUNT_MS);
-}
-
-document.addEventListener("visibilitychange", () => {
+  if (!permissionsHistoryHookStream()) {
+    const wait = setInterval(() => { if (permissionsHistoryHookStream()) clearInterval(wait); }, 1000);
+  }
   if (!document.hidden) void permissionsHistoryRefreshCount();
+  const run = () => { permissionsHistoryHookStream(); if (!document.hidden) void permissionsHistoryRefreshCount(); };
+  clearInterval(permissionsHist.pendingTick);
+  if (typeof wtClock !== "undefined" && typeof wtClock.add === "function") { permissionsHist.pendingTick = null; wtClock.add("permissions-count", PH_COUNT_MS, run); }
+  else permissionsHist.pendingTick = setInterval(run, PH_COUNT_MS);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { if (permissionsHist.open) void permissionsHistoryFetch(); void permissionsHistoryRefreshCount(); }
 });
 
 // ---- open, close, and the shared press ------------------------------------------------------------------------
@@ -567,7 +567,7 @@ function permissionsHistoryOpen({ focus = true } = {}) {
 
 function phClockTick() {
   const pop = permissionsHist.el;
-  if (!pop || pop.hidden) return;
+  if (!pop || pop.hidden || document.hidden) return;
   const C = phCore();
   const now = Date.now();
   for (const when of pop.querySelectorAll("[data-ph-until]")) {

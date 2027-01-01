@@ -3121,6 +3121,72 @@ state.subConsoleReads = state.subConsoleReads || new Map();
 // so the position cannot ride on the element the way holdScrolls() carries it.
 state.subConsoleTop = state.subConsoleTop || new Map();
 
+// Bound multi-hour client caches to MAX_TURN_BUFFERS (default 120), preserving live/open/loading/visible entries so
+// active cards neither lose scroll state nor thrash `sweepThinking()` re-reads.
+function trimMapCache(map, cap, keep) {
+  if (!map || map.size <= cap) return 0;
+  let dropped = 0;
+  for (const key of [...map.keys()]) {
+    if (map.size <= cap) break;
+    if (keep(key)) continue;
+    map.delete(key);
+    dropped += 1;
+  }
+  return dropped;
+}
+
+function trimObjectCache(obj, cap, keep) {
+  if (!obj) return 0;
+  const keys = Object.keys(obj);
+  if (keys.length <= cap) return 0;
+  let remaining = keys.length;
+  let dropped = 0;
+  for (const key of keys) {
+    if (remaining <= cap) break;
+    if (keep(key)) continue;
+    delete obj[key];
+    remaining -= 1;
+    dropped += 1;
+  }
+  return dropped;
+}
+
+function pruneClientCaches(cap = typeof MAX_TURN_BUFFERS === "number" ? MAX_TURN_BUFFERS : 120) {
+  const visibleTurns = new Set();
+  if (typeof placedNodes === "function") {
+    for (const el of placedNodes("pre.job-out")) {
+      const id = el.dataset && el.dataset.out ? String(el.dataset.out) : "";
+      if (!id) continue;
+      visibleTurns.add(id.endsWith("@pin") ? id.slice(0, -4) : id);
+    }
+  }
+  const openThreads = new Set();
+  if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
+    for (const card of document.querySelectorAll(".job[data-thread]")) {
+      if (card.dataset && card.dataset.thread) openThreads.add(card.dataset.thread);
+    }
+  }
+  const keepTurn = (key) => {
+    const id = key.endsWith("@pin") ? key.slice(0, -4) : key;
+    if (visibleTurns.has(id)) return true;
+    const job = state.jobs && state.jobs.get(id);
+    if (!job) return false;
+    if (openThreads.has(job.thread || job.id)) return true;
+    return typeof turnLive === "function" && turnLive(job);
+  };
+  const keepThink = (key) => Boolean(state.thinkLoading && state.thinkLoading.has(key)) || keepTurn(key);
+  const keepSub = (key) =>
+    Boolean((state.openSubConsole && state.openSubConsole.has(key)) || (state.subConsoles && state.subConsoles.get(key)?.running));
+  let dropped = 0;
+  dropped += trimMapCache(state.thinkCache, cap, keepThink);
+  dropped += trimMapCache(state.subConsoles, cap, keepSub);
+  dropped += trimMapCache(state.subConsoleReads, cap, keepSub);
+  dropped += trimMapCache(state.subConsoleTop, cap, keepSub);
+  dropped += trimObjectCache(state.outScrolls, cap, keepTurn);
+  dropped += trimObjectCache(state.outPinned, cap, keepTurn);
+  return dropped;
+}
+
 // 5s: one small request for the whole board, and well inside the time it takes to read a card. Registered on the
 // page's one clock at the bottom of this file (public/core/panel-clock.js).
 
@@ -3129,10 +3195,15 @@ state.subConsoleTop = state.subConsoleTop || new Map();
 // A settled turn that still carries preview blocks is read ONCE more: that read is what replaces the live rows with
 // the store's recorded blocks, so each thought keeps one copy in the console.
 function sweepThinking() {
+  let byThread = null;
   for (const card of document.querySelectorAll(".job[data-thread]")) {
     const thread = card.dataset.thread;
     if (!thread || !thinkingOn(thread)) continue;
-    const conv = conversations().find((c) => c.thread === thread);
+    if (!byThread) {
+      byThread = new Map();
+      for (const c of conversations()) byThread.set(c.thread, c);
+    }
+    const conv = byThread.get(thread);
     if (!conv) continue;
     for (const turn of conv.turns) {
       const entry = state.thinkCache.get(turn.id);
@@ -4429,9 +4500,71 @@ document.addEventListener("visibilitychange", () => {
 // The block scrolls like a console: new thinking keeps the newest line in view unless the reader has gone back up.
 // Without this every repaint (every couple of seconds while a turn runs) put the body back at its first line.
 state.subConsolePinned = state.subConsolePinned || new Map(); // child console id -> false once the reader scrolls up
-copyObserver.observe(document.documentElement, { childList: true, subtree: true });
+// Scope non-passive wheel/gesture listeners to `.job-out` elements so the rest of the page stays on the
+// compositor's passive scroll path. Browsers still require `{ passive: false }` on the listener itself to allow
+// `preventDefault()` for Ctrl+wheel console zoom and Safari trackpad pinch suppression.
+const consoleZoomZonesBound = new WeakSet();
+const onConsoleGesture = (e) => {
+  if (e.cancelable) e.preventDefault();
+  e.stopPropagation();
+};
+function bindConsoleZoomZones(root) {
+  if (!root || root.nodeType !== 1) return;
+  const zones = [];
+  if (root.matches?.(".job-out")) zones.push(root);
+  if (root.firstElementChild && root.querySelectorAll) {
+    for (const el of root.querySelectorAll(".job-out")) zones.push(el);
+  }
+  for (const zone of zones) {
+    if (consoleZoomZonesBound.has(zone)) continue;
+    consoleZoomZonesBound.add(zone);
+    zone.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });
+    zone.addEventListener("gesturestart", onConsoleGesture, { passive: false, capture: true });
+    zone.addEventListener("gesturechange", onConsoleGesture, { passive: false, capture: true });
+  }
+}
+
+// Coalesce burst DOM mutations across tasks into one animation frame (or microtask while hidden), skip
+// self-inflicted `.copy-block` insertions, and guard `watchMotion` on leaf/non-dot subtrees.
+const pendingAddedNodes = new Set();
+let copyFlushScheduled = false;
+function flushAddedNodes() {
+  copyFlushScheduled = false;
+  if (!pendingAddedNodes.size) return;
+  const nodes = [...pendingAddedNodes];
+  pendingAddedNodes.clear();
+  for (const node of nodes) {
+    if (!node.isConnected) continue;
+    mountCopyButtons(node);
+    if (node.matches?.(".pulse-dot") || (node.firstElementChild && node.querySelector?.(".pulse-dot"))) {
+      watchMotion(node);
+    }
+    if (typeof scheduleCommandFoldMark === "function") scheduleCommandFoldMark(node);
+    bindConsoleZoomZones(node);
+  }
+}
+const coalescedCopyObserver = new MutationObserver((records) => {
+  let added = false;
+  for (const r of records) {
+    for (const node of r.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      if (node.classList?.contains("copy-block")) continue;
+      pendingAddedNodes.add(node);
+      added = true;
+    }
+  }
+  if (!added || copyFlushScheduled) return;
+  copyFlushScheduled = true;
+  if (typeof requestAnimationFrame === "function" && !document.hidden) {
+    requestAnimationFrame(flushAddedNodes);
+  } else {
+    queueMicrotask(flushAddedNodes);
+  }
+});
+coalescedCopyObserver.observe(document.documentElement, { childList: true, subtree: true });
 mountCopyButtons(document.documentElement);
 watchMotion(document.documentElement);
+bindConsoleZoomZones(document.documentElement);
 
 // The watch placedNodes() reads (see there): its own observer, so a lookup can take the records waiting for it
 // without taking the copy observer's.
@@ -5144,9 +5277,9 @@ function setTopStat(name, text, title = "") {
 // slot that already holds it, in the same call that painted it, so the two surfaces cannot disagree - and the tick
 // that repaints the bar is the tick that repaints this. A fact the reader switched off has no stale copy here: its
 // slot is still painted while it is hidden, so its row reads the number the bar would draw.
-function paintHeaderStatsPopover() {
+function paintHeaderStatsPopover({ force = false } = {}) {
   const pop = $("topstats-pop");
-  if (!pop) return;
+  if (!pop || (pop.hidden && !force)) return;
   for (const row of pop.querySelectorAll("[data-pop-stat]")) {
     const name = row.dataset && row.dataset.popStat ? row.dataset.popStat : row.getAttribute("data-pop-stat");
     const value = row.querySelector("[data-pop-value]");
@@ -5177,7 +5310,7 @@ function topStatsOpen(on) {
   }
   // Painted BEFORE it is shown: a popover that appears with last minute's numbers and corrects itself a second later
   // is the defect this row exists to remove.
-  paintHeaderStatsPopover();
+  paintHeaderStatsPopover({ force: true });
   pop.hidden = false;
   btn.setAttribute("aria-expanded", "true");
 }
@@ -5703,20 +5836,8 @@ $("job-prompt").addEventListener("input", () => updateSpawnNote());
 // trackpad pinch zooming the page. They keep their names, their bytes and their order, and the module registers no
 // listener of its own.
 
-window.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });
-// Trackpad pinch arrives as a gesture in Safari, not as a ctrl+wheel, and would zoom the page under the pointer.
-for (const type of ["gesturestart", "gesturechange"]) {
-  window.addEventListener(
-    type,
-    (e) => {
-      const zone = e.target && e.target.closest ? e.target.closest(".job-out") : null;
-      if (!zone) return;
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
-    },
-    { passive: false, capture: true },
-  );
-}
+// Non-passive `wheel` (onConsoleWheel) and Safari `gesturestart`/`gesturechange` zoom guards are scoped directly to
+// each `.job-out` element by bindConsoleZoomZones() above, keeping page-wide scrolling off the main-thread gate.
 
 // A TODO item's disclosure is a pointer gesture, not a place to put the caret. The item being edited keeps its edit
 // box open right above the facts, and a plain button's mousedown would blur it (and take the caret mid-word); the
@@ -6321,12 +6442,17 @@ document.addEventListener("input", (e) => {
 });
 
 // A narrower window means fewer characters per line and more wrapped lines: re-measure what has content.
+let resizeMeasureFrame = 0;
 window.addEventListener("resize", () => {
-  for (const box of document.querySelectorAll(".reply-box, #job-prompt")) {
-    if (readBox(box)) growBoxToDraft(box, box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES);
-  }
-  // A resize moves every session pane's foot with it: a latched conversation follows, an untouched one is not read.
-  for (const body of document.querySelectorAll(".job-body")) followTailEvent(body, "grow");
+  if (resizeMeasureFrame) return;
+  resizeMeasureFrame = requestAnimationFrame(() => {
+    resizeMeasureFrame = 0;
+    for (const box of document.querySelectorAll(".reply-box, #job-prompt")) {
+      if (readBox(box)) growBoxToDraft(box, box.id === "job-prompt" ? SPAWN_MAX_LINES : REPLY_MAX_LINES);
+    }
+    // A resize moves every session pane's foot with it: a latched conversation follows, an untouched one is not read.
+    for (const body of document.querySelectorAll(".job-body")) followTailEvent(body, "grow");
+  });
 });
 
 // Typing in a folder's search box filters that folder in place: no re-render, so the caret and the
@@ -9332,6 +9458,7 @@ wtClock.add("blocks", 3000, refreshOpenBlocks);
 wtClock.add("roster", 5000, refreshSubagentRoster);
 wtClock.add("resync", 30000, tickAntiEntropy);
 wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
+wtClock.add("cache-prune", 30000, pruneClientCaches);
 // The reorder clock is registered by startReorderClock(), which the boot below calls: its period is the reader's own
 // setting, and a changed setting re-registers the same task.
 
