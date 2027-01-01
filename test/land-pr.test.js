@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readBackLine, readBackMerged, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, READBACK_ATTEMPTS, READBACK_WAIT_MS, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, alignRoute, baseMoveClaim, baseMoveClaimed, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, ghRebaseable, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readBackLine, readBackMerged, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, unrebaseableRefusal, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, READBACK_ATTEMPTS, READBACK_WAIT_MS, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -56,15 +56,21 @@ test("readPullRequest reduces gh's view to the facts the landing judges, GitHub'
   const named = readPullRequest('{"number":1741,"state":"MERGED","title":"fix: a card claims no room for the approvals dock","headRefName":"20261230_2130_ASSISTANT-2_approvalsDock","baseRefName":"main"}');
   assert.equal(named.title, "fix: a card claims no room for the approvals dock");
   assert.equal(named.head, "20261230_2130_ASSISTANT-2_approvalsDock");
-  assert.deepEqual(mergeRead(open), { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" });
+  assert.deepEqual(mergeRead(open), { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", rebaseable: null });
 
   const merged = readPullRequest({ number: 7, state: "MERGED", mergeCommit: { oid: "abc1234def" }, baseRefName: "main" });
   assert.equal(merged.merged, true);
   assert.equal(merged.mergeCommit, "abc1234def");
 
-  // A view that carries neither field is not "fine": it reads UNKNOWN, the same as GitHub mid-computation.
+  // A view that carries neither field is not "fine": it reads UNKNOWN, the same as GitHub mid-computation. `rebaseable`
+  // is a THIRD answer with its own default (queue row 1855): null, never false, because a host that did not say must
+  // not be read as a no.
   const bare = readPullRequest({ number: 7, state: "OPEN", baseRefName: "main" });
-  assert.deepEqual(mergeRead(bare), { mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" });
+  assert.deepEqual(mergeRead(bare), { mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN", rebaseable: null });
+  // The field travels through readPullRequest unchanged, in all three of its states.
+  assert.equal(readPullRequest({ number: 7, state: "OPEN", baseRefName: "main", mergeable: "MERGEABLE", rebaseable: false }).rebaseable, false);
+  assert.equal(readPullRequest({ number: 7, state: "OPEN", baseRefName: "main", mergeable: "MERGEABLE", rebaseable: true }).rebaseable, true);
+  assert.equal(readPullRequest({ number: 7, state: "OPEN", baseRefName: "main", mergeable: "MERGEABLE" }).rebaseable, null);
 });
 
 test("releaseCount reads the count out of the line the check prints, and invents none", () => {
@@ -456,6 +462,89 @@ test("only the refusal a branch carrying merge commits earns licenses the squash
   assert.equal(rebaseRefused("GraphQL: Pull request has merge conflicts (mergePullRequest)"), false);
   assert.equal(rebaseRefused("HTTP 502: Bad gateway"), false);
   assert.equal(rebaseRefused(""), false);
+  // THE SENTENCE THAT COST ROW 1806 AN HOUR (queue row 1855). PR #1876's head carried a merge commit of main, so the
+  // rebase could not be applied, and GitHub answered with a sentence about the base that was measured FALSE twice -
+  // origin/main was 39be9b6 before the attempt and 39be9b6 after the refusal. It matched nothing above, so the
+  // intended squash fallback never fired and the tool printed a cause that was not true.
+  assert.equal(rebaseRefused("GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)"), true);
+  assert.equal(rebaseRefused("Base branch has been updated. Review and try the merge again."), true);
+  // A refusal that names the base but is not the merge's own answer is still not a rebase refusal.
+  assert.equal(rebaseRefused("GraphQL: the base branch was deleted (mergePullRequest)"), false);
+});
+
+test("a head GitHub cannot linearise is refused by name with the remedy, before any merge", () => {
+  // THE MEASURED SHAPE (queue row 1855): PR #1876 read rebaseable false while mergeable true, and the lander's only
+  // merge is --rebase, so the merge could only ever be refused. The refusal is the plan's, by the field's own name,
+  // with the remedy in the same sentence - and it is knowable BEFORE the merge is attempted.
+  const shape = landPrPlan({ ...ok, pr: { ...ok.pr, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: false }, baseRef: "origin/main" });
+  assert.equal(shape.action, "refuse");
+  assert.equal(shape.code, "rebaseable");
+  assert.match(shape.why, /PR #7 is not rebaseable \(rebaseable: false\)/);
+  assert.match(shape.why, /the head carries a merge commit of its base, so it cannot be linearised; rebuild it merge-free/);
+  assert.match(shape.why, /git log --merges origin\/main\.\.HEAD/);
+  assert.match(shape.why, /no merge was attempted/);
+
+  // THE ANSWERS THAT MUST NOT REFUSE. `rebaseable: true` is the healthy PR and lands exactly as it did: the
+  // ordinary reading in this repository is MERGEABLE + BLOCKED, and that is a merge.
+  const healthy = landPrPlan({ ...ok, pr: { ...ok.pr, mergeStateStatus: "BLOCKED", rebaseable: true } });
+  assert.equal(healthy.action, "merge");
+  assert.equal(healthy.why, landPrPlan({ ...ok, pr: { ...ok.pr, mergeStateStatus: "BLOCKED" } }).why);
+  assert.match(healthy.why, /would be merged with --rebase --admin \(mergeable MERGEABLE, mergeStateStatus BLOCKED\)/);
+  // A host that did not send the field, and a MERGED pull request GitHub has stopped computing, are both not a no.
+  assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, mergeStateStatus: "BLOCKED", rebaseable: null } }).action, "merge");
+  assert.equal(landPrPlan({ ...ok, pr: { ...ok.pr, rebaseable: false, state: "MERGED", merged: true } }).action, "skip-merge");
+  // THE SQUASH ROUTE CAN LAND THAT HEAD: a squash does not replay the branch on the base, and it is the fallback the
+  // rebase route itself takes, so the gate does not delete the one route that works.
+  const squash = landPrPlan({ ...ok, method: "squash", pr: { ...ok.pr, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: false }, baseRef: "origin/main" });
+  assert.equal(squash.action, "merge");
+  assert.match(squash.why, /--squash --admin/);
+  // And the helper alone answers nothing for a PR the host did not describe.
+  assert.equal(unrebaseableRefusal({ pr: null }), null);
+});
+
+test("the rebaseable field is read through GraphQL, because gh pr view does not carry it", () => {
+  // MEASURED AGAINST THE REAL HOST (queue row 1855): `gh pr view --json ...,rebaseable` answers
+  // `Unknown JSON field: "rebaseable"` and the whole read fails, so the field is read on the API gh is a client of.
+  const pr = { number: 7, url: "https://github.com/JLRoper/agent-worktree-gui/pull/7" };
+  const seen = [];
+  const answer = (payload) => (args) => {
+    seen.push(args.join(" "));
+    return payload;
+  };
+  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":false}}}}'), pr), false);
+  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":true}}}}'), pr), true);
+  // The arguments name the field and the pull request, by the owner and name the url already carries.
+  assert.match(seen[0], /^api graphql -f query=query\(\$owner:String!,\$name:String!,\$n:Int!\)/);
+  assert.match(seen[0], /-f owner=JLRoper -f name=agent-worktree-gui -F n=7$/);
+  // A host that cannot answer is "not said", never a no: an error, a null from the API, a url that is not a pull
+  // request, and a view with no url at all.
+  assert.equal(ghRebaseable(() => {
+    throw new Error("HTTP 502: Bad gateway");
+  }, pr), null);
+  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":null}}}}'), pr), null);
+  assert.equal(ghRebaseable(answer("not json"), pr), null);
+  assert.equal(ghRebaseable(answer("{}"), { number: 7, url: "https://example.test/x/y" }), null);
+  assert.equal(ghRebaseable(answer("{}"), { number: 7 }), null);
+});
+
+test("a refusal that claims the base moved is checked against the base, and only a changed sha says it moved", () => {
+  const said = "GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)";
+  // The measured case: the same sha before the attempt and after the refusal. The claim is the host's, and the tool
+  // says so with the sha rather than repeating a cause that is not true.
+  const held = baseMoveClaim({ said, askedBase: "39be9b6a1c", currentBase: "39be9b6a1c", baseRef: "origin/main" });
+  assert.equal(held.moved, false);
+  assert.match(held.why, /origin\/main did not move - it is still 39be9b6/);
+  assert.match(held.why, /the host's own wording/);
+  // A base that really moved is reported as moved, with both shas.
+  const moved = baseMoveClaim({ said, askedBase: "39be9b6a1c", currentBase: "51c0d77ee2", baseRef: "origin/main" });
+  assert.equal(moved.moved, true);
+  assert.match(moved.why, /origin\/main moved from 39be9b6 to 51c0d77/);
+  // A refusal about something else says nothing about the base, and neither does one whose base could not be read.
+  assert.deepEqual(baseMoveClaim({ said: "GraphQL: Pull request has merge conflicts (mergePullRequest)", askedBase: "a", currentBase: "a" }), { moved: null, why: null });
+  assert.equal(baseMoveClaim({ said, askedBase: "39be9b6a1c", currentBase: null }).moved, null);
+  // The predicate is the one the merge step asks before it spends a fetch on the answer.
+  assert.equal(baseMoveClaimed(said), true);
+  assert.equal(baseMoveClaimed("GraphQL: This branch can't be rebased because it has merge commits"), false);
 });
 
 // The fold, as a decision over the branch's own commits. The successor's tree already carries the salvaged files,

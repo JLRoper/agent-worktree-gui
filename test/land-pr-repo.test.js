@@ -33,6 +33,15 @@ const LF = String.fromCharCode(10);
 // the pid that cut it, and this is the string that line carries.
 const KIT = "land-pr-repo.test.js";
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,title";
+// THE TWO HOST READS EVERY UNMERGED RUN MAKES BEFORE IT DECIDES ANYTHING (queue row 1855): the pull request itself
+// (`gh pr view`, whose field list does NOT carry rebaseable - asking for it answers Unknown JSON field and the whole
+// read fails) and the one narrow GraphQL read for that field. A MERGED pull request is read once: GitHub stops
+// computing the field and there is no merge left to gate.
+const REBASEABLE_QUERY = "query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){rebaseable}}}";
+const READS = (pr = 7, slug = "JTest/sandbox") => [
+  `pr view ${pr} --json ${VIEW_JSON}`,
+  `api graphql -f query=${REBASEABLE_QUERY} -f owner=${slug.split("/")[0]} -f name=${slug.split("/")[1]} -F n=${pr}`,
+];
 
 // A CAPTURE THE LANDING CARRIES, AS BYTES (row 1770). A real 4x3 PNG, built here so the fixture's bytes are this
 // file's own statement: the signature's first byte is 0x89 and the compressed stream carries bytes above 0x7f, which
@@ -375,6 +384,13 @@ if (argv[0] === "pr" && argv[1] === "view") {
   console.log(JSON.stringify(view));
   process.exit(0);
 }
+if (argv[0] === "api" && argv[1] === "graphql") {
+  // THE FIELD gh pr view DOES NOT CARRY (queue row 1855): the stand-in answers the one narrow GraphQL read with the
+  // pull request's own rebaseable, and with an explicit null when the case set none - which is "not said", not a no.
+  const said = state.view && typeof state.view.rebaseable === "boolean" ? state.view.rebaseable : null;
+  console.log(JSON.stringify({ data: { repository: { pullRequest: { rebaseable: said } } } }));
+  process.exit(0);
+}
 if (argv[0] === "pr" && argv[1] === "merge") {
   const { bare, branch, linked } = state.merge;
   const method = argv.includes("--squash") ? "squash" : "rebase";
@@ -387,11 +403,37 @@ if (argv[0] === "pr" && argv[1] === "merge") {
     execFileSync("git", ["-C", linked, "reset", "-q", "--hard", "refs/heads/" + branch], { stdio: "ignore" });
   }
   if (method === "rebase" && state.refuseRebase) {
-    console.error("GraphQL: This branch can't be rebased because it has merge commits (mergePullRequest)");
+    // "refuseRebase: true" is PR #956's refusal; a STRING is the exact answer the case needs (queue row 1855), which
+    // is how the generic "Base branch was modified" sentence is driven end to end.
+    console.error(typeof state.refuseRebase === "string" ? state.refuseRebase : "GraphQL: This branch can't be rebased because it has merge commits (mergePullRequest)");
+    process.exit(1);
+  }
+  // A SIBLING LANDING THAT REACHES main BETWEEN THE LANDER'S OWN READ AND THIS MERGE (queue row 1855). Here the base
+  // really moves, so a refusal that talks about the base is TRUE and the lander must say so with both shas - the other
+  // half of the case whose measured answer ("Base branch was modified" over an unchanged 39be9b6) cost row 1806 an
+  // hour. The move is written straight into the bare origin and touches a file the branch does not carry.
+  if (method === "rebase" && state.moveBaseBeforeMerge) {
+    const baseSha = gitOut("-C", bare, "rev-parse", "refs/heads/main");
+    const index = path.join(state.merge.dir, "moved-base.index");
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    try { rmSync(index, { force: true }); } catch {}
+    gitEnv(["-C", bare, "read-tree", baseSha + "^{tree}"], env);
+    const blob = gitEnv(["-C", bare, "hash-object", "-w", "--stdin"], env, state.moveBaseBeforeMerge.line || "the sibling landing that reached main\\n");
+    gitEnv(["-C", bare, "update-index", "--add", "--cacheinfo", "100644," + blob + "," + (state.moveBaseBeforeMerge.file || "sibling-lane.txt")], env);
+    const tree = gitEnv(["-C", bare, "write-tree"], env);
+    try { rmSync(index, { force: true }); } catch {}
+    const sibling = gitOut("-C", bare, "commit-tree", tree, "-p", baseSha, "-m", "docs: the sibling landing between the read and the merge");
+    gitOut("-C", bare, "update-ref", "refs/heads/main", sibling);
+    writeFileSync(path.join(state.merge.dir, "moved-base.txt"), sibling + "\\n", "utf8");
+    console.error("GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)");
     process.exit(1);
   }
   let tip;
   if (method === "squash") {
+    // THE HOST MERGES INTO THE BASE AS IT STANDS: a squash takes the base's CURRENT tip as its parent, which is what
+    // GitHub does when a sibling landing reached main after this lander's own read (queue row 1855). Without the read
+    // the stand-in would build its squash on a base its own origin has already moved past.
+    try { execFileSync("git", ["-C", linked, "fetch", "-q", bare, "+refs/heads/main:refs/remotes/origin/main"], { stdio: "ignore" }); } catch {}
     const base = gitOut("-C", linked, "rev-parse", "origin/main");
     const tree = state.squashDrops
       ? gitOut("-C", linked, "rev-parse", base + "^{tree}")
@@ -813,6 +855,18 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     writeFileSync(path.join(work, "test", "base-advance.test.mjs"), advanceTest(Boolean(extra.preflightAdvanceEveryTime)), "utf8");
     await gitAsync(work, ["add", "-A"]);
     await gitAsync(work, ["commit", "-q", "-m", "test: the sibling landing that reaches main while the pre-flight runs"]);
+  }
+  if (extra.mergeCommitHead) {
+    // THE HEAD THAT CARRIES A MERGE COMMIT OF ITS BASE (queue row 1855): PR #1876's shape, which GitHub reported as
+    // mergeable true and rebaseable false, and which no `--rebase` merge can land. main takes a commit the branch does
+    // not carry and the branch MERGES it, so the merge commit is real and the base is equally real.
+    await gitAsync(work, ["checkout", "-q", "main"]);
+    writeFileSync(path.join(work, "sibling-lane.txt"), "the sibling landing main carries\n", "utf8");
+    await gitAsync(work, ["add", "-A"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs: the sibling landing main carries"]);
+    await gitAsync(work, ["push", "-q", "origin", "main"]);
+    await gitAsync(work, ["checkout", "-q", "feature"]);
+    await gitAsync(work, ["merge", "-q", "--no-ff", "-m", "Merge branch 'main' into feature", "main"]);
   }
   // The claim `version.mjs apply` makes: an annotated v<version> on the branch's bump commit, pushed so every lane
   // reads the number as taken. A rebase merge re-creates that commit, and this is the tag it orphans. A branch that
@@ -1245,7 +1299,7 @@ test("a refused landing merges nothing, and says why before it touches the tip",
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
     assert.match(text, /land-pr: refused - PR #7 is CLOSED, not MERGED/);
-    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`]);
+    assert.deepEqual(box.calls(), READS());
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
   } finally {
     box.done();
@@ -1340,7 +1394,7 @@ test("a number that names another branch's already-merged pull request is refuse
     assert.match(text, /land-pr: number 7 resolves to PR #7, head 20261230_1531_ASSISTANT-3_emptyBand/, text);
     assert.match(text, /land-pr: refused - PR #7 is head 20261230_1531_ASSISTANT-3_emptyBand, this tree is on feature/, text);
     assert.match(text, /a queue row id is not a pull request number/, text);
-    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a wrong number sends no merge");
+    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a MERGED pull request is read once: there is no merge left to gate");
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
   } finally {
     box.done();
@@ -1367,7 +1421,7 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
       assert.match(text, new RegExp(`PR #7 reads OPEN, mergeable ${mergeable}, mergeStateStatus ${mergeStateStatus}`));
       assert.match(text, want);
       if (also) assert.match(text, also, text);
-      assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`], "a refusal sends no merge, and a run that pushed nothing does not wait");
+      assert.deepEqual(box.calls(), READS(), "a refusal sends no merge, and a run that pushed nothing does not wait");
     } finally {
       box.done();
     }
@@ -1654,6 +1708,113 @@ test("a squash that did not carry the branch is refused before the checkout move
   }
 });
 
+// THE FIELD THE LANDER NEVER READ (queue row 1855). PR #1876 read `rebaseable: false` while `mergeable: true` because
+// its head carried a merge commit of main, and the ruleset requires linear history. The lander's only merge is
+// `--rebase`, so that merge could only ever be refused - and it was refused with a sentence about a base nobody had
+// touched. The plan now reads the field and refuses that head BY NAME before anything is attempted, with the remedy.
+test("a head carrying a merge commit of its base is refused by name with the remedy, and no merge is attempted", { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: false },
+    { mergeCommitHead: true },
+  );
+  try {
+    // The fixture is the shape, not a claim about it: the head carries one merge commit its base does not.
+    assert.match(git(box.linked, ["log", "--merges", "--oneline", "origin/main..HEAD"]), /Merge branch 'main' into feature/);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+    const refusal = text.split("\n").filter((l) => /not rebaseable/.test(l)).join("\n");
+    t.diagnostic(`the refusal, verbatim: ${refusal}`);
+    assert.match(
+      text,
+      /land-pr: refused - PR #7 is not rebaseable \(rebaseable: false\) - the head carries a merge commit of its base, so it cannot be linearised; rebuild it merge-free/,
+    );
+    assert.match(text, /git log --merges origin\/main\.\.HEAD names each merge to drop, then push the branch/);
+    assert.match(text, /and run this again; no merge was attempted/);
+    // NO MERGE IS ASKED FOR: the refusal is the plan's, made before anything is asked of the host on the branch.
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), [], "the refused head sends no merge, and no fallback");
+    // And nothing moved: the base still carries what it carried, and the branch was not rewritten to suit the tool.
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "main"]));
+    assert.equal(git(box.work, ["rev-parse", "origin/feature"]), git(box.work, ["rev-parse", "feature"]));
+  } finally {
+    box.done();
+  }
+});
+
+// THE SENTENCE THE FALLBACK COULD NOT MATCH (queue row 1855). The rebase was refused with "Base branch was modified.
+// Review and try the merge again." over a base that had NOT moved (origin/main was 39be9b6 before the attempt and
+// 39be9b6 after the refusal, twice), and because that text matched none of rebaseRefused()'s patterns the intended
+// squash fallback never fired. It now does - and the tool says, with the sha, that the base did not move, so the
+// reader is not left with a cause that is not true.
+test("the merge's generic 'Base branch was modified' answer reaches the squash fallback, and the base is proved still", { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const box = await sandbox(
+    { state: "OPEN", mergeCommit: null, rebaseable: true },
+    { refuseRebase: "GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)" },
+  );
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    const shown = text
+      .split("\n")
+      .filter((l) => /refused the rebase merge|did not move|falling back to|land-pr: merged -|land-pr: done -/.test(l))
+      .join("\n");
+    t.diagnostic(`the fallback, verbatim:\n${shown}`);
+    // The rebase was tried, was refused, and the squash was asked for - the fallback fired on the generic sentence.
+    assert.deepEqual(
+      box.calls().filter((l) => l.startsWith("pr merge")),
+      ["pr merge 7 --rebase --admin", "pr merge 7 --squash --admin"],
+      text,
+    );
+    assert.match(text, /GitHub refused the rebase merge - GraphQL: Base branch was modified\. Review and try the merge again\./);
+    // THE BASE DID NOT MOVE, and the tool says so with the sha it asked the merge on, quoting the host's own wording
+    // rather than reporting a base that shifted.
+    assert.match(text, new RegExp(`origin/main did not move - it is still ${before.slice(0, 7)}, the base this merge was asked on`));
+    assert.match(text, /so "the base was modified" is the host's own wording, not this repository's state/);
+    assert.match(text, /falling back to --squash --admin/);
+    assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
+    // The landing is real: origin/main carries one squash commit whose tree is the branch's, and the render on top of it.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", "origin/feature^{tree}"]));
+    assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]));
+    assert.match(text, /changelog --check reads current - 2 releases/);
+  } finally {
+    box.done();
+  }
+});
+
+// THE OTHER HALF OF THE SAME SENTENCE (queue row 1855): here the base REALLY moves between the read and the merge, and
+// the refusal is about it. The tool must say so, with both shas, rather than only ever denying the claim.
+test("a base that really moved between the read and the merge is reported as moved, with both shas", { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const box = await sandbox(
+    { state: "OPEN", mergeCommit: null, rebaseable: true },
+    { moveBaseBeforeMerge: { file: "sibling-lane.txt", line: "the sibling landing that reached main\n" } },
+  );
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    // The sibling landing really reached main: a commit the lander's own read of the base did not carry.
+    const moved = readFileSync(path.join(box.dir, "moved-base.txt"), "utf8").trim();
+    t.diagnostic(`the move, verbatim: ${text.split("\n").filter((l) => /origin\/main moved from/.test(l)).join("\n")}`);
+    assert.notEqual(moved, before, "the fixture moved the base");
+    assert.equal(r.status, 0, text);
+    assert.match(
+      text,
+      new RegExp(`origin/main moved from ${before.slice(0, 7)} to ${moved.slice(0, 7)} while this merge was being attempted, so the refusal is about the base`),
+    );
+    // And the landing still finishes, on the base as it stands: a squash is safe against a base that moved.
+    assert.match(text, /falling back to --squash --admin/);
+    assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]));
+    assert.match(text, /changelog --check reads current - 2 releases/);
+  } finally {
+    box.done();
+  }
+});
+
 // The landing prompt's command, run as written: a squash is the route the reader asked for, so it is asked for
 // FIRST and no rebase is tried behind it. The fake host below makes one squash commit whose tree is the branch's,
 // which is what the tool must prove before it moves the checkout or renders.
@@ -1867,7 +2028,7 @@ test("a page claiming a number the landing will not write is refused, naming bot
     assert.doesNotMatch(text, /fix the level/, "no level produces the page's number, so the page is the half to fix");
     // Nothing merged, nothing moved, and the host was only asked to read the pull request.
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
-    assert.deepEqual(box.calls(), [`pr view 7 --json ${VIEW_JSON}`]);
+    assert.deepEqual(box.calls(), READS());
   } finally {
     box.done();
   }

@@ -80,6 +80,16 @@
 // no longer rebases cleanly over the files the landing writes, and the branch's copies of them are copies the base
 // itself carried, the branch is aligned onto the base again and the receipt proved there before any merge.
 //
+// THE FIELD THAT SAYS THE MERGE CANNOT BE ATTEMPTED (queue row 1855). `mergeable` and `rebaseable` answer different
+// questions: mergeable says a merge can be MADE, rebaseable says the head can be LINEARISED onto the base. A head
+// carrying a merge commit of its base reads `mergeable: true` with `rebaseable: false` - PR #1876 did, on this
+// repository - and this tool's only merge is `--rebase`, so that merge could only ever be refused. It was refused with
+// "Base branch was modified. Review and try the merge again.", a sentence about the base nobody had touched, and the
+// intended squash fallback never fired because that text matched none of its patterns. So `rebaseable` is read in the
+// plan and the head is refused BY NAME before the merge is attempted, with the remedy; the generic sentence is taught
+// to the fallback; and a refusal that talks about the base is checked against the base's actual sha before it is
+// repeated. The same push of a merge-free head on the same base read `rebaseable: true` and merged at once.
+//
 // A rebase merge GitHub will not perform - a turnover branch that merged the base into itself carries merge
 // commits, and GitHub refuses to rebase those - falls back to `--squash --admin`, and the merged tree is proved
 // against the branch tip before the landing is called finished. A squash collapses commits, so only the TREE
@@ -331,6 +341,10 @@ export function mergeRead(pr) {
   return {
     mergeable: String((pr && pr.mergeable) || "UNKNOWN").toUpperCase(),
     mergeStateStatus: String((pr && pr.mergeStateStatus) || "UNKNOWN").toUpperCase(),
+    // `rebaseable` is the second question (queue row 1855), and it is kept as a THREE-WAY answer: true, false, or null
+    // when the host did not send it. A stand-in host and a GitHub that has not computed it both send nothing, and
+    // "not said" must never be read as "no" - only an explicit false refuses.
+    rebaseable: pr && typeof pr.rebaseable === "boolean" ? pr.rebaseable : null,
   };
 }
 
@@ -345,6 +359,63 @@ export function mergeRefusal(pr) {
   if (read.mergeable === "UNKNOWN") return { field: "mergeable", value: "UNKNOWN", unknown: true };
   if (read.mergeStateStatus === "UNKNOWN") return { field: "mergeStateStatus", value: "UNKNOWN", unknown: true };
   return null;
+}
+
+// A HEAD THAT CANNOT BE LINEARISED, REFUSED BEFORE THE MERGE IS ATTEMPTED (queue row 1855). PR #1876 read
+// `rebaseable: false` with `mergeable: true` because its head carried a merge commit of main, and this lander's only
+// merge is `--rebase`, so the merge could only ever be refused - with GitHub's "Base branch was modified. Review and
+// try the merge again.", which reads as a base that moved and had not. The field is knowable at the plan, so it is
+// answered here, by name, with the remedy in the same sentence: a head that cannot be rebased is rebuilt merge-free,
+// it is not re-run. A MERGED PR is exempt, and `rebaseable: null` is never a refusal - a host that did not say must
+// not be read as a no.
+//
+// THE SQUASH ROUTE IS NOT REFUSED. A squash does not replay the branch on the base, so a merge commit in the head is
+// no obstacle to it - and squashing is exactly the fallback this tool's own rebase route takes when GitHub will not
+// rebase. Refusing the one route that can land this head would delete the escape hatch instead of warning about it.
+export function unrebaseableRefusal({ pr = null, baseRef = "main", method = "rebase" } = {}) {
+  if (!pr || pr.merged) return null;
+  if (method === "squash") return null;
+  if (mergeRead(pr).rebaseable !== false) return null;
+  return {
+    action: "refuse",
+    code: "rebaseable",
+    why:
+      `PR #${pr.number} is not rebaseable (rebaseable: false) - the head carries a merge commit of its base, so it cannot be ` +
+      `linearised; rebuild it merge-free (git log --merges ${baseRef}..HEAD names each merge to drop, then push the branch) ` +
+      `and run this again; no merge was attempted`,
+  };
+}
+
+// WHAT THE BASE DID, MEASURED RATHER THAN REPEATED (queue row 1855). GitHub answers a rebase it cannot apply with
+// "Base branch was modified. Review and try the merge again." - a sentence about the base - and this lander passed it
+// on as the cause. On PR #1876 it was measured false twice: origin/main was 39be9b6 before the attempt and 39be9b6
+// after the refusal. So the claim is READ and then CHECKED: the sha the merge was asked on is compared with the base
+// now, and only a changed sha is reported as a base that moved. An unchanged one says so, with the sha, and the
+// merge's own words stay the answer - printed verbatim by the caller.
+export function baseMoveClaimed(text) {
+  return /base branch (?:was|has been) (?:modified|updated)/i.test(String(text || ""));
+}
+
+export function baseMoveClaim({ said = null, askedBase = null, currentBase = null, baseRef = "origin/main" } = {}) {
+  if (!baseMoveClaimed(said)) return { moved: null, why: null };
+  if (askedBase && currentBase && askedBase === currentBase) {
+    return {
+      moved: false,
+      why:
+        `${baseRef} did not move - it is still ${short(askedBase)}, the base this merge was asked on - so "the base was ` +
+        `modified" is the host's own wording, not this repository's state`,
+    };
+  }
+  if (askedBase && currentBase) {
+    return {
+      moved: true,
+      why: `${baseRef} moved from ${short(askedBase)} to ${short(currentBase)} while this merge was being attempted, so the refusal is about the base`,
+    };
+  }
+  return {
+    moved: null,
+    why: `${baseRef} could not be read after the refusal, so whether it moved cannot be said - the merge's answer stands on its own`,
+  };
 }
 
 // The PR as gh reports it, reduced to the facts the landing judges. `merged` is the only state this command acts
@@ -413,7 +484,7 @@ export function prHeadRefusal({ pr = null, branch = null, headIsAncestor = false
 // and 1632). A checkout's dirty files, its staged index and the branch it happens to be on are facts about that
 // checkout; the landing renders and stages in a scratch clone of its own (`openLandingTree`), so none of them can
 // decide whether a pull request may land. `primaryStanding` is what reports them, in a line that is not a refusal.
-export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false, settle = null }) {
+export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false, settle = null, baseRef = null }) {
   // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
   // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
   // rebase route replays it, which is what GitHub's own rebase would produce).
@@ -462,6 +533,11 @@ export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsA
           ` - ${settleSentence(settle)}`,
       };
     }
+    // THE HEAD'S OWN SHAPE, judged beside GitHub's mergeability and before anything is merged (queue row 1855). A
+    // head carrying a merge commit of its base reads mergeable but not rebaseable, and the rebase route cannot land
+    // it: refused here, by name, with the remedy, instead of by the host's generic sentence afterwards.
+    const shape = unrebaseableRefusal({ pr, baseRef: baseRef || base, method });
+    if (shape) return shape;
   }
   // THE PRIMARY CHECKOUT'S STATE IS NOT ASKED HERE (bug 20, rows 1626 and 1632). It used to be three refusals - a
   // checkout on another branch, a checkout carrying tracked changes, a checkout with commits the base does not have -
@@ -1411,14 +1487,19 @@ function moveBranchBump({ root, baseRef, tipCommit, targetVersion, targetText, r
   return { ok: true, sha: aligned.sha, before: aligned.before, commits: aligned.commits, changed: aligned.changed };
 }
 
-// A rebase merge GitHub refuses because of what the branch carries. A turnover branch that merged the base into
-// itself has merge commits, and GitHub will not rebase those - PR #956 hit exactly that, and the merge step could
-// not run at all. Only this refusal licenses the squash fallback; any other error is reported as it always was.
+// A rebase merge GitHub refuses because of what the branch carries, or because the head it was asked for is not the
+// one the host holds. A turnover branch that merged the base into itself has merge commits, and GitHub will not
+// rebase those - PR #956 hit exactly that, and the merge step could not run at all. PR #1876 hit the second shape and
+// lost an hour to it (queue row 1855): its head carried a merge commit of main, so the rebase could not be applied,
+// and GitHub answered "Base branch was modified. Review and try the merge again." - a sentence about the base, which
+// had not moved, that matched none of the patterns below. So the intended squash fallback never fired and the tool
+// reported a cause that was not true. The generic sentence is a refused rebase, and it licenses the fallback.
 export function rebaseRefused(text) {
   const said = String(text || "");
   if (!said) return false;
   if (/can'?t be rebased|cannot be rebased|has merge commits|contains merge commits|with merge commits/i.test(said)) return true;
   if (/rebase/i.test(said) && /not allowed|disabled|not permitted|does not allow|refus/i.test(said)) return true;
+  if (/base branch (?:was|has been) (?:modified|updated)/i.test(said)) return true;
   return false;
 }
 
@@ -2339,6 +2420,39 @@ export function ghView(gh, pr) {
   return readPullRequest(gh(args));
 }
 
+// `rebaseable` IS NOT A FIELD `gh pr view --json` CARRIES (queue row 1855): asking for it answers
+// `Unknown JSON field: "rebaseable"` and the whole read fails, which is what this lander did the first time it asked.
+// The field exists on the pull request in the GraphQL API gh is a client of, so it is read there - by the owner and
+// name the view's own url carries, so no second lookup - and ONE boolean comes back. A host that cannot answer (a
+// stand-in, a GraphQL error, a url that is not a GitHub pull request) answers null, which is never a refusal: the
+// plan treats "not said" as "do not gate on this", exactly as it did before the field was read at all.
+export function ghRebaseable(gh, pr) {
+  if (!pr || !pr.number || !pr.url) return null;
+  const where = /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/pull\//.exec(String(pr.url));
+  if (!where) return null;
+  const query =
+    "query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){rebaseable}}}";
+  try {
+    const out = gh([
+      "api",
+      "graphql",
+      "-f",
+      `query=${query}`,
+      "-f",
+      `owner=${where[1]}`,
+      "-f",
+      `name=${where[2]}`,
+      "-F",
+      `n=${pr.number}`,
+    ]);
+    const read = JSON.parse(out);
+    const said = read && read.data && read.data.repository && read.data.repository.pullRequest && read.data.repository.pullRequest.rebaseable;
+    return typeof said === "boolean" ? said : null;
+  } catch {
+    return null;
+  }
+}
+
 // GITHUB COMPUTES MERGEABILITY LAZILY (queue row 1596, bug #10): a branch aligned and pushed a second ago answers
 // UNKNOWN, and refusing that would strand the very landing the alignment repaired. A bounded re-read, then the
 // answer as it stands - never a guess, and never an unbounded wait.
@@ -2653,6 +2767,13 @@ function main(argv) {
     console.error(`land-pr: gh could not read the pull request - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
     return 2;
   }
+  // THE FIELD gh pr view DOES NOT CARRY (queue row 1855), read once here so the plan judges the head's shape before
+  // anything is merged. A MERGED pull request is skipped: GitHub stops computing the field and there is no merge left
+  // to gate. The answer is ATTACHED, never folded into the view, so every other field is exactly what gh said.
+  if (pr && !pr.merged) {
+    const rebaseable = ghRebaseable(gh, pr);
+    if (rebaseable !== null) pr = { ...pr, rebaseable };
+  }
 
   // WHERE THE LANDING'S OWN RECORD LIVES, and the key the lane serialises. Both are reads that do not depend on the
   // base, so they are taken here, before anything about origin/main is read under the lane.
@@ -2822,7 +2943,7 @@ function main(argv) {
     return alignAt;
   };
 
-  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
+  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
   // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
@@ -3229,7 +3350,7 @@ function main(argv) {
       }
       tipCommit = first.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef });
       if (plan.action === "refuse") {
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -3329,7 +3450,7 @@ function main(argv) {
   const useSquash = () => {
     console.log(`land-pr: landing with --squash --admin instead, so the branch lands as one commit and no salvage subject reaches ${base}`);
     opt.method = "squash";
-    plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
+    plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
   };
   if (salvage.folds.length || salvage.alone.length || salvage.merges.length) {
     if (pr.merged) {
@@ -3369,7 +3490,7 @@ function main(argv) {
         );
         return 1;
       }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
       if (plan.action === "refuse") {
         console.error(`land-pr: the fold was pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -3471,7 +3592,7 @@ function main(argv) {
             `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
         };
       }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef });
       // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
       // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
       // merge of the new base and the re-aligned branch was clean.
@@ -3535,6 +3656,15 @@ function main(argv) {
       `land-pr: the merge is on ${baseRef} at ${short(mergedBase)}${provedBase ? `, the base the receipt proved (${short(provedBase)})` : ""}`,
     );
     if (landingLaneAtExit) landingLaneAtExit.touch("merge");
+    // WHAT THE BASE DID, READ ONLY WHEN A REFUSAL TALKS ABOUT IT (queue row 1855). `mergedBase` is the sha this merge
+    // was asked on; if the host's answer names the base and that sha is still the base, the answer is the host's own
+    // and not this repository's state. One fetch plus one rev-parse, on a path that is already stopping.
+    const sayBaseMove = (said) => {
+      if (!baseMoveClaimed(said)) return null;
+      const claim = baseMoveClaim({ said, askedBase: mergedBase, currentBase: baseNow().sha, baseRef });
+      if (claim.why) console.log(`land-pr: ${claim.why}`);
+      return claim;
+    };
     if (opt.method === "squash") {
       // The route the landing prompt names. A squash has no refused-then-fallback shape: it is the mode the reader
       // asked for, so a refusal is reported as a refusal and nothing is retried behind their back.
@@ -3543,6 +3673,7 @@ function main(argv) {
         mergedVia = "squash";
       } catch (e) {
         const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
+        sayBaseMove(said);
         console.error(`land-pr: the squash merge was refused - ${said}`);
         console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
         return 1;
@@ -3553,6 +3684,7 @@ function main(argv) {
         mergedVia = "rebase";
       } catch (e) {
         const said = String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error");
+        sayBaseMove(said);
         if (!rebaseRefused(said)) {
           console.error(`land-pr: the merge was refused - ${said}`);
           console.error("land-pr: nothing was fast-forwarded and nothing was rendered; the tip is unchanged and the render is still owed.");
