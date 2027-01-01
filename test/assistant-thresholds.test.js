@@ -151,6 +151,8 @@ function page({ settings: own = {}, aggressive = null, open = null, second = fal
     // at slice load, so each has to resolve.
     "openInitiativeCard",
     "openInitiativesTab",
+    // The page hands the state accessor to the panes it builds (bug #23); both painters read through it.
+    "assistantStateHome",
     `${region}; return { renderAssistantSettings, renderWatchdog, FIRST_ASSISTANT, RULE_THRESHOLDS, THRESHOLDS_OPEN_KEY, thresholdsOpen, saveThresholdsOpen, rememberThresholdOpen, thresholdSummary, ownsWatchdog, scopeOfKey };`,
   )(
     document,
@@ -178,6 +180,7 @@ function page({ settings: own = {}, aggressive = null, open = null, second = fal
     () => {},
     () => {},
     () => {},
+    () => state,
   );
   return { ...api, hosts, host, store, state };
 }

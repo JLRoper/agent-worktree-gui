@@ -306,6 +306,8 @@ function paneFor(records, id = "assistant-1") {
     // at slice load, so each has to resolve.
     "openInitiativeCard",
     "openInitiativesTab",
+    // The page hands the state accessor to the pane it builds (bug #23); the slice reads the page's state through it.
+    "assistantStateHome",
     `${region}; return { renderAssistantSettings, renderWatchdog, FIRST_ASSISTANT };`,
   )(
     document,
@@ -333,6 +335,7 @@ function paneFor(records, id = "assistant-1") {
     () => {},
     () => {},
     () => {},
+    () => state,
   );
   api.renderAssistantSettings(id, true);
   return hosts.get(id === "assistant-1" ? "as-settings" : `as-settings-${id.replace(/^assistant-/, "")}`).innerHTML;
