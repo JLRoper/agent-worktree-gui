@@ -12727,6 +12727,19 @@ const server = createServer(async (req, res) => {
 let parentsWarmAt = 0;
 const nonGitBackfillWarned = new Set();
 
+function hasGitMetadata(dir) {
+  if (!dir) return false;
+  const dotGit = path.join(dir, ".git");
+  try {
+    const st = statSync(dotGit);
+    if (st.isFile()) return true;
+    if (st.isDirectory()) return existsSync(path.join(dotGit, "HEAD"));
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function warmParents() {
   if (Date.now() - parentsWarmAt < config.stewardRefreshSeconds * 1000) return;
   // A pass with nothing to look at must not spend the whole window: the first one fires 20 s in, and on a slow boot
@@ -12743,12 +12756,13 @@ async function warmParents() {
   // parent books, keyed by repository, so the three stores that name a tree can be judged without a second git pass.
   const branchFacts = new Map();
   for (const project of projects) {
-    if (!project?.path || !existsSync(path.join(project.path, ".git"))) {
-      const key = String(project?.path || project?.name || "");
-      if (key && !nonGitBackfillWarned.has(key)) {
+    const repoKey = String(project?.path || project?.name || "");
+    if (repoKey && nonGitBackfillWarned.has(repoKey)) continue;
+    if (!hasGitMetadata(project?.path)) {
+      if (repoKey) {
         if (nonGitBackfillWarned.size >= 200) nonGitBackfillWarned.clear();
-        nonGitBackfillWarned.add(key);
-        log(`parent backfill skipped for ${project?.name || key}: not a git repository (${project?.path || "no path"})`);
+        nonGitBackfillWarned.add(repoKey);
+        log(`parent backfill skipped for ${project?.name || repoKey}: not a git repository (${project?.path || "no path"})`);
       }
       continue;
     }
@@ -12785,7 +12799,14 @@ async function warmParents() {
       });
       forgottenCut += (pruned.drop || []).length;
     } catch (e) {
-      log(`parent backfill for ${project.name} failed: ${String((e && e.message) || e)}`);
+      const msg = String((e && e.message) || e);
+      if (/not a git repository/i.test(msg) && repoKey) {
+        if (nonGitBackfillWarned.size >= 200) nonGitBackfillWarned.clear();
+        nonGitBackfillWarned.add(repoKey);
+        log(`parent backfill skipped for ${project.name}: not a git repository (${project.path})`);
+      } else {
+        log(`parent backfill for ${project.name} failed: ${msg}`);
+      }
     }
   }
   if (learned) log(`parents: ${learned} branch(es) resolved (${guessed} backfilled guess(es) in total — a guess never drives a write)`);
