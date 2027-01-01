@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.96.1">
+<title>The sweep's per-branch fact cache - 353 spawns cold, 83 warm, and a base that moved misses - row 1849</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); letter-spacing:.01em; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ font:13px ui-monospace,Consolas,monospace; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The sweep's per-branch fact cache: 353 spawns cold, 83 warm, and a base that moved misses</h1>
+<p class="sub">
+agent-worktree-gui, 2027-01-01, queue row 1849. Measured on the panel's own checkout at <strong>v3.95.12</strong>
+(the version on main when the run started; main took 3.96.0 while this run was open, so the landing carries 3.96.1) with <code>origin/main</code> at
+<code>a79194d9</code>, 154 local heads and 78 worktrees standing on one. Every number below was produced by this
+tree's code calling the functions the route calls, with the route's own git reader, and counted per spawn.
+</p>
+
+<div class="cards">
+  <div class="card"><b>353 &rarr; 83</b><span>git children, cold to warm</span></div>
+  <div class="card"><b>16,386 &rarr; 4,711</b><span>ms p50, cold to warm</span></div>
+  <div class="card"><b>154 &times; 17</b><span>rows &times; fields compared</span></div>
+  <div class="card"><b>0</b><span>payload and plan-text differences</span></div>
+  <div class="card"><b>5 + 1</b><span>tests added, in two files</span></div>
+</div>
+
+<h2>What the key is, and why it needs no clock</h2>
+<p>
+A treeless branch's content fact is a function of two commits: <code>ahead</code> is
+<code>rev-list --count base..tip</code>, <code>files</code> is <code>diff --name-only base...tip</code>,
+<code>differing</code> re-diffs that set at the tip, <code>identical</code> is whether the second diff emptied, and the
+last subject and date are the tip commit's own. Nothing in that list can differ for the same pair of commits, so an
+entry has no TTL and no clock: the only way the answer changes is a sha moving.
+</p>
+<p>
+The key is the triple <strong>(branch tip, base tip, ref listing digest)</strong>
+(<code>lib/turnover-prune.js:732</code>). The tip comes from the <code>for-each-ref</code> the read already performs,
+the base from the <code>rev-parse</code> it already performs to prove the base exists
+(<code>lib/turnover-prune.js:812</code>), and the digest from the ref read it already performs
+(<code>lib/turnover-prune.js:736</code>). The cache adds no git read of its own, on any path.
+</p>
+<p>
+The third field is what makes a <code>cleanup/</code> row exact. Its carriage asks refs other than its own tip - which
+refs stand on the line it was cut from, and what sha each candidate carries - so a branch tip and a base tip alone
+would not have caught a merge target moving underneath it. The digest is taken over every local head, every remote
+branch and the sha each carries, so a push, a merge, a cut and a delete all move it. That is deliberately coarse: the
+price is exactness, and it is paid on the cold read, which is already the slow one.
+</p>
+<div class="note">
+What is <strong>not</strong> cached, on purpose: the tree, the dirty flag and the live-run fact. None of them is a
+function of a commit id - a working tree moves without a sha moving - and the <code>status</code> read per tree is the
+floor of the warm answer. Test 2 (<code>test/sweep-fact-cache.test.js:139</code>) dirties a checkout without moving a
+sha and asserts the next warm read says so.
+</div>
+
+<h2>The measurement: 5 cold reads, 5 warm, one window</h2>
+<p>
+Window <code>2027-01-01T13:22:28.390Z</code> to <code>2027-01-01T13:23:58.310Z</code> (ninety seconds). A cold read
+clears the store first, so every key misses and every branch is measured; a warm read follows with nothing touched.
+Spawn counts are counted at the git reader the route uses, one per child process.
+</p>
+<table>
+  <thead><tr><th>phase</th><th>samples</th><th>git children</th><th>ms p50</th><th>ms max</th><th>cache</th></tr></thead>
+  <tbody>
+    <tr><td>cold</td><td class="num">5</td><td class="num">353, 353, 353, 353, 353</td><td class="num">16,386</td><td class="num">17,217</td><td class="num">hit 0, miss 76</td></tr>
+    <tr><td>warm</td><td class="num">5</td><td class="num">83, 83, 83, 83, 83</td><td class="num">4,711</td><td class="num">6,046</td><td class="num">hit 76, miss 0</td></tr>
+  </tbody>
+</table>
+<p>
+<span class="ok">The uncached route makes 353 git children on this checkout, and the cold read makes 353 too</span> -
+the cache costs nothing and saves nothing until something is held. All 270 of the difference are the per-branch
+content reads, gone on the warm read:
+</p>
+<table>
+  <thead><tr><th>git command</th><th>cold</th><th>warm</th><th>what is left on a warm read</th></tr></thead>
+  <tbody>
+    <tr><td><code>diff</code></td><td class="num">164</td><td class="num">0</td><td>the branch's touched files and the identity diff over them</td></tr>
+    <tr><td><code>rev-list</code></td><td class="num">91</td><td class="num">0</td><td>the ahead count, and a cleanup's cut line</td></tr>
+    <tr><td><code>for-each-ref</code></td><td class="num">17</td><td class="num">2</td><td>the ref read and the head listing, which are the validator</td></tr>
+    <tr><td><code>status</code></td><td class="num">78</td><td class="num">78</td><td>one per standing tree - the floor, and not a commit fact</td></tr>
+    <tr><td><code>rev-parse</code></td><td class="num">2</td><td class="num">2</td><td>the base probe, and the base sha the plan carries</td></tr>
+    <tr><td><code>worktree list</code></td><td class="num">1</td><td class="num">1</td><td>which branch each tree stands on</td></tr>
+  </tbody>
+</table>
+<p>
+Against the row's pricing (353 spawns and p50 18,243 / max 21,657 ms uncached; 348 cold and 81 warm at 4,863 ms):
+the warm half reproduces - <strong>81 to 83</strong> - and the two spare reads are two more standing trees on this
+checkout than on the row's (78 <code>status</code> reads now, 76 then; the 154th head is the branch this tree cut).
+The wall moves with the box: p50 16,386 ms cold here against the row's 18,243.
+</p>
+<div class="note warnbox">
+<strong>The one number that did not reproduce is the cold 348.</strong> This implementation's cold read is 353, the
+same count as the uncached read of the same checkout in the same window. It saves nothing on the cold path because
+the key and the validator are computed from the reads the route was already making, which is the property that keeps
+a cold read no slower than today's. The row's five-read saving is not in this implementation, and no arithmetic here
+can invent it: the honest reading is that the cache pays on the second press of the chip, and the first press is the
+route it replaces.
+</div>
+
+<h2>The answer is identical: 154 rows, 17 fields, zero differences</h2>
+<p>
+Each read's payload and printed plan were compared with the cold read's, path by path, with the read's own
+<code>at</code> timestamp removed. Ten reads, <strong>0 differences in the payload and 0 in the plan text</strong>
+(176 lines), so the warm answer is not merely close: it is the same bytes.
+</p>
+<pre>cold 0..4: 353 git children, cache {hit 0, miss 76}, payload diffs vs cold 0, planText diffs 0
+warm 0..4:  83 git children, cache {hit 76, miss 0}, payload diffs vs cold 0, planText diffs 0</pre>
+<p>
+Over HTTP the same claim is pinned by the route's own test, which reads the dry run twice and compares
+<code>rows</code>, <code>counts</code> and <code>lines</code> (<code>test/sweep-branches-route.test.js:157</code>).
+Nothing about the cache reaches the payload: which answer it was goes to the panel's log
+(<code>routes/sweep-branches.js:160</code>), never into the plan a reader is shown.
+</p>
+
+<h2>Invalidation, and the test that fires for each one</h2>
+<table>
+  <thead><tr><th>what moves</th><th>why the key changes</th><th>what the test measures</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>the base tip</strong></td>
+      <td>the base's sha is in the key</td>
+      <td><code>test/sweep-fact-cache.test.js:159</code>: main advances from b1 to b2 and is pushed; the branch's tip
+      does not move, its files stop matching the base, and the read serves <span class="bad">nothing</span>
+      (<code>hit 0, miss 2</code>), reports <code>identical: false</code>, and takes the branch out of pile 1</td>
+    </tr>
+    <tr>
+      <td><strong>a cut</strong></td>
+      <td>a new head changes the ref listing digest</td>
+      <td><code>:194</code>: <code>git branch cut/one main</code> with nothing else touched answers
+      <code>hit 0, miss 3</code></td>
+    </tr>
+    <tr>
+      <td><strong>a push</strong></td>
+      <td>the branch's tip is in the key, and the listing moves too</td>
+      <td><code>:194</code>: one commit on one treeless branch answers <code>hit 0, miss 3</code>, and that branch's
+      file set and ahead count are measured again</td>
+    </tr>
+    <tr>
+      <td><strong>a refused read</strong></td>
+      <td>an unread field is not a fact, so it is never stored</td>
+      <td><code>:224</code>: a <code>diff</code> that refuses leaves <code>identical: null</code> and pile 2, and the
+      next read pays for the measurement again instead of pinning the branch as unread</td>
+    </tr>
+    <tr>
+      <td><strong>a dirty tree</strong></td>
+      <td>not a commit fact: read every time</td>
+      <td><code>:139</code>: an uncommitted file under a warm cache flips the row from <code>tree</code> to
+      <code>dirty</code> on the next read</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Show it bites: the key loosened</h2>
+<p>
+The headline test is worth only what it refuses. With the key loosened to the branch tip alone (the base tip and the
+ref digest both dropped - a per-branch cache with no validator), the moved-base test fails by name:
+</p>
+<pre>✖ a moved base tip misses: the served fact would have deleted a branch its base no longer carries
+  AssertionError: a moved base tip serves nothing
+  actual:   { hit: 2, miss: 0 }
+  expected: { hit: 0, miss: 2 }</pre>
+<p>
+With the base tip dropped but the digest kept, the same test passes: the digest sees <code>origin/main</code> move.
+So the base tip is the cheap half of the key and the digest is the guard - which is the reason the design carries
+three fields and not two. Both loosenings were temporary and were reverted before the gate ran.
+</p>
+
+<h2>The gate</h2>
+<pre>npm run test:changed        10 files, 1 batch, 100 tests, 0 failed, 53.2 s, exit 0
+npm run verify:row-chips    189 checks, 0 failed</pre>
+<p>
+The two new files are <code>test/sweep-fact-cache.test.js</code> (five tests: the warm read, the uncached tree fact,
+the moved base, the cut and the push, the refused read) and the route's new warm-read block. No test outside the
+sweep's own files was changed.
+</p>
+
+<h2>What the change touches</h2>
+<ul>
+  <li><code>lib/turnover-prune.js</code> - the cache, its key and its store, wired into <code>readSweepFacts</code>;
+  the read's answer gains <code>cache: { hit, miss }</code>.</li>
+  <li><code>routes/sweep-branches.js</code> - one log line naming which answer it was. The payload is untouched.</li>
+  <li><code>lib/sweep-landed-branches.js</code> - the plan read passes the counts through.</li>
+  <li><code>test/sweep-fact-cache.test.js</code>, <code>test/sweep-branches-route.test.js</code> - the tests above.</li>
+</ul>
+<p>
+Version level: <strong>patch (3.96.1)</strong>. The plan text, the rows and the counts are byte-identical, no route
+payload gains or loses a field, and no reader's contract moves; the change is the read path behind an answer that
+already existed.
+</p>
+
+<footer>
+Measured with a throwaway harness in the run's scratch folder, against this tree's own modules and the route's git
+reader. The harness is not landed: the numbers above are reproducible with the two test files and any loop over
+<code>readSweepPlan</code> with a counting git reader.
+</footer>
+
+</main>
+</body>
+</html>
