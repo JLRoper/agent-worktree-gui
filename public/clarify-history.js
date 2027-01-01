@@ -1005,7 +1005,7 @@ async function clarifyHistoryFetch({ recent = false } = {}) {
 // opens), so the button's number is read on a slow tick and again shortly after any job frame: a card being answered,
 // cancelled or timed out changes a job, and the frame is the moment to look. The tick also keeps a page that has been
 // open for hours honest without opening the popup.
-const CH_COUNT_MS = 4000;
+const CH_COUNT_MS = 30_000;
 const CH_COUNT_AFTER_FRAME_MS = 1200;
 
 function setClarifyPending(n) {
@@ -1202,31 +1202,31 @@ async function clarifyHistoryRefreshCount() {
   }
 }
 
-// A job frame is the moment a question is asked, answered or settled. The read is debounced so a burst of frames (a run
-// starting, a tree landing) costs one request rather than one per frame.
+// A job frame is the moment a question is asked, answered or settled. Debounced so a burst costs one request.
 function clarifyHistoryHookStream() {
   const es = typeof state !== "undefined" ? state?.es : null;
-  if (!es || typeof es.addEventListener !== "function" || es.__clarifyCount) return;
+  if (!es || typeof es.addEventListener !== "function" || es.__clarifyCount) return Boolean(es && es.__clarifyCount);
   es.__clarifyCount = true;
   es.addEventListener("jobs", () => {
+    if (document.hidden) return;
     clearTimeout(clarifyHist.pendingOnce);
-    clarifyHist.pendingOnce = setTimeout(() => void clarifyHistoryRefreshCount(), CH_COUNT_AFTER_FRAME_MS);
+    clarifyHist.pendingOnce = setTimeout(() => { if (!document.hidden) void clarifyHistoryRefreshCount(); }, CH_COUNT_AFTER_FRAME_MS);
   });
+  return true;
 }
-
 function clarifyHistoryCountStart() {
-  clarifyHistoryHookStream();
-  void clarifyHistoryRefreshCount();
+  if (!clarifyHistoryHookStream()) {
+    const wait = setInterval(() => { if (clarifyHistoryHookStream()) clearInterval(wait); }, 1000);
+  }
+  if (!document.hidden) void clarifyHistoryRefreshCount();
+  const run = () => { clarifyHistoryHookStream(); if (!document.hidden) void clarifyHistoryRefreshCount(); };
   clearInterval(clarifyHist.pendingTick);
-  clarifyHist.pendingTick = setInterval(() => {
-    clarifyHistoryHookStream();
-    if (document.hidden) return; // a hidden page has nobody reading the button, and the next focus reads again
-    void clarifyHistoryRefreshCount();
-  }, CH_COUNT_MS);
+  if (typeof wtClock !== "undefined" && typeof wtClock.add === "function") { clarifyHist.pendingTick = null; wtClock.add("clarify-count", CH_COUNT_MS, run); }
+  else clarifyHist.pendingTick = setInterval(run, CH_COUNT_MS);
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) void clarifyHistoryRefreshCount();
+  if (!document.hidden) { if (clarifyHist.open) void clarifyHistoryFetch({ recent: true }); void clarifyHistoryRefreshCount(); }
 });
 
 // ---- open, close, and the shared press ------------------------------------------------------------------------

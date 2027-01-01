@@ -12661,12 +12661,15 @@
   // The Bridge tab's own clock. Only while that tab is on screen and the caret is not in its policy box: the process,
   // the room and the gateway are not in the board's SSE events, so this is the one pane that has to ask. `loadBridge`
   // keeps its own 15 s guard, so a repaint that lands here between ticks costs nothing.
-  setInterval(() => {
+  const pollBridgeIfVisible = () => {
+    if (document.hidden) return;
     if (!assistantStateHome().assistantOpen) return;
     if (assistantStateHome().assistantView?.assistant !== "bridge") return;
     if (typingInside("#as-bridge")) return;
     void loadBridge();
-  }, BRIDGE_POLL_MS);
+  };
+  setInterval(pollBridgeIfVisible, BRIDGE_POLL_MS);
+  document.addEventListener("visibilitychange", pollBridgeIfVisible);
 
   // app.js's boot fills state from the first snapshot and connects the stream; this restores the frame in the
   // same breath, so a reload opens on the panel the reader left open — in the mode that assistant's file asked for.

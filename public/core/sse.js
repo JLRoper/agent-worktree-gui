@@ -48,10 +48,37 @@ function setStream(label, cls = "ok") {
 // reader's board 68 of 68 repeat events in 100 s were byte-identical to the last one for their project, and that
 // handler was the most expensive path on the page (350 ms of main thread a minute, 0.48.1). Compared field by field
 // over what the event carries: the snapshot's own `worktrees` list is not in it and is not re-serialised.
+function projectValueEqual(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
+  const aArr = Array.isArray(a);
+  if (aArr !== Array.isArray(b)) return false;
+  if (aArr) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!projectValueEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  let aDef = 0;
+  for (let i = 0; i < ak.length; i += 1) {
+    const k = ak[i];
+    if (a[k] === undefined) continue;
+    aDef += 1;
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !projectValueEqual(a[k], b[k])) return false;
+  }
+  let bDef = 0;
+  for (let i = 0; i < bk.length; i += 1) if (b[bk[i]] !== undefined) bDef += 1;
+  return aDef === bDef;
+}
+
 function projectEventIsNew(cur, patch) {
   if (!cur) return true;
-  for (const k of Object.keys(patch || {})) {
-    if (JSON.stringify(cur[k]) !== JSON.stringify(patch[k])) return true;
+  if (!patch) return false;
+  for (const k of Object.keys(patch)) {
+    if (!projectValueEqual(cur[k], patch[k])) return true;
   }
   return false;
 }
@@ -520,6 +547,7 @@ function connect({ waitForSnapshot = false } = {}) {
     const frame = JSON.parse(e.data);
     state.jobs.clear();
     for (const j of frame.jobs) state.jobs.set(j.id, j);
+    if (typeof pruneJobLineVersions === "function") pruneJobLineVersions();
     // The pool the panel measured over these very records (queue row 1286): the list and its figure are one read.
     if (frame.turnLatencyPool) state.turnLatencyPool = frame.turnLatencyPool;
     scheduleRenderJobs();

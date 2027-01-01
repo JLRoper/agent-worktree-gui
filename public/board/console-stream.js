@@ -228,8 +228,9 @@ function thinkBoxHtml(head, dots) {
 }
 
 // The lid's height in px, read from the box's own `max-height` (a card's Ctrl+wheel zoom moves it with the console).
-function thinkLidPx(box) {
-  const h = parseFloat(getComputedStyle(box).maxHeight);
+function thinkLidPx(box, cs = null) {
+  const style = cs || getComputedStyle(box);
+  const h = parseFloat(style.maxHeight);
   return Number.isFinite(h) && h > 0 ? h : 0;
 }
 
@@ -245,8 +246,8 @@ function thinkLidPx(box) {
 //
 // So the measurement happens on a hidden sibling of the box (`thinkProbe`): the same width, the same font and leading,
 // no lid on it, out of flow and invisible. The row's own box is only ever written with the answer.
-function thinkLidCut(row, box, head, limit) {
-  const probe = thinkProbe(box, box.clientWidth);
+function thinkLidCut(row, box, head, limit, cs = null, wantWidth = undefined) {
+  const probe = thinkProbe(box, wantWidth === undefined ? box.clientWidth : wantWidth, cs);
   const width = probe._w;
   // Nothing has ever been measured at this console's width, so there is no honest cut yet: the row keeps its
   // first section and the sweep finishes it once the card is on screen.
@@ -309,7 +310,7 @@ const THINK_MEASURE_PROPS = Object.freeze([
   "direction",
 ]);
 let thinkMeasureBox = null;
-function thinkProbe(box, want) {
+function thinkProbe(box, want, style = null) {
   if (!thinkMeasureBox || !thinkMeasureBox.isConnected) {
     const host = document.createElement("div");
     host.className = "think-measure";
@@ -321,7 +322,7 @@ function thinkProbe(box, want) {
     thinkMeasureBox = span;
     thinkMeasureBox._sig = "";
   }
-  const cs = getComputedStyle(box);
+  const cs = style || getComputedStyle(box);
   // The box's own width when it has one. A row drawn with no layout (a card in a shut dock) has none, and the
   // width this console last measured at is the honest one to cut against: the same card comes back at the same
   // width, and a width of zero would measure every word on a line of its own.
@@ -336,68 +337,166 @@ function thinkProbe(box, want) {
   return thinkMeasureBox;
 }
 
+const thinkDirtyRows = new Set();
+const thinkObservedContainers = typeof WeakSet === "function" ? new WeakSet() : null;
+let thinkLidSweepFrame = 0;
+
+// Cheap zero-layout key for the CSS variables that move a folded row's font/line metrics (Settings Console size /
+// row spacing on :root, and Ctrl+wheel zoom on the card).
+function thinkZoomKey(row) {
+  const rootStyle = typeof document !== "undefined" && document.documentElement && document.documentElement.style;
+  const g = rootStyle
+    ? `${rootStyle.getPropertyValue("--term-size")}|${rootStyle.getPropertyValue("--term-weight")}|${rootStyle.getPropertyValue("--con-row-space")}|${rootStyle.getPropertyValue("--term")}`
+    : "";
+  const card = row && row.closest ? row.closest(".job") : null;
+  const c = card && card.style ? card.style.getPropertyValue("--term-size") : "";
+  return `${g}#${c}`;
+}
+
+function pruneThinkDirtyRows() {
+  for (const row of thinkDirtyRows) {
+    if (!row || !row.isConnected) thinkDirtyRows.delete(row);
+  }
+}
+
+function flushDirtyThinkLids() {
+  if (typeof document === "undefined" || document.hidden || !thinkDirtyRows.size) return;
+  const batch = [];
+  for (const row of thinkDirtyRows) {
+    if (row && row.isConnected) batch.push(row);
+    else thinkDirtyRows.delete(row);
+  }
+  if (batch.length) fitThinkRowList(batch, { skipHidden: true });
+}
+
+function scheduleThinkLidSweep() {
+  if (thinkLidSweepFrame) return;
+  if (typeof requestAnimationFrame === "function") {
+    thinkLidSweepFrame = requestAnimationFrame(() => {
+      thinkLidSweepFrame = 0;
+      flushDirtyThinkLids();
+    });
+  } else if (typeof setTimeout === "function") {
+    thinkLidSweepFrame = setTimeout(() => {
+      thinkLidSweepFrame = 0;
+      flushDirtyThinkLids();
+    }, 0);
+  }
+}
+
+// Fit a list of thinking rows in three separate phases so layout reads never interleave with DOM writes across rows:
+//   1. Reads: query box, geometry, open/text/zoom signature, and getComputedStyle (once per dirty folded row).
+//   2. Measure: compute section cuts on the off-row probe for dirty folded rows only.
+//   3. Writes: apply aria/class updates, box.innerHTML writes, cache stamps, and observer registration.
+function fitThinkRowList(rows, { skipHidden = false } = {}) {
+  const work = [];
+  const toWatch = [];
+  for (const row of rows) {
+    if (!row || !row.dataset || !row.dataset.thinkRow) continue;
+    const box = row.querySelector(":scope > .think-text");
+    if (!box) continue;
+    if (skipHidden && (!row.isConnected || row.offsetParent === null)) continue;
+    const rawW = box.clientWidth;
+    if (skipHidden && rawW === 0) continue;
+    // A row fitted for the first time on the page is a thought that has just ARRIVED: in the card's third position it
+    // opens itself here, before the open state is read, so the row that lands is the row that is drawn open.
+    const autoOpen = noteThinkArrival(row);
+    const full = String(row.dataset.ltext ?? "");
+    const open = row.classList.contains("is-open") || autoOpen;
+    const zoomKey = open ? "" : thinkZoomKey(row);
+    const prevFit = row._thinkFit;
+    const isDirty = thinkDirtyRows.has(row);
+    if (
+      prevFit &&
+      !isDirty &&
+      !autoOpen &&
+      row._thinkBox === box &&
+      prevFit.open === open &&
+      prevFit.full === full &&
+      (!full || box.firstChild !== null) &&
+      (open || (prevFit.w === rawW && prevFit.zoom === zoomKey))
+    ) {
+      if (!row._thinkWatched || !row._thinkContainerWatched) toWatch.push(row);
+      continue;
+    }
+    let cs = null;
+    let limit = 0;
+    if (!open) {
+      cs = getComputedStyle(box);
+      limit = thinkLidPx(box, cs);
+    }
+    work.push({ row, box, autoOpen, open, full, rawW, cs, limit, zoomKey, html: "" });
+  }
+  for (const item of work) {
+    thinkDirtyRows.delete(item.row);
+    let shown = item.full;
+    let dots = false;
+    if (!item.open) {
+      const sec = thinkSection(item.full);
+      shown = sec.head;
+      dots = sec.hidden;
+      // A row drawn with no layout (a card in a shut dock, a repaint of one) still gets its cut. The probe measures
+      // at the width this console last drew at, so the cut that follows a show is not the first cut the row has
+      // ever had: without this the row held its whole source section until the 1200 ms sweep, and the reader saw the
+      // text change and the dots arrive a second after the card appeared. With no width known at all there is
+      // nothing to measure against and the sweep finishes it once the card is on screen.
+      if (item.limit > 0) {
+        const cut = thinkLidCut(item.row, item.box, shown, item.limit, item.cs, item.rawW);
+        if (cut != null) {
+          shown = shown.slice(0, cut);
+          dots = true;
+        }
+      }
+    }
+    item.html = thinkBoxHtml(shown, dots);
+  }
+  for (const item of work) {
+    if (item.autoOpen) {
+      item.row.classList.add("is-open");
+      item.row.setAttribute("aria-expanded", "true");
+    }
+    if (item.box.innerHTML !== item.html) item.box.innerHTML = item.html;
+    item.row._drawn = item.full;
+    item.row._thinkBox = item.box;
+    item.row._thinkFit = { open: item.open, full: item.full, w: item.rawW, zoom: item.zoomKey };
+    watchThinkOpen(item.row);
+    watchThinkContainer(item.row);
+  }
+  for (const row of toWatch) {
+    watchThinkOpen(row);
+    watchThinkContainer(row);
+  }
+  return work.length + toWatch.length;
+}
+
 // Draw one row from the thought it holds: the whole thought when it is open, the first section plus dots when it is
 // minimized. `_drawn` stays the SOURCE text (that is what drawRowText's high-water mark compares), never the summary.
 // The row's box is written ONCE, with what may be shown: a folded row is never handed its source text, so a card that
 // repaints mid-stream cannot paint the whole thought into the four lines the reader is looking at.
 function fitThinkRow(row) {
   if (!row || !row.dataset || !row.dataset.thinkRow) return false;
-  const box = row.querySelector(":scope > .think-text");
-  if (!box) return false;
-  // A row fitted for the first time on the page is a thought that has just ARRIVED: in the card's third position it
-  // opens itself here, before the open state is read, so the row that lands is the row that is drawn open.
-  if (noteThinkArrival(row)) {
-    row.classList.add("is-open");
-    row.setAttribute("aria-expanded", "true");
-  }
-  watchThinkOpen(row);
-  const full = String(row.dataset.ltext ?? "");
-  const open = row.classList.contains("is-open");
-  let shown = full;
-  let dots = false;
-  if (!open) {
-    const sec = thinkSection(full);
-    shown = sec.head;
-    dots = sec.hidden;
-    const limit = thinkLidPx(box);
-    // A row drawn with no layout (a card in a shut dock, a repaint of one) still gets its cut. The probe measures
-    // at the width this console last drew at, so the cut that follows a show is not the first cut the row has
-    // ever had: without this the row held its whole source section until the 1200 ms sweep, and the reader saw the
-    // text change and the dots arrive a second after the card appeared. With no width known at all there is
-    // nothing to measure against and the sweep finishes it once the card is on screen.
-    if (limit > 0) {
-      const cut = thinkLidCut(row, box, shown, limit);
-      if (cut != null) {
-        shown = shown.slice(0, cut);
-        dots = true;
-      }
-    }
-  }
-  const html = thinkBoxHtml(shown, dots);
-  if (box.innerHTML !== html) box.innerHTML = html;
-  row._drawn = full;
-  return true;
+  return fitThinkRowList([row], { skipHidden: false }) > 0;
 }
 
 // Draw every folded row of a card (or console) that has just been built from markup. The cut is a MEASUREMENT, so
 // markup cannot carry it: a card drawn again holds its rows at their source until something fits them, which is what
 // left a folded row over its lid for the frames after a repaint. Every path that rebuilds a card calls this in the
 // same task as the write, so the repaint and its fit are one frame.
-function fitThinkRows(root) {
+function fitThinkRows(root, opts = undefined) {
   // A card (element), the document (the 1200 ms sweep) and a fragment (a card built off-page) are all roots a
   // repaint hands this function; only an element can be a row itself.
   if (!root || (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11)) return 0;
   const rows = root.nodeType === 1 && root.matches?.(".jl-think[data-think-row]") ? [root] : [...(root.querySelectorAll?.(".jl-think[data-think-row]") || [])];
-  let n = 0;
-  for (const row of rows) if (fitThinkRow(row)) n += 1;
-  return n;
+  if (!rows.length) return 0;
+  return fitThinkRowList(rows, opts);
 }
 
 // The sweep that finishes rows the draw could not measure: a card that was collapsed when the thought arrived, a
-// console that changed width, a zoom. It rewrites only a box whose words differ, so a settled row costs one compare.
+// console that changed width, a zoom. Skips hidden/disconnected rows and rows whose cached signature still matches.
 function sweepThinkLids() {
   if (typeof document === "undefined" || document.hidden) return;
-  fitThinkRows(document);
+  pruneThinkDirtyRows();
+  fitThinkRows(document, { skipHidden: true });
 }
 
 // The markup of one thinking row. `sep` is the stream's blank line above a piece (wtStream.pieces).
@@ -463,7 +562,30 @@ function patchThinkRow(el, l) {
 const thinkOpenObserver =
   typeof MutationObserver === "function"
     ? new MutationObserver((entries) => {
-        for (const e of entries) fitThinkRow(e.target);
+        const rows = [];
+        for (const e of entries) if (e.target) rows.push(e.target);
+        if (rows.length) fitThinkRowList(rows, { skipHidden: false });
+      })
+    : null;
+
+const thinkLidResize =
+  typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => {
+        let added = false;
+        for (const entry of entries) {
+          const target = entry && entry.target;
+          if (!target) continue;
+          if (!target.isConnected) {
+            thinkLidResize.unobserve(target);
+            continue;
+          }
+          const rows = target.querySelectorAll ? target.querySelectorAll(".jl-think[data-think-row]") : [];
+          for (const row of rows) {
+            thinkDirtyRows.add(row);
+            added = true;
+          }
+        }
+        if (added) scheduleThinkLidSweep();
       })
     : null;
 
@@ -472,6 +594,17 @@ function watchThinkOpen(row) {
     thinkOpenObserver.observe(row, { attributes: true, attributeFilter: ["class"] });
     row._thinkWatched = true;
   }
+}
+
+function watchThinkContainer(row) {
+  if (!thinkLidResize || !thinkObservedContainers || !row || !row.isConnected || row._thinkContainerWatched) return;
+  const container = (row.closest && row.closest("pre.job-out, .sub-console")) || row.parentElement;
+  if (!container) return;
+  if (!thinkObservedContainers.has(container)) {
+    thinkLidResize.observe(container);
+    thinkObservedContainers.add(container);
+  }
+  row._thinkContainerWatched = true;
 }
 
 if (typeof document !== "undefined" && document && typeof setInterval === "function") setInterval(sweepThinkLids, 1200);
@@ -695,6 +828,28 @@ function repaintToolGroup(grp) {
   rebuildToolGroup(live, { filter: live.dataset.filter || "", open: bodyEl ? !bodyEl.hidden : true });
 }
 
+function toolResultsEqual(a, b) {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (!x || !y || typeof x !== "object" || typeof y !== "object") return false;
+    if (x.id !== y.id || x.at !== y.at || x.truncated !== y.truncated || x.text !== y.text) return false;
+    const xk = Object.keys(x);
+    const yk = Object.keys(y);
+    if (xk.length !== yk.length) return false;
+    for (let j = 0; j < xk.length; j += 1) {
+      const k = xk[j];
+      if (!Object.prototype.hasOwnProperty.call(y, k)) return false;
+      if (k === "id" || k === "at" || k === "text" || k === "truncated") continue;
+      if (JSON.stringify(x[k]) !== JSON.stringify(y[k])) return false;
+    }
+  }
+  return true;
+}
+
 // Ask the panel server for this turn's stored results for one tool. The live stream's preview is often empty,
 // so this is where "↳ patch" turns into the thing the tool actually returned.
 //
@@ -735,7 +890,7 @@ async function ensureToolStore(turnId, tool, grp = null) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     const results = Array.isArray(d.results) ? d.results : [];
-    changed = JSON.stringify(results) !== JSON.stringify(have ? have.results : null);
+    changed = !have || !toolResultsEqual(results, have.results);
     state.toolStore.set(cacheKey, { at: Date.now(), live, results });
     // One entry per (turn, tool) the reader ever opened; a long-lived tab must not keep them all.
     while (state.toolStore.size > 300) state.toolStore.delete(state.toolStore.keys().next().value);

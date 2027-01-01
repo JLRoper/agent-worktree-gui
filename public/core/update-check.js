@@ -236,6 +236,7 @@
   let served = null; // the last /api/build answer
   let pollTimer = 0;
   let watchTimer = 0;
+  let lastCheckAt = 0;
   let checking = false;
   let forced = false; // a manual check offers the update even when the setting is off
   let focusHost = null; // the draft box the reader was last in
@@ -623,7 +624,10 @@
   // goes idle.
   function startWatch() {
     if (watchTimer) return;
-    watchTimer = setInterval(evaluate, WATCH_MS);
+    watchTimer = setInterval(() => {
+      if (document.hidden) return;
+      evaluate();
+    }, WATCH_MS);
   }
 
   function stopWatch() {
@@ -701,6 +705,7 @@
       const d = await r.json();
       if (!d || !d.version) throw new Error("the answer carried no build version");
       served = d;
+      lastCheckAt = Date.now();
       paintVersionRow();
       if (manual) {
         forced = true;
@@ -720,8 +725,11 @@
     clearInterval(pollTimer);
     pollTimer = 0;
     if (readMode() === "off") return;
-    pollTimer = setInterval(() => void check(), POLL_MS);
-    void check();
+    pollTimer = setInterval(() => {
+      if (document.hidden) return;
+      void check();
+    }, POLL_MS);
+    if (!document.hidden) void check();
   }
 
   function init() {
@@ -758,7 +766,9 @@
     // A laptop that was closed, or a tab that was in the background, checks the moment it is looked
     // at again instead of waiting out the rest of the interval.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && readMode() !== "off") void check();
+      if (document.hidden || readMode() === "off") return;
+      if (Date.now() - lastCheckAt >= POLL_MS) void check();
+      if (watchTimer) evaluate();
     });
     window.addEventListener("online", () => {
       if (readMode() !== "off") void check();

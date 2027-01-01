@@ -4527,6 +4527,7 @@ function openRowChipPop(kind, key, { focus = false } = {}) {
   pop._anchor = anchor;
   anchor.setAttribute("aria-expanded", "true");
   placeRowChipPop(pop, anchor);
+  syncRowChipListeners();
   if (focus) {
     const first = rowChipFocusables(pop)[0];
     if (first) {
@@ -4543,6 +4544,7 @@ function openRowChipPop(kind, key, { focus = false } = {}) {
 function closeRowChipPop(kind, key, { focusChip = false } = {}) {
   const pop = rowChipPopEl(kind, key);
   if (pop) pop.remove();
+  syncRowChipListeners();
   const anchor = rowChipAnchor(kind, key);
   if (anchor) {
     anchor.setAttribute("aria-expanded", "false");
@@ -4641,6 +4643,7 @@ function paintRowChipPops(project = null) {
     if (!rowChipAnchor(w.kind, w.key)) continue;
     openRowChipPop(w.kind, w.key);
   }
+  syncRowChipListeners();
 }
 
 // ARROWS STEP THE POPUP's own controls, the way a menu's do; Escape closes it and hands the caret back to the chip.
@@ -4722,7 +4725,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 // The popup is fixed, so it does not travel with its chip: a scroll or a resize re-measures it. A chip that left the
-// page takes its card with it.
+// page takes its card with it. Listeners are attached only while a `.rowchip-pop` is open.
+let rowChipListenersOn = false;
 const rowChipReposition = () => {
   for (const pop of [...document.querySelectorAll(".rowchip-pop")]) {
     if (!pop._anchor || !pop._anchor.isConnected) {
@@ -4732,9 +4736,20 @@ const rowChipReposition = () => {
     }
     placeRowChipPop(pop, pop._anchor);
   }
+  syncRowChipListeners();
 };
-document.addEventListener("scroll", rowChipReposition, true);
-window.addEventListener("resize", rowChipReposition);
+function syncRowChipListeners() {
+  const hasPop = Boolean(document.querySelector(".rowchip-pop"));
+  if (hasPop && !rowChipListenersOn) {
+    document.addEventListener("scroll", rowChipReposition, true);
+    window.addEventListener("resize", rowChipReposition);
+    rowChipListenersOn = true;
+  } else if (!hasPop && rowChipListenersOn) {
+    document.removeEventListener("scroll", rowChipReposition, true);
+    window.removeEventListener("resize", rowChipReposition);
+    rowChipListenersOn = false;
+  }
+}
 // ---- end the two cards as chips
 
 // The refresh offer: the card the row's own refresh opens, and the wiring that keeps it under its row.
