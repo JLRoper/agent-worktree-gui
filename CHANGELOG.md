@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.95.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1654 releases from v0.1.0 (2026-10-20) to v3.95.10 (2027-01-01), 4676 commits listed between the tags. The landing's own version bump
+1655 releases from v0.1.0 (2026-10-20) to v3.95.11 (2027-01-01), 4680 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.95.11 — 2027-01-01 · 4 commits
+
+[`cc1b8b1`](https://github.com/JLRoper/agent-worktree-gui/commit/cc1b8b1ca0fb992dd719f26825ddf886e0efee06) · [compare v3.95.10...v3.95.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.10...v3.95.11)
+
+### Performance
+
+- perf(collisions): the book settles once per generation, and a row reads a lookup (row 1844) ([`03633f7`](https://github.com/JLRoper/agent-worktree-gui/commit/03633f79d9dd04ed258873ff4fa3d3aada7ce963))
+
+### Docs & tests
+
+- docs: render the changelog - 1654 releases ([`459dc4e`](https://github.com/JLRoper/agent-worktree-gui/commit/459dc4ef1e5f4f81cf5df9d0ae2c9526c8005648))
+- docs: the collision book's one settle - before and after, with the payload proof ([`8d48beb`](https://github.com/JLRoper/agent-worktree-gui/commit/8d48beb82a627d5740a9210ea144f8ff90634e61))
+- docs: name the benchmark fixture without a path only this machine can open ([`5a5ee2c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a5ee2c11528f35a56b4d4e9ad664175e705bde8))
 
 ## v3.95.10 — 2027-01-01 · 2 commits
 
