@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1661 releases from v0.1.0 (2026-10-20) to v3.96.4 (2027-01-01), 4697 commits listed between the tags. The landing's own version bump
+1662 releases from v0.1.0 (2026-10-20) to v3.96.5 (2027-01-01), 4701 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.5 — 2027-01-01 · 4 commits
+
+[`17315ff`](https://github.com/JLRoper/agent-worktree-gui/commit/17315ff3f5031b060396a0a0d4c7162fa30c34d8) · [compare v3.96.4...v3.96.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.4...v3.96.5)
+
+### Fixed
+
+- fix(report-versions): a page the base carries is not added by this change (row 1807) ([`801ccf5`](https://github.com/JLRoper/agent-worktree-gui/commit/801ccf5c9f479df0a10885168b0df065f8f19400))
+
+### Docs & tests
+
+- docs: render the changelog - 1661 releases ([`30d380d`](https://github.com/JLRoper/agent-worktree-gui/commit/30d380d61cd605ac2b0d09c92b9acdc9a4218c9c))
+- docs: the refusal for a page main already carries, and the reading that replaces it (row 1807) ([`30fa62c`](https://github.com/JLRoper/agent-worktree-gui/commit/30fa62c300be34aaaaceb030370693422fcf0358))
+- docs: wrap the quoted evidence in the row 1807 page, so no line is clipped ([`5723831`](https://github.com/JLRoper/agent-worktree-gui/commit/57238312f572e7d0245ea45b3521a87aa2720a2f))
 
 ## v3.96.4 — 2027-01-01 · 2 commits
 
