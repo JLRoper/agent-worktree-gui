@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.92.22 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.92.23 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1633 releases from v0.1.0 (2026-10-20) to v3.92.22 (2026-12-31), 4626 commits listed between the tags. The landing's own version bump
+1634 releases from v0.1.0 (2026-10-20) to v3.92.23 (2026-12-31), 4628 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.92.23 — 2026-12-31 · 2 commits
+
+[`a8eb04d`](https://github.com/JLRoper/agent-worktree-gui/commit/a8eb04d7252418bef3469594ee3c2f5558127985) · [compare v3.92.22...v3.92.23](https://github.com/JLRoper/agent-worktree-gui/compare/v3.92.22...v3.92.23)
+
+### Performance
+
+- perf(backend): eliminate event-loop stalls, async collision probes, cache gzip/ETag, fix jobs cache key ([`bb1a4d4`](https://github.com/JLRoper/agent-worktree-gui/commit/bb1a4d40cead05a14dc0835fef680e22c3b2a504))
+
+### Docs & tests
+
+- docs: render the changelog - 1633 releases ([`66555d5`](https://github.com/JLRoper/agent-worktree-gui/commit/66555d52af4b22c45dd55a5fd21fe516a625c717))
 
 ## v3.92.22 — 2026-12-31 · 9 commits
 
