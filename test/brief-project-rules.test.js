@@ -295,7 +295,10 @@ test("the assistant preamble carries a count and a pointer for a project's rules
   });
   t.after(() => sweep(dir));
 
-  const text = assistant.systemBriefing(PRIMARY_ASSISTANT);
+  // The landing rules moved to the turn half of the briefing when the dynamic sections left the cached system prefix
+  // (lib/assistant/briefing.js `dynamicSectionsFor`): the claim this test makes is about the PREAMBLE's shape, so it
+  // reads the whole briefing. Nothing else about the claim moves.
+  const text = assistant.preamble(PRIMARY_ASSISTANT);
   assert.match(text, /- sefl-fixture: One turnover branch per feature/, "the landing pattern is still carried");
   assert.match(
     text,
