@@ -90,7 +90,7 @@ const walk = (book) =&gt; {
 // the settle COUNT is taken at the call site, not from a number the book reports
 const real = book.settleSuppressed.bind(book);
 book.settleSuppressed = (...args) =&gt; { settles += 1; return real(...args); };</pre>
-  <p class="muted">Board = the store's own tree paths first, then filler paths to 784. Fixture = <code>C:/Users/roper/.wag/state/collisions.json</code> copied to the run's scratch folder, so the version reads hit the real manifests on this host. Both books were handed the same fixed clock.</p>
+  <p class="muted">Board = the store's own tree paths first, then filler paths to 784. Fixture = the panel's own <code>collisions.json</code> (234 records), copied to the run's scratch folder, so the version reads hit the real manifests on this host. Both books were handed the same fixed clock.</p>
 
   <h2>4. The reader cannot tell, except by the clock</h2>
   <p>The board and snapshot payload - every row's <code>collisions</code> and <code>collisionHistory</code>, <code>state()</code>, <code>history()</code> and <code>all()</code> - was dumped from both trees on the same fixture, canonicalised (keys sorted, the timestamp fields removed: <code>at</code>, <code>firstAt</code>, <code>lastAt</code>, <code>passAt</code>, <code>reportedAt</code>, <code>readerAt</code>, <code>landedAt</code>, <code>savedAt</code>, <code>stamp</code>, and nothing else), and compared byte for byte.</p>
