@@ -723,19 +723,32 @@ function inheritedSentence(path, claim, real, tag, commit, owner) {
 // ---------- what this change adds, and whether it writes the number ----------
 
 function changedPages(root, base, ref) {
-  const none = { added: new Set(), touched: new Set(), writesVersion: false, readable: false };
+  const none = { added: new Set(), touched: new Set(), writesVersion: false, readable: false, onBase: null };
   if (!base) return none;
   const target = ref || "HEAD";
+  const onBase = basePageSet(root, base);
   const added = new Set(lines(git(root, ["diff", "--diff-filter=A", "--name-only", `${base}...${target}`, "--", REPORT_DIR])));
   const touched = new Set(lines(git(root, ["diff", "--name-only", `${base}...${target}`, "--", REPORT_DIR])));
+  // A PAGE THE BASE ALREADY CARRIES IS NOT ADDED BY THIS CHANGE (row 1807). The diff says "added" because the merge
+  // base does not hold the page, and on a branch that stands behind the base that is a statement about the branch's
+  // position, not about the merge: the base holds the page, and merging this branch onto the base adds nothing. Two
+  // readings follow, and the second is the honest one for a landing that went in by squash - the base's copy and this
+  // tree's copy are the same bytes, so this change does not touch the page either, and the page keeps its release.
+  for (const p of [...added]) {
+    if (!onBase.has(p)) continue;
+    added.delete(p);
+    if (blobAt(root, base, p) === blobAt(root, target, p)) touched.delete(p);
+  }
   // A page on disk that HEAD's tree does not carry is added by this change even when the host's ignore file hides it
   // from git status: the index is not the evidence, the tree is (test/reports-are-tracked.test.js). A page HEAD DOES
   // carry is only touched when the diff says so - the landing's write must never reach a page this change does not
-  // carry, and a page from an earlier release declares the release that carried it, not this one.
+  // carry, and a page from an earlier release declares the release that carried it, not this one. A page the BASE
+  // carries is not this change's at all: it is the base's copy sitting in a tree that stands behind it (row 1807).
   if (!ref) {
     const inHead = new Set(lines(git(root, ["ls-tree", "-r", "--name-only", "HEAD", "--", REPORT_DIR])));
     for (const p of htmlUnder(path.join(root, REPORT_DIR), REPORT_DIR)) {
       if (inHead.has(p)) continue;
+      if (onBase.has(p)) continue;
       touched.add(p);
       added.add(p);
     }
@@ -743,7 +756,7 @@ function changedPages(root, base, ref) {
   const baseVersion = ref ? treeVersion(root, base) : versionAt(root, base);
   const here = treeVersion(root, ref);
   const writesVersion = Boolean(baseVersion && here && baseVersion !== here);
-  return { added, touched, writesVersion, readable: true, baseVersion, here };
+  return { added, touched, writesVersion, readable: true, baseVersion, here, onBase };
 }
 
 // ---------- the number this landing will write ----------
@@ -793,16 +806,39 @@ function isAncestor(root, commit, ref) {
 
 // ---------- the pages the change itself carries ----------
 
+// WHAT THE BASE CARRIES, ASKED OF THE BASE'S OWN TREE (row 1807). "Added by this change" is a claim about the MERGE,
+// and the merge writes onto the base: a page the base already carries is not new to it, whatever the branch's diff
+// says. A landing that went in by squash leaves exactly that shape - the branch still holds its own add commit, with
+// a sha the base has never seen, so `git diff --diff-filter=A base...HEAD` reports the page as ADDED on a branch that
+// only stands behind - and the check refused the landing for a page main carried (row 1799 and row 1738 each lost a
+// landing to it). The question is asked once, of the base's tree, and never of the branch's position.
+function basePageSet(root, base) {
+  if (!base) return null;
+  return new Set(lines(git(root, ["ls-tree", "-r", "--name-only", base, "--", REPORT_DIR])).filter((p) => p.toLowerCase().endsWith(".html")));
+}
+
+// The blob one path holds on one ref, or null when the ref does not carry it.
+function blobAt(root, ref, rel) {
+  if (!ref) return null;
+  return git(root, ["rev-parse", "--verify", "--quiet", `${ref}:${rel}`]) || null;
+}
+
 // THE SWEEP'S CANDIDATE SET, AND THE ONLY ONE (row 1579). The pages this change ADDS - git's own diff,
 // --diff-filter=A, base...HEAD - and nothing else. Not every page in the folder, and not every page the change
 // EDITS: a page's landing-version names the release that FIRST carried THAT page, so the only page a landing may
 // stamp is one it is the first to carry. A page the change merely touches keeps the number it landed as, which is
 // the rule the check reads back (the position of the page's ADD commit, releaseCarrying below).
+//
+// AND A PAGE THE BASE ALREADY CARRIES IS NOT ONE THIS CHANGE ADDS (row 1807): the merge writes onto the base, where
+// the page - and the release that carried it - already exist, so a diff add against a branch that stands behind the
+// base is the base's page twice, not a new page.
 export function landingPages(root, baseRef, ref = "HEAD") {
   if (!baseRef) return [];
   const target = ref || "HEAD";
+  const onBase = basePageSet(root, baseRef);
   return lines(git(root, ["diff", "--diff-filter=A", "--name-only", `${baseRef}...${target}`, "--", REPORT_DIR]))
     .filter((p) => p.toLowerCase().endsWith(".html"))
+    .filter((p) => !onBase.has(p))
     .filter((p) => git(root, ["cat-file", "-e", `${target}:${p}`]) !== null)
     .sort();
 }
@@ -858,7 +894,10 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
   // The inherited line for one page, in the rows-1669/1685 wording: the release that carries it, the landing that
   // wrote the number it claims, and the sentence that this branch does not touch it.
   const inheritedFor = (page, base, claim) => {
-    const owner = pageOwner(root, page.path, claim, index(), adds, ref || "HEAD");
+    // The page's add commit - and so the release that carried it - belongs to whoever carries the page: the base,
+    // when the base has it (row 1807), and this tree only for a page the base has never seen.
+    const ownerRef = changed.onBase && changed.onBase.has(page.path) ? baseRef : ref || "HEAD";
+    const owner = pageOwner(root, page.path, claim, index(), adds, ownerRef);
     const release = owner.release || base;
     return {
       ...base,
@@ -933,7 +972,12 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
       });
       continue;
     }
-    const add = addOf(root, page.path, ref || "HEAD", adds);
+    // A PAGE THE BASE ALREADY CARRIES KEEPS THE BASE'S RELEASE (row 1807). The release that first carried the page is
+    // a fact about the base, so it is asked of the base: the branch's own copy of that add commit can be a different
+    // object (a squash landing leaves exactly that, and asking the branch resolves to no release at all), and the page
+    // was then judged against the number this landing will write and refused for a page main already carries.
+    const onBasePage = Boolean(changed.onBase && changed.onBase.has(page.path));
+    const add = addOf(root, page.path, onBasePage ? baseRef : ref || "HEAD", adds);
     const release = add ? releaseCarrying(root, index(), add) : null;
     // A PAGE THIS LANDING IS THE FIRST TO CARRY IS JUDGED AGAINST THE NUMBER IT WILL WRITE (row 1582). The branch's
     // package.json is not that number when the branch left the bump to the lander: it still declares the base's,
