@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.95.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1651 releases from v0.1.0 (2026-10-20) to v3.95.7 (2027-01-01), 4670 commits listed between the tags. The landing's own version bump
+1652 releases from v0.1.0 (2026-10-20) to v3.95.8 (2027-01-01), 4672 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.95.8 — 2027-01-01 · 2 commits
+
+[`e43fe07`](https://github.com/JLRoper/agent-worktree-gui/commit/e43fe07f552f96a9fcc82007b37c6ff9ec7bf564) · [compare v3.95.7...v3.95.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.7...v3.95.8)
+
+### Fixed
+
+- fix(land-pr): the read-back after the merge is a step, and a receipt that cannot see the merge is not GREEN (row 1839) ([`40342cf`](https://github.com/JLRoper/agent-worktree-gui/commit/40342cf8dbd173d257f6d8f9de23b8d903259410))
+
+### Docs & tests
+
+- docs: render the changelog - 1651 releases ([`2d41c1b`](https://github.com/JLRoper/agent-worktree-gui/commit/2d41c1b9b158c584af4a5bb9951e4d1055071ac7))
 
 ## v3.95.7 — 2027-01-01 · 5 commits
 
