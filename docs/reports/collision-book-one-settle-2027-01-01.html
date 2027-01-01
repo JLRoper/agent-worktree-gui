@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="3.95.11">
+<title>The collision book: one settle per generation (2027-01-01)</title>
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1c2026; --line:#2c323b; --text:#e6e9ee; --dim:#9aa3b0; --accent:#8fc7a8; --warn:#e0b36a; --bad:#e08a8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .muted { color: var(--dim); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { color: #cfd6e2; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; }
+  .callout { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 4px; margin: 14px 0; }
+  .ok { border-left-color: var(--accent); }
+  .bad { border-left-color: var(--bad); }
+  ul { margin: 6px 0; padding-left: 22px; }
+  a { color: #9ecbff; }
+  .win { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The collision book: one settle per generation</h1>
+  <p class="sub">Measured on <strong>3.95.8</strong> (the base this branch was cut from, origin/main at 5668043) and landing in <strong>3.95.11</strong>. Queue row 1844. The instrument is a scratch harness over the reader's own store, 234 records and 784 rows of board; its walk and its counting wrapper are printed below so the numbers can be re-taken. A later state is a new report, never an edit to this one.</p>
+
+  <h2>1. The defect, as it was measured</h2>
+  <p>The largest synchronous step inside board construction and snapshot core was collisions. One board walk of the collision step - <code>withCollisions</code> at <code>server.js:7320</code>, which calls <code>forTree</code> and <code>historyFor</code> once per row - re-entered the whole book once per row, because both readers go through <code>viewsFor</code> (<code>lib/collision-book.js:1190</code> at 3.95.8), and <code>viewsFor</code> opened with:</p>
+  <pre>this.load();
+this.settleSuppressed({ save: false });   // lib/collision-book.js:1192 at 3.95.8</pre>
+  <p><code>settleSuppressed</code> walks every record and asks <code>verdictOf</code> (<code>lib/collision-book.js:440</code>) of each one waiting on the reader. <code>verdictOf</code> answers a version line by calling <code>staleVersionVerdict</code> (<code>lib/collision-book.js:156</code>), which reads <strong>three files per shared manifest</strong> through <code>versionOnDisk</code> (<code>lib/collision-book.js:130</code>): main's, and each tree's. So the cost was rows times book, when it should have been one book and a lookup per row.</p>
+
+  <h3>Where the base's milliseconds were</h3>
+  <p>A separate quiet run on the base, 784 rows and 1,568 walks (the two per-build passes), same fixture:</p>
+  <table>
+    <tr><th>Step</th><th class="n">Milliseconds</th><th>How it was read</th></tr>
+    <tr><td>The whole walk, p50 (n=20)</td><td class="n">77.58</td><td>one full board walk, <code>forTree</code> + <code>historyFor</code> per row</td></tr>
+    <tr><td><code>settleSuppressed</code> alone, 1,568 calls</td><td class="n">69.02</td><td>44.02 microseconds per call over 234 records</td></tr>
+    <tr><td>A plain scan of 234 records, 784 rows</td><td class="n">1.08</td><td>normalise both sides, compare, count the 1,074 hits</td></tr>
+    <tr><td>Records waiting on the reader</td><td class="n">8</td><td>of 234; each is what <code>verdictOf</code> measures</td></tr>
+  </table>
+  <p class="muted">The settle was 89 per cent of the step, and the settle is the eight records' disk reads repeated per call - not the scan over the book.</p>
+
+  <h2>2. The change: one settle per generation, and an index by tree</h2>
+  <p><code>CollisionBook</code> now carries a mutation counter and one settled result (<code>lib/collision-book.js:270</code> <code>moved()</code>, <code>:297</code> <code>settledBook()</code>). The settle - the suppression pass plus the per-record answers a row view is made of (its state, the sides whose own task is finished, whether it waits on a person) - runs once and is kept in two <code>Map</code>s keyed by the tree's normalised path, one for the live lane and one for history. Every writer bumps the counter and drops the result; <code>forTree</code>, <code>historyFor</code>, <code>viewsFor</code>, <code>state</code> and <code>history</code> read only that result.</p>
+  <table>
+    <tr><th>Reader</th><th>3.95.8</th><th>3.95.9</th></tr>
+    <tr><td><code>forTree</code> / <code>historyFor</code></td><td>sort of a full book scan per row</td><td>sort of the row's own hit list (<code>lib/collision-book.js:1265</code>, <code>:1272</code>)</td></tr>
+    <tr><td><code>viewsFor</code></td><td>load, settle, scan all records (<code>:1190</code>)</td><td>one <code>Map</code> lookup into the generation (<code>:1278</code>)</td></tr>
+    <tr><td><code>state</code> / <code>history</code></td><td>the settle again (<code>:1354</code>, <code>:1282</code>)</td><td>the same settle the rows used (<code>:1432</code>, <code>:1362</code>)</td></tr>
+    <tr><td>Settles per 784-row board walk</td><td class="n">1,568</td><td class="n">at most 1</td></tr>
+  </table>
+  <p>Every writer calls <code>moved()</code>: <code>load</code>, <code>settleSuppressed</code> when it settles something, <code>upsertDetected</code>, <code>recordNote</code>, <code>standDown</code>, <code>escalate</code>, <code>rule</code> (both the ruling and the withdraw), <code>markAbsent</code>, <code>forget</code>, <code>forgetDead</code>, <code>closeUndetected</code>, <code>supersede</code>, <code>rememberEvidence</code>, <code>rememberVersionCheck</code> (only when the reading changes), <code>markLandOrder</code>, <code>withdrawLandOrder</code> and <code>rememberLand</code>. A view is still built fresh per read, so a caller that mutates what a row was handed cannot reach the book.</p>
+
+  <h2>3. Before and after, in one window</h2>
+  <p>Both books, one process, interleaved: each round samples the base walk and then the changed walk, so machine load cannot be credited to either side. 784 rows, 234 records from a copy of the reader's own <code>collisions.json</code>, 100 rounds per mode, milliseconds per board walk.</p>
+  <table>
+    <tr><th>Mode</th><th>Book</th><th class="n">p50</th><th class="n">p95</th><th class="n">max</th><th class="n">mean</th><th class="n">settles / build</th></tr>
+    <tr><td rowspan="2">nothing writes between builds</td><td>3.95.8</td><td class="n">112.11</td><td class="n">144.58</td><td class="n">176.01</td><td class="n">114.45</td><td class="n">1,568</td></tr>
+    <tr><td>3.95.9</td><td class="n win">0.45</td><td class="n win">0.71</td><td class="n win">6.07</td><td class="n win">0.52</td><td class="n win">0</td></tr>
+    <tr><td rowspan="2">one sweep write before every build</td><td>3.95.8</td><td class="n">121.70</td><td class="n">171.75</td><td class="n">194.73</td><td class="n">117.97</td><td class="n">1,568</td></tr>
+    <tr><td>3.95.9</td><td class="n win">0.66</td><td class="n win">1.05</td><td class="n win">1.42</td><td class="n win">0.68</td><td class="n win">1</td></tr>
+  </table>
+  <p>n = 100 rounds per row. The second mode is the honest ceiling: <code>upsertDetected</code> on a pair the sweep keeps seeing, which is one write and therefore one generation, so the changed book pays exactly one settle per build and never zero.</p>
+  <table>
+    <tr><th>Cold walk (pays the load)</th><th class="n">3.95.8</th><th class="n">3.95.9</th></tr>
+    <tr><td>nothing writes between builds</td><td class="n">165.93</td><td class="n">13.92</td></tr>
+    <tr><td>one sweep write before every build</td><td class="n">116.23</td><td class="n">3.86</td></tr>
+  </table>
+  <div class="callout ok">On the interleaved window the change is 184x on p50 with a write between builds (121.70 to 0.66 ms), and the reader waits for this step twice per build, so the saving is twice the table.</div>
+
+  <h3>The instrument, as it ran</h3>
+  <pre>// one board walk, exactly what withCollisions does (server.js:7320)
+const walk = (book) =&gt; {
+  const t0 = performance.now();
+  for (const p of board) { book.forTree(p); book.historyFor(p); }
+  return performance.now() - t0;
+};
+// the settle COUNT is taken at the call site, not from a number the book reports
+const real = book.settleSuppressed.bind(book);
+book.settleSuppressed = (...args) =&gt; { settles += 1; return real(...args); };</pre>
+  <p class="muted">Board = the store's own tree paths first, then filler paths to 784. Fixture = <code>C:/Users/roper/.wag/state/collisions.json</code> copied to the run's scratch folder, so the version reads hit the real manifests on this host. Both books were handed the same fixed clock.</p>
+
+  <h2>4. The reader cannot tell, except by the clock</h2>
+  <p>The board and snapshot payload - every row's <code>collisions</code> and <code>collisionHistory</code>, <code>state()</code>, <code>history()</code> and <code>all()</code> - was dumped from both trees on the same fixture, canonicalised (keys sorted, the timestamp fields removed: <code>at</code>, <code>firstAt</code>, <code>lastAt</code>, <code>passAt</code>, <code>reportedAt</code>, <code>readerAt</code>, <code>landedAt</code>, <code>savedAt</code>, <code>stamp</code>, and nothing else), and compared byte for byte.</p>
+  <table>
+    <tr><th>Dump</th><th class="n">Bytes</th><th>SHA-256, both trees</th><th>What it carries</th></tr>
+    <tr><td>Generation 1</td><td class="n">4,765,511</td><td><code>3853b268ef438d840ce1bd465352c447a9db3c01ea2b103dbf9bf9b86bcf5426</code></td><td>325 of 784 rows in a collision; 442 live views, 6 history views; count 8, waiting 8, total 234; byState 101 / 8 / 83 / 3 / 39; history held 234, waiting 8</td></tr>
+    <tr><td>Generation 2, after one book write</td><td class="n">4,764,164</td><td><code>f99aa1d5b0c5450b3cee57e492fa2c1f32a1be55a965c5be7a2ad13de011203b</code></td><td>the same counts, answered from the second generation</td></tr>
+    <tr><td>Sensitivity check: one file name changed in one record</td><td class="n">4,765,571</td><td><code>9b771e03200ee84ae6e877bf797de41b028c4af7d63383d47d051839cf00c55c</code></td><td>differs, so the comparison is not vacuous</td></tr>
+  </table>
+  <p>Both generations are byte-identical between 3.95.8 and 3.95.9. No notice, chip, verdict, evidence path or reason text moved, and no record entered or left a lane.</p>
+
+  <h2>5. The tests</h2>
+  <table>
+    <tr><th>Run</th><th class="n">Result</th></tr>
+    <tr><td><code>test/collision-book-once.test.js</code> (new, 13 tests)</td><td class="n">13 pass, 0 fail</td></tr>
+    <tr><td>The same file against 3.95.8</td><td class="n">1 pass, 12 fail</td></tr>
+    <tr><td>The collision suite (12 files, <code>land-version-collision</code> included)</td><td class="n">131 pass, 0 fail, 242.6 s</td></tr>
+    <tr><td><code>npm run test:changed</code> (landing gates + 3 selected files)</td><td class="n">42 pass, 0 fail, gates green</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="n">189 checks, 0 failed</td></tr>
+  </table>
+  <p>The headline test walks 784 rows twice with history after one read of one row, and asserts the book settled ONCE: the settle counter at the call site does not move for 1,568 reads. On 3.95.8 that assertion fails with <em>"1,568 row reads settle the book zero more times"</em>, which is the red this file exists to hold. Ten more tests walk the writers one by one (a ruling, a stand-down, an absence verdict, a supersede, a measured overlap, a version-only land order, a landing answer, a version reading, a closed pair, a dead pair) and assert each one starts a second generation and settles exactly once more - the invalidation the project's rule asks a cache to pin. A last test reads a version-only pair against real manifests on disk and shows the boundary below.</p>
+
+  <h2>6. The boundary this change draws, stated plainly</h2>
+  <ul>
+    <li><strong>What is keyed to the book, not the clock.</strong> A record changed by any writer settles the next read. Nothing is answered from a generation the book has left.</li>
+    <li><strong>A manifest read is a disk fact, not a book fact.</strong> A pair re-measures when the sweep next writes that reading - the same ten-second pass that produced it - rather than on every row read. A file changed on disk mid-generation is therefore seen on the next sweep write, not on the next row. Before this change it was seen on the next row and cost 44 microseconds every time; the trade is the row's.</li>
+    <li><strong>What did not change:</strong> a collision, which rows carry one, the record shape, the states, the reasons, the notices, the chip counts and the evidence text. The payload comparison in section 4 is the proof.</li>
+  </ul>
+
+  <h2>7. The version</h2>
+  <p><strong>Patch, 3.95.8 to 3.95.11.</strong> No new surface, no route, no record field, no data shape and nothing the reader can see: one module's cost, with the payloads proved identical. A minor would claim a capability that does not exist, and a major nothing breaks.</p>
+</main>
+</body>
+</html>
