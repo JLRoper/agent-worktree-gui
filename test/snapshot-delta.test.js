@@ -6,7 +6,7 @@
 // is only worth anything if that one holds.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { snapshotDelta, snapshotBaseline, snapshotRowPrints } from "../lib/snapshot-delta.js";
+import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint } from "../lib/snapshot-delta.js";
 
 const row = (path, extra = {}) => ({
   path,
@@ -279,4 +279,61 @@ test("snapshotDelta reuses optional precomputed rowPrints and matches fresh fing
   assert.equal(JSON.stringify(withPre), JSON.stringify(withoutPre));
   assert.equal(withPre.rows.length, 1);
   assert.equal(withPre.rows[0].row.path, "/repos/a/one");
+});
+
+// ---- row 1834: the print is ONE pass, and it still ignores the age ------------------------------------------------
+//
+// `fingerprint` normalised the derived age by cloning the whole value (stripAge) and stringifying it a SECOND time,
+// which every row carrying a todo paid. It now rewrites the age value in the text its one stringify produced. The
+// bytes must not move - a print that changed once would resend every row on the first push after the landing - so
+// these cases hold the new print to the clone-and-zero it replaced, byte for byte, and pin the two properties the
+// pass depends on: a row's age is not part of its print, and the KEY'S TEXT inside a value is not a key.
+
+// The reference the replaced code computed: the same value with every `ageMs` set to 0, through a replacer.
+const zeroed = (value) => JSON.stringify(value, (key, v) => (key === "ageMs" ? 0 : v));
+
+test("a row's print ignores the age it carries, and equals the clone-and-zero it replaced", () => {
+  const base = row("/repos/a/one");
+  const prints = [1000, 0, 99_000, null, 4_000_000].map((ageMs) => {
+    const one = JSON.parse(JSON.stringify(base));
+    one.todo.items[0].ageMs = ageMs;
+    const print = rowFingerprint(one);
+    assert.equal(print, zeroed(one), `age ${ageMs} prints the same bytes the clone-and-zero produced`);
+    return print;
+  });
+  assert.equal(new Set(prints).size, 1, "five ages of one row are one print");
+  assert.equal(prints[0], rowFingerprint(base), "and the row at rest prints the same again");
+});
+
+test("the print pass reproduces the clone-and-zero for every shape the snapshot carries", () => {
+  const cases = {
+    "a row with a todo": row("/repos/a/one"),
+    "an age of zero": { path: "/x", ageMs: 0 },
+    "an age that is null": { oldest: { ageMs: null, id: 1 } },
+    "an age nested in an array": { items: [{ ageMs: 1 }, { ageMs: 2, text: "t" }] },
+    "the key's text inside a value": { note: 'the frame said "ageMs":123 and moved on', ageMs: 5 },
+    "an escaped quote before the key's text": { note: 'he wrote \\"ageMs\\": 9', ageMs: 7 },
+    "an age whose value is an object": { path: "/y", ageMs: { nested: true } },
+    "an age whose value is an array": { path: "/y", ageMs: [1, 2] },
+    "an age whose value is a string": { path: "/z", ageMs: "12" },
+    "a date, which stringify prints from toJSON": { at: new Date("2026-11-01T00:00:00.000Z"), ageMs: 3 },
+    "non-finite numbers": { ageMs: 1, tookMs: Number.NaN, ratio: Infinity },
+    "an array of rows, each aged": [{ ageMs: 1, path: "/a" }, { ageMs: 2, path: "/b" }],
+    "a value with no age at all": { path: "/no-age", branch: "main", todo: { total: 0, oldest: null } },
+    "an empty object": {},
+  };
+  for (const [name, value] of Object.entries(cases)) assert.equal(rowFingerprint(value), zeroed(value), name);
+});
+
+test("a value that only LOOKS like the age key is left alone, and still counts as a change", () => {
+  // The guard that a naive text search would get wrong: `"ageMs":` inside a todo's text is data, not a key. If the
+  // pass rewrote it, this note's edit would be invisible to the print and the tab would never be told.
+  const before = { path: "/repos/a/one", note: 'the log said "ageMs":1 twice', ageMs: 1 };
+  const after = { ...before, note: 'the log said "ageMs":2 twice' };
+  assert.notEqual(rowFingerprint(before), rowFingerprint(after), "the note moved, so the print moves");
+  assert.equal(rowFingerprint(before), rowFingerprint({ ...before, ageMs: 9_000 }), "the age itself is still ignored");
+
+  // A row with no age keeps the fast path: its print IS its own JSON, unchanged.
+  const plain = { path: "/repos/a/plain", branch: "main", note: 'says "ageMs":1 and means it' };
+  assert.equal(rowFingerprint(plain), JSON.stringify(plain));
 });
