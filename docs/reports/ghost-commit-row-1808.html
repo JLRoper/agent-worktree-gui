@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1808 - the commit nobody made - 2027-01-01</title>
+<meta name="landing-version" content="3.96.4">
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1808 - the commit nobody made was made by the other run in the same tree</h1>
+<p class="sub">agent-worktree-gui, measured against <code>origin/main</code> <code>42a28a61</code> (package.json 3.96.2) on 2027-01-01, in the turnover tree <code>20270101_0953_ASSISTANT-3_ghostCommit</code>. The subject commit <code>8da40be5</code> is unchanged and still dangling; no watchdog file and no landed commit was reverted, rewritten or tidied.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>agent runs in one worktree, 61 s apart</span></div>
+  <div class="card"><b>1</b><span>commit that captured one run's files under the other's message</span></div>
+  <div class="card"><b>15 min</b><span>the new write-ahead hold a POST gets before it lapses</span></div>
+  <div class="card"><b>3/3</b><span>new tests green; 2 of them red on the code before the guard</span></div>
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p><code>8da40be5</code> was not written by an outsider and not by a hook: it was made by a <b>second agent run in the same worktree</b>, which the panel started 61 seconds after the first, both briefed for row 1801. The two runs shared one working directory and one git index; they wrote <code>tools/panel-watchdog.ps1</code> in the same second with different implementations, the second overwrote the first, and the first then ran <code>git add</code> + <code>git commit</code> with a message describing <b>its own</b> implementation and captured <b>the other run's bytes</b>. The door is the panel's write-ahead gap: a run is recorded only <i>after</i> the gateway answers the POST, so a panel that ended between the request and the answer left a run executing with no card and no ledger entry - and the replacement panel, which reads exactly those two sources, called the tree free.</p>
+
+<h2>1. What the object is, as read today</h2>
+<pre>git show --stat --format='%H%n%an%n%cn%n%ad' 8da40be5
+8da40be5f4176320f6ccb4b82ac81c7b98251360
+Jake Roper   author
+Jake Roper   committer   (both fields carry this host's one agent address: every agent here commits as the same
+                          identity, which is why authorship cannot separate one writer from another)
+Thu Dec 31 12:53:51 2026 -0500
+7 files changed, 722 insertions(+), 101 deletions(-)
+  lib/watchdog-result.js  tools/panel-watchdog.ps1  tools/panel-watchdog-launch.py
+  tools/sync-panel-watchdog.mjs  test/panel-watchdog.test.js
+  test/panel-watchdog-deploy.test.js  test/watchdog-result-wake.test.js
+
+git branch -a --contains 8da40be5        # (nothing)
+git merge-base --is-ancestor 8da40be5 main  # exit 1: NOT an ancestor
+git fsck --lost-found                    # dangling commit 8da40be5...</pre>
+<p>So the row's first fact stands: a complete, well-formed commit on the tree's own branch that no branch carries now. The branch was later reset to <code>origin/main</code> and re-cut (<code>51cdd272</code>, <code>a2fdb675</code> in the same reflog), which is why only the reflog still names it.</p>
+
+<h2>2. The reflog says who made it and where</h2>
+<p>Both reflogs of that worktree record the same event, and nothing else in the repository moved at that minute:</p>
+<pre>git reflog show --date=iso refs/heads/20261231_1223_ASSISTANT-3_watchdogLauncher
+f67f5e4b ...@{2026-12-31 13:33:06 -0500}:
+cf841ab2 ...@{2026-12-31 13:31:10 -0500}: commit: chore: 3.92.10 - the version this landing carries
+76e7c502 ...@{2026-12-31 13:31:02 -0500}: cherry-pick: Record the spawn-head-tree fixtures ...
+5830ab86 ...@{2026-12-31 13:31:02 -0500}: cherry-pick: Name the process-creation cost ...
+51cdd272 ...@{2026-12-31 13:31:02 -0500}: reset: moving to origin/main
+...
+69d28d29 ...@{2026-12-31 13:01:28 -0500}: commit (amend): fix: a killed watchdog launcher says ...
+8da40be5 ...@{2026-12-31 12:53:51 -0500}: commit: fix: a killed watchdog launcher says ...
+4acf9688 ...@{2026-12-31 12:23:16 -0500}: branch: Created from main</pre>
+<p>A sweep of all 201 reflog files in this repository's git directory for the window 12:43:20 to 13:01:40 found exactly four entries, and three of them are this branch: the <code>commit</code> at 12:53:51, the <code>amend</code> at 13:01:28, the docs commit at 13:03:25. <b>No other tree's ref moved at 12:53</b>, so the commit was written by a process working in this worktree - a cherry-pick, a reset or an amend from another tree's script would have left its own line in its own reflog. The entry is <code>commit:</code>, not <code>cherry-pick:</code>, and its parent is the tree's own base <code>4acf9688</code>.</p>
+
+<h2>3. Two runs, one tree, 61 seconds apart</h2>
+<p>The panel's own log for that hour (<code>~/.wag/logs/server.out.log.20261231T180000470Z-9204392b</code>) starts two runs in the same directory:</p>
+<pre>17:23:31 run 4ecf9a4b: session wtgui-the-panel-watchdog-fails-on-101cbc cwd .../20261231_1223_ASSISTANT-3_watchdogLauncher
+17:24:32 run 3f92fa8f: session wtgui-the-panel-watchdog-fails-on-25d83b cwd .../20261231_1223_ASSISTANT-3_watchdogLauncher</pre>
+<p>The two briefs differ in a way that names their doors. The first opens <i>"This worktree (...) is on <code>20261231_1223_ASSISTANT-3_watchdogLauncher</code>"</i> - a fresh cut that knows its branch. The second opens <i>"is on this tree's branch"</i>, which <code>lib/jobs.js</code> writes exactly when "a run in an existing tree is not cut here, so <code>j.branch</code> is null until the tree is measured" (<code>lib/jobs.js:6222-6223</code>). The first run was the cut's own run; the second was a run admitted into a tree the panel believed was free.</p>
+<p>Both were live at once. The gateway's log for the first session ends its first turn 62 minutes later:</p>
+<pre>~/.hermes/logs/gateway.log.1
+2026-12-31 13:25:31,380 INFO gateway.run: response ready: platform=api_server
+  chat=wtgui-the-panel-watchdog-fails-on-101cbc ... time=3719.4s api_calls=97</pre>
+
+<h2>4. What each run did to the same file</h2>
+<p>Both sessions' transcripts are in the gateway's own state (<code>messages</code>, sessions <code>wtgui-the-panel-watchdog-fails-on-101cbc</code> and <code>...-25d83b</code>). At <b>12:28:34</b> both wrote <code>tools/panel-watchdog.ps1</code> - the first with a <code>SocketsHttpHandler</code> plus <code>CancellationTokenSource</code> implementation it had just measured against <code>192.0.2.1</code>, the second with its own rewrite ("Now I'll rewrite the watchdog script with a real connect bound"). One directory, one file, last writer wins.</p>
+<p>At <b>12:53:50</b> the first session ran:</p>
+<pre>cd ".../20261231_1223_ASSISTANT-3_watchdogLauncher" &amp;&amp; git add tools/panel-watchdog.ps1 tools/panel-watchdog-launch.py \
+  tools/sync-panel-watchdog.mjs lib/watchdog-result.js test/panel-watchdog.test.js \
+  test/panel-watchdog-deploy.test.js test/watchdog-result-wake.test.js &amp;&amp; git commit -q -F - &lt;&lt;'MSG'
+fix: a killed watchdog launcher says "the check did not run", not a panel fault (row 1801)
+...
+- The check now builds its own SocketsHttpHandler: ConnectTimeout bounds the connect, a
+  CancellationTokenSource bounds the whole read ... Pointed at 192.0.2.1 with a 2 s
+  connect bound the read returned in 2,061 ms, not three or four times it.
+MSG</pre>
+<pre>12:53:54 tool result: 8da40be5 fix: a killed watchdog launcher says "the check did not run", not a panel fault (row 1801)</pre>
+<p>The message is that run's own work; the bytes are not. <code>8da40be5</code>'s diff contains <b>zero</b> occurrences of <code>CancellationToken</code>, <code>SocketsHttpHandler</code> or <code>192.0.2.1</code>, and the seven files it committed are the ones the second run had rewritten over the first's. That is the whole anomaly: not a stranger's commit, but a run committing the other run's content under its own description.</p>
+<p>The second run found it at 12:59:20 (<code>git log</code> + <code>git show --stat</code>), read the author, the reflog and the hooks, and at 13:01:28 amended it. The amend adds one file and nothing else - <code>docs/reports/panel-watchdog-launcher-2026-12-31.html</code>, 186 lines - so the content of <code>8da40be5</code> is exactly the content that landed through PR #1829. The worker's memory was right about the message and wrong about the content, which is why the row reads as it does.</p>
+
+<h2>5. The door: a POST the panel never saw answered</h2>
+<p>The panel records a run twice, and both records are written <b>after</b> the gateway answers:</p>
+<ul>
+  <li><code>lib/jobs.js:6477</code> - <code>this.onLog('run ${j.id}: session ${thread} cwd ${cwd}')</code>, the line the panel wrote at 17:23:31, is emitted <b>before</b> <code>this.postRun(...)</code> at <code>lib/jobs.js:6484</code>;</li>
+  <li><code>lib/jobs.js:6537</code> - <code>this.noteRunHold(j)</code> writes the run ledger, and the card is emitted on the lines after it, both inside <code>armAcceptedRun</code>, reached only when the POST's answer has been read.</li>
+</ul>
+<div class="note badbox">
+<p><b>So a panel that ends in that window leaves a run executing with no record at all.</b> The log shows the panel's shutdown beginning at 17:23:29 and the POST line at 17:23:31; the gateway accepted that request at 17:23:32 (its own inbound line, 18,617 chars) and ran the session for 62 minutes. The queue row 1801's record today names one run only - the 17:24:33 one - and the panel's job store carries no card naming that tree. The tree's own reflog, the panel log, the gateway log and the transcript are the only four places that remember the first run.</p>
+</div>
+<p>Every tree refusal in the panel reads two sources: the job store's live cards (<code>liveJobsInTree</code>, <code>lib/jobs.js:982</code>) and the run ledger plus the runs API (<code>heldRunInTree</code>, <code>lib/jobs.js:5616</code>). Both were empty or silent at 17:24:32, so <code>create()</code> with <code>existing: true</code> - the shape the second brief proves it used - admitted a second worker into a tree that already had one. That is the board's standing failure mode, arriving through a restart rather than through a bypass.</p>
+
+<h2>6. What was ruled out, and how</h2>
+<table>
+  <tr><th>Candidate</th><th>Verdict</th><th>Evidence</th></tr>
+  <tr><td>A foreign writer (not this host's agents)</td><td>Ruled out as a discriminator</td><td>Every agent on this host commits as the same identity; the useful identity is the run, not the author. The reflog places the commit in this worktree, and the transcript of the run that made it is in this gateway's own store.</td></tr>
+  <tr><td>Another tree's cherry-pick, reset or amend</td><td>Ruled out</td><td>The sweep of all 201 reflog files over 12:43-13:01 shows only this branch's refs moving; the entry reads <code>commit:</code>; the parent is the tree's own base <code>4acf9688</code>.</td></tr>
+  <tr><td>The lander, or its post-merge version write</td><td>Ruled out</td><td>No landing ran at 12:53. <code>tools/land-version.mjs</code> commits only <code>package.json</code> and docs, from the landing root, and the tree's landing commits are hours later (13:31).</td></tr>
+  <tr><td>The watchdog tools committing for themselves</td><td>Ruled out</td><td><code>tools/sync-panel-watchdog.mjs</code>, <code>tools/panel-watchdog-launch.py</code> and <code>tools/panel-watchdog.ps1</code> contain no <code>git</code> invocation at all.</td></tr>
+  <tr><td>A hook</td><td>Ruled out</td><td>This tree's <code>core.hooksPath</code> is the panel's push guard; there is no <code>pre-commit</code> that stages or commits, and the commit object is a plain agent <code>git commit</code> with a heredoc message (quoted above).</td></tr>
+  <tr><td>Two turns on one thread</td><td>Ruled out</td><td>The two runs carried two different session names (<code>...-101cbc</code> and <code>...-25d83b</code>) and two different briefs - one cut, one existing-tree - so this is two runs, not two turns of one.</td></tr>
+</table>
+
+<h2>7. The guard that would have caught it</h2>
+<p>The hold is now written <b>before</b> the request leaves, and it is written from facts the panel already knows: the job, the session it is about to name, the tree, the branch and the gateway process that is about to be asked.</p>
+<table>
+  <tr><th>Where</th><th>What it does</th></tr>
+  <tr><td><code>lib/jobs/run-ledger.js:88</code></td><td><code>POST_HOLD_MS</code> - the window an unanswered POST holds a tree (15 minutes).</td></tr>
+  <tr><td><code>lib/jobs/run-ledger.js:91</code> / <code>:101</code></td><td><code>pendingRunId(jobId)</code> and <code>postHoldEntryOf(...)</code> - the entry, keyed <code>pending:&lt;job id&gt;</code>, so an ack replaces it in place instead of leaving two records.</td></tr>
+  <tr><td><code>lib/jobs.js:5541</code> / <code>:5569</code></td><td><code>notePostHold</code> and <code>releasePostHold</code>.</td></tr>
+  <tr><td><code>lib/jobs.js:6485</code></td><td>the hold is written before <code>postRun</code>; <code>:6491</code> and <code>:6494</code> release it when the POST produced no run id or threw; <code>:6539</code> releases it when the answer names the run.</td></tr>
+  <tr><td><code>lib/jobs.js:5633</code></td><td><code>askHeldEntry</code> judges a pending entry by its own window - held while it is young, released with a log line when no answer is ever coming, because an entry nothing can confirm must not block a tree for ever.</td></tr>
+  <tr><td><code>lib/reuse-policy.js:259</code> / <code>:206</code></td><td><code>postHoldTreeRefusal</code> - the sentence a second worker now gets, naming the job, the thread and the minute the POST was made, instead of a runs-API reading of a key the gateway has never heard of.</td></tr>
+</table>
+
+<h2>8. The proof, from runs and not from reading</h2>
+<p><b>Red, on the code before the guard</b> (the two behaviour files stashed, the test kept):</p>
+<pre>node --test test/run-post-hold.test.js
+✖ a run posted into a tree holds it before the gateway answers, so a second worker is refused by name
+  AssertionError [ERR_ASSERTION]: Missing expected rejection: the second worker is refused while the first POST is unanswered
+✖ a pending hold nothing answered is released by its window, and the tree is free again
+ℹ tests 3   ℹ pass 1   ℹ fail 2</pre>
+<p>That red is the incident reproduced: the gateway has admitted the POST, the card is gone, and the second <code>create</code> into that tree is <b>admitted</b>.</p>
+<p><b>Green, with the guard:</b></p>
+<pre>node --test test/run-post-hold.test.js
+✔ a run posted into a tree holds it before the gateway answers, so a second worker is refused by name
+✔ a pending hold nothing answered is released by its window, and the tree is free again
+✔ a POST the gateway refused releases its pending hold, so the tree is not held by a run that never existed
+ℹ tests 3   ℹ pass 3   ℹ fail 0</pre>
+<p><b>The landing's own gate for the two modules touched</b> (<code>test:module</code> on <code>lib/jobs/run-ledger.js</code> and <code>lib/reuse-policy.js</code>, ten files, plus the ledger's own restart test):</p>
+<pre>node --test test/run-post-hold.test.js test/cut-ceiling.test.js test/dead-tree-liveness.test.js \
+  test/reuse-policy.test.js test/queue-row-trees.test.js test/spawn-line-dry-run.test.js \
+  test/spawn-reuse.test.js test/spawn-in-hold.test.js test/spawn-legal-forms.test.js \
+  test/run-ledger-tree-hold.test.js
+ℹ tests 95   ℹ pass 95   ℹ fail 0</pre>
+<p><b>The project's verify gate</b>: <code>npm run verify:row-chips</code> - 189 checks, 0 failed. <code>npm run verify:version-tags</code> fails on three findings that main already carries (<code>v3.79.4</code> missing, <code>v3.94.2</code> and <code>v3.96.3</code> off-main); this change adds none.</p>
+
+<h2>9. What this does not do</h2>
+<p>The row also asked for "a check that greps any landing's commit list for a commit whose author or message does not match its job". It was not built, and the evidence says why: on this host the author is the same for every agent, and a message cannot be matched to a job without a record of what that job said - which is the thing the incident could not keep. The identity that does exist is the <b>run</b>, and the run is now enforced where it is knowable: one run per tree, written before the request. A landing-side check on commit authorship would have found nothing in this case, because both commits were made by the same person under the same name.</p>
+<p>What is left open, deliberately: a POST that the gateway is still executing after the 15-minute window is no longer held, and a run started by a panel that dies is visible only in the gateway's own logs until its window lapses. Closing that needs a session-level read at boot (the panel already lists sessions in <code>lib/session-reconcile.js</code>); it is a different change, with its own evidence, and it is named here rather than guessed at.</p>
+
+<footer>
+Row 1808, assistant-3, turnover tree <code>20270101_0953_ASSISTANT-3_ghostCommit</code>, measured 2027-01-01 against <code>origin/main</code> <code>42a28a61</code>. Sources quoted above: <code>git show</code>/<code>git reflog</code>/<code>git fsck</code> in this repository; <code>~/.wag/logs/server.out.log.20261231T180000470Z-9204392b</code>; <code>~/.hermes/logs/gateway.log.1</code>; the gateway state's message store for the two sessions named in section 3. <code>8da40be5</code> was not touched.
+</footer>
+
+</main>
+</body>
+</html>
