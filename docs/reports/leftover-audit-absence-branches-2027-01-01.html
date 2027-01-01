@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Two unowned audit-absence branches on origin: both contained in main, both deleted (row 1811)</title>
+<style>
+:root{--bg:#14161a;--panel:#1b1f26;--ink:#e8eaed;--dim:#9aa2ad;--line:#2a3038;--red:#e0605f;--amber:#d7a13b;--green:#5aa979;--blue:#6d9dd7}
+*{box-sizing:border-box}body{margin:0;padding:32px 28px 80px;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:14.5px;margin:20px 0 6px;color:var(--blue)}
+p{margin:8px 0;max-width:1040px}.lede{color:var(--dim);max-width:1040px}
+code{font-family:Consolas,monospace;font-size:13px;background:#22272f;padding:1px 5px;border-radius:3px}
+pre{background:#0b0e12;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;font:12.5px/1.5 Consolas,monospace;color:#d7e2ee;max-width:1040px}
+table{border-collapse:collapse;width:100%;margin:12px 0 8px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--dim);font-weight:600}
+td.num{text-align:right;white-space:nowrap}
+td.path{font:12px/1.35 Consolas,monospace;color:#cfe3ff;word-break:break-all}
+.ok{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:14px 0;max-width:1040px}
+.box.good{border-left:3px solid var(--green)}
+.box.bad{border-left:3px solid var(--red)}
+.kpi{display:flex;gap:26px;flex-wrap:wrap;margin:16px 0}
+.kpi div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 16px}
+.kpi b{display:block;font-size:22px}
+small{color:var(--dim)}
+ul.tight li{margin:3px 0}
+</style>  <meta name="landing-version" content="3.96.18">
+</head><body>
+<h1>Two unowned audit-absence branches on origin: both fully contained in main, both deleted</h1>
+<p class="lede">Queue row 1811, project agent-worktree-gui, in the turnover tree <code>20270101_1810_ASSISTANT-3_branchSweep</code>. Frozen at <code>origin/main 583d1dd2</code> (package.json 3.96.17), read 2027-01-01. This landing carries the report at 3.96.18. A later main is a new page, never an edit to this one. Every path below is repo-relative; no path from this host is quoted, because the absolute-paths gate reads a drive letter as a live path in a frozen record.</p>
+
+<h2>What the row was about</h2>
+<p>Row 1810's words: two leftover remote branches from the merged and closed audit-absence work still sat on origin, <code>20261231_1331_ASSISTANT-3_auditAbsence</code> (its PR #1831 CLOSED, not merged) and <code>20261231_1331_ASSISTANT-3_auditAbsence-rb</code> (no PR at all). The row calls this a defect and not housekeeping, and the reason is the shape of the signal: this repo sets <code>delete_branch_on_merge</code>, so a head that lands leaves nothing behind on origin, and the next sweep reads any surviving head as work somebody has not landed. The proof that the policy is what it is came free in this run: PR #1832's head <code>20261231_1331_ASSISTANT-3_auditAbsence-rb2</code> no longer exists on origin, while the two heads this row names survived. A landed branch leaves no head. An abandoned one leaves a permanent false "ahead by N".</p>
+<div class="kpi">
+  <div><b>2</b><small>heads proved contained</small></div>
+  <div><b>2</b><small>heads deleted</small></div>
+  <div><b>894 / 896</b><small>added lines already in main, per head</small></div>
+  <div><b>0</b><small>worktrees holding either</small></div>
+  <div><b>0</b><small>live runs naming either</small></div>
+</div>
+
+<h2>Step 1: prove first</h2>
+<h3>No worktree on this machine holds either head</h3>
+<p><code>git worktree list</code> answers <b>32</b> worktrees (the primary checkout, 28 trees under <code>.worktrees/</code> and three scratch trees). Neither branch name appears in that list, and none of the three head shas is any tree's HEAD:</p>
+<pre>for sha in 307bb94d 8d9177df 1bc53a2c; do git worktree list | ... rev-parse --short=8 HEAD ... done
+--- 307bb94d
+  (no match = not checked out anywhere)
+--- 8d9177df
+  (no match = not checked out anywhere)
+--- 1bc53a2c
+  (no match = not checked out anywhere)</pre>
+<p>So neither is a tree somebody left open by accident, which would have made deletion a live run's problem rather than a sweep's.</p>
+
+<h3>No live run names either head</h3>
+<p>The job store read through <code>GET /api/jobs</code> answered <b>100</b> run cards. Two mention the string <code>auditAbsence</code> at all:</p>
+<table><tr><th>Card</th><th>State</th><th>Why it matched</th></tr>
+<tr><td class="path">33469e33</td><td>running</td><td>this run: its brief quotes the two branch names. It is the run doing the deleting, not a run holding the work.</td></tr>
+<tr><td class="path">c74d6bff</td><td>done</td><td>ended 2027-01-01T23:10:36Z; its tree record reads <code>exists false</code>, <code>path null</code>, note "this run had no tree of its own". A settled run with no tree holds nothing.</td></tr>
+</table>
+<p>The two runs live at read time were <code>33469e33</code> (this one) and <code>dd003765</code>, and <code>dd003765</code> names neither branch. Nothing is holding either head.</p>
+
+<h3>The closed PR: what #1831 abandoned, commit by commit</h3>
+<p><code>gh pr view 1831</code> answers <code>state CLOSED</code>, <code>mergedAt null</code>, <code>closedAt 2026-12-31T19:50:16Z</code>, head <code>20261231_1331_ASSISTANT-3_auditAbsence</code>. The branch carries <b>one</b> commit of its own above the merge base, and it is the same subject main carries:</p>
+<table><tr><th>Commit on the branch</th><th>Subject</th><th>On main?</th></tr>
+<tr><td class="path">307bb94d</td><td>fix: an absence is a claim that expires, and the three absences read apart (row 1803)</td><td class="ok">yes, as <code>307f7c4a</code>, the same subject, an ancestor of <code>origin/main</code></td></tr>
+</table>
+<p>The sha is different because the landing was a rebase merge, and that is exactly why the ref still reads ahead: <code>git cherry origin/main</code> marks the commit with <code>+</code>, so the patch-id does not match, and a sweep reading patch-ids calls it unlanded. The commit is not missing. Its identity changed. So the honest question is not "is this sha on main" but "is this work on main", and the answer was read line by line: every line the branch's own commit adds, against main's copy of the same file.</p>
+<table><tr><th>File</th><th class="num">Added lines</th><th>In main</th></tr>
+<tr><td class="path">docs/reports/spawn-audit-absence-2026-12-31.html</td><td class="num">171</td><td class="ok">171 of 171</td></tr>
+<tr><td class="path">lib/assistant/apply.js</td><td class="num">38</td><td class="ok">38 of 38</td></tr>
+<tr><td class="path">lib/assistant/command-audit.js</td><td class="num">288</td><td class="ok">288 of 288</td></tr>
+<tr><td class="path">test/command-audit-absence.test.js</td><td class="num">246</td><td class="ok">246 of 246</td></tr>
+<tr><td class="path">test/command-audit-store.test.js</td><td class="num">55</td><td class="ok">55 of 55</td></tr>
+<tr><td class="path">tools/verify-command-audit.mjs</td><td class="num">94</td><td class="ok">94 of 94</td></tr>
+<tr><td class="path">package.json</td><td class="num">1</td><td class="bad">0 of 1</td></tr>
+<tr><td class="path">tools/absolute-paths.allow</td><td class="num">3</td><td class="bad">2 of 3</td></tr>
+<tr><td><b>total</b></td><td class="num"><b>896</b></td><td class="ok"><b>894 present, 2 not</b></td></tr>
+</table>
+<p>The two lines main does not have are both superseded rather than unique:</p>
+<ul class="tight">
+<li><code>"version": "3.92.10"</code> in <code>package.json</code>. Main reads <b>3.96.17</b>. A version stamp below the base is not work main lacks; it is a number the landing spent and main moved past.</li>
+<li>One line of <code>tools/absolute-paths.allow</code>, the older wording of the entry for <code>test/spawn-head-tree.test.js</code> ("fixture: the case is one path written four ways..."). Main carries <b>the same entry, reworded</b> ("fixture: the test proves a row is found by its path however the slash and the case were written..."), and the branch's older wording is the line main replaced. The count is the same (4), the path is the same, the reason is a later, fuller sentence.</li>
+</ul>
+<p>Main's copy of the report also carries one line the branch does not: <code>&lt;meta name="landing-version" content="3.92.11"&gt;</code>, added by the landing that named its release. So on the files this commit touches, main is a superset of the branch except for one superseded version number and one superseded sentence.</p>
+<div class="box good"><b>What PR #1831 abandoned:</b> its own branch, and its own review thread. Not the work. The same commit subject landed seven minutes earlier through PR #1832, whose head was <code>20261231_1331_ASSISTANT-3_auditAbsence-rb2</code> (<code>gh pr view 1832</code>: <code>state MERGED</code>, <code>mergedAt 2026-12-31T19:28:19Z</code>, merge commit <code>4802dfaa</code>), which is the copy main carries as <code>307f7c4a</code>. #1831 was a second PR opened over the same work and closed unmerged. Nothing in it was lost, and nothing in it was ever going to be needed.</div>
+
+<h3>The -rb branch: no PR, and what it holds</h3>
+<p>No pull request exists for it: <code>gh pr list --state all --head 20261231_1331_ASSISTANT-3_auditAbsence-rb</code> answers <code>[]</code>. Its two commits above its merge base:</p>
+<table><tr><th>Commit</th><th>Subject</th><th>What it holds</th></tr>
+<tr><td class="path">8d9177df</td><td>fix: an absence is a claim that expires, and the three absences read apart (row 1803)</td><td>the same work as <code>307bb94d</code> minus the version bump: the same seven content files, same 894 lines</td></tr>
+<tr><td class="path">1bc53a2c</td><td>chore: 3.92.11 - the version this landing carries</td><td><code>package.json</code> 3.92.10 to 3.92.11, and four lines taken out of <code>tools/absolute-paths.allow</code></td></tr>
+</table>
+<p>Diffed against main, restricted to the files its own commits touch, it holds nothing main lacks. 896 added lines, 894 present; the same two superseded lines as the closed-PR branch (version 3.92.11, the older allow wording). Its second commit's deletions are also superseded rather than lost: it removes three blank comment lines from the allow file's header and one duplicate older entry for <code>test/spawn-head-tree.test.js</code>, and main carries the header's blank lines and a single reworded entry, which is the tidier version of the same intent. So the -rb branch is an earlier draft of a landing main already took, kept alive only by having no PR to close.</p>
+
+<h2>Step 2: the decision, and the rule it is made on</h2>
+<p>The rule this row set: a branch whose content is fully contained in main is deleted; a branch holding commits main does not have is not deleted, and is a finding rather than rubbish. Read against the evidence above:</p>
+<table><tr><th>Branch</th><th>Own commits</th><th>Unique content</th><th>Verdict</th></tr>
+<tr><td class="path">20261231_1331_ASSISTANT-3_auditAbsence</td><td class="num">1</td><td>none: one superseded version number and one superseded allow-list sentence</td><td class="ok">contained, delete</td></tr>
+<tr><td class="path">20261231_1331_ASSISTANT-3_auditAbsence-rb</td><td class="num">2</td><td>none: the same, plus a version bump and a header tidy main has since done differently</td><td class="ok">contained, delete</td></tr>
+</table>
+<p>Nothing was classified "not contained", so there is no finding to report to the reader beyond the deletion itself.</p>
+
+<h2>Step 3: the deletions, one at a time, with the server's answer</h2>
+<p>Before either command, the two refs were on origin:</p>
+<pre>$ git ls-remote --heads origin '*auditAbsence*'
+307bb94df1eb6bfb0d1f08427ede6101ab1b0253	refs/heads/20261231_1331_ASSISTANT-3_auditAbsence
+1bc53a2c9d0f1c488d28050f4449892361d96723	refs/heads/20261231_1331_ASSISTANT-3_auditAbsence-rb</pre>
+<pre>$ git push origin --delete 20261231_1331_ASSISTANT-3_auditAbsence
+To github.com:JLRoper/agent-worktree-gui.git
+ - [deleted]           20261231_1331_ASSISTANT-3_auditAbsence
+exit=0</pre>
+<pre>$ git push origin --delete 20261231_1331_ASSISTANT-3_auditAbsence-rb
+To github.com:JLRoper/agent-worktree-gui.git
+ - [deleted]           20261231_1331_ASSISTANT-3_auditAbsence-rb
+exit=0</pre>
+<p>After both, the same read answers nothing:</p>
+<pre>$ git ls-remote --heads origin '*auditAbsence*'
+(no output)</pre>
+<p>Both commands were <code>- [deleted]</code> rather than <code>remote ref does not exist</code>. That distinguishes this from a head <code>delete_branch_on_merge</code> had already taken: these two existed and were removed by this run, which is what the row asked for.</p>
+
+<h2>What was left alone</h2>
+<p>Three <b>local</b> refs of the same family remain in this checkout, and none of them is a remote signal:</p>
+<table><tr><th>Local ref</th><th>Tip</th><th class="num">Ahead / behind main</th></tr>
+<tr><td class="path">20261231_1331_ASSISTANT-3_auditAbsence</td><td class="path">59369634 chore: 3.92.11</td><td class="num">2 / 209</td></tr>
+<tr><td class="path">20261231_1331_ASSISTANT-3_auditAbsence-rb</td><td class="path">2ddb829d chore: 3.92.11</td><td class="num">2 / 209</td></tr>
+<tr><td class="path">20261231_1331_ASSISTANT-3_auditAbsence-rb2</td><td class="path">b2ffc448 docs: the report names the release that carries it (3.92.11)</td><td class="num">3 / 209</td></tr>
+</table>
+<p>They are different shas from the deleted heads (the pre-rebase copies), they are local only, and no sweep reads them as origin work. They were not deleted: this row names two remote branches, and a local ref is a different claim. The two deleted heads are still present in this clone's object store as unreferenced objects, so nothing became unrecoverable by deleting the refs.</p>
+
+<h2>What this landing carries</h2>
+<p>One page under <code>docs/reports/</code> and the version bump that names it, 3.96.17 to <b>3.96.18</b>, as a <b>patch</b>: a doc plus two remote ref deletions, no product code and no test touched, so nothing a reader of the panel can observe changed. There is no code to test in this landing; the row's gate is <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>, run and reported beside the commit, not in this page.</p>
+<p>The row's own closing fact is outside this page and inside the remote: <code>git ls-remote --heads origin '*auditAbsence*'</code> answers nothing, so the next sweep has no head to misread as unlanded work from this family.</p>
+</body></html>
