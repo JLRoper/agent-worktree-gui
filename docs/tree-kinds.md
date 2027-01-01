@@ -24,6 +24,11 @@ tree) are defined with one example each in [queue-row-model.md](queue-row-model.
   /api/assistant/spawn-check` answers `ok: true` with a `tree-unlanded` note naming the branch and the count. Only a
   live run in the tree, uncommitted files, or a base main has left far behind refuse it. The child-at-the-tip cut is
   the workaround this replaces.
+- **A CONTAINER THAT HAS LANDED IS NOT A CONTAINER.** The cut refuses a KIND turnover line whose feature branch main
+  already carries and has moved past (`turnover-landed`), and the pre-flight answers the same sentence before the line
+  is written: a `turnover` row (or `kind=turnover`) is asked what its project's turnover branch for that key is, and
+  answered by name when git says it landed. `cutRefusalFor` (`lib/spawn-check.js`) is the one function that picks the
+  reason for both doors, so a check cannot answer ok for a container the cut has already refused (queue row 1764).
 - **Children are optional, and addable at any time.** Any tree may gain children; a child's kind is whatever its own
   line states. The one-per-feature ask still governs a new container under the project's `ask` / `one-per-feature`
   policy.
@@ -203,6 +208,9 @@ read leaves the row running until the PR reads MERGED or a person closes the row
 - `lib/turnover-ask.js` - `rowScope`: the asking assistant's queue is the only queue a parked cut's row is read from;
   an id that cannot be scoped refuses and names the queues that hold it, with their rows and trees.
 - `lib/spawn-check.js` - `rowRefusal`: a foreign id is refused with every queue that holds it, each row and its tree.
+  Also the four reasons both the pre-flight and the cut answer with, chosen by `cutRefusalFor`: `treeKindRefusal` (a
+  standing tree keeps its recorded kind) and `turnoverLandedRefusal` (a landed turnover branch is not a container),
+  beside `laneRefusal`, `treeCapRefusal` and `rowRefusal`.
 - `lib/assistant/landed.js` - `localCommit`: the commit a branch holds that its parent does not.
 - `lib/assistant/queue-read.js` - `settleTasks`: the research done rule, the review wait, `parseReviewPr`.
 - `lib/assistant/queue.js` - the row schema: `reviewPr` and the settle's `reviewWait` record.
