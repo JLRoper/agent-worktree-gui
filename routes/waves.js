@@ -391,10 +391,8 @@ export function createWavesRoutes({
       const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
       const rows = queueRows(assistant, queueContext).map((task) => ({ assistantId: String(task?.assistantId || ""), task }));
       // The same lookup the settle driver refuses the second start on: a tree a live run holds starts nothing.
-      const liveFor = (tree) => {
-        const list = typeof assistant?.jobs?.list === "function" ? assistant.jobs.list() : [];
-        return liveJobsInTree(list, tree)[0] || null;
-      };
+      const liveJobs = typeof assistant?.jobs?.list === "function" ? assistant.jobs.list() : [];
+      const liveFor = (tree) => liveJobsInTree(liveJobs, tree)[0] || null;
       const plan = planWaveOpen({ lane: { waves: view.waves }, waveId: id, rows, liveFor });
       if (!plan.ok) {
         log(`waves: ${id} open refused (${plan.code}) as ${by}: ${plan.why}`);

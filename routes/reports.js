@@ -28,7 +28,7 @@
 // THE FILESYSTEM IS THE LINE, NOT THE GIT READ. The two git commands choose WHICH .html files this branch touched;
 // every candidate is then stat'ed, and a file that is not on disk is never listed as if it were.
 import { execFile } from "node:child_process";
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -76,11 +76,11 @@ function relUnder(root, file) {
   return path.relative(path.resolve(root), path.resolve(file)).replace(/\\/g, "/");
 }
 
-function isFile(file) {
+async function statOrNull(file) {
   try {
-    return statSync(file).isFile();
+    return await stat(file);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -115,40 +115,49 @@ export function resolveReportPath(root, rel) {
  * relative path under any of the other roots the task has. A hit is checked on disk and, when it exists, through its
  * REAL path as well - a junction inside the tree that points out of it is an escape, not a report.
  */
-function locate(candidate, roots) {
+async function locate(candidate, roots) {
   const tries = [];
-  if (candidate) tries.push(candidate);
+  const seenTries = new Set();
+  const pushTry = (p) => {
+    if (!p) return;
+    const key = path.resolve(p);
+    if (seenTries.has(key)) return;
+    seenTries.add(key);
+    tries.push(p);
+  };
+  pushTry(candidate);
   // The same relative path under another root: a deliverable written into a tree that has since been removed is found
   // in the project checkout once the branch's work merged, and the row still names the file the reader was handed.
   for (const base of roots) {
     const rel = relUnder(base, candidate);
     if (!rel) continue;
-    for (const root of roots) tries.push(path.join(root, rel));
+    for (const root of roots) pushTry(path.join(root, rel));
   }
   for (const file of tries) {
-    if (!isFile(file)) continue;
+    const st = await statOrNull(file);
+    if (!st || !st.isFile()) continue;
     let real = file;
     try {
-      real = realpathSync(file);
+      real = await realpath(file);
     } catch {
       continue;
     }
     const owner = roots.find((root) => inside(root, real));
     if (!owner) continue;
-    return { file: real, root: owner, rel: relUnder(owner, real) || "" };
+    return { file: real, root: owner, rel: relUnder(owner, real) || "", mtimeMs: Math.round(st.mtimeMs) };
   }
   return null;
 }
 
 /** A title a reader can tell two reports apart by: the delivered one, else the file's own <title>, else its name. */
-function titleOf(file, wanted) {
+async function titleOf(file, wanted) {
   if (wanted) return oneLine(wanted, TITLE_MAX);
   try {
-    const fd = openSync(file, "r");
+    const fh = await open(file, "r");
     try {
       const buf = Buffer.alloc(TITLE_READ);
-      const read = readSync(fd, buf, 0, TITLE_READ, 0);
-      const head = buf.subarray(0, read).toString("utf8");
+      const { bytesRead } = await fh.read(buf, 0, TITLE_READ, 0);
+      const head = buf.subarray(0, bytesRead).toString("utf8");
       const hit = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       if (hit) {
         const text = oneLine(
@@ -163,21 +172,13 @@ function titleOf(file, wanted) {
         if (text) return text;
       }
     } finally {
-      closeSync(fd);
+      await fh.close();
     }
   } catch {
     /* an unreadable head is not a reason to fail the list: the name below is still true */
   }
   const name = path.basename(file);
   return oneLine(name.replace(/\.html?$/i, "").replace(/[-_]+/g, " ").trim() || name);
-}
-
-function mtimeOf(file) {
-  try {
-    return Math.round(statSync(file).mtimeMs);
-  } catch {
-    return 0;
-  }
 }
 
 /**
@@ -201,10 +202,10 @@ async function git(cwd, args) {
 
 /** The merge base this branch is measured from: the row's own base branch first, then the usual names. */
 async function baseOf(tree, hint) {
-  const names = [String(hint || "").trim(), "origin/main", "main", "master", "origin/master"].filter(Boolean);
-  for (const name of names) {
-    const res = await git(tree, ["merge-base", "HEAD", name]);
-    if (res.ok && res.out.trim()) return { ref: name, sha: res.out.trim() };
+  const names = [...new Set([String(hint || "").trim(), "origin/main", "main", "master", "origin/master"].filter(Boolean))];
+  const results = await Promise.all(names.map((name) => git(tree, ["merge-base", "HEAD", name])));
+  for (let i = 0; i < names.length; i += 1) {
+    if (results[i].ok && results[i].out.trim()) return { ref: names[i], sha: results[i].out.trim() };
   }
   return null;
 }
@@ -230,33 +231,35 @@ function statusPaths(out) {
 async function treeReports(tree, hint) {
   const dir = path.join(tree, REPORTS_DIR);
   const out = { paths: [], why: null, base: null };
-  if (!existsSync(dir)) {
+  if (!(await statOrNull(dir))) {
     out.why = `the tree has no ${REPORTS_DIR} directory`;
     return out;
   }
   let names = [];
   try {
-    names = readdirSync(dir, { withFileTypes: true })
+    const entries = await readdir(dir, { withFileTypes: true });
+    names = entries
       .filter((e) => e.isFile() && REPORT_SUFFIX.test(e.name))
       .map((e) => path.join(dir, e.name));
   } catch (err) {
     out.why = `${REPORTS_DIR} cannot be read: ${String((err && err.message) || err)}`;
     return out;
   }
-  const base = await baseOf(tree, hint);
-  const branch = await git(tree, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const [base, branch] = await Promise.all([baseOf(tree, hint), git(tree, ["rev-parse", "--abbrev-ref", "HEAD"])]);
   out.branch = branch.ok && branch.out.trim() && branch.out.trim() !== "HEAD" ? branch.out.trim() : null;
   const touched = new Set();
   if (base) {
     out.base = base.ref;
-    const diff = await git(tree, ["diff", "--name-only", "--diff-filter=AM", `${base.sha}...HEAD`, "--", REPORTS_DIR]);
+    const [diff, status] = await Promise.all([
+      git(tree, ["diff", "--name-only", "--diff-filter=AM", `${base.sha}...HEAD`, "--", REPORTS_DIR]),
+      git(tree, ["status", "--porcelain", "--untracked-files=all", "--", REPORTS_DIR]),
+    ]);
     if (diff.ok) {
       for (const line of diff.out.split(/\r?\n/)) {
         const name = line.trim();
         if (name) touched.add(slash(name));
       }
     }
-    const status = await git(tree, ["status", "--porcelain", "--untracked-files=all", "--", REPORTS_DIR]);
     if (status.ok) for (const name of statusPaths(status.out)) touched.add(slash(name));
   } else {
     out.why = `no base branch could be read in this tree, so every .html in ${REPORTS_DIR} is listed`;
@@ -286,7 +289,7 @@ function branchOfTask(task) {
  * found in the project checkout after the tree merged; for a scanned row they are the task's tree and its branch. A
  * task that owned several trees across re-cuts therefore answers with several distinct names, not one source word.
  */
-async function listReports({ task, tree, roots, deliverables, log }) {
+async function listReports({ task, tree, treeExists, roots, deliverables, log }) {
   const thread = String(task?.thread || "").trim();
   // EVERY THREAD THE ROW HAS CARRIED, not only the legacy field. `thread` names the attempt the row is on NOW (queue
   // row 1189), and a report an earlier attempt delivered is still this row's report: the deliverables join tests the
@@ -312,9 +315,10 @@ async function listReports({ task, tree, roots, deliverables, log }) {
       const sameRun = task?.runId && entry.jobId && String(entry.jobId) === String(task.runId);
       if (!sameThread && !sameRun) continue;
       if (!REPORT_SUFFIX.test(String(entry.target || ""))) continue;
-      const hit = locate(String(entry.target), roots);
+      const hit = await locate(String(entry.target), roots);
       if (hit && seen.has(hit.file)) continue;
       if (!hit) {
+        const targetSt = await statOrNull(String(entry.target));
         rows.push({
           name: path.basename(String(entry.target)),
           path: slash(entry.target),
@@ -325,7 +329,7 @@ async function listReports({ task, tree, roots, deliverables, log }) {
           tree: slash(entry.treePath) || null,
           branch: String(entry.branch || "").trim() || null,
           url: null,
-          why: existsSync(String(entry.target)) && !isFile(String(entry.target))
+          why: targetSt && !targetSt.isFile()
             ? "the delivered path is not a regular file"
             : "the delivered file is gone and the same path is not in this task's tree, so it cannot be opened",
           mtimeMs: 0,
@@ -339,14 +343,14 @@ async function listReports({ task, tree, roots, deliverables, log }) {
         name: path.basename(hit.file),
         path: slash(hit.file),
         rel: hit.rel,
-        title: titleOf(hit.file, entry.title),
-        at: entry.at || new Date(mtimeOf(hit.file)).toISOString(),
+        title: await titleOf(hit.file, entry.title),
+        at: entry.at || new Date(hit.mtimeMs).toISOString(),
         source: "deliverable",
         tree: slash(entry.treePath) || null,
         branch: String(entry.branch || "").trim() || null,
         url: null, // filled below, once the row knows its thread and task
         why: null,
-        mtimeMs: mtimeOf(hit.file),
+        mtimeMs: hit.mtimeMs,
         delivered: { seq: entry.seq || null, at: entry.at || null },
       });
     }
@@ -355,11 +359,11 @@ async function listReports({ task, tree, roots, deliverables, log }) {
   }
   // (b) the tree: files this branch touched, stat'ed after the git read so a path that is not there never becomes a row.
   let fromTree = 0;
-  if (tree && existsSync(tree)) {
+  if (tree && treeExists) {
     const scan = await treeReports(tree, task?.row?.baseBranch || task?.baseBranch || null);
     if (scan.why) skipped.push({ source: "tree", why: scan.why });
     for (const file of scan.paths) {
-      const hit = locate(file, roots);
+      const hit = await locate(file, roots);
       if (!hit) continue;
       if (seen.has(hit.file)) continue;
       seen.add(hit.file);
@@ -368,14 +372,14 @@ async function listReports({ task, tree, roots, deliverables, log }) {
         name: path.basename(hit.file),
         path: slash(hit.file),
         rel: hit.rel,
-        title: titleOf(hit.file, ""),
-        at: new Date(mtimeOf(hit.file)).toISOString(),
+        title: await titleOf(hit.file, ""),
+        at: new Date(hit.mtimeMs).toISOString(),
         source: "tree",
         tree: slash(tree) || null,
         branch: scan.branch || branchOfTask(task),
         url: null,
         why: null,
-        mtimeMs: mtimeOf(hit.file),
+        mtimeMs: hit.mtimeMs,
         delivered: null,
       });
     }
@@ -438,20 +442,28 @@ export function createReportsRoutes({ taskRows = null, deliverables = null, proj
   };
 
   /** The roots a task's reports may be read from, in order: its own tree, then the project checkout. */
-  const rootsOf = (task) => {
+  const rootsOf = async (task) => {
     const tree = slash(task?.worktree) || null;
     const roots = [];
-    if (tree && existsSync(tree)) roots.push(path.resolve(tree));
+    let treeExists = false;
+    let checkout = null;
     if (typeof projectRoot === "function") {
-      let checkout = null;
       try {
         checkout = projectRoot(String(task?.project || "").trim());
       } catch {
         checkout = null;
       }
-      if (checkout && existsSync(checkout) && !roots.includes(path.resolve(checkout))) roots.push(path.resolve(checkout));
     }
-    return { tree, roots };
+    const [treeSt, checkoutSt] = await Promise.all([
+      tree ? statOrNull(tree) : Promise.resolve(null),
+      checkout ? statOrNull(checkout) : Promise.resolve(null),
+    ]);
+    if (tree && treeSt) {
+      treeExists = true;
+      roots.push(path.resolve(tree));
+    }
+    if (checkout && checkoutSt && !roots.includes(path.resolve(checkout))) roots.push(path.resolve(checkout));
+    return { tree, treeExists, roots };
   };
 
   return async function reportsRoutes(req, res, route, url) {
@@ -467,11 +479,11 @@ export function createReportsRoutes({ taskRows = null, deliverables = null, proj
       return true;
     }
     const task = found.task;
-    const { tree, roots } = rootsOf(task);
+    const { tree, treeExists, roots } = await rootsOf(task);
     const project = params.get("project") || task.project || null;
 
     if (route === REPORTS_PATH) {
-      const answer = await listReports({ task, tree, roots, deliverables, log });
+      const answer = await listReports({ task, tree, treeExists, roots, deliverables, log });
       sendJson(res, 200, {
         at: new Date().toISOString(),
         thread: String(task.thread || ""),
@@ -482,7 +494,7 @@ export function createReportsRoutes({ taskRows = null, deliverables = null, proj
         searched: {
           tree,
           root: roots[0] || null,
-          sources: ["deliverables", tree && existsSync(tree) ? "tree" : null].filter(Boolean),
+          sources: ["deliverables", treeExists ? "tree" : null].filter(Boolean),
         },
         cap: REPORTS_CAP,
         count: answer.reports.length,
@@ -496,14 +508,14 @@ export function createReportsRoutes({ taskRows = null, deliverables = null, proj
       sendJson(res, wanted.status, { error: wanted.error });
       return true;
     }
-    const hit = locate(wanted.file, roots);
+    const hit = await locate(wanted.file, roots);
     if (!hit) {
       sendJson(res, 404, { error: `no such report under this task: ${wanted.rel}` });
       return true;
     }
     let body;
     try {
-      body = readFileSync(hit.file);
+      body = await readFile(hit.file);
     } catch (err) {
       sendJson(res, 404, { error: `the report could not be read: ${String((err && err.message) || err)}` });
       return true;

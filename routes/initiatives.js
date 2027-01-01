@@ -79,7 +79,8 @@ import { taskWithOwner, waveEvidenceNeeds, waveFileExistsPaths } from "../lib/wa
 import { readQueueFile } from "../lib/assistant/queue.js";
 // The read's cache is a file beside the store (see cachedView): the tab's first read after a restart must not wait on
 // the evidence join.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 // The read's own phase clock (off unless the request asks with `?profile=1`): a seam times itself so a slow answer can
 // be cut at the seam that is slow rather than at the total.
@@ -149,6 +150,40 @@ export function createInitiativesRoutes({
     const rows = typeof store?.rowsFor === "function" ? store.rowsFor(project) || [] : [];
     return rows.find((r) => normTreePath(r.path) === key) || null;
   };
+  // Per-rebuild indexed row lookup so `view()` never rescans `store.rows` linearly on every tree/task/wave lookup.
+  const makeRowLookup = () => {
+    if (store?.rows instanceof Map) {
+      const byProject = new Map();
+      for (const [rawKey, row] of store.rows) {
+        const sep = String(rawKey).indexOf("::");
+        if (sep < 0) continue;
+        const project = String(rawKey).slice(0, sep);
+        const treeKey = normTreePath(row?.path);
+        let inner = byProject.get(project);
+        if (!inner) {
+          inner = new Map();
+          byProject.set(project, inner);
+        }
+        if (!inner.has(treeKey)) inner.set(treeKey, row);
+      }
+      return (project, treePath) => byProject.get(String(project))?.get(normTreePath(treePath)) || null;
+    }
+    const byProject = new Map();
+    return (project, treePath) => {
+      const proj = String(project);
+      let inner = byProject.get(proj);
+      if (!inner) {
+        inner = new Map();
+        const rows = typeof store?.rowsFor === "function" ? store.rowsFor(project) || [] : [];
+        for (const r of rows) {
+          const k = normTreePath(r?.path);
+          if (!inner.has(k)) inner.set(k, r);
+        }
+        byProject.set(proj, inner);
+      }
+      return inner.get(normTreePath(treePath)) || null;
+    };
+  };
   // The level in force is read from the live config on EVERY request, not captured at boot: the settings route writes
   // `config.initiativePermissions`, and a card that still asked under a level the reader has just relaxed would be a
   // setting that only applies after a restart.
@@ -170,17 +205,20 @@ export function createInitiativesRoutes({
   };
   // The members' rows, flattened EXACTLY as initiativesView builds them, so the evidence keys and the fold's member
   // keys are the same strings. Each row goes into the queue read and the evidence read unchanged; `waveMemberKey`
-  // reads the task's own id and worktree, never the assistant it came from.
-  const waveTasks = (queueContext = null) => {
+  // reads the task's own id and worktree, never the assistant it came from. `queueById` shares each assistant's
+  // resolved queue view with `initiativesView` so `queueView(rec.id, queueContext)` runs once per assistant per rebuild.
+  const waveTasks = (queueContext = null, queueById = null) => {
     const out = [];
     for (const rec of Array.isArray(assistant?.assistants) ? assistant.assistants : []) {
-      let view = null;
+      let q = null;
       try {
-        view = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id, queueContext) : null;
+        q = typeof assistant?.queueView === "function" ? assistant.queueView(rec.id, queueContext) : null;
       } catch {
-        view = null; // its own pane reports the error; a wave read must not fail because one queue did
+        q = null; // its own pane reports the error; a wave read must not fail because one queue did
       }
-      for (const task of Array.isArray(view?.tasks) ? view.tasks : []) out.push(taskWithOwner(task, rec, typeof assistant?.roleLabelOf === "function" ? assistant.roleLabelOf(rec) : ""));
+      if (queueById) queueById.set(rec.id, q);
+      const label = typeof assistant?.roleLabelOf === "function" ? assistant.roleLabelOf(rec) : "";
+      for (const task of Array.isArray(q?.tasks) ? q.tasks : []) out.push(taskWithOwner(task, rec, label));
     }
     return out;
   };
@@ -188,10 +226,10 @@ export function createInitiativesRoutes({
   // reader was supplied or the read threw. Null is cannot-tell for every gate - the fold still paints, the gates
   // never pass. `checks` is the gate vocabulary this answer contains (lib/waves.js `waveEvidenceNeeds`), so the read
   // asks the host and git for the halves a gate here actually consumes and no others.
-  const evidenceFor = async (tasks, paths, checks) => {
+  const evidenceFor = async (tasks, paths, checks, lookup = rowFor) => {
     if (typeof waveEvidence !== "function") return null;
     try {
-      const map = await waveEvidence({ tasks, rowFor, paths, checks });
+      const map = await waveEvidence({ tasks, rowFor: lookup, paths, checks });
       if (map instanceof Map) return map;
       log("initiatives: the wave evidence reader answered no map, so every gate reads cannot tell");
     } catch (error) {
@@ -202,10 +240,11 @@ export function createInitiativesRoutes({
   // `view` is async because the gates are a live read. It answers the whole document the tab draws; every caller
   // awaits it, so a POST's answer carries the same lane the next GET would.
   const view = async () => {
-    // One queue context for the whole answer: waveTasks and the fold's queueFor both ask for every assistant's queue,
-    // and queueView without a context rebuilds the jobs summary and the row index for each of them.
+    // One queue context and one queueView map for the whole answer: waveTasks and the fold's queueFor both read from
+    // the same map so each assistant's queue is built once per rebuild.
     const queueContext = typeof assistant?.queueContext === "function" ? assistant.queueContext() : null;
-    const tasks = timeSync("queues", () => waveTasks(queueContext));
+    const queueById = new Map();
+    const tasks = timeSync("queues", () => waveTasks(queueContext, queueById));
     // Every wave this answer will fold: its gates are what decide which members owe an evidence read, and every
     // artefact path a `file-exists` gate names is read once for the whole answer.
     const records = timeSync("gate-paths", () => (typeof initiatives?.initiativeList === "function" ? initiatives.initiativeList() : []).flatMap((init) => (waves && typeof waves.wavesFor === "function" ? waves.wavesFor(init.id) : [])));
@@ -216,14 +255,18 @@ export function createInitiativesRoutes({
     // draws. The fold still receives every task (`boardTasks: tasks`), so membership and the lane are unchanged.
     const wanted = new Set(needs.waveIds);
     const members = wanted.size ? tasks.filter((task) => wanted.has(String(task?.waveId ?? ""))) : [];
-    const evidence = await timeAsync("evidence", () => evidenceFor(members, paths, needs.checks));
+    const storeGen = typeof store?.generation === "number" ? store.generation : null;
+    const rowLookup = timeSync("row-index", () => makeRowLookup());
+    const evidence = await timeAsync("evidence", () => evidenceFor(members, paths, needs.checks, rowLookup));
+    const foldRowLookup =
+      storeGen !== null && store?.generation === storeGen ? rowLookup : timeSync("row-index", () => makeRowLookup());
     return timeSync("fold", () =>
       initiativesView({
         initiatives,
         projectForPath,
-        rowFor,
+        rowFor: foldRowLookup,
         assistants: Array.isArray(assistant?.assistants) ? assistant.assistants : [],
-        queueFor: (id) => (typeof assistant?.queueView === "function" ? assistant.queueView(id, queueContext) : null),
+        queueFor: (id) => (queueById.has(id) ? queueById.get(id) : null),
         ownerLabel: (rec) => (typeof assistant?.roleLabelOf === "function" ? assistant.roleLabelOf(rec) : ""),
         tier: tierOf(),
         orderMode: orderModeOf(),
@@ -341,16 +384,32 @@ export function createInitiativesRoutes({
     }
     return null;
   }
+  let cacheWriteInFlight = null;
+  let pendingCacheEntry = null;
   function saveViewCache(entry) {
     const file = viewCacheFile();
-    if (!file) return;
-    try {
-      const tmp = `${file}.tmp`;
-      writeFileSync(tmp, JSON.stringify(entry), "utf8");
-      renameSync(tmp, file);
-    } catch {
-      /* the cache is an optimisation; the read still answers */
-    }
+    if (!file) return Promise.resolve();
+    pendingCacheEntry = entry;
+    if (cacheWriteInFlight) return cacheWriteInFlight;
+    // Serialized async temp+rename so writing the large initiatives cache never stalls the event loop or races on `.tmp`.
+    cacheWriteInFlight = (async () => {
+      try {
+        while (pendingCacheEntry) {
+          const current = pendingCacheEntry;
+          pendingCacheEntry = null;
+          try {
+            const tmp = `${file}.tmp`;
+            await writeFile(tmp, JSON.stringify(current), "utf8");
+            await rename(tmp, file);
+          } catch {
+            /* the cache is an optimisation; the read still answers */
+          }
+        }
+      } finally {
+        cacheWriteInFlight = null;
+      }
+    })();
+    return cacheWriteInFlight;
   }
   // ONE BUILD, TAKEN AGAINST ONE KEY. The document is folded live and kept only when the wave store (and the member
   // rows in the key) did not move while it was being folded: a document that cannot say which store it was built from
@@ -366,8 +425,9 @@ export function createInitiativesRoutes({
     building = (async () => {
       try {
         const doc = await view();
-        viewCache = viewKey() === key && tierOf() === tier && orderModeOf() === mode ? { at: Date.now(), doc, key, tier, mode } : null;
-        if (viewCache) saveViewCache(viewCache);
+        const entry = viewKey() === key && tierOf() === tier && orderModeOf() === mode ? { at: Date.now(), doc, key, tier, mode } : null;
+        viewCache = entry;
+        if (entry) await saveViewCache(entry);
         return doc;
       } finally {
         building = null;

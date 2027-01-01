@@ -2,6 +2,7 @@
 // The HTTP layer never runs git: the scheduler scans in worker threads and the
 // store holds the results. Spawned agents go through lib/jobs.js.
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdir, open, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 // The push-guard record is a few hundred bytes read at boot and written on an install: sync is the honest shape
@@ -100,8 +101,8 @@ import {
   probeLanded,
   probePairMergeAsync,
   probeSharedFilesAsync,
-  probeVersionOnly,
-  registeredWorktrees,
+  probeVersionOnlyAsync,
+  registeredWorktreesAsync,
 } from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
@@ -420,8 +421,8 @@ async function editorFor(target) {
 }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// The vendored mermaid, read once: the flow dialog's Preview is the only reader, and a 2.5 MB file per open would be
-// a disk read for bytes that cannot change while the process runs (an upgrade is a new file and a restart).
+// The vendored mermaid, read once (and gzipped lazily once, with an ETag): the flow dialog's Preview is the only
+// reader, and a 2.5 MB file per open would be a disk read and gzip for bytes that cannot change while the process runs.
 let MERMAID_ASSET = null;
 // The panel's git/gh helpers. Same call shape as `promisify(execFile)`, but tracked: the child is in the
 // registry, its timeout is a CEILING for its kind, and the deadline kills the tree rather than the one pid
@@ -429,14 +430,23 @@ let MERMAID_ASSET = null;
 const execP = (bin, args, opts = {}) => panelChildren.exec("panel", bin, args, opts);
 // The panel's version is declared once, in package.json: read it here so the page can say which
 // build is running without a second copy to keep in step.
-const VERSION = await readFile(path.join(HERE, "package.json"), "utf8")
+const PACKAGE_JSON_PATH = path.join(HERE, "package.json");
+const VERSION = await readFile(PACKAGE_JSON_PATH, "utf8")
   .then((t) => JSON.parse(t).version || null)
   .catch(() => null);
-// The version the CHECKOUT carries NOW, re-read on every request. `VERSION` above is what this process serves and never
-// moves; this is what a restart would put into service, and the two being equal is the only "a bounce for nothing".
+// The version the CHECKOUT carries NOW, cached by (mtimeMs, size) so /api/build polls avoid readFileSync + JSON.parse
+// when package.json is unchanged, while still detecting an on-disk bump before a restart (`restart-controller.js`
+// compares this against boot `VERSION` to refuse only no-op restarts).
+let packageVersionCache = { mtimeMs: -1, size: -1, version: VERSION };
 const packageVersion = () => {
   try {
-    return JSON.parse(readFileSync(path.join(HERE, "package.json"), "utf8")).version || null;
+    const info = statSync(PACKAGE_JSON_PATH);
+    if (info.mtimeMs === packageVersionCache.mtimeMs && info.size === packageVersionCache.size) {
+      return packageVersionCache.version;
+    }
+    const version = JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf8")).version || null;
+    packageVersionCache = { mtimeMs: info.mtimeMs, size: info.size, version };
+    return version;
   } catch {
     return null;
   }
@@ -1786,13 +1796,23 @@ const READ_CACHE_ROUTES = {
 };
 const readCache = createReadCache({ routes: READ_CACHE_ROUTES, log: (line) => log(line) });
 
-// A ROUTE THAT READS NO QUERY PARAMETER IS KEYED ON ITS PATH ALONE (queue row 1583). The cache above keys an answer on
-// the path AND the query string, so `/api/jobs?since=0` was a second key: its first read rebuilt the whole card list -
-// the gateway probe, the fold over every job and the 1 MB body - on the request thread, measured at 1540 ms against
-// 108 ms for the next call. GET /api/jobs reads no query parameter at all (routes/jobs.js), so nothing a caller appends
-// can make it a different list, and a parameter nobody reads must not be able to cost a rebuild. The route is asked for
-// its held bytes instead; a route that DOES read its query keeps its own key and is never listed here.
-const READ_CACHE_PATH_ONLY = new Set(["/api/jobs"]);
+// A ROUTE THAT READS NO QUERY PARAMETER IS KEYED ON ITS PATH ALONE (queue row 1583).
+// `/api/jobs` was removed from this set after queue row 1639 added `?lines=<n>` to page settled cards' console tails:
+// stripping the query collided `?lines=` requests with default `/api/jobs` inside the 1s read-cache window.
+const READ_CACHE_PATH_ONLY = new Set();
+// Telemetry and non-mutating POSTs that do not alter any READ_CACHE_ROUTES response.
+const READ_CACHE_EXEMPT_WRITES = new Set([
+  CLIENT_LOG_PATH,
+  "/api/visible",
+  "/api/scan/visible",
+  "/api/diagnostics/hold-probe",
+  "/api/agents/preview",
+  "/api/open-url",
+  "/api/open-file",
+  "/api/open-path",
+  "/api/paths/open",
+  "/api/deliverables/open",
+]);
 
 // THE EVENTS-PER-SECOND SERIES (lib/eps-ring.js, queue row 1227). `/api/state` stats used to be `rowEvents` and
 // this process's `startedAt`, so the header's rate was an average since boot: a panel bounce erased the curve and two
@@ -2483,7 +2503,7 @@ function broadcastSnapshot() {
   // THE PARSE THAT IS NOT HERE ANY MORE. This read `JSON.parse(lastPushedText)` - the whole previous frame, on the
   // one event loop, on every write. `lastPushed.baseline` is that comparison, taken once when the frame was sent.
   const deltaStartedAt = process.hrtime.bigint();
-  const delta = snapshotDelta(lastPushed ? lastPushed.baseline : null, snap, { printOf: clientRowPrints });
+  const delta = snapshotDelta(lastPushed ? lastPushed.baseline : null, snap, { printOf: clientRowPrints, rowPrints });
   // THE SEQUENCE THIS PUSH LEAVES EVERY TAB IN (queue row 1343). Every frame the panel serves is numbered, so a tab
   // that holds this state names it on its next poll: without a number on the push, the poll would have to guess what
   // the tab already has, which is the whole reason the poll was still sending the frame.
@@ -2603,10 +2623,11 @@ function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
 // touched. With another tab open the ledger stays where the last push left it, because a delta must never run ahead
 // of the tab that is behind.
 function noteAttachedFrame(snap) {
-  const baseline = snapshotBaseline(snap);
+  const rowPrints = clients.size <= 1 ? snapshotRowPrints(snap) : null;
+  const baseline = snapshotBaseline(snap, { rowPrints });
   const attachedText = snapshotTextFresh();
   lastPushed = { text: attachedText, bytes: attachedText.length, baseline };
-  if (clients.size <= 1) rebaseRowPrints(snap);
+  if (rowPrints) rebaseRowPrintsFrom(rowPrints);
 }
 
 // THE FRAME A RETURNING TAB NEEDS FIRST (queue row 1354). A tab that names the state it holds is holding a complete
@@ -2888,6 +2909,7 @@ function noteJobTreeMiss(key) {
 }
 let jobTreeReconciling = null;
 let jobTreeReconcileDue = null;
+let jobTreeReconcileTimer = null;
 function scheduleJobTreeReconcile() {
   if (jobTreeReconcileDue) return;
   jobTreeReconcileDue = setTimeout(() => {
@@ -2896,15 +2918,15 @@ function scheduleJobTreeReconcile() {
   }, 1200);
   jobTreeReconcileDue.unref?.();
 }
-function rowForTree(tree) {
-  const key = normPathKey(tree);
-  if (!key) return null;
-  for (const row of store.rows.values()) if (normPathKey(row.path) === key) return row;
-  return null;
-}
 async function reconcileJobTrees({ force = false } = {}) {
   if (jobTreeReconciling) return jobTreeReconciling;
   jobTreeReconciling = (async () => {
+    // Build normalized path -> row lookup once per sweep instead of O(|jobs| * |rows|).
+    const rowsByNormPath = new Map();
+    for (const row of store.rows.values()) {
+      const norm = normPathKey(row.path);
+      if (norm && !rowsByNormPath.has(norm)) rowsByNormPath.set(norm, row);
+    }
     let changed = false;
     for (const j of jobs.jobs.values()) {
       if (!j || !j.thread) continue;
@@ -2919,7 +2941,7 @@ async function reconcileJobTrees({ force = false } = {}) {
         changed = true;
         log(`job ${j.id}: filed on ${cleanPath(filed)} — its run is in that worktree, not on the checkout that contains it`);
       }
-      if (rowForTree(tree)) continue;
+      if (rowsByNormPath.has(key)) continue;
       // A directory that is not there yet is a spawn still in flight, not a tree git should be asked about: no git
       // call, and no miss recorded — the tree appears seconds later and the next pass sees it.
       if (!existsSync(tree)) continue;
@@ -2938,6 +2960,9 @@ async function reconcileJobTrees({ force = false } = {}) {
         noteJobTreeMiss(key);
         continue;
       }
+      rowsByNormPath.set(key, true);
+      const adoptedKey = normPathKey(res.path);
+      if (adoptedKey) rowsByNormPath.set(adoptedKey, true);
       jobTreeMisses.delete(key);
       delete j.jobTreeNote;
       jobs.setOwner(j.thread, res.path);
@@ -5460,14 +5485,15 @@ restart = new RestartController({
 // nobody to notice: both are the server's business. The watchdog repairs the timer from outside (its own
 // tick() only catches throws), and the resume wakes the assistant once if the restart cut a turn in half.
 assistant.resumeAfterRestart();
-setInterval(() => {
+const assistantWatchdogTimer = setInterval(() => {
   try {
     const h = assistant.supervise();
     if (h.restarted || h.stale) log(`assistant watchdog: ${h.restarted ? "timer restarted" : ""}${h.restarted && h.stale ? " · " : ""}${h.stale ? "stale pass ran" : ""}`);
   } catch (err) {
     log(`assistant watchdog: ${String((err && err.message) || err)}`);
   }
-}, 10_000).unref?.();
+}, 10_000);
+assistantWatchdogTimer.unref?.();
 
 // A panel restarted by its own restart action left a record: the replacement waits for the gateway,
 // proves it with ONE REAL TURN (never with the port), and only then wakes the assistant once with
@@ -5483,7 +5509,7 @@ setTimeout(() => {
 // fires for a restart it did ask for. Swept here rather than in the sentry: the sentry owns no network
 // call, and this is the only place that can see a run stop reporting.
 let sweepingOrphans = false;
-setInterval(() => {
+const orphanSweepTimer = setInterval(() => {
   if (sweepingOrphans || !assistant) return;
   sweepingOrphans = true;
   void jobs
@@ -5560,7 +5586,8 @@ setInterval(() => {
     .finally(() => {
       sweepingOrphans = false;
     });
-}, 15_000).unref?.();
+}, 15_000);
+orphanSweepTimer.unref?.();
 
 // The installed guards read their policy from files of their own, so a config.json edited by hand while the panel
 // was down is mirrored into them once at boot. Silent when nothing is installed, which is the case on a fresh clone.
@@ -5841,9 +5868,10 @@ const element = new ElementChannel({
 // One pass every few seconds: the waits that appeared go out, the ones that resolved close in place, and the
 // room's replies are read. The module serialises its own passes, so a slow send delays the next pass rather
 // than producing a second message; a failure is logged and the block still shows the record.
-setInterval(() => {
+const elementSweepTimer = setInterval(() => {
   void element.sweep().catch((e) => log(`element: sweep failed: ${String((e && e.message) || e)}`));
-}, 3_000).unref?.();
+}, 3_000);
+elementSweepTimer.unref?.();
 
 const normPathKey = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
@@ -6685,33 +6713,43 @@ const collisionRegisteredCache = new Map();
 // One entry per repository, so this is naturally small (a project count). The cap is a backstop for a registry
 // that churns paths; the oldest entry is evicted and its next read just re-lists git.
 const COLLISION_REGISTERED_CACHE_MAX = 256;
-function collisionRegisteredPaths(treePath) {
+const collisionRegisteredInflight = new Map();
+async function collisionRegisteredPaths(treePath) {
   const project = projectOfTree(treePath);
   const repo = String(project?.path || "").trim();
   if (!repo) return null;
   const key = guardPathKey(repo);
   const hit = collisionRegisteredCache.get(key);
   if (hit && Date.now() - hit.at < 30_000) return hit.paths;
-  let paths = null;
+  if (collisionRegisteredInflight.has(key)) return collisionRegisteredInflight.get(key);
+  const promise = (async () => {
+    let paths = null;
+    try {
+      const got = await registeredWorktreesAsync(repo);
+      paths = got.ok ? got.paths : null;
+    } catch (err) {
+      log(`collisions: could not list the worktrees of ${repo} (${String((err && err.message) || err)})`);
+      paths = null;
+    }
+    if (!collisionRegisteredCache.has(key) && collisionRegisteredCache.size >= COLLISION_REGISTERED_CACHE_MAX) {
+      const oldest = collisionRegisteredCache.keys().next().value;
+      if (oldest !== undefined) collisionRegisteredCache.delete(oldest);
+    }
+    collisionRegisteredCache.set(key, { at: Date.now(), paths });
+    return paths;
+  })();
+  collisionRegisteredInflight.set(key, promise);
   try {
-    const got = registeredWorktrees(repo);
-    paths = got.ok ? got.paths : null;
-  } catch (err) {
-    log(`collisions: could not list the worktrees of ${repo} (${String((err && err.message) || err)})`);
-    paths = null;
+    return await promise;
+  } finally {
+    if (collisionRegisteredInflight.get(key) === promise) collisionRegisteredInflight.delete(key);
   }
-  if (!collisionRegisteredCache.has(key) && collisionRegisteredCache.size >= COLLISION_REGISTERED_CACHE_MAX) {
-    const oldest = collisionRegisteredCache.keys().next().value;
-    if (oldest !== undefined) collisionRegisteredCache.delete(oldest);
-  }
-  collisionRegisteredCache.set(key, { at: Date.now(), paths });
-  return paths;
 }
 // Is this path a tree git still registers? `true`/`false` when the repository answered, `null` when the question was not
 // asked (no project owns the path, or git could not list the worktrees). The sweep treats only an explicit `false` as
 // an absence, so a failed read never drops a live question.
-function collisionTreeRegistered(treePath) {
-  const paths = collisionRegisteredPaths(treePath);
+async function collisionTreeRegistered(treePath) {
+  const paths = await collisionRegisteredPaths(treePath);
   if (!Array.isArray(paths)) return null;
   const key = guardPathKey(treePath);
   return paths.includes(key);
@@ -6879,10 +6917,14 @@ function fileCollisionRuling(record) {
 // written only when something moved - an unchanged board must not rewrite a file every tick.
 let collisionSweepCount = 0;
 let collisionSweepLastAt = 0;
+let collisionSweepPromise = null;
+let lastCollisionsJson = null;
 async function sweepCollisionsNow() {
-  const before = JSON.stringify(collisions.all());
-  let report = null;
-  try {
+  if (collisionSweepPromise) return collisionSweepPromise;
+  collisionSweepPromise = (async () => {
+    if (lastCollisionsJson === null) lastCollisionsJson = JSON.stringify(collisions.all());
+    let report = null;
+    try {
     // A NAMED BREADCRUMB FOR THE SWEEP'S OWN BURST (queue row 1661). The sweep's synchronous part - every queue read,
     // the row detection, one queue write per filed row, the initiatives/stat walk behind the wave suggestion - never
     // passed through a phase wrapper, and a hold it caused read `idle` with nothing named. The mark does not claim the
@@ -6947,7 +6989,7 @@ async function sweepCollisionsNow() {
       treeRegistered: (treePath) => collisionTreeRegistered(treePath),
       // THE VERSION LINE: two landings claiming the next patch above main share package.json and nothing else. That is a
       // land order the land step settles, not a file fight, so the sweep names it and asks nobody.
-      probeVersionOnly: (pair) => probeVersionOnly(pair),
+      probeVersionOnly: (pair) => probeVersionOnlyAsync(pair),
     });
   } catch (err) {
     log(`collisions: the sweep failed (${String((err && err.message) || err)})`);
@@ -6955,7 +6997,9 @@ async function sweepCollisionsNow() {
   }
   collisionSweepCount += 1;
   collisionSweepLastAt = Date.now();
-  const moved = JSON.stringify(collisions.all()) !== before;
+  const after = JSON.stringify(collisions.all());
+  const moved = after !== lastCollisionsJson;
+  lastCollisionsJson = after;
   if (moved) collisions.save();
   // AN AUTOMATIC RULING TAKES EFFECT THROUGH THE SAME RULED ROW a reader's ruling broadcasts: the row is what both
   // assistants read, so it is filed here, after the pure sweep, tagged automatic by `rulingRowsFor`.
@@ -6974,10 +7018,15 @@ async function sweepCollisionsNow() {
   )
     broadcastSnapshot();
   return report;
+  })().finally(() => {
+    collisionSweepPromise = null;
+  });
+  return collisionSweepPromise;
 }
 // The sweep's clock. Ten seconds is a scan or two on a busy board and nothing on a quiet one, and the route can ask for
 // one NOW (POST /api/collisions {op:"sweep"}) so a reader or a proof never waits for the tick.
 const collisionSweepTimer = setInterval(() => {
+  if (collisionSweepPromise) return;
   // The sweep is async now (its landing probe runs git off the loop), so a rejection has to be caught on the promise:
   // a try/catch around the call would only catch a synchronous throw and leave the rest unhandled.
   void sweepCollisionsNow().catch((e) => log(`collision sweep failed: ${String((e && e.message) || e)}`));
@@ -8681,8 +8730,28 @@ const server = createServer(async (req, res) => {
     } else if (plan && plan.kind === "build") {
       res.__wagReadCapture = plan.capture;
     }
-  } else if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
-    readCache.noteWrite();
+  // Non-mutating/telemetry POSTs and failed 4xx/5xx responses never mutate the polled read stores, so only successful
+  // writes clear the read cache (and before writeHead sends headers so the caller's follow-up GET sees the invalidation).
+  } else if (
+    req.method !== "GET" &&
+    req.method !== "HEAD" &&
+    req.method !== "OPTIONS" &&
+    !READ_CACHE_EXEMPT_WRITES.has(route)
+  ) {
+    let notedWrite = false;
+    const noteWriteOnce = (code) => {
+      if (notedWrite) return;
+      if (code >= 200 && code < 400) {
+        notedWrite = true;
+        readCache.noteWrite();
+      }
+    };
+    const origWriteHead = res.writeHead;
+    res.writeHead = function patchedWriteHead(statusCode, ...rest) {
+      noteWriteOnce(Number(statusCode));
+      return origWriteHead.call(this, statusCode, ...rest);
+    };
+    res.once("finish", () => noteWriteOnce(Number(res.statusCode)));
   }
   if (req.method === "POST" && route !== "/api/reload") {
     bootPassCanSatisfyReload = false;
@@ -8942,10 +9011,12 @@ const server = createServer(async (req, res) => {
     // its first open instead, and it serves the SAME vendored bytes the map page inlines. The URL carries the mermaid
     // version, so an upgrade is a different URL rather than new bytes behind an old cached one.
     if (route === "/vendor/mermaid.min.js" && req.method === "GET") {
-      let body = MERMAID_ASSET;
-      if (!body) {
+      let asset = MERMAID_ASSET;
+      if (!asset) {
         try {
-          body = MERMAID_ASSET = await readFile(path.join(HERE, "tools", "vendor", "mermaid.min.js"));
+          const body = await readFile(path.join(HERE, "tools", "vendor", "mermaid.min.js"));
+          const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`;
+          asset = MERMAID_ASSET = { body, gz: null, etag };
         } catch (e) {
           log(`vendored mermaid could not be read: ${String((e && e.message) || e)}`);
           return sendJson(res, 404, { ok: false, error: "the vendored mermaid is not in this checkout (tools/vendor/mermaid.min.js)" });
@@ -8954,15 +9025,21 @@ const server = createServer(async (req, res) => {
       const head = {
         "Content-Type": "text/javascript; charset=utf-8",
         "Cache-Control": "public, max-age=86400",
+        ETag: asset.etag,
         Vary: "Accept-Encoding",
       };
-      if (body.length > 2048 && acceptsGzip(req)) {
-        const gz = gzip(body);
-        res.writeHead(200, { ...head, "Content-Encoding": "gzip", "Content-Length": gz.length });
-        return res.end(gz);
+      const inm = String(req.headers["if-none-match"] || "");
+      if (inm && inm.split(",").some((tag) => tag.trim().replace(/^W\//, "") === asset.etag)) {
+        res.writeHead(304, head);
+        return res.end();
       }
-      res.writeHead(200, { ...head, "Content-Length": body.length });
-      return res.end(body);
+      if (asset.body.length > 2048 && acceptsGzip(req)) {
+        if (!asset.gz) asset.gz = gzip(asset.body);
+        res.writeHead(200, { ...head, "Content-Encoding": "gzip", "Content-Length": asset.gz.length });
+        return res.end(asset.gz);
+      }
+      res.writeHead(200, { ...head, "Content-Length": asset.body.length });
+      return res.end(asset.body);
     }
 
     // ---- the Bridge tab's one read -------------------------------------------------------------------
@@ -12794,11 +12871,13 @@ async function sweepCheckedLandings() {
     sweepingChecked = false;
   }
 }
-setInterval(() => void sweepCheckedLandings(), 10_000).unref?.();
+const checkedLandingTimer = setInterval(() => void sweepCheckedLandings(), 10_000);
+checkedLandingTimer.unref?.();
 // One pass shortly after boot, so an answer a restart interrupted is acted on without waiting for the first tick.
 setTimeout(() => void sweepCheckedLandings(), 6_000).unref?.();
 
-setInterval(() => void warmParents(), Math.max(30_000, config.stewardRefreshSeconds * 500));
+const warmParentsTimer = setInterval(() => void warmParents(), Math.max(30_000, config.stewardRefreshSeconds * 500));
+warmParentsTimer.unref?.();
 // First pass 20s in: late enough that the board is up (the boot pass is local git only), early enough that a legacy
 // tree stops reading "unknown" within one screen of the panel opening.
 setTimeout(() => void warmParents(), 20_000).unref?.();
@@ -12806,7 +12885,8 @@ setTimeout(() => void warmParents(), 20_000).unref?.();
 // The release executor's own clock (lib/worktrees.js, swept above). A request is normally acted on a couple of seconds
 // after the turn that wrote it settles; this tick is for one that arrived while the panel was busy, and the boot pass
 // for one a restart interrupted. Zero pending requests cost one pass over a Map and no subprocess at all.
-setInterval(() => void sweepReleases("tick").catch(() => {}), 60_000).unref?.();
+const releaseSweepInterval = setInterval(() => void sweepReleases("tick").catch(() => {}), 60_000);
+releaseSweepInterval.unref?.();
 setTimeout(() => void sweepReleases("boot").catch(() => {}), 12_000).unref?.();
 
 server.keepAliveTimeout = 60_000;
@@ -12971,7 +13051,8 @@ try {
   // A card whose tree has no row is matched against git's own worktree list at boot, and again on a slow clock (a
   // tree cut while the panel was up is caught by the job event itself, see scheduleJobTreeReconcile).
   void reconcileJobTrees({ force: true });
-  setInterval(() => void reconcileJobTrees(), 10_000).unref?.();
+  jobTreeReconcileTimer = setInterval(() => void reconcileJobTrees(), 10_000);
+  jobTreeReconcileTimer.unref?.();
   // The stage timer's ticker (docs/pipelines.md §6): one interval for every waiting tree, started after the first
   // sweep so a boot that is still reading git does not also read a host. A wait registered before this restart is due
   // here too — it is in the tree book, not in the process.
@@ -13027,6 +13108,11 @@ async function shutdown(code = 0) {
   } catch (e) {
     log(`tree cache: the last write failed (${String((e && e.message) || e)})`);
   }
+  try {
+    snapshotFile.flushSync();
+  } catch (e) {
+    log(`snapshot cache: the last write failed (${String((e && e.message) || e)})`);
+  }
   // A write the job store accepted and had not landed yet goes to disk in the same breath (queue row 1259). Its
   // debounce is unref'd, so the timer is not what kept this process up, and nothing else would have flushed it: the
   // close is synchronous and the store logs the line that says what it wrote. A panel that leaves inside the window
@@ -13039,6 +13125,25 @@ async function shutdown(code = 0) {
   stopPipelineWaitTicker();
   assistant.roundNameIndex.stop();
   clearInterval(heartbeat);
+  if (memoryWatchTimer) {
+    clearInterval(memoryWatchTimer);
+    memoryWatchTimer = null;
+  }
+  if (heldTimer) {
+    clearInterval(heldTimer);
+    heldTimer = null;
+  }
+  clearInterval(collisionSweepTimer);
+  clearInterval(assistantWatchdogTimer);
+  clearInterval(orphanSweepTimer);
+  clearInterval(elementSweepTimer);
+  clearInterval(checkedLandingTimer);
+  clearInterval(warmParentsTimer);
+  clearInterval(releaseSweepInterval);
+  if (jobTreeReconcileTimer) {
+    clearInterval(jobTreeReconcileTimer);
+    jobTreeReconcileTimer = null;
+  }
   epsRing.stop();
   loopLag.stop();
   try {

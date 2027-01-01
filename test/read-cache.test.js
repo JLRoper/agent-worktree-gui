@@ -111,10 +111,12 @@ test("the cap evicts the oldest answer, by count and by bytes", () => {
   for (const q of ["?a", "?b", "?c"]) cache.begin("/api/thing", url(q)).capture(200, `{"q":"${q}"}`);
   assert.equal(cache.stats().held, 2);
   assert.equal(cache.begin("/api/thing", url("?a")).kind, "build", "the oldest went first");
-  const small = createReadCache({ routes: { "/api/thing": 60_000 }, maxBytes: 8 });
+  // '{"a":1}' is 7 UTF-16 code units (14 bytes in memory), so a 16-byte budget holds one and evicts the first on the second.
+  const small = createReadCache({ routes: { "/api/thing": 60_000 }, maxBytes: 16 });
   small.begin("/api/thing", url("?a")).capture(200, '{"a":1}');
   small.begin("/api/thing", url("?b")).capture(200, '{"b":1}');
   assert.equal(small.stats().held, 1, "a second body of the same size pushed the first out");
+  assert.equal(small.stats().bytesHeld, 14, "bytesHeld accounts for UTF-16 code units (2 bytes each)");
 });
 
 test("a body larger than the whole budget is answered to joiners and not kept", async () => {

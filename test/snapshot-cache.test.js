@@ -1,8 +1,11 @@
 // Cached snapshot with precise, generation-based invalidation. Synthetic build function and
 // clock: no store, no workers, no live service.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { createSnapshotCache } from "../lib/snapshot-cache.js";
+import { createSnapshotCache, createSnapshotFile, markCachedFrame } from "../lib/snapshot-cache.js";
 
 test("a cached snapshot is built once and returned unchanged until invalidated", () => {
   let builds = 0;
@@ -311,4 +314,36 @@ test("a patch that was adopted is still the frame a stream reader parses", () =>
   cache.adoptPatched('{"n":2}');
   assert.deepEqual(cache.parsedText(), { n: 2 }, "the parsed twin follows the spliced bytes, never the pre-patch object");
   assert.equal(cache.stats().parsedMisses, 1);
+});
+
+test("markCachedFrame does not double-mark an already marked frame", () => {
+  const once = markCachedFrame('{"generatedAt":"2026-12-20T00:00:00.000Z","projects":[]}', { at: "2026-12-20T00:00:00.000Z", ageMs: 5 });
+  assert.equal(markCachedFrame(once, { at: "2026-12-21T00:00:00.000Z", ageMs: 99 }), once);
+});
+
+test("createSnapshotFile.flush writes asynchronously and flushSync writes pending data on exit", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-snap-file-"));
+  try {
+    const file = path.join(dir, "snapshot.cache");
+    const at1 = "2026-12-31T00:00:00.000Z";
+    const at2 = "2026-12-31T00:00:05.000Z";
+    const body1 = JSON.stringify({ generatedAt: at1, projects: [] });
+    const body2 = JSON.stringify({ generatedAt: at2, projects: [{ name: "p" }] });
+    const snapFile = createSnapshotFile({ file, minIntervalMs: 60_000, now: () => Date.parse(at1) });
+
+    // First write flushes asynchronously via promise.
+    const p1 = snapFile.schedule(body1, at1);
+    assert.equal(typeof p1.then, "function");
+    assert.equal(await p1, true);
+    assert.equal(snapFile.read().text, body1);
+
+    // Second write inside the throttle window stays pending until flushSync().
+    assert.equal(snapFile.schedule(body2, at2), false);
+    assert.equal(snapFile.stats().pendingBytes, body2.length);
+    assert.equal(snapFile.flushSync(), true);
+    assert.equal(snapFile.read().text, body2);
+    assert.equal(snapFile.stats().written, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

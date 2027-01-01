@@ -267,3 +267,16 @@ test("an absent or unreadable baseline still gives a full frame", () => {
   const held = snapshotRowPrints(after);
   assert.equal(snapshotDelta(snapshotBaseline(after), after, { printOf: held }), null);
 });
+
+test("snapshotDelta reuses optional precomputed rowPrints and matches fresh fingerprinting byte for byte", () => {
+  const before = snapshot([project("a", [row("/repos/a/one"), row("/repos/a/two")])]);
+  const after = JSON.parse(JSON.stringify(before));
+  after.projects[0].worktrees[0].todo.items[0].status = "done";
+  after.projects[0].worktrees[1].todo.items[0].ageMs = 55_000;
+  const prints = snapshotRowPrints(after);
+  const withoutPre = snapshotDelta(snapshotBaseline(before), after);
+  const withPre = snapshotDelta(snapshotBaseline(before), after, { rowPrints: prints });
+  assert.equal(JSON.stringify(withPre), JSON.stringify(withoutPre));
+  assert.equal(withPre.rows.length, 1);
+  assert.equal(withPre.rows[0].row.path, "/repos/a/one");
+});
