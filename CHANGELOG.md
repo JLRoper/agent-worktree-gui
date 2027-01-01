@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1663 releases from v0.1.0 (2026-10-20) to v3.96.6 (2027-01-01), 4705 commits listed between the tags. The landing's own version bump
+1664 releases from v0.1.0 (2026-10-20) to v3.96.7 (2027-01-01), 4709 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.7 — 2027-01-01 · 4 commits
+
+[`888a309`](https://github.com/JLRoper/agent-worktree-gui/commit/888a30998a8a2cb7aafd4597aa00cdf8486d3ff2) · [compare v3.96.6...v3.96.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.6...v3.96.7)
+
+### Fixed
+
+- fix(queue): the row records its repository at the cut, and a rebuilt row closes on its own evidence (row 1812) ([`3c614ab`](https://github.com/JLRoper/agent-worktree-gui/commit/3c614abba95c58cd68c1ca5b1026ef9fbbb92eef))
+
+### Docs & tests
+
+- docs: v3.96.6 - the landing's changelog entry and the number its pages name ([`9ac459d`](https://github.com/JLRoper/agent-worktree-gui/commit/9ac459d00842aa8c664fa82b06dcc63ef91d772a))
+- docs: render the changelog - 1663 releases ([`39be9b6`](https://github.com/JLRoper/agent-worktree-gui/commit/39be9b62b3b36323c0b573331b9ea9364e6a0f2e))
+- test(queue): the repo fixture names a relative path, so the absolute-path gate reads it ([`275b80a`](https://github.com/JLRoper/agent-worktree-gui/commit/275b80a496d6320a7fba125c32830b2c5b3cbca4))
 
 ## v3.96.6 — 2027-01-01 · 4 commits
 
