@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.95.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1644 releases from v0.1.0 (2026-10-20) to v3.95.0 (2027-01-01), 4649 commits listed between the tags. The landing's own version bump
+1645 releases from v0.1.0 (2026-10-20) to v3.95.1 (2027-01-01), 4652 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.95.1 — 2027-01-01 · 3 commits
+
+[`b12ba46`](https://github.com/JLRoper/agent-worktree-gui/commit/b12ba4643ad904450b4b626ee172ebfcdb33c236) · [compare v3.95.0...v3.95.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.0...v3.95.1)
+
+### Performance
+
+- perf: print a row in one pass - rewrite the age in the stringify text instead of cloning and printing twice ([`82df851`](https://github.com/JLRoper/agent-worktree-gui/commit/82df851e0cb2a78ae32e7ef5c9c1e4f3f82622fd))
+
+### Docs & tests
+
+- docs: render the changelog - 1644 releases ([`45a49da`](https://github.com/JLRoper/agent-worktree-gui/commit/45a49dac97ae38f77b31260bc186ce690835bd24))
+- docs: measure the row print in one pass - 25.1 ms to 14.1 ms on the live board's 731 rows ([`0fbef99`](https://github.com/JLRoper/agent-worktree-gui/commit/0fbef99883f2c87d28f1a19c1620fde954c515c6))
 
 ## v3.95.0 — 2027-01-01 · 2 commits
 
