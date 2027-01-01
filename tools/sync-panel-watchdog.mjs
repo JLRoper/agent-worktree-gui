@@ -9,29 +9,31 @@
 // versions, exiting 0 every five minutes and logging nothing. A landing that never reaches the
 // deployed copy is a fix that reads as landed and changes nothing.
 //
-// So the deployment is a command, not a memory: this tool copies the two files the repo owns to the
+// So the deployment is a command, not a memory: this tool copies the files the repo owns to the
 // folder the task reads, and it hashes the bytes BEFORE the write and the bytes it reads BACK after
 // it. --check is the same comparison with nothing written, so "is the host current?" is one command
 // with an exit code rather than a diff a reader has to eyeball.
 //
 // It is not a second copy: the repo files are the source, %USERPROFILE%\.wag is the installed
-// location, and there is no other place either file lives.
+// location, and there is no other place any of them lives.
 //
-// THE PAIR SPEAKS ONE PROTOCOL (row 1801). The launcher reads the check's PANEL-WATCHDOG-FIRST-GET
-// marker to say whether a killed pass hung in pwsh's startup or in a request, and reads its own
-// exit code 3 as "the check did not run". A deployed pair split across versions would answer the
-// wrong question - an old check prints no marker, so every kill would read as a startup hang - so
-// this tool verifies the pair AFTER writing it, not only the two files one at a time. The check is
+// THE SET SPEAKS ONE PROTOCOL (row 1801, extended by row 1809). The launcher reads the check's
+// PANEL-WATCHDOG-FIRST-GET marker to say whether a killed pass hung in pwsh's startup or in a request,
+// and reads its own exit code 3 as "the check did not run". A deployed set split across versions would
+// answer the wrong question - an old check prints no marker, so every kill would read as a startup
+// hang - so this tool verifies the set AFTER writing it, not only the files one at a time. The check is
 // also required never to exit 3 itself: 3 means the check did not run, and a check that returned it
-// would be answering for a launcher.
+// would be answering for a launcher. And the launcher is required to name the notifier and to run its
+// `pass` verb, with the notifier carrying the staleness rule: a host running an older launcher would
+// record nothing while this check read green, which is the silent board row 1809 was filed about.
 //
-//   node tools/sync-panel-watchdog.mjs                 deploy both files and verify the hashes and the pair
-//   node tools/sync-panel-watchdog.mjs --check         say whether the deployed pair is current (exit 1 if not)
+//   node tools/sync-panel-watchdog.mjs                 deploy every file and verify the hashes and the set
+//   node tools/sync-panel-watchdog.mjs --check         say whether the deployed set is current (exit 1 if not)
 //   node tools/sync-panel-watchdog.mjs --dry-run       say what a deploy would do, write nothing
 //   node tools/sync-panel-watchdog.mjs --dest <dir>    deploy to another folder (the deploy test)
 //
-// Exit: 0 the deployed pair matches the repo (or was made to) and speaks one protocol, 1 a file is
-// stale, missing, or did not read back as the bytes that were written, or the pair disagrees, 2 a
+// Exit: 0 the deployed set matches the repo (or was made to) and speaks one protocol, 1 a file is
+// stale, missing, or did not read back as the bytes that were written, or the set disagrees, 2 a
 // usage error.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -41,10 +43,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// The two files the task's action reaches: the launcher is what the task starts, the script is what
-// the launcher runs. A third file appearing here without a task action naming it would be a copy
-// nobody runs, so the list is short on purpose.
-export const DEPLOYED = ["panel-watchdog-launch.py", "panel-watchdog.ps1"];
+// The files the task's action reaches: the launcher is what the task starts, the script is what
+// the launcher runs, and the notifier is what the launcher runs AFTER the check (row 1809) to record
+// the pass and judge the record. None of them is a third copy of another: each is named by the one
+// above it, and a file here that nothing runs would be a copy nobody runs - so the list stays exact.
+export const DEPLOYED = ["panel-watchdog-launch.py", "panel-watchdog.ps1", "panel-watchdog-notify.mjs"];
 
 const USAGE = `sync-panel-watchdog - deploy the panel watchdog the scheduled task runs
 
@@ -88,17 +91,22 @@ export function judge(source, deployed) {
   return { state: "stale" };
 }
 
-// THE PROTOCOL THE TWO DEPLOYED FILES HAVE TO AGREE ON (row 1801). Three facts, read out of the
-// bytes the task will actually run:
+// THE PROTOCOL THE DEPLOYED FILES HAVE TO AGREE ON (row 1801, extended by row 1809). Facts read out of
+// the bytes the task will actually run:
 //   · the check prints the first-GET marker the launcher parses (no marker: every kill reads as a
 //     startup hang, which is a wrong sentence rather than a missing one);
 //   · the launcher's did-not-run code is 3 (the number lib/watchdog-result.js reads as its own
 //     outcome, and the number the alert quotes);
-//   · the check never returns 3 itself (3 means the check did not run, so it cannot be the check's).
-// Answers null when the pair agrees, else the sentence naming what does not.
+//   · the check never returns 3 itself (3 means the check did not run, so it cannot be the check's);
+//   · the launcher runs the notifier with the `pass` verb (no notifier: no record, so the out-of-band
+//     surface row 1809 asked for is not installed however green this check reads);
+//   · the notifier names the record it writes and carries the staleness rule (a notifier without the
+//     rule is a file that only ever writes, which is the log this row exists to replace).
+// Answers null when the trio agrees, else the sentence naming what does not.
 export function protocolProblem(files) {
   const launcher = String(files?.["panel-watchdog-launch.py"] || "");
   const check = String(files?.["panel-watchdog.ps1"] || "");
+  const notifier = String(files?.["panel-watchdog-notify.mjs"] || "");
   if (!launcher.includes("PANEL-WATCHDOG-FIRST-GET")) {
     return "the deployed launcher does not parse the PANEL-WATCHDOG-FIRST-GET marker";
   }
@@ -110,6 +118,21 @@ export function protocolProblem(files) {
   }
   if (/\bexit\s+3\b/i.test(check)) {
     return "the deployed check exits 3, which is the launcher's did-not-run code and not the check's to return";
+  }
+  if (!notifier) {
+    return "panel-watchdog-notify.mjs is not deployed, so no pass is ever recorded and no alarm can be raised";
+  }
+  if (!launcher.includes("panel-watchdog-notify.mjs")) {
+    return "the deployed launcher does not name the notifier, so the record is never written";
+  }
+  if (!launcher.includes('"pass"')) {
+    return "the deployed launcher does not run the notifier's pass verb, so no pass is recorded";
+  }
+  if (!notifier.includes("STATUS_FILE_NAME")) {
+    return "the deployed notifier does not name the status record it writes";
+  }
+  if (!notifier.includes("function staleAfterMs")) {
+    return "the deployed notifier carries no staleness rule, so a record that stops being written would never raise";
   }
   return null;
 }
@@ -200,11 +223,11 @@ export function run(argv) {
   if (DEPLOYED.every((name) => typeof installed[name] === "string") && !options.dryRun) {
     const problem = protocolProblem(installed);
     if (problem) {
-      process.stdout.write(`FAIL     the deployed pair disagrees: ${problem}; deploy both files from one commit\n`);
+      process.stdout.write(`FAIL     the deployed set disagrees: ${problem}; deploy all three files from one commit\n`);
       failures += 1;
     } else {
       process.stdout.write(
-        "pair     one protocol: the check prints the first-GET marker, the launcher parses it, and 3 is the launcher's did-not-run code\n",
+        "pair     one protocol: the check prints the first-GET marker, the launcher parses it, 3 is the launcher's did-not-run code, and the notifier records and judges every pass\n",
       );
     }
   }
