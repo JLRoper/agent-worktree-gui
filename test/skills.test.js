@@ -13,7 +13,10 @@
 //      agent loads;
 //   4. the gateway's `GET /v1/skills` is merged in: a row it does not serve says so, a name it serves that no
 //      root carries becomes a row of its own, and a gateway that cannot answer leaves every row unverified
-//      instead of claiming either.
+//      instead of claiming either;
+//   5. (row 1848) the walk reads its directories in waves instead of one synchronous block, so a tree WIDER
+//      than a wave must still be walked whole, and an EDIT to an existing SKILL.md must be what the next read
+//      answers - the write that moves a file's mtime and no directory's, which is why this walk keeps no cache.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -324,4 +327,50 @@ test("readSkillsIndexCached serves the same inputs from one walk, and keys per i
   const d = readSkillsIndexCached({ home: other, configText: "", projects: [], gateway: { url, key: "k" } });
   assert.notEqual(d, a, "different inputs are their own key");
   await d.catch(() => {});
+});
+
+// ---- row 1848: the walk is batched, and it still reads the disk every time --------------------------------
+//
+// The walk used to pay its 304 readdir, 304 realpath and 121 readFile calls in ONE synchronous block (89.9 ms
+// p50, 122.9 max on this profile, a window in which a 1 ms timer fired zero times). It now reads its
+// directories in waves of WALK_WIDTH and the SKILL.md files a wave found in one batch of the same width. Two
+// things batching can break, one test each: a tree WIDER than one wave must still be walked whole (a loop
+// bounded to a single batch would answer 32 skills and call it complete), and an EDIT to an existing
+// SKILL.md must be what the next read answers. The second is the guard the row asks for and it has teeth:
+// memoize this walk on a DIRECTORY's mtime, or on the file's size alone, and it fails - the two descriptions
+// below are the same length on purpose.
+
+test("the walk reads a tree wider than one wave: no skill past the first batch is lost", async (t) => {
+  const dir = sandbox(t);
+  const home = path.join(dir, "hermes");
+  const skills = path.join(home, "skills");
+  const names = [];
+  // Root -> category -> skill, 40 of them, so the wave that finds the skill directories has 40 to read and
+  // the 32-wide batch cannot hold them in one go.
+  for (let i = 0; i < 40; i++) {
+    const name = `skill-${String(i).padStart(2, "0")}`;
+    names.push(name);
+    skill(path.join(skills, "cat"), name, `name: ${name}\ndescription: Number ${i}.\n`);
+  }
+  const index = await readSkillsIndex({ home, configText: "", projects: [] });
+  assert.equal(index.counts.skills, 40, "every directory past the first batch is still walked");
+  assert.deepEqual(index.skills.map((s) => s.name).sort(), names, "and every one of them is a row");
+  assert.deepEqual(index.skills.map((s) => s.name), names, "category, then name, as the list draws it");
+  assert.equal(index.sources[0].count, 40, "the source's own count agrees");
+  assert.deepEqual(index.duplicates, [], "and nothing was dropped on the way");
+});
+
+test("an edit to an existing SKILL.md is what the next read answers, with no window behind it", async (t) => {
+  const dir = sandbox(t);
+  const home = path.join(dir, "hermes");
+  const file = path.join(home, "skills", "alpha", "SKILL.md");
+  write(file, "---\nname: alpha\ndescription: Read before any edit.\n---\n\nbody\n");
+  const before = await readSkillsIndex({ home, configText: "", projects: [] });
+  assert.equal(before.skills[0].description, "Read before any edit.");
+
+  // The write that matters: the SAME file, edited to the same length. It moves the FILE's mtime and no
+  // directory's, and it leaves the size alone - so neither a directory key nor a size key can answer it.
+  write(file, "---\nname: alpha\ndescription: Read after the edit!!\n---\n\nbody\n");
+  const after = await readSkillsIndex({ home, configText: "", projects: [] });
+  assert.equal(after.skills[0].description, "Read after the edit!!", "the next read is the edited file, not the one before it");
 });
