@@ -11,8 +11,15 @@
 // its state - and a walk of the whole board, repeated, settles the book exactly ONCE. The rest of the file is the other
 // half of a cache: that it is INVALIDATED by every writer, so a replay after a ruling, a stand-down, a version reading,
 // a landing or a supersede cannot serve the generation before it.
+//
+// AND THE THIRD THING A CACHE OWES A READER, WHICH IS WHAT IS NOT AN INVALIDATION (queue row 1847): the settle measures
+// a manifest version line off three files on disk, and a file that moves is NOT a reason to settle again. The contract
+// is written down in `lib/collision-book.js` `settledBook` and pinned here in both directions - a manifest that moves
+// with no write is served from the last write, ONE write on ANOTHER record refreshes every waiting record, and a
+// verdict already written survives the trees catching up until the pair is detected again. A clock and a file stamp
+// are both refused there, so the counts here are the guard against either creeping back in.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -331,5 +338,129 @@ test("a version-only pair is measured against the manifests once per generation,
     const after = book.forTree(versionPair.a.path)[0];
     assert.equal(after.versionCheck.ok, true, "the sweep's write is the reading the row sees");
     assert.notEqual(after.absent, null, "the absence verdict stays until a rule says otherwise");
+  });
+});
+
+// ---- THE CONTRACT THE CACHE LEFT OPEN: what is NOT an invalidation (queue row 1847) ------------------------------
+/**
+ * Four live trees under one project root, two pairs sharing package.json: `moved` is the pair whose manifest reading is
+ * about to change behind the book's back, `other` is the record a write arrives on. Both pairs start with each tree at
+ * or ahead of main's number, so neither is behind main and both are questions for the reader.
+ *
+ * The mtime of every write is set explicitly: `versionOnDisk` keys its read cache by the file's own mtime, and two
+ * writes inside the same millisecond would be ONE cache entry - the fixture would then be measuring that cache rather
+ * than the settle's key.
+ */
+function manifestCase(mainVersion = "1.2.0") {
+  const base = tempDir();
+  const projectRoot = `${base.replace(/\\/g, "/")}/${PROJECT}`;
+  let stamp = Date.parse("2027-01-01T00:00:00.000Z");
+  const put = (at, version) => {
+    mkdirSync(path.dirname(at), { recursive: true });
+    writeFileSync(at, `${JSON.stringify({ name: PROJECT, version }, null, 2)}\n`, "utf8");
+    stamp += 1000;
+    utimesSync(at, new Date(stamp), new Date(stamp));
+  };
+  const tree = (name) => ({
+    project: PROJECT,
+    path: `${projectRoot}/.worktrees/${name}`,
+    name,
+    branch: `wtgui/${name}`,
+    head: name.endsWith("a") ? "a".repeat(40) : "b".repeat(40),
+    parent: "main",
+    live: true,
+    dirtyFiles: [{ code: "M", path: "package.json" }],
+    untrackedFiles: [],
+    commitFiles: [],
+  });
+  const pair = (a, b) => ({
+    key: pairKey(tree(a), tree(b)),
+    project: PROJECT,
+    a: sideOf(tree(a)),
+    b: sideOf(tree(b)),
+    files: ["package.json"],
+    relations: [{ kind: "shared-file", files: ["package.json"] }],
+  });
+  put(`${projectRoot}/package.json`, mainVersion);
+  for (const [name, version] of [["moved-a", "1.2.0"], ["moved-b", "1.2.1"], ["other-a", "1.2.0"], ["other-b", "1.2.1"]]) {
+    put(`${tree(name).path}/package.json`, version);
+  }
+  const file = path.join(base, "collisions.json");
+  const writer = new CollisionBook({ file, now: () => NOW });
+  const moved = pair("moved-a", "moved-b");
+  const other = pair("other-a", "other-b");
+  for (const one of [moved, other]) {
+    writer.upsertDetected({ ...one }, NOW);
+    writer.escalate(one.key, { at: NOW, why: "no-stand-down" });
+  }
+  writer.save();
+  return { projectRoot, file, moved, other, put };
+}
+
+test("a manifest that moves with no book write is served from the last write, and ONE write on another record refreshes it", () => {
+  const { projectRoot, file, moved, other, put } = manifestCase();
+  let clock = NOW;
+  counted((seen) => {
+    const book = new CollisionBook({ file, now: () => clock });
+    const before = book.forTree(moved.a.path);
+    assert.equal(before.length, 1, "the pair is in the live lane");
+    assert.equal(before[0].state, "reader", "no tree is behind main yet, so this pair is a question");
+    assert.equal(before[0].absent, null);
+    const calls = seen.calls;
+
+    // THE DISK MOVES AND NOTHING WRITES. Both trees are now behind main's 1.3.0 - the one fact the behind-main rule
+    // settles on - and the answer a row reads is the one from the last write. This is the contract in the direction
+    // that could bite, pinned rather than argued.
+    put(`${projectRoot}/package.json`, "1.3.0");
+    for (let i = 0; i < 50; i += 1) {
+      const stale = book.forTree(moved.a.path)[0];
+      assert.equal(stale.state, "reader", "a manifest that moves with no book write does not start a generation");
+      assert.equal(stale.absent, null, "and the verdict it would produce is not served early either");
+      assert.equal(stale.waiting, true);
+    }
+    // TEN MINUTES LATER, still nothing written: the key is the book's own version, so a clock cannot turn it over.
+    clock = NOW + 10 * 60 * 1000;
+    assert.equal(book.forTree(moved.a.path)[0].state, "reader", "a TTL is not the key either");
+    assert.equal(book.settles, 1, "fifty row reads, a moved manifest and ten minutes settle nothing");
+    assert.equal(seen.calls, calls, "and there is no stat-and-retry hiding behind the read");
+
+    // ONE WRITE REFRESHES EVERY WAITING RECORD, not only the one it was written on: the sweep writes what it read, and
+    // with that write every reader-state record's manifest reading is measured again.
+    book.rememberLand(other.key, { landed: false, main: "f".repeat(40) });
+    const after = book.forTree(moved.a.path)[0];
+    assert.equal(after.state, "absent", "the write is why the verdict arrives");
+    assert.equal(after.absent.how, "behind-main");
+    assert.equal(after.waiting, false, "and the question leaves the waiting list");
+    assert.equal(book.state().count, 0, "the badge counts no pair it can prove is already settled");
+    assert.equal(book.settles, 2, "one write, one settle - never one per waiting record");
+  });
+});
+
+test("a behind-main verdict already written is a settlement: the trees catching up does not re-open it, a re-detection does", () => {
+  const { projectRoot, file, moved, put } = manifestCase("9.0.0");
+  counted(() => {
+    const book = new CollisionBook({ file, now: () => NOW });
+    const settled = book.forTree(moved.a.path)[0];
+    assert.equal(settled.state, "absent");
+    assert.equal(settled.absent.how, "behind-main", "both trees are behind main's 9.0.0");
+
+    // THE TREES CATCH UP, the way the land step leaves them: both manifests now carry main's number, so the evidence
+    // the verdict was written on is gone. A verdict is a SETTLEMENT and is not re-derived from the files per read.
+    put(`${projectRoot}/.worktrees/moved-a/package.json`, "9.0.0");
+    put(`${projectRoot}/.worktrees/moved-b/package.json`, "9.0.0");
+    for (let i = 0; i < 20; i += 1) {
+      const still = book.forTree(moved.a.path)[0];
+      assert.equal(still.state, "absent", "a written verdict is not re-measured on every read");
+      assert.equal(still.absent.how, "behind-main");
+    }
+    assert.equal(book.settles, 1, "and twenty reads settle nothing: this pass skips a record that already has an answer");
+
+    // THE ONE THING THAT REOPENS IT is the pair being DETECTED again - the sweep's own write, which is the refresh
+    // path `upsertDetected` owns for a verdict that is already written.
+    book.upsertDetected({ ...moved }, NOW);
+    const reopened = book.forTree(moved.a.path)[0];
+    assert.equal(reopened.absent, null, "a re-detected pair does not keep a reading from before the re-detection");
+    assert.equal(reopened.state, "assistants", "it goes back to the ordinary pass, where the next sweep can ask");
+    assert.equal(book.settles, 2, "the re-detection is one write and one settle");
   });
 });
