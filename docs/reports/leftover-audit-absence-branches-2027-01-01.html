@@ -22,10 +22,10 @@ td.path{font:12px/1.35 Consolas,monospace;color:#cfe3ff;word-break:break-all}
 .kpi b{display:block;font-size:22px}
 small{color:var(--dim)}
 ul.tight li{margin:3px 0}
-</style>  <meta name="landing-version" content="3.96.18">
+</style>  <meta name="landing-version" content="3.97.1">
 </head><body>
 <h1>Two unowned audit-absence branches on origin: both fully contained in main, both deleted</h1>
-<p class="lede">Queue row 1811, project agent-worktree-gui, in the turnover tree <code>20270101_1810_ASSISTANT-3_branchSweep</code>. Frozen at <code>origin/main 583d1dd2</code> (package.json 3.96.17), read 2027-01-01. This landing carries the report at 3.96.18. A later main is a new page, never an edit to this one. Every path below is repo-relative; no path from this host is quoted, because the absolute-paths gate reads a drive letter as a live path in a frozen record.</p>
+<p class="lede">Queue row 1811, project agent-worktree-gui, in the turnover tree <code>20270101_1810_ASSISTANT-3_branchSweep</code>. Frozen at <code>origin/main 583d1dd2</code> (package.json 3.96.17), read 2027-01-01; the base moved on to 3.97.0 before this landed, and the reading below stands at the commit it names. This landing carries the report at 3.97.1. A later main is a new page, never an edit to this one. Every path below is repo-relative; no path from this host is quoted, because the absolute-paths gate reads a drive letter as a live path in a frozen record.</p>
 
 <h2>What the row was about</h2>
 <p>Row 1810's words: two leftover remote branches from the merged and closed audit-absence work still sat on origin, <code>20261231_1331_ASSISTANT-3_auditAbsence</code> (its PR #1831 CLOSED, not merged) and <code>20261231_1331_ASSISTANT-3_auditAbsence-rb</code> (no PR at all). The row calls this a defect and not housekeeping, and the reason is the shape of the signal: this repo sets <code>delete_branch_on_merge</code>, so a head that lands leaves nothing behind on origin, and the next sweep reads any surviving head as work somebody has not landed. The proof that the policy is what it is came free in this run: PR #1832's head <code>20261231_1331_ASSISTANT-3_auditAbsence-rb2</code> no longer exists on origin, while the two heads this row names survived. A landed branch leaves no head. An abandoned one leaves a permanent false "ahead by N".</p>
@@ -126,6 +126,7 @@ exit=0</pre>
 <p>They are different shas from the deleted heads (the pre-rebase copies), they are local only, and no sweep reads them as origin work. They were not deleted: this row names two remote branches, and a local ref is a different claim. The two deleted heads are still present in this clone's object store as unreferenced objects, so nothing became unrecoverable by deleting the refs.</p>
 
 <h2>What this landing carries</h2>
-<p>One page under <code>docs/reports/</code> and the version bump that names it, 3.96.17 to <b>3.96.18</b>, as a <b>patch</b>: a doc plus two remote ref deletions, no product code and no test touched, so nothing a reader of the panel can observe changed. There is no code to test in this landing; the row's gate is <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>, run and reported beside the commit, not in this page.</p>
+<p>One page under <code>docs/reports/</code> and the version bump that names it, 3.97.0 to <b>3.97.1</b>, as a <b>patch</b>: a doc plus two remote ref deletions, no product code and no test touched, so nothing a reader of the panel can observe changed. There is no code to test in this landing; the row's gate is <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>, run and reported beside the commit, not in this page.</p>
+<p>The first number this landing took was 3.96.18, and main spent 3.97.0 while the report was being written, so that number was never main's and the bump commit that declared it was dropped on the rebase. Its tag <code>v3.96.18</code> was deleted from origin with the commit, because a tag is a claim about a release main carries and main never carried that one; the branch it came from was this landing's own.</p>
 <p>The row's own closing fact is outside this page and inside the remote: <code>git ls-remote --heads origin '*auditAbsence*'</code> answers nothing, so the next sweep has no head to misread as unlanded work from this family.</p>
 </body></html>
