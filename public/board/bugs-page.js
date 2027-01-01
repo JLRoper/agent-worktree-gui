@@ -362,6 +362,16 @@ function bugPageRowHtml(entry, { assistants = [] } = {}) {
     </div>`;
 }
 
+/** The header count inside the Bugs page: avoid flashing "0 open / 0 in every list" while the first read is in flight. */
+function bugPageCountText() {
+  const page = bugPage();
+  if (page.loading && page.entries.length === 0) {
+    const known = bugOpenTotal();
+    return known == null ? "loading…" : `${known} open known — loading…`;
+  }
+  return `${page.entries.filter((e) => e.status === "open").length} open / ${page.entries.length} in every list`;
+}
+
 /** The line above the list: how much of the store the filters leave, and why nothing is drawn when it is empty. */
 function bugPageLineText() {
   const page = bugPage();
@@ -423,7 +433,7 @@ function bugPageHtml() {
   const statuses = Array.isArray(bugState().statuses) && bugState().statuses.length ? bugState().statuses.slice() : BUG_STATUSES.slice();
   return `<div class="bugs-page-head">
       <h2 id="bugs-page-title">Bugs</h2>
-      <span class="bugs-page-count mono" data-bugs-page-count title="every project's open entries - the same number the project chips add up to">${page.entries.filter((e) => e.status === "open").length} open / ${page.entries.length} in every list</span>
+      <span class="bugs-page-count mono" data-bugs-page-count title="every project's open entries - the same number the project chips add up to">${esc(bugPageCountText())}</span>
       <span class="spacer"></span>
       <button type="button" id="bugs-page-close" title="close the page (Escape)">&#10005;</button>
     </div>
@@ -507,7 +517,7 @@ function paintBugPageList() {
   const list = node.querySelector("[data-bugs-page-list]");
   if (list) list.innerHTML = bugPageListHtml();
   const count = node.querySelector("[data-bugs-page-count]");
-  if (count) count.textContent = `${page.entries.filter((e) => e.status === "open").length} open / ${page.entries.length} in every list`;
+  if (count) count.textContent = bugPageCountText();
 }
 
 /** The head node for one project, or null. Found by its data attribute rather than by a CSS-escaped selector: a project

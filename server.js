@@ -2804,6 +2804,9 @@ function broadcast(evt) {
   else if (evt && evt.type === "drop" && typeof forgetRowPrint === "function") forgetRowPrint(evt.project, evt.path);
   // No subscriber can use the frame when the board is closed. In particular, a whole-board
   // snapshot may be megabytes, so do not stringify it on every event with nobody listening.
+  for (const res of clients) {
+    if (res && (res.destroyed || res.writableEnded)) clients.delete(res);
+  }
   if (!clients.size) return;
   // A JOB OR JOBS FRAME CARRIES THE PROVIDER PACE BESIDE ITS CARDS (queue row 1286): the header's turn figure then
   // moves on the same frames the cards do - a gap closing, a run settling, a `jobs` list replacing the board - and the
@@ -4765,9 +4768,21 @@ jobs.permissionStatus = (id) => permissionStateOf(remoteWrites.status(id));
 // The proof an AUTO-ALLOWED write really went through: the branch is on the remote. `git ls-remote` is asked a few
 // times because the guard reports as it STARTS the push, not after it finishes — the first read can be a second too
 // early. A push the chained version gate refused never shows up, so it never becomes a review card.
+const missingRemoteVerifyLogged = new Set();
+const MISSING_REMOTE_VERIFY_LOG_CAP = 200;
 remoteWrites.setVerifier(async ({ worktree, remote, branch }) => {
   const name = String(branch || "").replace(/^refs\/heads\//, "");
   if (!worktree || !name) return { found: false };
+  if (!existsSync(worktree)) {
+    if (!missingRemoteVerifyLogged.has(worktree)) {
+      if (missingRemoteVerifyLogged.size >= MISSING_REMOTE_VERIFY_LOG_CAP) {
+        missingRemoteVerifyLogged.delete(missingRemoteVerifyLogged.values().next().value);
+      }
+      missingRemoteVerifyLogged.add(worktree);
+      logger.warn(`remote write verify skipped: directory does not exist (${worktree})`);
+    }
+    return { found: false };
+  }
   const rem = String(remote || "origin");
   const deadline = Date.now() + 30_000;
   for (;;) {
@@ -8540,6 +8555,10 @@ async function snapshotBodyAsync() {
 // carries the bounded payload; the other eleven say nothing extra.
 let epsHeartbeatAt = null;
 const heartbeat = setInterval(() => {
+  for (const res of clients) {
+    if (res && (res.destroyed || res.writableEnded)) clients.delete(res);
+  }
+  if (!clients.size) return;
   const payload = { at: new Date().toISOString(), stats: scheduler.stats, pool: { inFlight: pool.inFlight, queued: pool.queued } };
   const eps = store.stats.eps || null;
   const newest = eps && eps.current ? eps.current.at : null;
@@ -13125,6 +13144,18 @@ async function shutdown(code = 0) {
   stopPipelineWaitTicker();
   assistant.roundNameIndex.stop();
   clearInterval(heartbeat);
+  for (const res of clients) {
+    clients.delete(res);
+    try {
+      if (!res.destroyed && !res.writableEnded) res.end();
+    } catch {
+      try {
+        res.destroy?.();
+      } catch {
+        /* already gone */
+      }
+    }
+  }
   if (memoryWatchTimer) {
     clearInterval(memoryWatchTimer);
     memoryWatchTimer = null;

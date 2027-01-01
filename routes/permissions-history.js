@@ -372,15 +372,20 @@ export function createPermissionsHistoryRoutes({
       return current && current !== row.assistantName ? { ...row, assistantName: String(current) } : row;
     };
     liveRows.sort((a, b) => (Number(a.deadline) || Infinity) - (Number(b.deadline) || Infinity));
-    sendJson(res, 200, {
-      at: new Date(clock).toISOString(),
-      entries: out.entries.map(rename),
-      pending: liveRows,
-      total: out.total,
-      outstanding: liveRows.length,
-      kept: out.kept,
-      cap: out.cap,
-    });
+    sendJson(
+      res,
+      200,
+      {
+        at: new Date(clock).toISOString(),
+        entries: out.entries.map(rename),
+        pending: liveRows,
+        total: out.total,
+        outstanding: liveRows.length,
+        kept: out.kept,
+        cap: out.cap,
+      },
+      { etag: true, etagOmit: ["at"] },
+    );
     return true;
   };
 }

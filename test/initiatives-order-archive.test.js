@@ -180,3 +180,27 @@ test("a new initiative lands on top of a numbered list, and the numbers stay a p
   assert.deepEqual(doc.initiatives.map((i) => i.order), [3, 2, 4, 1]);
   assert.equal(doc.initiatives.every((i) => Number.isInteger(i.order) && i.order > 0), true, "no zero and no hole is a loss the next read would take for \"no order\"");
 });
+
+test("sortedInitiatives precomputes keys cleanly and preserves order and tie-breaks without mutating input", (t) => {
+  const { make } = store(t);
+  const s = make();
+  assert.deepEqual(s.sortedInitiatives([]), []);
+  const single = [{ id: "only", createdAt: "2026-11-01T00:00:00.000Z" }];
+  const singleOut = s.sortedInitiatives(single);
+  assert.deepEqual(singleOut, single);
+  assert.notEqual(singleOut, single, "returns a shallow copy even for one item");
+
+  const input = [
+    { id: "u_old", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-20T00:00:00.000Z" },
+    { id: "o2_late", order: 2, createdAt: "2026-11-02T00:00:00.000Z", updatedAt: "2026-11-10T00:00:00.000Z" },
+    { id: "o2_early", order: 2, createdAt: "2026-11-03T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" },
+    { id: "o1", order: 1, createdAt: "2026-11-01T00:00:00.000Z" },
+    { id: "u_new", createdAt: "2026-11-09T00:00:00.000Z", updatedAt: "2026-11-09T00:00:00.000Z" },
+  ];
+  const snapshot = input.map((i) => i.id);
+  assert.deepEqual(
+    s.sortedInitiatives(input).map((i) => i.id),
+    ["o1", "o2_late", "o2_early", "u_new", "u_old"],
+  );
+  assert.deepEqual(input.map((i) => i.id), snapshot, "does not mutate caller array");
+});

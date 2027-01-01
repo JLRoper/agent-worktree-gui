@@ -217,7 +217,7 @@ export function createCollisionsRoutes({ book, getConfig = () => ({}), sweep = n
       const q = String(params.get("q") || "");
       // history() counts byState in the same fold it builds the rows with; state() would fold the book again.
       const out = book.history({ q, limit });
-      sendJson(res, 200, { ...out, states: COLLISION_STATES });
+      sendJson(res, 200, { ...out, states: COLLISION_STATES }, { etag: true });
       return true;
     }
     if (route !== COLLISIONS_PATH) {
@@ -225,7 +225,7 @@ export function createCollisionsRoutes({ book, getConfig = () => ({}), sweep = n
       return true;
     }
     if (req.method === "GET") {
-      sendJson(res, 200, view());
+      sendJson(res, 200, view(), { etag: true });
       return true;
     }
     if (req.method !== "POST") {

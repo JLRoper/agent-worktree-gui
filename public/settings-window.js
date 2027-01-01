@@ -2134,6 +2134,10 @@ function toggleSettings(open = null) {
   // The reset control names WHICH assistant it acts on, and the roster can have grown since the last snapshot was
   // painted (another tab creates one), so it is read again on every visit — keeping the assistant already chosen.
   paintResetRow();
+  const restartPreview = $("restart-preview");
+  if (restartPreview && restartPreview.textContent.trim() === "…") restartPreview.textContent = "no restart queued in this session";
+  const resetPreview = $("reset-preview");
+  if (resetPreview && resetPreview.textContent.trim() === "…") resetPreview.textContent = "press Reset assistant to preview what would be cleared";
   // Read the gateway's window every time the panel opens: it can be changed from a CLI, and the
   // panel is not the owner of that value.
   void loadApprovalSetting();
@@ -2178,7 +2182,7 @@ function paintProviderSetting(error = null) {
   const s = providerStateCache;
   if (!preview) return;
   if (!s) {
-    preview.textContent = "could not read the provider settings";
+    preview.textContent = error ? `could not read the provider settings: ${error}` : "could not read the provider settings";
     preview.classList.add("bad");
     return;
   }
@@ -2203,11 +2207,13 @@ function paintProviderSetting(error = null) {
 async function loadProviderSetting() {
   try {
     const r = await apiFetch("/api/settings/provider");
-    providerStateCache = await r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    providerStateCache = d;
     paintProviderSetting();
   } catch (e) {
     providerStateCache = null;
-    paintProviderSetting(e.message);
+    paintProviderSetting(e.message || "gateway unavailable");
   }
 }
 
@@ -2297,7 +2303,7 @@ function selectedProfile() {
   return providerProfiles().find((p) => p.id === providerProfileChosen) || null;
 }
 
-function paintProviderProfiles(error = null) {
+function paintProviderProfiles(error = null, { loadFailed = false } = {}) {
   const select = $("provider-profile");
   const preview = $("provider-profile-preview");
   const save = $("btn-provider-profile-save");
@@ -2329,7 +2335,7 @@ function paintProviderProfiles(error = null) {
   if (nameBox && chosen && document.activeElement !== nameBox) nameBox.value = chosen.name;
   const where = providerProfilesCache?.file ? ` in ${providerProfilesCache.file}` : "";
   if (error) {
-    preview.textContent = `NOT SAVED — ${error}`;
+    preview.textContent = loadFailed ? `could not read saved profiles: ${error}` : `NOT SAVED — ${error}`;
     preview.classList.add("bad");
   } else {
     preview.classList.remove("bad");
@@ -2351,7 +2357,7 @@ async function loadProviderProfiles() {
     paintProviderProfiles();
   } catch (e) {
     providerProfilesCache = null;
-    paintProviderProfiles(e.message);
+    paintProviderProfiles(e.message || "gateway unavailable", { loadFailed: true });
   }
 }
 
@@ -2516,7 +2522,7 @@ function modelAgeText(state) {
   return `${relTime(new Date(Date.now() - state.pricingAge * 1000).toISOString())} old`;
 }
 
-function paintModelsSetting(error = null) {
+function paintModelsSetting(error = null, { loadFailed = false } = {}) {
   const preview = $("models-preview");
   const age = $("models-age");
   const btn = $("btn-models-refresh");
@@ -2524,7 +2530,11 @@ function paintModelsSetting(error = null) {
   const s = modelsSetting;
   if (!s) {
     if (age) age.textContent = "—";
-    preview.textContent = error ? `NOT REGENERATED — ${error}` : "could not read the model list";
+    preview.textContent = error
+      ? loadFailed
+        ? `could not read the model list: ${error}`
+        : `NOT REGENERATED — ${error}`
+      : "could not read the model list";
     preview.classList.add("bad");
     return;
   }
@@ -2543,10 +2553,12 @@ function paintModelsSetting(error = null) {
 async function loadModelsSetting() {
   try {
     const r = await apiFetch("/api/models");
-    modelsSetting = r.ok ? await r.json() : null;
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    modelsSetting = d;
   } catch (e) {
     modelsSetting = null;
-    paintModelsSetting(e.message);
+    paintModelsSetting(e.message || "gateway unavailable", { loadFailed: true });
     return;
   }
   paintModelsSetting();
@@ -2989,12 +3001,14 @@ function paintApprovalSetting(note = "", bad = false) {
 async function loadApprovalSetting() {
   try {
     const r = await apiFetch("/api/settings/approvals");
-    approvalState = await r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    approvalState = d;
     paintApprovalSetting();
   } catch (e) {
     const preview = $("approval-preview");
     if (preview) {
-      preview.textContent = `could not read the approval window: ${e.message}`;
+      preview.textContent = `could not read the approval window: ${e.message || "gateway unavailable"}`;
       preview.classList.add("bad");
     }
   }
@@ -3087,6 +3101,7 @@ function paintMatrix(note = "", bad = false) {
     else if (s.stalePid) bits.push(`pid ${s.stalePid} is stale — a stale record is not a running bridge`);
     if (s.boot && s.boot.note) bits.push(`boot: ${s.boot.note}`);
     roomEl.textContent = bits.join(" · ");
+    roomEl.classList.remove("bad");
     roomEl.title = roomEl.textContent;
   }
   // The four fields the save route owns. A focused input is never overwritten under the reader's cursor, and the
@@ -3165,12 +3180,22 @@ function paintMatrix(note = "", bad = false) {
 async function loadMatrixStatus() {
   try {
     const r = await apiFetch("/api/settings/matrix");
-    matrixState = await r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    matrixState = d;
     paintMatrix();
   } catch (e) {
+    const msg = `could not read the Matrix bridge's state: ${e.message || "gateway unavailable"}`;
+    const roomEl = $("matrix-room");
+    if (roomEl) {
+      roomEl.textContent = msg;
+      roomEl.classList.add("bad");
+    }
+    const stateEl = $("matrix-state");
+    if (stateEl && stateEl.textContent.trim() === "reading…") stateEl.textContent = "unavailable";
     const preview = $("matrix-preview");
     if (preview) {
-      preview.textContent = `could not read the Matrix bridge's state: ${e.message}`;
+      preview.textContent = msg;
       preview.classList.add("bad");
     }
   }
@@ -3357,12 +3382,14 @@ function paintSessionSetting(note = "", bad = false) {
 async function loadSessionSetting() {
   try {
     const r = await apiFetch("/api/settings/sessions");
-    sessionsState = await r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    sessionsState = d;
     paintSessionSetting();
   } catch (e) {
     const preview = $("session-preview");
     if (preview) {
-      preview.textContent = `could not read the session list setting: ${e.message}`;
+      preview.textContent = `could not read the session list setting: ${e.message || "gateway unavailable"}`;
       preview.classList.add("bad");
     }
   }

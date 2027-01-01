@@ -302,15 +302,21 @@ function paintPermissionsHistory() {
   list.querySelector("#ph-retry")?.addEventListener("click", () => void permissionsHistoryFetch());
 }
 
+const phPageSize = () => {
+  const C = phCore();
+  return Number(C?.RENDER_CAP) > 0 ? Number(C.RENDER_CAP) : 50;
+};
+
 // ---- the read ---------------------------------------------------------------------------------------------------
 async function permissionsHistoryFetch() {
   permissionsHistoryPopEl();
+  const want = permissionsHist.limit || phPageSize();
   permissionsHist.loading = true;
   permissionsHist.error = "";
   const mine = ++permissionsHist.seq;
   paintPermissionsHistory();
   try {
-    const res = await apiFetch("/api/permissions/history", { headers: { accept: "application/json" } });
+    const res = await apiFetch(`/api/permissions/history?limit=${encodeURIComponent(want)}`, { headers: { accept: "application/json" } });
     const body = await res.json().catch(() => ({}));
     if (mine !== permissionsHist.seq) return; // a newer read already landed
     if (!res.ok) throw new Error(body?.error || `the panel answered HTTP ${res.status}`);
@@ -537,6 +543,7 @@ function permissionsHistoryOpen({ focus = true } = {}) {
   const pop = permissionsHistoryPopEl();
   const btn = document.getElementById("btn-permissions");
   permissionsHist.open = true;
+  permissionsHist.limit = 0;
   pop.hidden = false;
   btn?.setAttribute("aria-expanded", "true");
   btn?.classList.add("is-open");
@@ -589,6 +596,9 @@ function permissionsHistoryClose({ focus = false } = {}) {
   const pop = permissionsHistoryPopEl();
   permissionsHist.open = false;
   pop.hidden = true;
+  // Release rendered row DOM nodes while closed; cached JS data stays intact so reopening repaints immediately.
+  const list = pop.querySelector?.("#ph-list");
+  if (list) list.innerHTML = "";
   document.getElementById("btn-permissions")?.setAttribute("aria-expanded", "false");
   document.getElementById("btn-permissions")?.classList.remove("is-open");
   clearInterval(permissionsHist.tick);
@@ -606,6 +616,7 @@ function permissionsHistoryToggle() {
 function permissionsHistoryShowAll() {
   permissionsHist.limit = permissionsHist.total || permissionsHist.kept || 0;
   paintPermissionsHistory();
+  if (permissionsHist.total > permissionsHist.entries.length) void permissionsHistoryFetch();
 }
 
 // ---- keyboard --------------------------------------------------------------------------------------------------

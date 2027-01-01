@@ -17,7 +17,7 @@
    rows deep, so the window opens at a fixed box (520px, or the room there is) instead of growing to the tallest
    tab's content and covering the board; the body scrolls what does not fit, and the corner grip is how the reader
    asks for more. */
-.settings { position: fixed; right: 16px; top: 74px; z-index: 120; width: 340px; height: min(520px, calc(100vh - 90px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 14px 34px #0009; overflow: hidden; }
+.settings { position: fixed; right: 16px; top: 74px; z-index: 120; width: min(680px, 92vw); height: min(620px, calc(100vh - 80px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 14px 34px #0009; overflow: hidden; }
 /* The body owns the scrollbar. Both spellings are set: Chrome 121+ honours scrollbar-width/color and ignores the
    ::-webkit- rules, older Chromium is the other way round, and Firefox only knows the standard pair. */
 /* Its own scroll pane: nothing in Settings grows under the reader the way the board does, and native anchoring
@@ -40,13 +40,13 @@
 /* The strip: one tab per group, in the markup's own order. It WRAPS rather than scrolls, so every section is
    reachable without a horizontal gesture in a window the reader may have narrowed; the selected tab is the one
    Tab stop (roving tabindex), and the arrows walk the strip. */
-.settings-tabs { display: flex; flex-wrap: wrap; gap: 1px; flex: none; padding: 6px 9px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 2px 6px; flex: none; padding: 8px 12px 2px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .settings-tab { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 5px 8px; min-height: 26px; border: 0; border-bottom: 2px solid transparent; border-radius: 5px 5px 0 0; background: transparent; color: var(--dimmer); font: 11.5px var(--mono); letter-spacing: .02em; text-transform: uppercase; cursor: pointer; user-select: none; }
 .settings-tab:hover { color: var(--dim); background: var(--surface); }
 .settings-tab:focus-visible { outline: 1px solid #3b4757; outline-offset: 1px; }
 .settings-tab[aria-selected="true"] { color: var(--text); border-bottom-color: #4a90d9; }
 /* The per-tab match count the search hangs on the tab: the number of rows on THAT tab that answer the query. */
-.settings-tab-count { font-size: 10.5px; letter-spacing: 0; color: #46505f; }
+.settings-tab-count { font-size: 10.5px; letter-spacing: 0; color: #8b949e; }
 .settings-tab[aria-selected="true"] .settings-tab-count { color: var(--dim); }
 .settings-tab-count[hidden] { display: none; }
 /* One panel at a time, and the attribute is the whole state: the markup ships the six other tabs `hidden`, so a
@@ -55,7 +55,7 @@
 .settings-group[hidden] { display: none; }
 /* The search box sits in the fixed head, so it is on screen whichever tab is open — and it is the panel's first
    control (it takes the focus when the panel opens). */
-.settings-head input[type="search"] { flex: 0 1 240px; min-width: 76px; margin-left: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font: 11.5px var(--mono); cursor: text; }
+.settings-head input[type="search"] { flex: 1; min-width: 160px; margin-left: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font: 11.5px var(--mono); cursor: text; }
 .settings-head input[type="search"]::placeholder { color: var(--dimmer); }
 /* One clear control, not two: the panel's own ✕ answers Esc, so the browser's built-in one is hidden. */
 .settings-head input[type="search"]::-webkit-search-cancel-button { display: none; }
@@ -69,12 +69,12 @@
 ::highlight(settings-search-match) { background: #3d5372; color: #f2f6fb; }
 /* The read-now pair: one row, two buttons, pushed right like every other row's control. */
 .settings-act { margin-left: auto; display: flex; gap: 6px; }
-.settings-info { margin-left: 2px; font-size: 10px; color: #46505f; cursor: help; }
+.settings-info { margin-left: 2px; font-size: 10px; color: #8b949e; cursor: help; }
 .settings-row:hover .settings-info { color: var(--dim); }
 .settings-head h2 { margin: 0; font-size: 13px; font-family: var(--mono); }
 .settings-head .spacer { flex: 1; }
 .settings-head button { padding: 1px 6px; font-size: 11px; }
-.settings-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dim); }
+.settings-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 12.5px; color: var(--dim); }
 .settings-row.settings-gap { margin-top: 12px; }
 .settings-preview { margin-top: 10px; padding: 9px 10px; border: 1px dashed var(--line); border-radius: 6px; font-size: 13px; color: var(--text); }
 
@@ -481,7 +481,7 @@
 .keys-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 3px; border-bottom: 1px solid #232c38; }
 .keys-group-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text); }
 .keys-group-count { flex: none; font-size: 10.5px; color: var(--dimmer); }
-.keys-group-note { margin: 4px 0 2px; font-size: 10.5px; line-height: 1.45; color: #46505f; }
+.keys-group-note { margin: 4px 0 2px; font-size: 10.5px; line-height: 1.45; color: #8b949e; }
 .settings-row.keys-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: start; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1b222c; }
 .settings-row.keys-row:last-child { border-bottom: 0; }
 .keys-chord { font-family: var(--mono); font-size: 11px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }

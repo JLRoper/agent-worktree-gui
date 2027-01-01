@@ -317,7 +317,7 @@ export function createInitiativeWrites({
         );
         return true;
       }
-      sendJson(res, 200, await cachedView());
+      sendJson(res, 200, await cachedView(), { etag: true });
       return true;
     }
     if (req.method !== "POST") {

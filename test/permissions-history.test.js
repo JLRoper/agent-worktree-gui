@@ -783,3 +783,129 @@ test("the store's entry builder keeps the gateway's policy note and the host's c
   assert.equal(entry.timeoutSeconds, null, "a 0 s window is deny-at-once, not a number to draw a countdown from");
   assert.equal(waitedMs({ askedAt: iso(1000), closedAt: iso(61_000) }), 60_000);
 });
+
+test("permissions popup requests a bounded page, re-fetches on Show all, and releases list DOM on close", async () => {
+  const src = readFileSync(new URL("../public/permissions-history.js", import.meta.url), "utf8");
+  const coreSrc = readFileSync(new URL("../public/core/permissions-history.js", import.meta.url), "utf8");
+  const calls = [];
+  const listNode = { innerHTML: "<div>row</div>", querySelector: () => null, querySelectorAll: () => [] };
+  const footNode = { textContent: "" };
+  const moreNode = { hidden: true, textContent: "" };
+  const countNode = { textContent: "" };
+  const popNode = {
+    hidden: false,
+    isConnected: true,
+    style: {},
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    querySelector: (sel) => ({ "#ph-list": listNode, "#ph-foot-text": footNode, "#ph-more": moreNode, "#ph-count": countNode }[sel] || null),
+    querySelectorAll: () => [],
+    setAttribute: () => {},
+    focus: () => {},
+    addEventListener: () => {},
+    getBoundingClientRect: () => ({ right: 100, bottom: 50, left: 0, top: 0, width: 400, height: 300 }),
+    offsetWidth: 400,
+    offsetHeight: 300,
+  };
+  const btnNode = { setAttribute: () => {}, classList: { add: () => {}, remove: () => {} }, focus: () => {}, getBoundingClientRect: () => ({ right: 500, bottom: 40 }) };
+  const ctx = {
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Boolean,
+    Map,
+    Set,
+    JSON,
+    encodeURIComponent,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    CSS: { escape: (s) => String(s) },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    getComputedStyle: () => ({ zoom: "1" }),
+    document: {
+      hidden: false,
+      activeElement: null,
+      body: { append: () => {} },
+      documentElement: {},
+      getElementById: (id) => (id === "btn-permissions" ? btnNode : null),
+      createElement: () => popNode,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    },
+    apiFetch: async (url) => {
+      calls.push(String(url));
+      const full = /limit=120/.test(String(url));
+      const count = full ? 120 : 50;
+      const entries = Array.from({ length: count }, (_, i) => ({ seq: 120 - i, status: "answered", choice: "once", command: `cmd ${i}`, askedAt: iso(Date.UTC(2026, 0, 1) + i * 1000) }));
+      return { ok: true, status: 200, json: async () => ({ entries, pending: [], total: 120, kept: 120, outstanding: 0, cap: 400 }) };
+    },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(coreSrc, ctx);
+  vm.runInContext(src, ctx);
+  const hist = vm.runInContext("permissionsHist", ctx);
+  hist.el = popNode;
+
+  await ctx.permissionsHistoryFetch();
+  assert.equal(calls[0], "/api/permissions/history?limit=50");
+  assert.equal(hist.entries.length, 50);
+  assert.equal(hist.total, 120);
+  assert.match(listNode.innerHTML, /ph-row/);
+
+  ctx.permissionsHistoryShowAll();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls[1], "/api/permissions/history?limit=120");
+  assert.equal(hist.entries.length, 120);
+
+  ctx.permissionsHistoryClose();
+  assert.equal(listNode.innerHTML, "", "closing clears rendered row DOM");
+  assert.equal(hist.entries.length, 120, "cached entries remain intact for instant repaint");
+  assert.equal(popNode.hidden, true);
+});
+
+test("permissions history route omits volatile `at` from ETag so unchanged polls answer 304", async () => {
+  const { sendJson } = await import("../lib/http/respond.js");
+  const { createServer, request } = await import("node:http");
+  const store = new PermissionsHistory({});
+  ask(store, 1);
+  let tick = 0;
+  const handle = createPermissionsHistoryRoutes({
+    approvals: { list: () => [] },
+    permissions: store,
+    sendJson,
+    now: () => Date.UTC(2026, 0, 1, 0, 5) + tick++ * 1000,
+  });
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    void handle(req, res, url.pathname, url);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const fetchRaw = (p, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const req = request({ host: "127.0.0.1", port, path: p, method: "GET", headers }, (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+  try {
+    const r1 = await fetchRaw("/api/permissions/history?limit=1");
+    assert.equal(r1.status, 200);
+    assert.match(r1.headers.etag, /^W\/"[0-9a-f]{16}"$/);
+    const r2 = await fetchRaw("/api/permissions/history?limit=1", { "if-none-match": r1.headers.etag });
+    assert.equal(r2.status, 304);
+    assert.equal(r2.body.length, 0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

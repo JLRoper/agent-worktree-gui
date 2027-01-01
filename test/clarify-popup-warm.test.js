@@ -265,6 +265,8 @@ test("a fresh warm paint is painted silently, and a landed read clears an old pa
 
     // THE OLD PAINT, THEN THE PAGE READ IT STARTS LANDS: the line goes with the paint it described.
     h.ctx.clarifyHistoryClose();
+    assert.equal(h.nodes.list.innerHTML, "", "closing clears rendered row DOM while keeping cached data");
+    assert.ok(h.hist.warm.head.length > 0, "cached warm head survives close");
     h.hist.warm.at = Date.now() - 45_000;
     h.ctx.clarifyHistoryOpen();
     assert.match(String(h.nodes.list.innerHTML), /data-ch-warm/);

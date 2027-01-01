@@ -1314,6 +1314,9 @@ function clarifyHistoryClose({ focus = false } = {}) {
   clarifyHist.scopeRows = [];
   clarifyHist.scopeLate = 0;
   pop.hidden = true;
+  // Release rendered row DOM nodes while closed; cached JS data stays intact so reopening repaints immediately.
+  const list = pop.querySelector?.("#ch-list");
+  if (list) list.innerHTML = "";
   document.getElementById("btn-clarify")?.setAttribute("aria-expanded", "false");
   document.getElementById("btn-clarify")?.classList.remove("is-open");
   clearInterval(clarifyHist.tick);

@@ -304,7 +304,11 @@ function rootSection(root, allProjects) {
   const hidden = allProjects.length - projects.length;
   // The folder's frequent-scan count is over ALL its projects, not the ones the recent-only filter is showing: it
   // answers "how many of these am I reading often", which does not change when the reader toggles the filter.
-  const scanning = allProjects.filter((p) => rootOf(p) === root && p.tier !== "old").length;
+  // Skip the chip for a root group that currently has 0 worktrees so it does not stay stuck on a green "N scanning".
+  const rootNames = new Set(allProjects.map((p) => p.name));
+  const rootRows = [...state.rows.values()].filter((r) => rootNames.has(r.project));
+  const hasWorktrees = wtWorktreeCount.read(rootRows).worktrees > 0;
+  const scanning = hasWorktrees ? allProjects.filter((p) => rootOf(p) === root && p.tier !== "old").length : null;
   // The label follows the fold the board DRAWS: focus mode force-expands a project holding a live row (app.js
   // projectDrawsOpen), and a button reading "Expand all" over expanded sections is the wrong word for what is on screen.
   const anyOpen = projects.some((p) => projectDrawsOpen(p.name));
