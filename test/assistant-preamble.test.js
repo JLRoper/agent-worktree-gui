@@ -159,22 +159,47 @@ test("the marker's sha tracks the file's bytes", async (t) => {
   assert.ok(t1.includes(`sha256:${sha12(`${v2}\n`)}`), "and its sha names the new bytes");
 });
 
-test("the short tier rides every turn — nothing but the charter lines is withheld", async (t) => {
+test("the short tier is named on every turn: its text when it moved, one sha line when it did not", async (t) => {
   const { assistant } = await panel(t);
   seedQueue(assistant);
   const turns = [assistant.preamble(), assistant.preamble(), assistant.preamble()];
+  // The session's first turn carries every short-tier section as its text.
+  assert.ok(turns[0].includes(RULE), "turn 1: the standing rules are there");
+  assert.ok(turns[0].includes(NOTE), "turn 1: the scratchpad is there");
+  // FROM TURN 2 THE SECTION IS STILL ON THE TURN, as the one line that names it and the sha of exactly the bytes it
+  // stands in for. This is the contract `test/assistant-system-briefing.test.js` pins for the dynamic sections: what
+  // the change removed is the repetition of an unchanged body, never the section itself - a turn that silently
+  // dropped the rules would read like a turn whose rules the reader had deleted.
+  const shaOf = (text, prefix) => {
+    const m = text.match(new RegExp(`${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}unchanged \\(sha256:([0-9a-f]{12})\\)\\.`));
+    assert.ok(m, `${prefix} is named on the turn`);
+    return m[1];
+  };
+  const rulesSha = [];
+  for (const turn of [2, 3]) {
+    const text = turns[turn - 1];
+    assert.ok(!text.includes(RULE), `turn ${turn}: the rule body is not repeated`);
+    assert.ok(!text.includes(NOTE), `turn ${turn}: the scratchpad body is not repeated`);
+    rulesSha.push(shaOf(text, "Standing rules (written by the reader, plus any you added): "));
+    shaOf(text, "Notes: ");
+  }
+  assert.equal(rulesSha[0], rulesSha[1], "the same unchanged bytes answer with the same sha on both turns");
+  assert.ok(turns[2].length < turns[0].length, "a withheld turn is shorter: the bodies are what left it");
+  // The digest and the directive that promises it are NOT part of the hash gate: they ride every turn of the session.
   for (const [i, text] of turns.entries()) {
-    assert.ok(text.includes(RULE), `turn ${i + 1}: the standing rules are there`);
-    assert.ok(text.includes(NOTE), `turn ${i + 1}: the scratchpad is there`);
     assert.ok(text.includes("Your task queue (1 queued"), `turn ${i + 1}: the queue digest is there`);
     assert.ok(text.includes("Read your queue first"), `turn ${i + 1}: and the directive that promises it`);
   }
-  assert.ok(turns[0].includes("BODY-v1") && !turns[1].includes("BODY-v1"), "the only difference is the long tier");
-  // The digest's OWN gate is untouched by this change: `queue: false` still omits the digest and nothing else. It is
-  // the wake gate `queueSweepEveryNWakes` (default 1, so every turn) that decides that, not the charter's gate.
+  // The charter keeps its own, separate gate, and the digest keeps the one it already had: `queue: false` omits the
+  // digest and changes nothing about the short tier, which is still named rather than dropped.
+  assert.ok(turns[0].includes("BODY-v1") && !turns[1].includes("BODY-v1"), "the only full send is the session's first");
   const gated = assistant.preamble(PRIMARY_ASSISTANT, { queue: false });
   assert.ok(!gated.includes("Your task queue ("), "the digest's wake gate still applies");
-  assert.ok(gated.includes(RULE) && gated.includes(NOTE), "but the rules and the scratchpad never do");
+  assert.match(
+    gated,
+    /Standing rules \(written by the reader, plus any you added\): unchanged \(sha256:[0-9a-f]{12}\)\./,
+    "but the rules are still named on a turn the digest skips",
+  );
 });
 
 // Row 1078: the reader's clarify card carried the gateway's own note repeated and no choices. The panel bounces that
