@@ -33,7 +33,7 @@
 //
 // Steps are short and every case is a direct file: `node --test test/reaper-tree-liveness.test.js`.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -84,7 +84,6 @@ async function panel(t, { config = {}, card = {}, treeRead = undefined, gateway 
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-tree-live-"));
   const tree = path.join(dir, "the-tree");
   await writeFile(path.join(dir, "seed.txt"), "seed\n");
-  const { mkdir } = await import("node:fs/promises");
   await mkdir(tree, { recursive: true });
   const logs = [];
   const calls = [];
@@ -503,4 +502,95 @@ test("the walk finds the newest write and prunes what is not the run's work", as
   await writeFile(path.join(dir, "src.js"), "the edit inside the silence\n");
   const after = await newestWriteInTree(dir, { since: Date.now() - 10 * MIN });
   assert.match(after.fresh?.path || "", /src\.js$/, "a file written now IS the evidence");
+});
+
+test("a file written after a walk has returned reads as fresh on the next one (row 1843)", async (t) => {
+  // THE RISK THIS PINS SHUT. The row offered an answer cached on the tree's own mtime, and the way that fix goes wrong
+  // is a write the cache cannot see: an edit to a file that already exists moves the FILE's mtime and leaves every
+  // directory's mtime alone, so a key built from directories would answer from before the write. The walk keeps no
+  // answer between calls, and this case holds it to that in the dangerous direction - the first walk reads `fresh:
+  // null`, and a false null is what reaps a working run.
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-walk-fresh-"));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const now = Date.now();
+  const since = now - MIN;
+  const at = (msAgo) => Math.round((now - msAgo) / 1000);
+
+  await writeFile(path.join(dir, "notes.md"), "first\n");
+  await utimes(path.join(dir, "notes.md"), at(3 * MIN), at(3 * MIN));
+  const filled = await newestWriteInTree(dir, { since });
+  assert.equal(filled.fresh, null, "the tree has written nothing inside the window");
+  assert.match(filled.newest.path, /notes\.md$/, "and the newest file is the one from three minutes ago");
+
+  // A REWRITE of the file that already existed: no directory's mtime moves for this, which is measured on NTFS and
+  // is the whole reason no mtime-keyed answer is kept here.
+  await writeFile(path.join(dir, "notes.md"), "second, and longer than the first\n");
+  await utimes(path.join(dir, "notes.md"), at(10_000), at(10_000));
+  const rewritten = await newestWriteInTree(dir, { since });
+  assert.match(rewritten.fresh?.path || "", /notes\.md$/, "a file written after the answer was filled is FRESH");
+  assert.equal(rewritten.fresh.mtimeMs, at(10_000) * 1000, "and it carries the mtime the write gave it, not the one the first walk read");
+
+  // A NEW file two levels down: its own directory's mtime moves and the root's does not, so a key built on the root
+  // alone would have missed this one too.
+  await mkdir(path.join(dir, "a", "b"), { recursive: true });
+  await writeFile(path.join(dir, "a", "b", "late.txt"), "later\n");
+  await utimes(path.join(dir, "a", "b", "late.txt"), at(5_000), at(5_000));
+  const afterNew = await newestWriteInTree(dir, { since });
+  assert.match(afterNew.fresh?.path || "", /late\.txt$/, "the new file is the newest write, wherever it was written");
+  assert.match(afterNew.newest.path, /late\.txt$/);
+
+  // NOTHING WRITTEN, NOTHING CHANGED: the same answer, so the freshness above is a fresh read and not a moving target.
+  const quiet = await newestWriteInTree(dir, { since });
+  assert.deepEqual(quiet, afterNew, "a tree nothing touched answers the same answer");
+});
+
+test("the walk answers the same at width 1 as at width 32, over the three trees the row names (row 1843)", async (t) => {
+  // THE CONCURRENCY PIN. Width is how many stats are in flight, and nothing else: a batching bug here would change the
+  // answer for a tree with a deep node_modules, a tree a file was just written in, or a tree nothing touched.
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-walk-width-"));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const now = Date.now();
+  const at = (msAgo) => Math.round((now - msAgo) / 1000);
+
+  // a tree nothing touched
+  await mkdir(path.join(dir, "untouched", "deeper"), { recursive: true });
+  await writeFile(path.join(dir, "untouched", "deeper", "quiet.txt"), "still\n");
+  await utimes(path.join(dir, "untouched", "deeper", "quiet.txt"), at(5 * MIN), at(5 * MIN));
+  // a tree with a deep node_modules: 40 files in five levels, none of them the run's work
+  let deep = path.join(dir, "node_modules");
+  for (let i = 0; i < 5; i += 1) {
+    deep = path.join(deep, `level${i}`);
+    await mkdir(deep, { recursive: true });
+    for (let f = 0; f < 8; f += 1) await writeFile(path.join(deep, `dep${f}.js`), "module.exports = 1\n");
+  }
+  // a tree a file was just written in, and a third level that exists only to make the walk descend
+  await mkdir(path.join(dir, "src", "inner", "innermost"), { recursive: true });
+  await writeFile(path.join(dir, "src", "inner", "innermost", "old.js"), "old\n");
+  await utimes(path.join(dir, "src", "inner", "innermost", "old.js"), at(4 * MIN), at(4 * MIN));
+  await writeFile(path.join(dir, "src", "inner", "pictureViewer.js"), "the file just written\n");
+  await utimes(path.join(dir, "src", "inner", "pictureViewer.js"), at(1_000), at(1_000));
+
+  const since = now - MIN;
+  const serial = await newestWriteInTree(dir, { since, width: 1 });
+  const batched = await newestWriteInTree(dir, { since, width: 32 });
+  assert.deepEqual(batched, serial, "width changes how many calls are in flight and nothing about the answer");
+  assert.match(batched.fresh?.path || "", /pictureViewer\.js$/, "the file just written is the fresh one");
+  assert.equal(batched.truncated, false);
+  assert.doesNotMatch(JSON.stringify(batched), /node_modules/, "the dependency tree is not walked at either width");
+  assert.equal(batched.walked, serial.walked, "and the same entries were counted");
+});
+
+test("an entry past the cap is not walked, and the walk says so (row 1843)", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-walk-cap-"));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  await mkdir(path.join(dir, "many"), { recursive: true });
+  for (let i = 0; i < 30; i += 1) await writeFile(path.join(dir, "many", `f${i}.txt`), "x\n");
+
+  const capped = await newestWriteInTree(dir, { cap: 10 });
+  assert.equal(capped.walked, 10, "the cap is the number of entries read, not a hint");
+  assert.equal(capped.truncated, true, "a walk that stopped early says so, and a caller can see it did");
+
+  const whole = await newestWriteInTree(dir, { cap: 1000 });
+  assert.equal(whole.walked, 31, "one directory and thirty files, counted once each");
+  assert.equal(whole.truncated, false);
 });
