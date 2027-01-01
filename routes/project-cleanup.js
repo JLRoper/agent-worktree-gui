@@ -36,6 +36,10 @@ export function createProjectCleanupRoutes({
   ownPath = () => process.cwd(),
   platform = process.platform,
   onApplied = () => {},
+  // The assistant queues, flattened to `{ id, state, worktree }` rows: a task that is still open (queued, running,
+  // ready or parked) holds its tree against cleanup. A function is asked per request; an array is read directly;
+  // a null answer means "queues were not read", and the planner then keeps its pre-queue rules.
+  queueTasks = null,
 } = {}) {
   if (!registry) throw new Error("createProjectCleanupRoutes needs registry from the composition root");
   if (typeof sendJson !== "function" || typeof readBody !== "function" || typeof authorised !== "function") {
@@ -66,7 +70,14 @@ export function createProjectCleanupRoutes({
       return true;
     }
 
-    const read = await readCleanup({ project, jobs, locks, ownPath: ownPath(), olderThanHours });
+    let tasks = null;
+    try {
+      tasks = typeof queueTasks === "function" ? queueTasks() : queueTasks;
+    } catch (e) {
+      tasks = null;
+      log(`cleanup: the task queues could not be read for ${project.name} (${String((e && e.message) || e)}) - open queue rows are not named`);
+    }
+    const read = await readCleanup({ project, jobs, locks, ownPath: ownPath(), olderThanHours, queueTasks: tasks });
     if (!read.ok) {
       log(`cleanup: could not read ${project.name}: ${read.error}`);
       sendJson(res, 502, { project: project.name, dryRun, error: read.error });
