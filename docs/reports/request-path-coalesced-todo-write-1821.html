@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The request path on 3.95.4: what is slow, what blocks, and the one call this landing moved (row 1821)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; background:var(--bg); }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.num { text-align:right; white-space:nowrap; font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+ul.tight li { margin:3px 0; }
+.bad-ink { color:var(--bad); } .good-ink { color:var(--good); } .warn-ink { color:var(--warn); }
+</style>
+<meta name="landing-version" content="3.95.5"></head>
+<body><main>
+
+<h1>The request path on 3.95.4: what is slow, what blocks, and the one call this landing moved</h1>
+<div class="stamp">Queue row 1821, project agent-worktree-gui. Frozen at <code>origin/main cda150a4</code> (package.json 3.95.4) with this
+branch as the head arm, measured 2027-01-01 between 10:15Z and 10:20Z. A later main is a new page, never an edit to this one.
+Every number is quoted from the run that produced it and the command is named beside it. Paths are relative to their project root
+because this repository's own gate, <code>tools/absolute-paths.mjs</code>, refuses a drive-letter path in a landed file.</div>
+
+<div class="lead">
+<p><b>The answer in one paragraph.</b> The row's five named single calls were taken on an older build, and re-measuring them says
+the biggest of them is already gone: <code>readReceipts</code> is <b>5.4 ms</b> p50 today (n=5, 275 receipts) against the row's 2448 ms,
+because a receipt file is now parsed once and keyed on its own <code>{mtimeMs, size}</code>. What is left on the request path is a
+different shape than the row describes. The slowest route on the live panel is <code>GET /api/sweep/branches</code> at
+<b>p50 47,961 ms</b> (n=5, max 48,160), but it holds the loop for nothing: it is <b>353 awaited git spawns</b>, eight wide, measured
+in-process at 65,906 ms, and no single call of it can be moved because none of them is synchronous. The worst route that is one
+synchronous call is the todo write: <code>TodoLists.save()</code>, <code>lib/todos.js:907</code>, which stringifies and writes the whole
+<b>16.7 MB</b> store on the caller's turn. Measured on a copy of the live store, a turn's final message carrying <b>six</b> TODO lines
+paid it <b>six times</b>: <b>779.6 ms p50 / 789.4 ms max</b> for the burst, and <b>125.2 ms p50</b> for a single click. This landing moves
+that write off the turn: the same burst now costs <b>1.6 ms p50 / 6.0 ms max</b> and the same click <b>0.3 ms</b>, with the one
+16.7 MB write still costing its 142.9 ms - once per window, not once per change. Every answer the store gives is unchanged, which the
+new test pins.</p>
+</div>
+
+<div class="kpi">
+<div><b>47,961 ms</b><span>sweep, p50 of 5 live calls</span></div>
+<div><b>353</b><span>git spawns inside that sweep</span></div>
+<div><b>779.6 &rarr; 1.6 ms</b><span>six-line todo burst, base &rarr; head</span></div>
+<div><b>125.2 &rarr; 0.3 ms</b><span>one todo click, base &rarr; head</span></div>
+<div><b>6 &rarr; 1</b><span>store writes per burst</span></div>
+<div><b>142.9 ms</b><span>the one write, off the turn</span></div>
+</div>
+
+<h2>1. The routes, measured over a stated window</h2>
+
+<p>Two windows against the live panel on this host (<code>http://127.0.0.1:7331</code>, build 3.94.0, uptime 5,202 s at the first
+read), five and four calls per route in sequence, wall clock around the whole request including its body. The panel was the real
+one, with other runs' work on it, so both windows are a <b>shared</b> host: the same route appears twice to show how much of its
+number is contention.</p>
+
+<table>
+<tr><th>route</th><th>window</th><th class="num">n</th><th class="num">p50 ms</th><th class="num">max ms</th><th>raw, in call order</th></tr>
+<tr><td class="path">GET /api/state</td><td>A 10:15:59Z</td><td class="num">5</td><td class="num">96</td><td class="num">737</td><td>737, 96, 151, 89, 92</td></tr>
+<tr><td class="path">GET /api/state</td><td>B 10:17:16Z</td><td class="num">4</td><td class="num">866</td><td class="num">1,891</td><td>866, 412, 330, 1891</td></tr>
+<tr><td class="path">GET /api/config</td><td>A</td><td class="num">5</td><td class="num">5</td><td class="num">7</td><td>7, 4, 4, 5, 5</td></tr>
+<tr><td class="path">GET /api/config</td><td>B</td><td class="num">4</td><td class="num">22</td><td class="num">92</td><td>15, 14, 92, 22</td></tr>
+<tr><td class="path">GET /api/settings/skills</td><td>A</td><td class="num">5</td><td class="num">6</td><td class="num">500</td><td>500, 6, 6, 5, 6</td></tr>
+<tr><td class="path">GET /api/settings/skills</td><td>B</td><td class="num">4</td><td class="num">11</td><td class="num">843</td><td>843, 10, 11, 6</td></tr>
+<tr><td class="path">GET /api/assistant/queue</td><td>A</td><td class="num">5</td><td class="num">91</td><td class="num">737</td><td>175, 69, 54, 91, 737</td></tr>
+<tr><td class="path">GET /api/assistant/queue</td><td>B</td><td class="num">4</td><td class="num">1,014</td><td class="num">1,118</td><td>344, 1118, 439, 1014</td></tr>
+<tr><td class="path">GET /api/initiatives</td><td>A</td><td class="num">5</td><td class="num">58</td><td class="num">921</td><td>921, 34, 37, 89, 58</td></tr>
+<tr><td class="path">GET /api/initiatives</td><td>B</td><td class="num">4</td><td class="num">270</td><td class="num">326</td><td>326, 108, 197, 270</td></tr>
+<tr><td class="path">GET /api/build</td><td>A</td><td class="num">5</td><td class="num">3</td><td class="num">12</td><td>12, 3, 3, 3, 3</td></tr>
+<tr><td class="path">GET /api/jobs</td><td>B</td><td class="num">4</td><td class="num">101</td><td class="num">120</td><td>56, 101, 120, 88</td></tr>
+<tr><td class="path">GET /api/sweep/branches?stage=heads</td><td>A</td><td class="num">5</td><td class="num">751</td><td class="num">1,065</td><td>597, 636, 762, 751, 1065</td></tr>
+<tr><td class="path">GET /api/sweep/branches (full)</td><td>A</td><td class="num">5</td><td class="num">47,961</td><td class="num">48,160</td><td>44864, 47323, 47961, 48160, timeout</td></tr>
+</table>
+
+<p class="dim">Command: <code>node measure-live.mjs 5</code>, a plain <code>fetch</code> per call with a 60 s abort, run from this host.
+The full sweep's fifth call hit the 60 s abort, so its p50 is over the four that answered.</p>
+
+<p>The panel's own slow-request instrument, read from its log for the same day (03:57:28Z to 10:06:29Z, the build before this one),
+carries <b>16</b> lines at or over its 1,000 ms threshold. Grouped by route: <code>/api/settings/skills</code> 3,680 (n=2),
+<code>/api/config</code> 3,629 (n=1), <code>/api/build</code> 2,639, <code>/api/settings/permissions</code> 1,836,
+<code>/api/changelog</code> 1,686, <code>/api/initiatives</code> 1,536 (n=3), <code>/api/assistant/queue</code> 1,492,
+<code>/api/pipelines</code> 1,451, <code>/api/assistant/pipeline-catalogue</code> 1,449, <code>/api/settings/prompt-budget</code> 1,377,
+<code>/api/models</code> 1,337, <code>POST /api/assistant/watchdog</code> 1,112, <code>/assistant.js</code> 1,096. The row's own
+<code>/api/state</code> 1,651 and <code>/api/remote-write/answer</code> 7,725 are not in this window at all: the moves, not the absences,
+are what a window can claim.</p>
+
+<h2>2. The worst route, and the call inside it</h2>
+
+<p><code>GET /api/sweep/branches</code> is the worst by two orders of magnitude, and it is not a blocking problem. Its own read,
+<code>readSweepPlan</code> (<code>lib/sweep-landed-branches.js</code>), was run in-process against the same project the route points at
+(<code>agent-worktree-gui</code>, 154 heads, 76 treeless, 70 tree rows) with every <code>git</code> spawn counted and timed:</p>
+
+<pre>sweep wall 65,906 ms, 353 git spawns, ok
+rows 154, counts {heads:154, treeless:76, tree:70, dirty:8, pile1:5, pile2:67, kept:78, awaiting:4, deletable:5}
+
+diff --name-only                  n=164   total 149,529 ms   max 1,708 ms
+rev-list --count                  n= 76   total  74,327 ms   max 1,469 ms
+status --porcelain                n= 78   total  68,871 ms   max 1,424 ms
+rev-list --parents                n= 15   total  14,652 ms   max 1,312 ms
+for-each-ref --contains=<sha>     n= 15   total  15,731 ms   max 1,419 ms
+rev-parse / worktree list / for-each-ref (one each)        2,329 ms</pre>
+
+<p>Every one of those is <code>execFile</code> awaited in <code>sweepGit</code> (<code>lib/sweep-landed-branches.js</code>), four to eight
+concurrent, so the panel's only thread is <b>free</b> for the whole 48 s: the route's cost is latency, not a hold, and the panel's own
+hold finder recorded no hold attributable to it. There is no single call in it to move off the loop and none to index, because the
+cost is 353 process spawns at roughly 900 ms each on this host. It is named here so the row is not read as "the sweep was fixed";
+it is the one route on this list that needs a design (fewer spawns, or a cached per-branch fact) rather than a moved call, and it is
+not this landing.</p>
+
+<div class="box warn">
+<p><b>The worst blocking call the panel named on its own.</b> The hold finder (<code>GET /api/diagnostics</code> -> <code>holds</code>)
+over its 5,202 s uptime recorded <b>173</b> holds of 500 ms or more, max 1,997 ms, and named <b>4</b> of them - a gate it reports as
+unmet. The named ones carry a stack: <code>newestWriteInTree (lib/tree-liveness.js)</code> at 1,749 ms inside a collision notice close
+and 1,151 ms inside <code>GET /api/assistant/queue</code>, <code>stripAge (lib/snapshot-delta.js)</code> at 1,323 ms behind a
+<code>GET /api/open-file</code>, and <code>parseSkillText (lib/skills.js)</code> at 514 ms inside <code>GET /api/settings/skills</code>.
+Those are larger than the call this landing moves, and they are not in this row's four files. They belong to a follow-up row, and this
+page names them so that follow-up starts from a number instead of a guess.</p>
+</div>
+
+<h2>3. The row's five named calls, re-measured on this build</h2>
+
+<table>
+<tr><th>call</th><th>where</th><th class="num">n</th><th class="num">p50 ms</th><th class="num">max ms</th><th>what the number is</th></tr>
+<tr><td class="path">readReceipts</td><td>lib/landing-receipt.js:343</td><td class="num">5</td><td class="num">5.4</td><td class="num">15.5</td><td>275 receipt files in the live state directory; already parsed once and keyed on <code>{mtimeMs, size}</code>, so the row's 2448 ms is gone</td></tr>
+<tr><td class="path">TodoLists.save</td><td>lib/todos.js:907</td><td class="num">5</td><td class="num">142.1</td><td class="num">149.3</td><td>the whole store, 16,761,575 bytes, 3,219 lists, 15,199 items, 25,959 journal entries, on a copy of the live file</td></tr>
+</table>
+
+<p class="dim">Command: <code>node calls.mjs &lt;tree&gt; &lt;live state dir&gt; 5</code>. The jobs summary and the jobs store write were
+<b>not</b> measured: the probe built a job store with no jobs in it, so any number it printed would describe nothing. The row's
+1197 ms and 619 - 758 ms for those two are therefore neither confirmed nor withdrawn by this page.</p>
+
+<h2>4. The fix: one write per window instead of one per change</h2>
+
+<p><code>TodoLists.save()</code> built the whole store body and wrote it, synchronously, on whatever turn called it. Every mutation
+calls it: <code>write()</code>, <code>setStatus()</code>, <code>propose()</code>, <code>repointPath()</code>, <code>forget()</code>, and
+<code>applyLines()</code> once per line. The last one is the one that hurts: a turn's final message carrying six TODO lines is
+harvested in one request, so that request paid six full writes. The route is <code>POST /api/todos</code>
+(<code>server.js:10828</code>) and the harvest path behind it; neither the route nor any other caller changes.</p>
+
+<p>The change is in <code>lib/todos.js</code> alone. A change now marks the store dirty, invalidates the row view <b>on the change</b>
+rather than on the write, and arms one <code>setTimeout</code> for <code>TODO_WRITE_MS = 700</code> - the same window
+<code>lib/jobs/persist.js</code> already gives the job store (<code>PERSIST_DEBOUNCE_MS</code>), with the same two companions: an
+unref'd timer, so an armed write never holds a process open, and one <code>process.once("exit")</code> hook that flushes synchronously
+for every ending that does not come through a clean stop. <code>flush()</code> is the write itself, unchanged in what it writes, and it
+is what a reader of the <b>bytes</b> calls - a test that parses the file, a tool about to copy it, the exit hook. A window of 0 keeps
+the old timing for a caller that must have the bytes at once.</p>
+
+<h3>Before and after, same fixture, same calls</h3>
+<table>
+<tr><th>arm</th><th>what</th><th class="num">n</th><th class="num">p50 ms</th><th class="num">max ms</th><th class="num">store writes</th></tr>
+<tr><td>base <code>cda150a4</code> (3.95.4)</td><td>six TODO lines, one turn's harvest</td><td class="num">3</td><td class="num">779.6</td><td class="num">789.4</td><td class="num">6</td></tr>
+<tr><td>base <code>cda150a4</code></td><td>one click (<code>write</code> of one item)</td><td class="num">3</td><td class="num">125.2</td><td class="num">146.4</td><td class="num">1</td></tr>
+<tr><td>head, this branch</td><td>six TODO lines, one turn's harvest</td><td class="num">3</td><td class="num">1.6</td><td class="num">6.0</td><td class="num">0</td></tr>
+<tr><td>head, this branch</td><td>one click</td><td class="num">3</td><td class="num">0.3</td><td class="num">0.3</td><td class="num">0</td></tr>
+<tr><td>head, this branch</td><td>the window's one write (<code>flush()</code>)</td><td class="num">3</td><td class="num">142.9</td><td class="num">170.3</td><td class="num">1</td></tr>
+</table>
+
+<p>The write did not get cheaper - it is the same 16.7 MB stringify and the same temp-file rename, 142.9 ms here against the base
+arm's 125 - 146 ms per write. It stopped repeating on the request's turn. The eight numbers quoted on the card are these: a burst
+falls <b>99.8 percent</b> (779.6 to 1.6 ms) and a click <b>99.8 percent</b> (125.2 to 0.3 ms), while the number of writes a burst
+causes falls from <b>6 to 1</b>.</p>
+
+<p class="dim">Command: <code>node burst.mjs &lt;base tree&gt; &lt;head tree&gt; &lt;copy of the live todos.json&gt; 3</code>. The base
+tree is <code>git archive origin/main</code> extracted to a scratch directory, never a worktree; the head tree is this branch; each
+repetition loads a fresh copy of the same 16,761,575-byte file, and the load is outside the timed region. The live store is never
+written: every arm writes its own copy.</p>
+
+<h2>5. The test that pins it</h2>
+
+<p><code>test/todos.test.js</code>, "six changes in one window write the file once, and the answer is the same before and after".
+It pins the four things a deferred write can break, all on answers rather than on milliseconds:</p>
+<ul class="tight">
+<li><b>six changes, one write</b>: after six <code>TODO ADD</code> lines the store has performed no write (<code>writes</code> stays
+at the count the seed left, <code>pendingSave</code> is true) and the file does not yet carry the new items;</li>
+<li><b>the same answer before and after</b>: the row view built between the change and the write already carries all six, and the view
+built after <code>flush()</code> is <code>deepEqual</code> to it;</li>
+<li><b>the invalidation is on the change</b>: <code>rev</code> moved when the list changed, which is what keeps a cached row view from
+serving the list as it was (the project rule's cache test);</li>
+<li><b>the flush is the write, once</b>: <code>flush()</code> answers true and bumps <code>writes</code> by one, a second
+<code>flush()</code> answers false and writes nothing, and the file's items and statuses equal the store's own;</li>
+<li>and a store built with <code>writeWindowMs: 0</code> writes on the change's own turn, which is the escape hatch a tool that must
+have the bytes now takes.</li>
+</ul>
+
+<p>Two existing tests read the file's bytes after a mutation and now flush first - <code>test/refresh-row.test.js</code> and
+<code>test/todo-drop-in.test.js</code> - because a reader of the bytes is exactly what <code>flush()</code> is for. That is the whole
+of the behaviour that moved, and it is stated on both.</p>
+
+<h2>6. The gates this landing ran</h2>
+<pre>npm run test:changed        25 file(s) selected, 1 failed: assistant-messages-owners.test.js,
+                            which fails identically on the base tree (cda150a4) - not this change
+npm run verify:row-chips   189 checks, 0 failed
+node --test test/todos.test.js test/todo-drop-in.test.js test/todo-tail.test.js
+            test/todo-scope.test.js test/todo-tree-index.test.js test/refresh-row.test.js
+                            30 pass, 0 fail</pre>
+
+<div class="box good">
+<p><b>What this landing does not claim.</b> It does not make the sweep faster, and the sweep is the slowest route on the panel. It
+does not touch <code>newestWriteInTree</code>, <code>stripAge</code> or <code>parseSkillText</code>, which are larger single calls and
+belong to another row. It does not confirm or withdraw the row's numbers for the jobs summary and the jobs store write, which were not
+measured here. And it does not change one answer the store gives: every assertion in the new test is on the answer being the same on
+both sides of the write.</p>
+</div>
+
+</main></body></html>

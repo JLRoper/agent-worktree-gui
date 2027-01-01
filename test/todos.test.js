@@ -8,7 +8,7 @@
 // The fixture is the real store (`TodoLists`) over a temp file, because the half that matters is not the parse: it is
 // that the dropped item is gone from what the NEXT turn reads (`todoBlock`), not merely that a line was accepted.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -127,3 +127,66 @@ test("an id past the end of the list is the store's refusal, not the parser's", 
     assert.equal(r.ok, false);
     assert.match(r.error, /no item 9 in this list — its ids run 1\.\.3/);
   }));
+
+// ---- the coalesced write (queue row 1821) -----------------------------------------------------------------------
+// A mutation used to write the whole store on its own turn: 142.1 ms p50 / 149.3 ms max per save of the live 16.7 MB
+// todos.json, and a turn's final message carrying six TODO lines paid it six times in one request. The write is now
+// owed by the store and performed once per window, so what has to be pinned is not the speed but the two things a
+// deferred write can break: a change that never reaches the file, and a row view that keeps showing the list as it
+// was. Every assertion below is on the ANSWERS, which must read the same before and after the write.
+test("six changes in one window write the file once, and the answer is the same before and after", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wag-todos-coalesce-"));
+  const file = path.join(dir, "todos.json");
+  // A window long enough that the test's own six writes cannot be split by it: the point is the coalescing, not a race
+  // against a 700 ms timer.
+  const lists = new TodoLists({ file, trees: () => [{ project: "p", path: path.join(dir, "tree"), branch: "b" }], writeWindowMs: 60_000 });
+  const tree = path.join(dir, "tree");
+  const key = lists.keyFor({ project: "p", path: tree });
+  try {
+    lists.seed({ project: "p", path: tree, texts: ["one"], by: "assistant" });
+    lists.flush();
+    assert.equal(lists.writes, 1, "the seeded store is on disk once");
+
+    // The row view is built BEFORE the changes, from the list as it is now: it is what a stale cache would serve.
+    const before = lists.forRow("p", tree, { journal: 0 });
+    assert.equal(before.items.length, 1);
+
+    const lines = ["two", "three", "four", "five", "six", "seven"].map((text) => `TODO ADD ${text}`);
+    const results = lists.applyLines({ project: "p", path: tree, lines: parseTodoLines(lines.join("\n")), by: "assistant" });
+    assert.deepEqual(results.map((r) => r.ok), [true, true, true, true, true, true]);
+
+    // SIX CHANGES, ONE WRITE: nothing has touched the file since the flush above, and the timer is holding all six.
+    assert.equal(lists.writes, 1, "a burst of six changes has written nothing yet");
+    assert.equal(lists.pendingSave, true, "the store says it owes a write");
+    assert.equal(readFileSync(file, "utf8").includes("seven"), false, "the file still holds the list from before");
+
+    // THE ANSWER IS THE SAME BEFORE AND AFTER THE WRITE. The row view a reader gets between the change and the write
+    // must already carry every one of them, and it must be byte-identical to the view built after the flush.
+    const midAir = lists.forRow("p", tree, { journal: 0 });
+    assert.deepEqual(midAir.items.map((i) => i.text), ["one", "two", "three", "four", "five", "six", "seven"]);
+    assert.equal(lists.rev > 0, true, "the row cache was invalidated on the change, not on the write");
+
+    assert.equal(lists.flush(), true, "the window's write is performed on request");
+    assert.equal(lists.writes, 2, "one write for the burst, not six");
+    const after = lists.forRow("p", tree, { journal: 0 });
+    assert.deepEqual(after, midAir, "the answer before the write and after it are the same answer");
+
+    // And the file holds exactly what the store's own answers hold, item text and status alike.
+    const onDisk = JSON.parse(readFileSync(file, "utf8")).lists[key];
+    assert.deepEqual(onDisk.items.map((i) => i.text), after.items.map((i) => i.text));
+    assert.deepEqual(onDisk.items.map((i) => i.status), after.items.map((i) => i.status));
+    assert.equal(lists.pendingSave, false, "nothing is owed once the write landed");
+
+    // A SECOND FLUSH WRITES NOTHING: the write is the store's whole state, and flushing twice is not two writes.
+    assert.equal(lists.flush(), false);
+    assert.equal(lists.writes, 2);
+
+    // A window of 0 keeps the old timing, for a caller that must have the bytes at once (a tool copying the file).
+    const eager = new TodoLists({ file: path.join(dir, "eager.json"), trees: () => [], writeWindowMs: 0 });
+    eager.write({ project: "p", path: tree, op: "add", text: "written at once", by: "assistant" });
+    assert.equal(eager.writes, 1, "a zero window writes on the change's own turn");
+    assert.match(readFileSync(path.join(dir, "eager.json"), "utf8"), /written at once/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
