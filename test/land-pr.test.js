@@ -484,6 +484,24 @@ test("a head GitHub cannot linearise is refused by name with the remedy, before 
   assert.match(shape.why, /git log --merges origin\/main\.\.HEAD/);
   assert.match(shape.why, /no merge was attempted/);
 
+  // THE SAME REFUSAL WITHOUT THE FIELD. GitHub computes `rebaseable` lazily and answers null until it has, so one
+  // merge commit in origin/main..HEAD is the same condition read from the branch - and it fires on its own.
+  const local = landPrPlan({
+    ...ok,
+    pr: { ...ok.pr, mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", rebaseable: null },
+    baseRef: "origin/main",
+    merges: ["a".repeat(40)],
+  });
+  assert.equal(local.action, "refuse");
+  assert.equal(local.code, "rebaseable");
+  assert.match(local.why, /PR #7 is not rebaseable \(1 merge commit in origin\/main\.\.HEAD\)/);
+  assert.match(local.why, /cannot be linearised; rebuild it merge-free/);
+  // Both readings at once name both, in one sentence.
+  const both = landPrPlan({ ...ok, pr: { ...ok.pr, rebaseable: false }, baseRef: "origin/main", merges: ["a", "b"] });
+  assert.match(both.why, /\(rebaseable: false, and 2 merge commits in origin\/main\.\.HEAD\)/);
+  // The squash route is exempt with the field, without it, and with both - the route does not replay the branch.
+  assert.equal(landPrPlan({ ...ok, method: "squash", baseRef: "origin/main", merges: ["a"] }).action, "merge");
+
   // THE ANSWERS THAT MUST NOT REFUSE. `rebaseable: true` is the healthy PR and lands exactly as it did: the
   // ordinary reading in this repository is MERGEABLE + BLOCKED, and that is a merge.
   const healthy = landPrPlan({ ...ok, pr: { ...ok.pr, mergeStateStatus: "BLOCKED", rebaseable: true } });
@@ -502,26 +520,27 @@ test("a head GitHub cannot linearise is refused by name with the remedy, before 
   assert.equal(unrebaseableRefusal({ pr: null }), null);
 });
 
-test("the rebaseable field is read through GraphQL, because gh pr view does not carry it", () => {
-  // MEASURED AGAINST THE REAL HOST (queue row 1855): `gh pr view --json ...,rebaseable` answers
-  // `Unknown JSON field: "rebaseable"` and the whole read fails, so the field is read on the API gh is a client of.
+test("the rebaseable field is read through the REST pull object, because gh pr view and GraphQL do not carry it", () => {
+  // MEASURED AGAINST THE REAL HOST (queue row 1855), all three in one sitting: `gh pr view --json ...,rebaseable`
+  // answers `Unknown JSON field: "rebaseable"`; the GraphQL type answers `Field 'rebaseable' doesn't exist on type
+  // 'PullRequest'`; and the REST pull object carries it once mergeability is computed (PR #1700: mergeable false,
+  // rebaseable false).
   const pr = { number: 7, url: "https://github.com/JLRoper/agent-worktree-gui/pull/7" };
   const seen = [];
   const answer = (payload) => (args) => {
     seen.push(args.join(" "));
     return payload;
   };
-  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":false}}}}'), pr), false);
-  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":true}}}}'), pr), true);
-  // The arguments name the field and the pull request, by the owner and name the url already carries.
-  assert.match(seen[0], /^api graphql -f query=query\(\$owner:String!,\$name:String!,\$n:Int!\)/);
-  assert.match(seen[0], /-f owner=JLRoper -f name=agent-worktree-gui -F n=7$/);
-  // A host that cannot answer is "not said", never a no: an error, a null from the API, a url that is not a pull
-  // request, and a view with no url at all.
+  assert.equal(ghRebaseable(answer('{"number":7,"mergeable":true,"rebaseable":false}'), pr), false);
+  assert.equal(ghRebaseable(answer('{"number":7,"mergeable":true,"rebaseable":true}'), pr), true);
+  // The read asks the REST object by the owner and name the url already carries, and nothing else.
+  assert.deepEqual(seen, ["api repos/JLRoper/agent-worktree-gui/pulls/7", "api repos/JLRoper/agent-worktree-gui/pulls/7"]);
+  // A host that cannot answer is "not said", never a no: an error, a null from an uncomputed field, a url that is not
+  // a pull request, and a view with no url at all.
   assert.equal(ghRebaseable(() => {
     throw new Error("HTTP 502: Bad gateway");
   }, pr), null);
-  assert.equal(ghRebaseable(answer('{"data":{"repository":{"pullRequest":{"rebaseable":null}}}}'), pr), null);
+  assert.equal(ghRebaseable(answer('{"number":7,"mergeable":null,"rebaseable":null}'), pr), null);
   assert.equal(ghRebaseable(answer("not json"), pr), null);
   assert.equal(ghRebaseable(answer("{}"), { number: 7, url: "https://example.test/x/y" }), null);
   assert.equal(ghRebaseable(answer("{}"), { number: 7 }), null);

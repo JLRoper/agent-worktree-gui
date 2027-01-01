@@ -369,20 +369,31 @@ export function mergeRefusal(pr) {
 // it is not re-run. A MERGED PR is exempt, and `rebaseable: null` is never a refusal - a host that did not say must
 // not be read as a no.
 //
+// AND THE SAME CONDITION IS READ FROM THE BRANCH ITSELF, because GitHub computes `rebaseable` lazily and answers null
+// until it has. Every merge commit in base..tip is a commit GitHub's rebase cannot replay, so `merges` - the branch's
+// own history, read by the caller with `git rev-list --merges` - makes the refusal fire before the host has said
+// anything. That is the difference between a guard and a guard whose trigger cannot fire.
+//
 // THE SQUASH ROUTE IS NOT REFUSED. A squash does not replay the branch on the base, so a merge commit in the head is
 // no obstacle to it - and squashing is exactly the fallback this tool's own rebase route takes when GitHub will not
-// rebase. Refusing the one route that can land this head would delete the escape hatch instead of warning about it.
-export function unrebaseableRefusal({ pr = null, baseRef = "main", method = "rebase" } = {}) {
+// rebase. Refusing the one route that can land this head would delete the escape hatch instead of warning about it,
+// so the refusal names that route in the remedy it prints.
+export function unrebaseableRefusal({ pr = null, baseRef = "main", method = "rebase", merges = [] } = {}) {
   if (!pr || pr.merged) return null;
   if (method === "squash") return null;
-  if (mergeRead(pr).rebaseable !== false) return null;
+  const said = mergeRead(pr).rebaseable === false;
+  const carrying = (Array.isArray(merges) ? merges : []).filter(Boolean);
+  if (!said && !carrying.length) return null;
+  const evidence = said
+    ? `rebaseable: false${carrying.length ? `, and ${carrying.length} merge commit${carrying.length === 1 ? "" : "s"} in ${baseRef}..HEAD` : ""}`
+    : `${carrying.length} merge commit${carrying.length === 1 ? "" : "s"} in ${baseRef}..HEAD`;
   return {
     action: "refuse",
     code: "rebaseable",
     why:
-      `PR #${pr.number} is not rebaseable (rebaseable: false) - the head carries a merge commit of its base, so it cannot be ` +
+      `PR #${pr.number} is not rebaseable (${evidence}) - the head carries a merge commit of its base, so it cannot be ` +
       `linearised; rebuild it merge-free (git log --merges ${baseRef}..HEAD names each merge to drop, then push the branch) ` +
-      `and run this again; no merge was attempted`,
+      `and run this again; no merge was attempted, and --squash --admin lands this head as it stands`,
   };
 }
 
@@ -484,7 +495,7 @@ export function prHeadRefusal({ pr = null, branch = null, headIsAncestor = false
 // and 1632). A checkout's dirty files, its staged index and the branch it happens to be on are facts about that
 // checkout; the landing renders and stages in a scratch clone of its own (`openLandingTree`), so none of them can
 // decide whether a pull request may land. `primaryStanding` is what reports them, in a line that is not a refusal.
-export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false, settle = null, baseRef = null }) {
+export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsAncestor = false, headLanded = false, settle = null, baseRef = null, merges = [] }) {
   // The route the caller asked for, named in every message that offers one: a squash and a rebase leave different
   // history, and the fix for a CONFLICTING branch differs too (a squash route merges the base INTO the branch; a
   // rebase route replays it, which is what GitHub's own rebase would produce).
@@ -535,8 +546,9 @@ export function landPrPlan({ pr, base, method = "rebase", branch = null, headIsA
     }
     // THE HEAD'S OWN SHAPE, judged beside GitHub's mergeability and before anything is merged (queue row 1855). A
     // head carrying a merge commit of its base reads mergeable but not rebaseable, and the rebase route cannot land
-    // it: refused here, by name, with the remedy, instead of by the host's generic sentence afterwards.
-    const shape = unrebaseableRefusal({ pr, baseRef: baseRef || base, method });
+    // it: refused here, by name, with the remedy, instead of by the host's generic sentence afterwards. `merges` is
+    // the same condition read from the branch, so a host that has not computed the field cannot hide it.
+    const shape = unrebaseableRefusal({ pr, baseRef: baseRef || base, method, merges });
     if (shape) return shape;
   }
   // THE PRIMARY CHECKOUT'S STATE IS NOT ASKED HERE (bug 20, rows 1626 and 1632). It used to be three refusals - a
@@ -2420,34 +2432,20 @@ export function ghView(gh, pr) {
   return readPullRequest(gh(args));
 }
 
-// `rebaseable` IS NOT A FIELD `gh pr view --json` CARRIES (queue row 1855): asking for it answers
-// `Unknown JSON field: "rebaseable"` and the whole read fails, which is what this lander did the first time it asked.
-// The field exists on the pull request in the GraphQL API gh is a client of, so it is read there - by the owner and
-// name the view's own url carries, so no second lookup - and ONE boolean comes back. A host that cannot answer (a
-// stand-in, a GraphQL error, a url that is not a GitHub pull request) answers null, which is never a refusal: the
-// plan treats "not said" as "do not gate on this", exactly as it did before the field was read at all.
+// `rebaseable` IS NOT WHERE IT LOOKS, and it was measured on this repository before it was written (queue row 1855).
+// `gh pr view --json` does not carry the field - asking for it answers `Unknown JSON field: "rebaseable"` and the whole
+// read fails - and the GraphQL PullRequest type does not carry it either: `Field 'rebaseable' doesn't exist on type
+// 'PullRequest'`. The REST pull request object DOES, once GitHub has computed mergeability for the head (measured on
+// PR #1700: mergeable false, rebaseable false). So it is read there, by the owner and name the view's own url already
+// carries, and ONE boolean comes back. A host that has not computed it, a stand-in, or an error answers null, which is
+// never a refusal: the plan treats "not said" as "do not gate on this", exactly as it did before the field was read.
 export function ghRebaseable(gh, pr) {
   if (!pr || !pr.number || !pr.url) return null;
   const where = /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/pull\//.exec(String(pr.url));
   if (!where) return null;
-  const query =
-    "query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){rebaseable}}}";
   try {
-    const out = gh([
-      "api",
-      "graphql",
-      "-f",
-      `query=${query}`,
-      "-f",
-      `owner=${where[1]}`,
-      "-f",
-      `name=${where[2]}`,
-      "-F",
-      `n=${pr.number}`,
-    ]);
-    const read = JSON.parse(out);
-    const said = read && read.data && read.data.repository && read.data.repository.pullRequest && read.data.repository.pullRequest.rebaseable;
-    return typeof said === "boolean" ? said : null;
+    const said = JSON.parse(gh(["api", `repos/${where[1]}/${where[2]}/pulls/${pr.number}`]));
+    return said && typeof said.rebaseable === "boolean" ? said.rebaseable : null;
   } catch {
     return null;
   }
@@ -2943,7 +2941,14 @@ function main(argv) {
     return alignAt;
   };
 
-  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
+  // THE HEAD'S OWN HISTORY, READ HERE (queue row 1855): every merge commit in base..tip is a commit GitHub's rebase
+  // cannot replay, which is the same condition `rebaseable: false` reports - and this read does not wait for the host
+  // to compute that field. It is a FUNCTION, not a value, because this run's own alignment rewrites the tip, and a
+  // re-plan after it must judge the head that exists then.
+  const headMerges = () =>
+    tipCommit ? String(gitOk(root, ["rev-list", "--merges", `${baseRef}..${tipCommit}`]) || "").split("\n").filter(Boolean) : [];
+
+  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef, merges: headMerges() });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
   // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
@@ -3350,7 +3355,7 @@ function main(argv) {
       }
       tipCommit = first.moved.sha;
       tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef, merges: headMerges() });
       if (plan.action === "refuse") {
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -3450,7 +3455,7 @@ function main(argv) {
   const useSquash = () => {
     console.log(`land-pr: landing with --squash --admin instead, so the branch lands as one commit and no salvage subject reaches ${base}`);
     opt.method = "squash";
-    plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
+    plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef, merges: headMerges() });
   };
   if (salvage.folds.length || salvage.alone.length || salvage.merges.length) {
     if (pr.merged) {
@@ -3490,7 +3495,7 @@ function main(argv) {
         );
         return 1;
       }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef, merges: headMerges() });
       if (plan.action === "refuse") {
         console.error(`land-pr: the fold was pushed, but the landing stopped - ${plan.why}`);
         return 1;
@@ -3592,7 +3597,7 @@ function main(argv) {
             `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
         };
       }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef });
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef, merges: headMerges() });
       // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
       // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
       // merge of the new base and the re-aligned branch was clean.
