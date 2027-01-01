@@ -1501,6 +1501,59 @@ function readTagState({ tree, remote, ref = "HEAD" }) {
   });
 }
 
+// WHAT THE MERGED BASE IS OWED WHEN THE VERSION STEP COULD NOT RUN (queue row 1839). A landing whose merge happened and
+// whose version step never ran leaves the base declaring the number it carried BEFORE the merge - the drift this row
+// was reported for, and the one thing a reader needs named: which file is stale, and what it should carry.
+//
+// It reads the two files from the base the merge just moved. `fetch` is one bounded attempt, because the merge moved a
+// ref this clone only learns about by asking; a host that cannot be reached is said ("as this clone last read it")
+// rather than guessed at. Nothing here writes: the remedy is the lander's own version step, which is safe to repeat.
+export function versionStaleAfterMerge({ root = null, base = "main", baseRef = "origin/main", remote = "origin", owed = null, level = null, fetch = true } = {}) {
+  let fetched = Boolean(fetch && root);
+  if (fetched) {
+    try {
+      git(root, ["fetch", "--prune", "--force", "--tags", remote, base]);
+    } catch {
+      fetched = false;
+    }
+  }
+  const current = root ? readVersionAt(root, baseRef) : null;
+  const changelog = (root && readAt(root, baseRef, CHANGELOG_FILE)) || "";
+  const entry = owed ? new RegExp(`^## v${String(owed).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`, "m").test(changelog) : false;
+  const where = `${PACKAGE_FILE} on ${baseRef}${fetched ? "" : " as this clone last read it"}`;
+  const again = "run npm run land:pr again - the version step writes both files from the merged history and is safe to repeat";
+  const noEntry = entry ? "" : `; ${CHANGELOG_FILE} carries no v${owed} entry yet`;
+  if (!owed) {
+    return {
+      owed: null,
+      current,
+      entry,
+      line:
+        `the version write did not run, so ${where} is the file now stale: it carries ${current || "nothing readable"}, and the number this landing owes ` +
+        `could not be resolved (the level is ${level || "unreadable"}); read the number with node tools/version.mjs suggest in a tree at the merged tip, then ${again}`,
+      left: `resolve the number in a tree at the merged tip (node tools/version.mjs suggest), then run npm run land:pr again`,
+    };
+  }
+  if (current && String(current) === String(owed)) {
+    return {
+      owed,
+      current,
+      entry,
+      line: `the version write did not run, so ${where} cannot be confirmed: it already declares ${owed}${noEntry}; ${again}`,
+      left: `confirm ${PACKAGE_FILE} declares ${owed} and settle the ${CHANGELOG_FILE} entry, then run npm run land:pr again`,
+    };
+  }
+  return {
+    owed,
+    current,
+    entry,
+    line:
+      `the version write did not run, so ${where} is the file now stale: it carries ${current || "nothing readable"}, and the release this landing ` +
+      `owes declares ${owed}${noEntry}; ${again}`,
+    left: `settle ${PACKAGE_FILE} so it declares ${owed}${entry ? "" : ` and place the v${owed} entry in ${CHANGELOG_FILE}`}, then run npm run land:pr again`,
+  };
+}
+
 // Whether `commit` is reachable from `ref`. A commit this clone cannot walk is not an ancestor, which is the honest
 // answer for the one question this serves: is the tag's commit part of the history the merge will carry.
 function isAncestor(cwd, commit, ref) {
@@ -1544,6 +1597,10 @@ export const VERSION_STEP = "the version and the changelog entry";
 // The tree the post-merge half runs in (bug 20). It is a step because a merge with no tree to finish it in is a landing
 // with three steps still owed, and the record has to say which one stopped.
 export const LANDING_TREE_STEP = "the landing's own tree";
+// THE READ-BACK AFTER THE MERGE, AS A STEP (queue row 1839). It is named here with the other steps because a read that
+// cannot see the merge is a phase of this landing, not a footnote: it is the step the version, the render, the tag and
+// the check all stand on, and a run that stops on it owes every one of them.
+export const READBACK_STEP = "the pull request read-back";
 // The merge's lineage: does the commit that landed contain this branch (queue row 1753). It is a step so a failed one
 // is a FAILED line with the remedy, and never a landing with three green steps beside it.
 export const CARRY_STEP = "the merge's lineage";
@@ -2415,6 +2472,60 @@ export function settleLine(settle = null) {
   return (
     `land-pr: GitHub's mergeable settled to ${last.mergeable} for head ${String(last.sha || "").slice(0, 7)} on re-read ${polls.length} ` +
     `of ${polls.length} after ${(Number(settle.waitedMs || 0) / 1000).toFixed(1)}s: ${pollTrail(polls)}`
+  );
+}
+
+// ---------- the read-back after the merge is part of the gate (queue row 1839) ----------
+//
+// THE DEFECT THIS EXISTS FOR. `gh pr merge` returns, the merge has happened, and the next thing this run does is read
+// the pull request back to learn the merge commit every later step stands on. That read was ONE attempt, with no wait
+// and no step of its own: a host publishing the merge a second or two after the call, or a transport that dropped one
+// response, ended the run right there. The version write never ran, the merge announcement had already been printed,
+// and the words a reader stops at said the landing had happened. A post-merge half that never ran, behind a line that
+// reads like success, is invisible until a tag and package.json disagree - and by then nobody knows which landing lost
+// it. That is the shape this row was reported for.
+//
+// SO THE READ-BACK IS A NAMED PHASE WITH A STATED RETRY. `READBACK_ATTEMPTS` reads, `READBACK_WAIT_MS` apart, and the
+// answer that lets the run continue is the only one that carries the merge commit: MERGED with a merge commit. A THROW
+// and an answer that is not merged are the same fact here - the merge commit is not in hand - so both are retried. A
+// run that cannot get it on the last read reports `READBACK_STEP` FAILED with the reason and the count, prints no
+// success line, and reports the version write as the step it left owed, with the stale file and the number it should
+// carry (`versionStaleAfterMerge` below). The receipt of such a run never reads GREEN.
+export const READBACK_ATTEMPTS = 3;
+export const READBACK_WAIT_MS = 1500;
+
+export function readBackMerged({ read, attempts = READBACK_ATTEMPTS, waitMs = READBACK_WAIT_MS, sleep = sleepSync } = {}) {
+  const reads = [];
+  let error = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (attempt > 1) sleep(waitMs);
+    try {
+      const pr = read();
+      const merged = Boolean(pr && pr.merged && pr.mergeCommit);
+      if (merged) {
+        reads.push({ attempt, state: pr.state || null, merged: true, why: null });
+        return { ok: true, pr, attempts, ran: attempt, waitMs, reads, why: null };
+      }
+      error = `it reads ${(pr && pr.state) || "unknown"} with no merge commit`;
+      reads.push({ attempt, state: (pr && pr.state) || null, merged: false, why: error });
+    } catch (e) {
+      error = failureLine(e);
+      reads.push({ attempt, state: null, merged: false, why: error });
+    }
+  }
+  return { ok: false, pr: null, attempts, ran: attempts, waitMs, reads, why: error || "the host answered nothing" };
+}
+
+// WHAT THE WAIT DID, in one line, printed only when a retry was actually needed: a read that worked on its first
+// attempt is not news. The first attempt's reason is quoted, because it is what makes the retry visible as a
+// transient rather than an accident nobody can reproduce.
+export function readBackLine(back = null) {
+  if (!back || !back.ok || !(back.ran > 1)) return null;
+  const first = (back.reads || [])[0] || null;
+  const waited = ((Number(back.ran || 1) - 1) * Number(back.waitMs || 0)) / 1000;
+  return (
+    `land-pr: ${READBACK_STEP} recovered on read ${back.ran} of ${back.attempts} after ${waited.toFixed(1)} s - ` +
+    `PR #${back.pr ? back.pr.number : "?"} reads MERGED at ${short(back.pr && back.pr.mergeCommit)}; the first read ${first && first.why ? first.why : "did not answer"}`
   );
 }
 
@@ -3473,16 +3584,46 @@ function main(argv) {
         }
       }
     }
-    try {
-      pr = ghView(gh, String(pr.number));
-    } catch (e) {
-      console.error(`land-pr: the merge returned, but gh could not read the PR back - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`);
+    // THE READ-BACK IS PART OF THE GATE, NOT A REPORT ABOUT IT (queue row 1839). The merge cannot be undone, and every
+    // step after this one - the version, the render, the tag, the check - needs the merge commit only this read can
+    // name. One attempt with no wait made a host that was a second late (or dropped one response) look like a landing
+    // with a broken tail: the merge announcement was already printed, and the run ended before the version write with
+    // nothing saying which phase had stopped. It now reads `READBACK_ATTEMPTS` times `READBACK_WAIT_MS` apart, and a
+    // run that cannot get MERGED WITH A MERGE COMMIT on the last read says so as a FAILED step, names the reason, and
+    // reports the version write it could not reach as a step still owed, with the stale file and the number it should
+    // carry. The receipt of that run does not read GREEN, and the exit code is 1.
+    const back = readBackMerged({ read: () => ghView(gh, String(pr.number)) });
+    if (!back.ok) {
+      const stale = versionStaleAfterMerge({ root: primary, base, baseRef, remote, owed: (takeover && takeover.version) || null, level: level.level, fetch: opt.fetch });
+      const readBackStep = {
+        name: READBACK_STEP,
+        done: false,
+        said:
+          `gh could not read PR #${pr.number} back as MERGED - ${back.attempts} read${back.attempts === 1 ? "" : "s"} ` +
+          `${(Number(back.waitMs || 0) / 1000).toFixed(1)} s apart, the last one said ${back.why}`,
+        left: `read the pull request with gh pr view ${pr.number} to see what the host makes of the merge, then run npm run land:pr again; nothing below this step ran`,
+      };
+      // THE STEP THE FAILED READ TOOK WITH IT. It is in the record by name, because a landing that stopped here owes it
+      // and a reader must not have to infer that from the order of the lines above.
+      const versionStep = {
+        name: VERSION_STEP,
+        done: false,
+        said: "it never ran, because the pull request could not be read back after the merge",
+        left: stale.left,
+      };
+      console.error(stepLine(readBackStep));
+      console.error(stepLine(versionStep));
+      console.error(`land-pr: ${stale.line}`);
+      console.error(
+        `land-pr: the post-merge receipt is NOT GREEN - ${READBACK_STEP} failed, so ${back.attempts} reads ${(Number(back.waitMs || 0) / 1000).toFixed(1)} s apart ` +
+          "could not confirm the merge, and the steps that finish it never ran",
+      );
+      console.error(landingVerdict({ number: pr.number, mergeCommit: null, via: mergedVia, steps: [readBackStep, versionStep], carry: null, merged: mergedVia !== null }).line);
       return 1;
     }
-    if (!pr.merged || !pr.mergeCommit) {
-      console.error(`land-pr: PR #${pr.number} reads ${pr.state || "unknown"} after the merge, with no merge commit - the landing did not take, and nothing was rendered`);
-      return 1;
-    }
+    const recovered = readBackLine(back);
+    if (recovered) console.log(recovered);
+    pr = back.pr;
   }
 
   // ---------- the merge is the answer, and it is printed first ----------

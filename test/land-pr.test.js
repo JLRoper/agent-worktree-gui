@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, alignRoute, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readBackLine, readBackMerged, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, READBACK_ATTEMPTS, READBACK_WAIT_MS, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -920,4 +920,53 @@ test("a red pre-flight refuses the merge whatever the base re-read then says, an
   const bare = preflightVerdict({});
   assert.equal(bare.action, "refuse");
   assert.match(bare.why, /produced no receipt/);
+});
+
+// THE READ-BACK AFTER THE MERGE IS A PHASE WITH A STATED RETRY (queue row 1839), pinned here where the retry policy
+// lives rather than only in the repository half: the count, the wait, the two shapes that count as a failed read (a
+// throw and an answer with no merge commit), and the one line that reports a recovery. The receipt's own wording -
+// FAILED, NOT GREEN, and the stale file - is pinned end to end in test/land-pr-repo.test.js, on a real landing.
+test("the read-back after the merge retries a stated number of times, a stated wait apart, and only MERGED with a merge commit ends it", () => {
+  assert.equal(READBACK_ATTEMPTS, 3, "the stated number of reads");
+  assert.equal(READBACK_WAIT_MS, 1500, "the stated wait between them");
+  const merged = { number: 7, state: "MERGED", merged: true, mergeCommit: "a".repeat(40) };
+
+  // A READ THAT THROWS EVERY TIME: the stated reads, the stated waits BETWEEN them, and the last reason as the answer.
+  let reads = 0;
+  const slept = [];
+  const failed = readBackMerged({
+    read: () => {
+      reads += 1;
+      const e = new Error("boom");
+      e.stderr = "fatal: HTTP 502: unexpected EOF";
+      throw e;
+    },
+    sleep: (ms) => slept.push(ms),
+  });
+  assert.equal(reads, READBACK_ATTEMPTS, "every attempt really read");
+  assert.equal(failed.ok, false);
+  assert.equal(failed.ran, READBACK_ATTEMPTS);
+  assert.deepEqual(slept, [READBACK_WAIT_MS, READBACK_WAIT_MS], "one stated wait between each pair of reads, and none after the last");
+  assert.match(failed.why, /HTTP 502/, "the reason is kept, so the receipt can name it");
+
+  // AN ANSWER THAT IS NOT MERGED IS THE SAME FACT as a throw: the merge commit is not in hand, so it is retried too.
+  const open = readBackMerged({ read: () => ({ number: 7, state: "OPEN", merged: false, mergeCommit: null }), sleep: () => {} });
+  assert.equal(open.ok, false);
+  assert.equal(open.reads.length, READBACK_ATTEMPTS);
+  assert.match(open.why, /it reads OPEN with no merge commit/);
+
+  // A TRANSIENT FAILURE THAT RECOVERS: the trail keeps what the first read answered, and the line says what the wait bought.
+  const trail = [{ number: 7, state: "OPEN", merged: false, mergeCommit: null }, merged];
+  let at = 0;
+  const waited = [];
+  const back = readBackMerged({ read: () => trail[at++], sleep: (ms) => waited.push(ms) });
+  assert.equal(back.ok, true);
+  assert.equal(back.ran, 2, "it stopped reading as soon as the answer carried the merge");
+  assert.deepEqual(waited, [READBACK_WAIT_MS]);
+  assert.match(readBackLine(back), /^land-pr: the pull request read-back recovered on read 2 of 3 after 1\.5 s - PR #7 reads MERGED at aaaaaaa; the first read it reads OPEN with no merge commit$/);
+
+  // A FIRST-READ SUCCESS IS NOT NEWS, and it must not wait at all.
+  const first = readBackMerged({ read: () => merged, sleep: () => assert.fail("a first read that answered must not wait") });
+  assert.equal(first.ran, 1);
+  assert.equal(readBackLine(first), null);
 });
