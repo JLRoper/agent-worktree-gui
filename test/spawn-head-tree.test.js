@@ -16,7 +16,12 @@
 //   4. the tree's own lock refuses too, because it is a fact about the tree and not a record of one;
 //   5. the route answers all of this for the cut: the busy head tree is refused before the line is written, the stale
 //      record is allowed with its age, and a branch no tree holds is the answer the route always gave.
+//   6. THE BRANCH IS RESOLVED AT THE CUT, NOT HANDED IN (queue row 1806): a hand-written SPAWN that passes no
+//      `branch=` is judged on the branch the named tree is checked out on - the worktree list's row first, then one
+//      git read in the tree - the tree that holds it is judged even when that is the tree the cut names, every
+//      sentence says which source answered, and a tree on no branch is told rather than passed over.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +34,7 @@ import {
   agePhrase,
   headTreeBusy,
   recordedBusyOf,
+  treeHeadBranch,
   treeLockOf,
   treeRowFor,
 } from "../lib/spawn-target.js";
@@ -183,9 +189,15 @@ function fixture(t) {
   const checkout = slash(path.join(dir, "checkout"));
   const asked = slash(path.join(dir, "checkout", ".worktrees", "20261231_1223_ASSISTANT-3_headTreeCut"));
   const headTree = slash(path.join(dir, "checkout", ".worktrees", "20261231_1042_ASSISTANT-3_feature"));
-  for (const at of [checkout, asked, headTree]) mkdirSync(at, { recursive: true });
+  // Two more trees the row-1806 tests need: one whose branch a landing would re-align in place, and one on no branch
+  // at all (a directory git cannot name a branch for, which is what a detached checkout answers).
+  const lockedTree = slash(path.join(dir, "checkout", ".worktrees", "20270101_0900_ASSISTANT-3_lockedLanding"));
+  const bareTree = slash(path.join(dir, "checkout", ".worktrees", "20270101_0910_ASSISTANT-3_noBranch"));
+  for (const at of [checkout, asked, headTree, lockedTree, bareTree]) mkdirSync(at, { recursive: true });
   writeFileSync(path.join(asked, "README.md"), "asked\n");
   writeFileSync(path.join(headTree, "README.md"), "head\n");
+  writeFileSync(path.join(lockedTree, "README.md"), "locked\n");
+  writeFileSync(path.join(bareTree, "README.md"), "bare\n");
   const project = { name: "proj", path: checkout, mainBranch: "main" };
   const config = { jobsFile: path.join(dir, "jobs.json"), defaultCwd: dir };
   const jobs = new Jobs({ config, onEvent: () => {}, onLog: () => {} });
@@ -203,7 +215,7 @@ function fixture(t) {
     for (const timer of ["wakeTimer", "settleTimer", "timer", "persistTimer"]) if (assistant[timer]) clearTimeout(assistant[timer]);
     rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
-  return { dir, project, jobs, assistant, rows, checkout, asked, headTree };
+  return { dir, project, jobs, assistant, rows, checkout, asked, headTree, lockedTree, bareTree };
 }
 
 async function ask(p, { task = "", tree = "", project = "proj", branch = "", reads = null } = {}) {
@@ -342,4 +354,176 @@ test("an unreadable worktree list is not an answer: the route adds nothing rathe
   });
   assert.equal(out.body.ok, true);
   assert.equal(out.body.headTree, undefined, "nobody could tell which tree holds the branch, and nobody says so as a fact");
+});
+
+// ---------- row 1806: the branch is resolved AT THE CUT, not handed in ----------
+//
+// The defect: with no `branch=` the check asked about the named tree's own branch and then excluded that same tree as
+// the holder, so the answer was "nobody" every time - git never checks one branch out twice. The check ran only when
+// a caller remembered `branch=`, and the common hand-written line checked nothing. These pin the line that does not
+// pass it.
+
+// One comparable path, the way the route compares them.
+const same = (a, b) => String(a).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() === String(b).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
+test("a hand-written SPAWN with NO branch= into a locked tree that holds its head branch is refused, and the branch and its source are named", async (t) => {
+  const p = fixture(t);
+  const out = await ask(p, {
+    tree: p.lockedTree,
+    reads: {
+      // The tree IS the one on the branch. Before row 1806 the route excluded it and answered nothing.
+      worktreeRows: async () => [
+        { path: p.checkout, branch: "main" },
+        { path: p.lockedTree, branch: "featureLanding" },
+        { path: p.headTree, branch: "wtgui/feature-abc123" },
+      ],
+      lock: async (at) => ({ locked: same(at, p.lockedTree), why: "the reader holds it" }),
+      rows: () => [],
+    },
+  });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, false, "no branch= is not a reason to skip the check");
+  const check = out.body.checks.at(-1);
+  assert.equal(check.check, "head");
+  assert.equal(check.code, "head_tree_locked");
+  assert.equal(check.branchSource, "list", "the worktree list's row answered, and the answer says so");
+  assert.match(check.reason, /the tree that holds the head branch featureLanding/);
+  assert.match(check.reason, /the head branch of that tree reads featureLanding from the worktree list/);
+  assert.match(check.remedy, /unlock .*lockedLanding/);
+  assert.doesNotMatch(check.remedy, /start the cut in that tree instead/, "the tree it names is the tree the cut is in");
+  assert.equal(out.body.headTree.same, true, "the holder is the tree the cut names, and the answer says so");
+  assert.equal(out.body.headTree.code, "head_tree_locked");
+});
+
+test("a live run in the tree the cut names is the cut's OWN rule's question: no head check is added, so a dead-run re-issue stays allowed", async (t) => {
+  const p = fixture(t);
+  p.jobs.jobs.set("job-holding-it", {
+    id: "job-holding-it",
+    thread: "wtgui-holding-it",
+    status: "running",
+    cwd: p.lockedTree,
+    prompt: "land the feature",
+    lines: [],
+    origin: { kind: "assistant-spawn" },
+  });
+  const out = await ask(p, {
+    tree: p.lockedTree,
+    reads: {
+      worktreeRows: async () => [
+        { path: p.checkout, branch: "main" },
+        { path: p.lockedTree, branch: "lockedLanding" },
+        { path: p.headTree, branch: "wtgui/feature-abc123" },
+      ],
+      lock: async () => ({ locked: false }),
+      rows: () => [],
+    },
+  });
+  // Row 1806 measured this against test/reuse-policy.test.js: the cut lets a NEW agent into the SAME tree once the
+  // runs API calls the old run DEAD, and `headTreeBusy`'s job-store read cannot see that verdict. So the asking tree is
+  // judged on its lock only - the cut's own disposal of a live run keeps the sentence it always had.
+  assert.equal((out.body.checks || []).filter((c) => c.check === "head").length, 0, "the cut's reuse rule owns this tree's live run");
+  const hold = (out.body.checks || []).find((c) => c.check === "hold");
+  assert.ok(hold, "the held-tree answer is still the one the line gets");
+  assert.match(out.body.reason, /already has a live run/);
+});
+
+test("with no row for the tree in the worktree list, the branch comes from one git read in the tree and the sentence says so", async (t) => {
+  const p = fixture(t);
+  const out = await ask(p, {
+    tree: p.asked,
+    reads: {
+      // The list is readable and knows the other tree, but carries no branch for the one the cut names: the case the
+      // list cannot answer and git can.
+      worktreeRows: async () => [{ path: p.checkout, branch: "main" }, { path: p.asked, branch: null }],
+      headBranch: async (at) => ({ ok: true, branch: same(at, p.asked) ? "20261231_1223_ASSISTANT-3_headTreeCut" : null, why: null }),
+      lock: async () => ({ locked: true, why: "hands off" }),
+      rows: () => [],
+    },
+  });
+  const check = out.body.checks.at(-1);
+  assert.equal(check.code, "head_tree_locked");
+  assert.equal(check.branchSource, "tree");
+  assert.match(check.reason, /the head branch of that tree reads 20261231_1223_ASSISTANT-3_headTreeCut from the tree's own HEAD/);
+});
+
+test("a tree with no branch to read is told, not passed over: the line is taken and the answer says the check had nothing to ask", async (t) => {
+  const p = fixture(t);
+  const out = await ask(p, {
+    tree: p.bareTree,
+    reads: {
+      worktreeRows: async () => [{ path: p.checkout, branch: "main" }, { path: p.bareTree, branch: null }],
+      headBranch: async () => ({ ok: true, branch: null, why: "its HEAD is detached, so it is on no branch" }),
+      lock: async () => ({ locked: false }),
+      rows: () => [],
+    },
+  });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.ok, true, "a tree on no branch is not a refusal");
+  const note = out.body.checks.at(-1);
+  assert.equal(note.code, "head_tree_no_branch");
+  assert.equal(note.allowed, true);
+  assert.match(note.reason, /could not read a head branch for .*noBranch \(its HEAD is detached, so it is on no branch\)/);
+  assert.match(note.reason, /has nothing to ask/);
+  assert.equal(out.body.headTree.code, "head_tree_no_branch");
+});
+
+test("a free tree with no branch= still cuts normally, and nothing is added to the answer", async (t) => {
+  const p = fixture(t);
+  const out = await ask(p, {
+    tree: p.asked,
+    reads: { worktreeRows: listRows(p), lock: async () => ({ locked: false }), rows: () => [] },
+  });
+  assert.equal(out.body.ok, true, "a free tree holding its own branch is a line the cut takes");
+  assert.equal(out.body.headTree, undefined, "nothing to say about a free tree, so nothing is said");
+  assert.equal((out.body.checks || []).filter((c) => c.check === "head").length, 0);
+});
+
+test("a caller's branch= stays authoritative: it is judged as the caller's word, not second-guessed by the tree", async (t) => {
+  const p = fixture(t);
+  const out = await ask(p, {
+    tree: p.lockedTree,
+    branch: "wtgui/feature-abc123",
+    reads: {
+      worktreeRows: listRows(p),
+      // The tree the cut names is on featureLanding, and the caller says the landing is about wtgui/feature-abc123:
+      // the tree the caller's branch names is the one judged, and the sentence credits the caller.
+      lock: async () => ({ locked: true, why: "hands off" }),
+      rows: () => [],
+    },
+  });
+  const check = out.body.checks.at(-1);
+  assert.equal(check.code, "head_tree_locked");
+  assert.equal(check.branchSource, "caller");
+  assert.match(check.reason, /the tree that holds the head branch wtgui\/feature-abc123/);
+  assert.match(check.reason, /the caller named wtgui\/feature-abc123/);
+  assert.equal(out.body.headTree.same, false, "the tree the caller named is not the one the cut is in");
+});
+
+test("the branch is read from the tree itself by git, and a detached checkout answers no branch", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-head-branch-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["config", "user.email", "test@example.test"]);
+  git(dir, ["config", "user.name", "test"]);
+  writeFileSync(path.join(dir, "README.md"), "x\n");
+  git(dir, ["add", "."]);
+  git(dir, ["commit", "-q", "-m", "one"]);
+
+  const onBranch = await treeHeadBranch(dir);
+  assert.equal(onBranch.ok, true);
+  assert.equal(onBranch.branch, "main", "git's own word for the branch the tree is checked out on");
+
+  git(dir, ["checkout", "-q", "--detach"]);
+  const detached = await treeHeadBranch(dir);
+  assert.equal(detached.ok, true);
+  assert.equal(detached.branch, null, "a detached checkout is on no branch, and null is not a branch name");
+  assert.match(detached.why, /detached/);
+
+  const plain = path.join(dir, "no-such-tree");
+  const refused = await treeHeadBranch(plain);
+  assert.equal(refused.ok, false, "a tree that is not there is not a branch");
+  assert.equal(refused.branch, null);
+  assert.ok(refused.why, "and the reason is git's own line, never an invented branch");
+  assert.equal((await treeHeadBranch("")).ok, false, "no tree named is not a branch either");
 });

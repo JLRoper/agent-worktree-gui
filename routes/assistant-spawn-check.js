@@ -59,12 +59,24 @@
 // there, never the decision: the job store is re-read and the tree's lock is read at the moment of the answer, and a
 // record that the store has outlived becomes a NOTE carrying its age. A record that CANNOT be re-checked keeps its
 // refusal and prints its age, because that is the sentence a reader can act on. The re-check costs one fs read and
-// one pass over the job store the panel already holds - no git child, no remote call, no runs-API round trip.
+// one pass over the job store the panel already holds - no remote call, no runs-API round trip.
+//
+// AND IT KNOWS THE BRANCH WITHOUT BEING TOLD (queue row 1806). A check that only runs when the caller passes
+// `branch=` is a check that does not run: the common hand-written SPAWN names no branch, and with the named tree's
+// own branch excluded as a holder the answer was "nobody" every time, because git never checks one branch out twice.
+// So the cut resolves the branch itself - the caller's word, then the worktree list's row, then one `git rev-parse
+// --abbrev-ref HEAD` inside the tree - and judges the tree that holds it, the asking tree included. Every sentence it
+// writes says which of the three answered, and a tree with no branch to read is told rather than passed over.
 import { liveJobsInTree } from "../lib/jobs.js";
 import {
+  branchName,
+  CHECK_HEAD,
+  HEAD_BRANCH_SOURCES,
+  HEAD_TREE_CODES,
   headTreeBusy,
   recordedBusyOf,
   resolveExistingTarget,
+  treeHeadBranch,
   treeLockOf,
   treeOnBranch,
   treeRowFor,
@@ -87,18 +99,35 @@ const ownsPath = (project, at) => {
 };
 
 /**
- * THE HEAD TREE, JUDGED AT THE CUT (queue row 1738).
+ * THE HEAD TREE, JUDGED AT THE CUT (queue row 1738), ON A BRANCH THE CUT WORKS OUT FOR ITSELF (queue row 1806).
  *
- * One project's worktree list names every checkout and its branch, so `treeOnBranch` answers "which OTHER tree is on
- * the branch this cut is about" without a git child (the resolver already pays for that read) and without asking the
- * remote. The tree it names is then judged by `headTreeBusy`: the job store at this moment, the tree's own lock file,
- * and the board's per-tree record as a hint whose age travels with it.
+ * One project's worktree list names every checkout and its branch, so `treeOnBranch` answers "which tree is on the
+ * branch this cut is about" without asking the remote. The tree it names is then judged by `headTreeBusy`: the job
+ * store at this moment, the tree's own lock file, and the board's per-tree record as a hint whose age travels with
+ * it.
+ *
+ * WHERE THE BRANCH COMES FROM, in this order, and the answer says which one answered:
+ *   1. the caller's `branch=` (or, on the LINE form, the branch the line's own tree was measured on) - authoritative,
+ *      never second-guessed;
+ *   2. the worktree list's row for the named tree - free, because the list is read for the check anyway;
+ *   3. ONE `git rev-parse --abbrev-ref HEAD` inside that tree (`lib/spawn-target.js` `treeHeadBranch`), asked only
+ *      when 1 and 2 could not answer. That is git's own word for the branch the tree is checked out on.
+ * A tree that has no branch to read is SAID (code `head_tree_no_branch`, a note that lets the line through), because
+ * a check that quietly checks nothing reads exactly like a check that found nothing.
+ *
+ * WHO IS JUDGED is the tree that holds the branch - INCLUDING the tree the cut names when it is the one on that
+ * branch (row 1806). Excluding the asking tree made the check a tautology for every hand-written line: git never
+ * checks one branch out twice, so "the named tree's own branch, held by some OTHER tree" is nobody, always, and the
+ * fifteen-minute collision was still possible exactly where nobody passed `branch=`. The asking tree is not judged
+ * twice, though: when it holds the branch the remedy says to wait or unlock THAT tree, never to start the cut there.
  *
  * `reads` is the test seam and nothing else - the route uses the panel's own reads (`worktreeRowsOf`, `treeLockOf`,
- * `assistant.jobs.list()`, `assistant.getRows()`), so the pre-flight and the panel cannot answer from two sources.
- * @returns {Promise<{branch:string, tree:object, check:object|null, answer:object}|null>} null when no tree holds it
+ * `treeHeadBranch`, `assistant.jobs.list()`, `assistant.getRows()`), so the pre-flight and the panel cannot answer
+ * from two sources.
+ * @returns {Promise<{branch:string|null, tree:object|null, check:object|null, answer:object}|null>} null when no
+ *          branch could be read and no tree holds it, or when the holder is free and nothing is recorded about it
  */
-async function headTreeStep({ assistant, project = null, tree = null, branch = null, reads = null, now = Date.now() } = {}) {
+async function headTreeStep({ assistant, project = null, tree = null, branch = null, branchSource = null, reads = null, now = Date.now() } = {}) {
   const asked = String(tree || "").trim();
   if (!asked || !project?.path) return null;
   const listRows = typeof reads?.worktreeRows === "function" ? reads.worktreeRows : worktreeRowsOf;
@@ -108,10 +137,52 @@ async function headTreeStep({ assistant, project = null, tree = null, branch = n
     .catch(() => null);
   if (!Array.isArray(rows) || !rows.length) return null;
   const mine = treeRowFor(rows, asked);
-  const want = String(branch || mine?.branch || "").trim();
-  if (!want) return null;
-  const head = treeOnBranch({ rows, branch: want, exclude: asked });
-  if (!head) return null;
+  // 1 and 2: told, then the list's own row. `branchSource: "tree"` is the LINE form's branch, which that door
+  // measured in the tree itself (`treeState.branch`) - it is a reading, not a word from a person. `HEAD` (a detached
+  // checkout's answer, which that measurement carries) is no branch at all, so it is normalised away here rather than
+  // judged as one.
+  const told = branchName(branch);
+  let want = told;
+  let source = told ? (branchSource === "tree" ? "tree" : "caller") : null;
+  if (!want && mine?.branch) {
+    want = branchName(mine.branch);
+    source = want ? "list" : null;
+  }
+  // 3: the tree's own HEAD, one git read, only when nothing above answered.
+  let headRead = null;
+  if (!want) {
+    const readOf = typeof reads?.headBranch === "function" ? reads.headBranch : treeHeadBranch;
+    headRead = await Promise.resolve()
+      .then(() => readOf(asked))
+      .catch((e) => ({ ok: false, branch: null, why: String(e?.message || e) }));
+    want = branchName(headRead?.branch);
+    if (want) source = "tree";
+  }
+  if (!want) {
+    // NOT A REFUSAL, A SENTENCE: the tree is on no branch (or git cannot answer for it), so there is no head branch
+    // to check. The line is taken and the answer says the check had nothing to ask and why (row 1806, item 4).
+    const why = String(headRead?.why || "git answered nothing for that tree's HEAD").trim();
+    const check = {
+      check: CHECK_HEAD,
+      code: HEAD_TREE_CODES.noBranch,
+      allowed: true,
+      judgedBy: "the tree itself",
+      branchSource: null,
+      reason: `the cut could not read a head branch for ${asked} (${why}), so the busy-head question has nothing to ask - nothing else in this answer is a statement about that tree's branch`,
+      remedy: `name the branch a landing is about with branch=<name>, or leave it: a tree on no branch has no branch to hold and nothing to re-align`,
+    };
+    return {
+      branch: null,
+      tree: null,
+      check,
+      answer: { branch: null, path: asked, code: check.code, judgedBy: check.judgedBy, branchSource: null, locked: null, live: null, recorded: null },
+    };
+  }
+  // THE TREE THAT HOLDS IT, the asking tree included: git checks a branch out in one tree, so for a hand-written
+  // line the holder IS the tree the cut names, and that is the tree a landing would have to re-align.
+  const holder = treeOnBranch({ rows, branch: want }) || { path: asked, branch: want };
+  const head = holder;
+  const sameTree = normKeyOf(head.path) === normKeyOf(asked);
   let live = [];
   let liveRead = "ok";
   try {
@@ -134,17 +205,39 @@ async function headTreeStep({ assistant, project = null, tree = null, branch = n
   } catch {
     recorded = null;
   }
-  const check = headTreeBusy({ branch: want, tree: head, live, lock, recorded, liveRead, now });
+  // A LIVE RUN IN THE TREE THE CUT IS IN IS THE CUT'S OWN QUESTION, NOT THIS ONE'S (row 1806, measured by
+  // test/reuse-policy.test.js). The cut already has a rule for it - one worker per tree, with the DISRUPTION
+  // exception that a NEW agent may go into the same tree once the runs API calls the old run DEAD (row 989/323) -
+  // and `headTreeBusy`'s job-store read cannot see that verdict, so judging the asking tree by it refused a re-issue
+  // the cut deliberately allows. What this check adds for the asking tree is the ONE fact no other check reads: its
+  // lock. Nothing may be written in a locked tree, so a landing there cannot re-align the branch it lands - and for a
+  // holder that is some OTHER tree every fact still counts, which is row 1738's design unchanged.
+  const judgeLive = sameTree ? [] : live;
+  const judgeRecorded = sameTree ? null : recorded;
+  const judged = headTreeBusy({ branch: want, tree: head, live: judgeLive, lock, recorded: judgeRecorded, liveRead, now });
+  // Free and nothing recorded: the line is unchanged, exactly as it was before this check existed.
+  if (!judged) return null;
   const one = Array.isArray(live) ? live[0] : null;
+  const check = {
+    ...judged,
+    branchSource: source,
+    // WHAT IT LEANED ON (row 1806, item 3): a check that silently used a guess is worse than one that said which it
+    // used, so every sentence carries the branch's own provenance - the caller's word, or the tree's own reading.
+    reason: `${judged.reason} - ${leanSentence(want, source)}`,
+    remedy: sameTree ? sameTreeRemedy(judged, asked) : judged.remedy,
+  };
   return {
     branch: want,
+    branchSource: source,
     tree: head,
     check,
     answer: {
       branch: want,
+      branchSource: source,
       path: head.path,
-      code: check?.code || null,
-      judgedBy: check?.judgedBy || null,
+      same: sameTree,
+      code: check.code || null,
+      judgedBy: check.judgedBy || null,
       locked: Boolean(lock?.locked),
       live: one ? { id: one.id || null, runId: one.runId || null, thread: one.thread || null, status: one.status || null } : null,
       recorded: recorded
@@ -153,6 +246,29 @@ async function headTreeStep({ assistant, project = null, tree = null, branch = n
     },
   };
 }
+
+// The sentence a refusal appends so the reader can tell a branch the caller named from one the cut worked out
+// (row 1806, item 3): "the caller named wtgui/x" versus "the head branch of that tree reads wtgui/x from the
+// worktree list", and the same for the one git read that answers when the list cannot.
+function leanSentence(branch, source) {
+  if (source === "caller") return `the caller named ${branch}`;
+  const from = HEAD_BRANCH_SOURCES[source] || "the cut's own read";
+  return `the head branch of that tree reads ${branch} from ${from}`;
+}
+
+// The remedy when the tree the cut NAMES is the tree that holds the head branch (row 1806). One judgement can reach
+// here - the lock - because a live run in the asking tree is the cut's own reuse rule's question and never this one's
+// (see `judgeLive` above). The judgement's own remedy is worded for a cut started somewhere else ("start the cut in
+// that tree instead"), which is nonsense when that tree is the one already named, so the lock's remedy replaces it.
+function sameTreeRemedy(judged, asked) {
+  if (judged?.code === HEAD_TREE_CODES.locked) {
+    return `unlock ${asked} (git worktree unlock ${asked}) once whoever locked it is done: the branch this cut would land is checked out there, and nothing may be written while it is locked`;
+  }
+  return judged?.remedy || "";
+}
+
+// One comparable shape for a tree path, for the "is the holder the tree I named" question above.
+const normKeyOf = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
 // The age of a record in whole minutes, for the machine-readable answer (the sentence uses lib/spawn-target.js's own).
 const ageOf = (at, now) => {
@@ -229,7 +345,11 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
             assistant,
             project: projectsOf().find((p) => ownsPath(p, at)) || null,
             tree: at,
+            // THE LINE'S OWN READING (row 1806). `treeState.branch` was measured in that tree by the cut's own
+            // fitness read (git first, the board's row when git could not answer), so it is the TREE's branch and not
+            // a word from a caller: it is passed with its source, and the check judges the tree that holds it.
             branch: String(out?.treeState?.branch || "").trim() || null,
+            branchSource: "tree",
             reads: headTreeReads,
           })
         : null;
@@ -316,10 +436,11 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       // `rowToken=1` says the line carries `ROW`, exactly as the line form reads it out of the parsed line.
       rowToken: String(url.searchParams.get("rowToken") || "").trim() === "1",
     });
-    // THE HEAD TREE: which OTHER tree is on the branch this cut is about, and is it busy at this moment. `branch=`
-    // names the head branch when it is not the named tree's own (a landing started here for a PR whose head a
-    // different tree holds); with no branch named, the tree's own branch is the question, and a tree that owns the
-    // branch it is on has no other holder, so the answer is "nobody" and the line is unchanged.
+    // THE HEAD TREE: which tree is on the branch this cut is about, and is it busy at this moment. `branch=` names
+    // the head branch when a landing is about a branch the named tree is NOT on; it stays authoritative. With no
+    // branch named the cut works it out for itself (row 1806): the named tree's row in the worktree list, then one
+    // `git rev-parse` inside the tree, and the tree that holds that branch - the named tree itself, in the common
+    // hand-written case - is judged.
     const headAt = resolved?.path || tree || null;
     const head = await headTreeStep({
       assistant,
