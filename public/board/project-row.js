@@ -264,14 +264,42 @@ function orphanFactsOf(row) {
   return rule.factsFor(project, row.branch);
 }
 
+// Does any REAL worktree row hang under this turnover branch? A placeholder row is drawn to give those children a
+// container; with no child row, a released container (containerState "no-tree") is a leaf nobody is working in.
+function hasWorktreeChildRow(project, branch) {
+  const want = String(branch || "").trim().toLowerCase();
+  if (!want) return false;
+  for (const r of state.rows.values()) {
+    if (!r || r.project !== project || r.placeholder || r.orphanGroup) continue;
+    const line = r.parentLine && typeof r.parentLine === "object" ? r.parentLine : null;
+    let par = "";
+    if (line) {
+      if (line.kind === "recorded") par = String(line.parent || "").trim();
+    } else if (String(r.parentSource || "").trim().toLowerCase() === "cut") {
+      par = String(r.parent || "").trim();
+    }
+    if (par && par.toLowerCase() === want) return true;
+    const roundParent = r.round && typeof r.round === "object" ? normPath(r.round.parentPath || "").toLowerCase() : "";
+    if (roundParent) {
+      const pk = state.rows.get(keyOf(project, roundParent));
+      if (pk && String(pk.branch || "").trim().toLowerCase() === want) return true;
+    }
+  }
+  return false;
+}
+
 // Is this the row of a container that is not in use? The rule answers; this only asks it about a container row.
 function isOrphanContainer(row) {
   if (!row || row.orphanGroup || !row.branch) return false;
   if (!row.placeholder && !isTurnoverBranchRow(row)) return false;
   const facts = orphanFactsOf(row);
-  if (!facts) return false;
   const rule = orphanRule();
-  return Boolean(rule && rule.containerFate(facts).fold);
+  if (facts && rule && rule.containerFate(facts).fold) return true;
+  // A RELEASED CONTAINER WITH NO CHILD WORKTREE ROW IS A DEAD LEAF: its tree went (containerState "no-tree") and no
+  // worktree row hangs under it, so its local branch ref is the only thing keeping a row in the chart's live space.
+  // Fold it into the orphan group like a remote-only orphan, instead of drawing an idle container row forever.
+  if (row.placeholder && row.containerState === "no-tree" && !hasWorktreeChildRow(row.project, row.branch)) return true;
+  return false;
 }
 
 // The group row itself. It is not a worktree, not a branch and not a container: it carries no start press, no lock,

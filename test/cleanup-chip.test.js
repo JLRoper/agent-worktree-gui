@@ -261,7 +261,7 @@ test("a drop call posts the panel's own delete route with the project and the tr
   await h.answerCleanupCall("drop", button);
   assert.equal(h.seen.fetches.length, 1);
   assert.equal(h.seen.fetches[0].url, "/api/worktree/delete");
-  assert.deepEqual(h.seen.fetches[0].body, { project: "demo", path: "/r/.worktrees/a", branch: "wtgui/a" });
+  assert.deepEqual(h.seen.fetches[0].body, { project: "demo", path: "/r/.worktrees/a", branch: "wtgui/a", cleanup: true });
 });
 
 test("a keep call writes nothing at all, and takes its row off the list", async () => {

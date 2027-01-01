@@ -186,8 +186,9 @@ test("a moved base tip misses: the served fact would have deleted a branch its b
   assert.deepEqual(second.cache, { hit: 0, miss: 2 }, "a moved base tip serves nothing");
   assert.ok(counted2.state.by.diff > 0, "the base's move forced a real measurement");
   assert.equal(after.identical, false, "the branch's files no longer match the base");
-  assert.notEqual(after.fate.pile, SWEEP_PILE_1, "a branch served from a stale entry would still read pile 1");
-  assert.equal(after.fate.deletable, null, "nothing deletable may come out of a moved base");
+  assert.equal(after.equivalent, true, "its own patch is still on the base by patch (a rewritten landing)");
+  assert.equal(after.fate.reason, "cherry-on-main", "the moved base re-measured, and the patch proof still lands the work");
+  assert.equal(after.fate.deletable, "sweep", "a branch whose patches are all on the base is safe to delete; only its file versions drifted");
   assert.match(after.fate.why, /differ/);
 });
 
