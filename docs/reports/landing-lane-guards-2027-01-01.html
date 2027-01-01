@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.97.2">
+<title>Row 1823: the landing lane's four guards, and the sabotage that proves each one is pinned</title>
+<style>
+  :root { --bg:#0b0c0f; --panel:#14161b; --line:#24272f; --ink:#e8eaf0; --dim:#9aa0ad; --accent:#7cc4ff; --warn:#ffce6a; --good:#7ee2a8; --bad:#ff8b84; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; line-height:1.25; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 13.5px; margin: 22px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--dim); font-size: 13px; margin: 0 0 24px; }
+  .meta code { color: var(--ink); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .answer { border-left: 3px solid var(--accent); }
+  .card.bad { border-left: 3px solid var(--bad); }
+  .card.good { border-left: 3px solid var(--good); }
+  .card.warn { border-left: 3px solid var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: 12.5px/1.4 ui-monospace, Consolas, monospace; background: #1b1e25; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background:#1b1e25; border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; font:12.5px/1.45 ui-monospace, Consolas, monospace; }
+  pre code { background:none; border:none; padding:0; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .cards .card { margin:0; }
+  .cards b { display:block; font-size:24px; letter-spacing:-.02em; font-variant-numeric: tabular-nums; }
+  .cards span { color:var(--dim); font-size:12.5px; }
+  .good-t { color: var(--good); } .bad-t { color: var(--bad); } .warn-t { color: var(--warn); } .dim { color: var(--dim); }
+  ul { margin: 8px 0 8px 18px; padding: 0; }
+  li { margin: 4px 0; }
+  footer { margin-top: 48px; color: var(--dim); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1823: the landing lane's four guards, and the sabotage that proves each one is pinned</h1>
+<p class="meta">
+  Queue row 1823, project agent-worktree-gui, turnover branch <code>20270101_1827_ASSISTANT-3_landerLaneTest</code>, cut
+  from <code>origin/main</code> (<code>package.json</code> 3.97.1). The lane under test landed in PR #1838, merge
+  <code>b9fba56f</code>, release 3.92.15. The test file this page is about is
+  <code>test/land-lane.test.js</code>, committed at <code>2799ff0c</code>. This landing carries 3.97.2; a later main is
+  a new page, never an edit to this one. Every claim below names the run it came from.
+</p>
+
+<div class="card answer">
+  <h3 style="margin-top:0">The answer in one paragraph</h3>
+  <p>
+    The lane had no test file at all: at <code>origin/main</code>, no file under <code>test/</code> mentions
+    <code>acquireLandingLane</code> or <code>landing-lane</code> (0 files, <code>git grep</code> over both), so acquire,
+    the dead-holder break, the wait bound and release-only-own-record were four guards in production held by nothing.
+    Twelve tests now drive the real <code>acquireLandingLane</code> with a stand-in clock, a stand-in liveness check and
+    a stand-in sleep, so the whole file answers in <b>0.38 s</b> and no test sleeps. Each of the four guards was then
+    removed in turn, one deliberate sabotage per guard: <b>8, 4, 3 and 2 of the 12 tests went red</b> in the four rounds,
+    the file was restored from <code>git</code> after each, and it reads 12 of 12 green again. That is the evidence the
+    tests pin rather than decorate.
+  </p>
+</div>
+
+<div class="cards">
+  <div class="card"><b>0</b><span>landing-lane tests before this row</span></div>
+  <div class="card"><b>12</b><span>tests after it, 12 of 12 green</span></div>
+  <div class="card"><b>0.38 s</b><span>the whole file, no sleep</span></div>
+  <div class="card"><b>4</b><span>sabotages, every one red then restored</span></div>
+</div>
+
+<h2>What the lane is, and where each guard sits</h2>
+<p>
+  <code>acquireLandingLane</code> (<code>lib/landing-receipt.js:1095</code>) takes one file per repository under the
+  panel's state directory, <code>&lt;stateDir&gt;/landing-lanes/&lt;key&gt;.json</code>, and creates it with the
+  exclusive flag so the creation itself is the lock. A second landing on the same repository waits for it; a holder
+  whose owner is gone is broken by name; a release removes the record only when the record still names the releasing
+  process.
+</p>
+<table>
+  <tr><th>Guard</th><th>The code</th><th>The test that pins it</th><th>What makes it red</th></tr>
+  <tr><td>Acquire</td><td><code>flag: "wx"</code> at <code>lib/landing-receipt.js:1142</code>, and the wait loop below it</td><td>the second landing waits, and every poll still reads the first holder's record</td><td>the second landing proceeds, or rewrites one byte of the record it is waiting on</td></tr>
+  <tr><td>Dead-holder break</td><td><code>whyStale</code> at <code>lib/landing-receipt.js:1149</code>, called at <code>:1222</code></td><td>a gone pid is broken by name with its record kept; a live pid is never broken; a foreign holder is broken only past the stale bound</td><td>a dead holder wedges the lane, or a live one is broken</td></tr>
+  <tr><td>Wait</td><td><code>deadline</code> at <code>:1162</code>, the refusal at <code>:1244</code>, the step at <code>:1262</code></td><td>the wait refuses on the bound, quotes it, and never sleeps past the time left</td><td>the wait outlives its bound, or spins without one</td></tr>
+  <tr><td>Release only its own record</td><td>the read-back at <code>:1182</code>, <code>touch</code> at <code>:1192</code></td><td>a non-holder cannot release, a previous run of the same pid cannot release, a heartbeat cannot recreate a gone record</td><td>any of the three removes or rewrites somebody else's record</td></tr>
+</table>
+
+<h2>The twelve tests, and what each one pins</h2>
+<table>
+  <tr><th class="n">#</th><th>Test</th><th>What it pins</th></tr>
+  <tr><td class="n">1</td><td><code>acquire: a second landing on one repository waits for the first and takes the lane in its turn</code></td><td>the second landing's <code>waited_ms</code> is 40 000 after 20 polls of 2 s, every poll read pid 4242's record and never its own, the wait line names <code>PR #1838 (row 1823), phase acquiring, pid 4242 on host-a</code> and the bound <code>10m 0s</code>, and the acquisition line says <code>after waiting 40.0 s</code></td></tr>
+  <tr><td class="n">2</td><td><code>acquire: the lane is keyed by repository, so two repositories never queue behind each other</code></td><td>two repository keys are two files and neither waits (<code>sleeps</code> empty); <code>IA/AI-Pipeline-GUI</code> and <code>ia/ai-pipeline-gui</code> are one key</td></tr>
+  <tr><td class="n">3</td><td><code>acquire: a second landing in the same process is refused by name rather than waiting on itself</code></td><td>same pid and host is refused with <code>run one landing per process</code>, <code>waited_ms</code> 0, no sleep and no wait line: the one wait that could never end</td></tr>
+  <tr><td class="n">4</td><td><code>a dead holder: a pid that is gone on this host is broken by name, kept aside, and costs no wait</code></td><td><code>broke[0].why</code> is <code>pid 9999 on this host is gone</code>, the record is kept at <code>.broken-20270101-200000</code> with its <code>phase</code> intact, the lane is this run's, and not one sleep was taken</td></tr>
+  <tr><td class="n">5</td><td><code>a live holder is never broken: the wait runs out, the refusal names it, and its record is untouched</code></td><td>the refusal names PR, row, phase, pid and host, <code>broke</code> is empty, the file's bytes are unchanged, nothing is set aside, and the pid was asked once per poll</td></tr>
+  <tr><td class="n">6</td><td><code>a foreign holder: its pid is never asked, and it is broken only once its heartbeat passes the stale bound</code></td><td>at 30 minutes of no heartbeat the holder is waited for and <code>isAlive</code> is never called (another host's pid says nothing here); at 61 minutes it is broken with <code>its last heartbeat is 61m 0s old, past the 60m 0s stale bound</code></td></tr>
+  <tr><td class="n">7</td><td><code>the stale bound outranks a live pid on this host, and the break names the age rather than a death</code></td><td>the pid was asked and answered live, and the break still happens by age: <code>why</code> does not contain <code>is gone</code>. See the finding below</td></tr>
+  <tr><td class="n">8</td><td><code>wait: the wait is bounded, and the bound it expires on is quoted in the refusal</code></td><td>600 s given, 600 s waited, 84 sleeps (30 of 2 s, then 54 of 10 s), no step larger than the time left, refusal reads <code>waited 10m 0s for it - nothing was merged</code> and offers <code>--lane-wait</code></td></tr>
+  <tr><td class="n">9</td><td><code>wait: with no bound named the default is LANE_WAIT_MS, 30 minutes</code></td><td>the default bound is 1 800 000 ms, it is what ended the wait (<code>waited_ms</code> equals it), and the announcement quotes <code>wait bounded at 30m 0s</code></td></tr>
+  <tr><td class="n">10</td><td><code>release: a landing that did not hold the lane cannot release it</code></td><td>a record naming pid 7777 survives a release from pid 4242, which answers <code>the lane no longer names this run, so it was not released</code></td></tr>
+  <tr><td class="n">11</td><td><code>release: a stale release from a previous run of this process cannot clear the current holder</code></td><td>same pid, same host, a different <code>started_at</code>: the previous run's release is refused and the current record survives; the holder's own release clears it; a second release answers <code>{ ok: true, already: true }</code></td></tr>
+  <tr><td class="n">12</td><td><code>release: a heartbeat from a run whose record is gone cannot write it back</code></td><td><code>touch</code> writes its own record's phase, returns false once the record is gone and does not recreate it, and does not rewrite another landing's record</td></tr>
+</table>
+
+<h2>The method: a stand-in clock, never a sleep</h2>
+<p>
+  <code>acquireLandingLane</code> already takes <code>now</code>, <code>host</code>, <code>pid</code>,
+  <code>isAlive</code> and <code>sleep</code> as parameters, which is the one thing this row needed from the
+  production code and it was already there. So <code>now</code> reads a fake clock, <code>sleep</code> advances it and
+  records every step, and liveness is a list of pids nobody has to kill. The 30 minute default wait is 204 arithmetic
+  steps on that clock, not 30 minutes of wall time. For scale, the lane's neighbours in this repository are the reason
+  the method matters: <code>test/land-pr-repo.test.js</code> measured 585.6 s to 1239.1 s in tonight's receipts, and a
+  test that slept through a 30 minute bound would be a test nobody keeps. This file is 0.38 s:
+</p>
+<pre><code>$ node --test test/land-lane.test.js
+info tests 12
+info pass 12
+info fail 0
+real    0m0.378s</code></pre>
+
+<h2>The sabotages: remove the guard, watch the test go red, restore</h2>
+<p>
+  One deliberate removal per guard, in <code>lib/landing-receipt.js</code>. After each round the file was restored with
+  <code>git checkout -- lib/landing-receipt.js</code> and the suite re-read; <code>git status</code> at the end showed
+  the test file as the only change. The four rounds are quoted below with the counts each run printed.
+</p>
+
+<div class="card bad">
+  <h3 style="margin-top:0">Sabotage 1 of 4 - the acquire guard: <code>flag: "wx"</code> becomes <code>flag: "w"</code> (line 1142)</h3>
+  <p class="dim">The exclusive create is what makes the file itself the lock. Made ordinary, the second landing overwrites the first's record instead of waiting for it.</p>
+<pre><code>- writeFileSync(file, ..., { encoding: "utf8", flag: "wx" });
++ writeFileSync(file, ..., { encoding: "utf8", flag: "w" });
+
+info tests 12
+info pass 4
+info fail 8
+
+x acquire: a second landing on one repository waits for the first and takes the lane in its turn
+  AssertionError [ERR_ASSERTION]: the second landing waited for the first, and says how long
+    actual: 0
+    expected: 40000
+x acquire: a second landing in the same process is refused by name rather than waiting on itself
+  true !== false</code></pre>
+</div>
+
+<div class="card bad">
+  <h3 style="margin-top:0">Sabotage 2 of 4 - the dead-holder break: <code>const stale = whyStale(holder)</code> becomes <code>const stale = null</code> (line 1222)</h3>
+  <p class="dim">The break never fires, which is the wedge the guard exists to prevent: a dead holder is waited out instead of broken.</p>
+<pre><code>- const stale = whyStale(holder);
++ const stale = null;
+
+info tests 12
+info pass 8
+info fail 4
+
+x a dead holder: a pid that is gone on this host is broken by name, kept aside, and costs no wait
+  AssertionError: the landing lane for jlroper-agent-worktree-gui is held by PR #1838 (row 1823),
+  phase pre-flight, pid 9999 on host-a since 2027-01-01 19:00:00 and this run waited 10m 0s for it
+  - nothing was merged.   false !== true</code></pre>
+</div>
+
+<div class="card bad">
+  <h3 style="margin-top:0">Sabotage 3 of 4 - the wait bound: the deadline is doubled (line 1162)</h3>
+  <p class="dim">Nothing about the loop changes except that the bound it is given no longer binds. Every wait test catches it, because each one asserts the number it was given.</p>
+<pre><code>- const deadline = now().getTime() + Math.max(0, Number(waitMs) || 0);
++ const deadline = now().getTime() + Math.max(0, Number(waitMs) || 0) * 2;
+
+info tests 12
+info pass 9
+info fail 3
+
+x a live holder is never broken: the wait runs out, the refusal names it, and its record is untouched
+  Input: '... and this run waited 1m 0s for it - nothing was merged. ...'
+  against /waited 30\.0 s for it - nothing was merged/
+x wait: the wait is bounded, and the bound it expires on is quoted in the refusal
+x wait: with no bound named the default is LANE_WAIT_MS, 30 minutes</code></pre>
+</div>
+
+<div class="card bad">
+  <h3 style="margin-top:0">Sabotage 4 of 4 - release only its own record: the read-back becomes <code>const ours = true</code> (line 1182)</h3>
+  <p class="dim">Release stops asking whose record it is about to delete, so any landing can clear any other landing's lane. This is the one whose failure lets two landings collide.</p>
+<pre><code>- const ours = current && Number(current.pid) === Number(pid)
+      && String(current.host || "") === String(host)
+      && String(current.started_at || "") === startedAt;
++ const ours = true;
+
+info tests 12
+info pass 10
+info fail 2
+
+x release: a landing that did not hold the lane cannot release it
+  actual: true
+  expected: false
+x release: a stale release from a previous run of this process cannot clear the current holder
+  AssertionError: the previous run's release must not clear the run that holds the lane now</code></pre>
+</div>
+
+<div class="card good">
+  <h3 style="margin-top:0">Restored</h3>
+<pre><code>$ git checkout -- lib/landing-receipt.js && git status --short
+?? test/land-lane.test.js
+$ node --test test/land-lane.test.js
+info tests 12
+info pass 12
+info fail 0</code></pre>
+</div>
+
+<h2>What the tests found out about the code as it stands</h2>
+<p>
+  Two things were read out of the guards while pinning them, and neither is changed by this row: a test is not the
+  place to decide a behaviour, so both are named here for the reader.
+</p>
+
+<div class="card warn">
+  <h3 style="margin-top:0">1. The stale bound outranks a live pid, so the header's summary sentence is narrower than the code</h3>
+  <p>
+    The header at <code>lib/landing-receipt.js:971-976</code> says "A live holder is never broken". The code asks the
+    pid first (<code>:1154</code>) and the heartbeat age second (<code>:1155</code>), and the age test does not look at
+    the host or at liveness: a holder on this host whose pid is alive but whose last heartbeat is older than
+    <code>LANE_STALE_MS</code> (60 minutes, <code>:981</code>) <b>is</b> broken, by the age and not by a death. Test 7
+    pins exactly that, in the direction the code takes it, so that a future tightening of the rule has to be a
+    deliberate change to a test rather than a quiet one to the guard.
+  </p>
+  <p>
+    Why it probably stands as it is: the constants' own comment sizes the longest legitimate silence at 2400 s for the
+    receipt's tests and 1800 s for one touched test file, well inside 60 minutes. Why it is still worth naming: a landing
+    that holds the lane and then spends more than an hour inside one phase between two <code>touch()</code> calls is a
+    live holder this rule breaks, and the phase boundaries are 5 call sites in <code>tools/land-pr.mjs</code>
+    (<code>base read</code>, <code>pre-flight</code>, <code>pre-flight proved</code>, <code>merge</code>,
+    <code>post-merge</code>). The guard that decides whether that can happen is now pinned; the policy is the reader's.
+  </p>
+</div>
+
+<div class="card warn">
+  <h3 style="margin-top:0">2. A heartbeat from a run whose record was broken returns false and says nothing</h3>
+  <p>
+    <code>touch()</code> (<code>:1192</code>) returns false when the record no longer names this run, and no line is
+    printed. The lane's own prose says a break on a live holder is how two landings collide; if that ever happened, the
+    broken run would go on landing with no heartbeat and no message. Test 12 pins the guard's contract (it must not
+    write the record back); the silence is a reporting choice, not a second guard, and is named here rather than
+    changed.
+  </p>
+</div>
+
+<h2>What this file does not cover</h2>
+<ul>
+  <li>
+    <b>The lane is a state directory's, not a repository's.</b> Two clones of one repository with two state
+    directories are two lanes, and the header says so itself ("a landing on another clone that does not share this
+    state directory" is still detected by the base re-read, not by the lane). That is a design boundary, not a gap this
+    row can close with a test.
+  </li>
+  <li>
+    <b>The two-landing end-to-end pair is not re-run here.</b> The row also asked for the AFTER pair with a
+    CRLF-normalised fixture and a dedicated refusal fixture; this change is the unit-level half. The pair runs two real
+    landings and its cost is the touched tests' own wall time (585 to 1239 s per land-pr-repo receipt in tonight's
+    numbers), so it belongs in a run that can spend it, and it is named in the row's close rather than pretended here.
+  </li>
+  <li>
+    <b>Nothing in this change touches the merge plan.</b> Row 1825 owns the moving-base refusals in
+    <code>tools/land-pr.mjs</code> and is queued behind this row; the lane module and its tests are the whole diff.
+  </li>
+</ul>
+
+<h2>The gate, as it answered</h2>
+<pre><code>$ npm run test:changed
+  absolute-paths: clean - 4498 tracked files, 1819 paths in 308 allowlisted files, none new
+  css-split pin: green - 3959 rules in 21 sheets match tools/css-split-pin.txt
+  css-split origin: green - 21 sheets, 169 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+  version-tags: PASS - 1676 bumps, 8 allowed pins, 0 repair instructions carried, 3 failures at HEAD
+                against 3 at origin/main and none of them this change's
+  session-cost: green - 53/53 checks held
+  stale-pins: green - 910/910 test file(s), 1505 source binding(s)
+  report-versions: green - 97 landing-time reports under docs/reports
+test:changed - 1 test file selected: test/land-lane.test.js
+test:changed - 1 file(s), 1 batch, 0.3s, exit 0   (12 of 12 tests, 198.9 ms in the runner)
+
+$ npm run verify:row-chips
+-- 189 checks, 0 failed</code></pre>
+
+<footer>
+  Row 1823, agent-worktree-gui. Test file <code>test/land-lane.test.js</code> at commit <code>2799ff0c</code>; lane
+  module read at <code>lib/landing-receipt.js</code> 1095-1265 (<code>acquireLandingLane</code>), unchanged by this
+  row. Measured on 2027-01-01 against <code>origin/main</code> at 3.97.1; this landing carries 3.97.2.
+</footer>
+
+</main>
+</body>
+</html>
