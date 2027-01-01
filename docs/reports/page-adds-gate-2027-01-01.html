@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.96.5">
+<title>A gate refused a landing for a page main already carries (row 1807)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3ff; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--faint); border-radius: 8px;
+    padding: 13px 15px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; color: #cdd6e2; margin: 12px 0; }
+  pre.bad { border-left-color: var(--bad); }
+  pre.good { border-left-color: var(--good); }
+  pre .lbl { color: var(--faint); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.6px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 12.6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  td.n { color: var(--faint); white-space: nowrap; }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); }
+  .pill.bad { color: var(--bad); border-color: #5a2a2a; background: #241314; }
+  .pill.good { color: var(--good); border-color: #2c4a31; background: #13201a; }
+  .note { border-left: 3px solid var(--acc); background: var(--panel); padding: 10px 14px; border-radius: 0 8px 8px 0; color: var(--dim); font-size: 13.6px; }
+  ul { margin: 10px 0 10px 20px; padding: 0; }
+  li { margin: 6px 0; }
+  .sig { color: var(--faint); font-size: 12.6px; margin-top: 34px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1807: the gate refused a landing for a page main already carries</h1>
+<p class="lede">The report-versions check called a page "added by this change" because the branch stood behind main.
+The page was on main, in a release, byte for byte identical to the branch's copy. The landing was refused before a
+single test file ran, and rows 1799 and 1738 each paid for it. This page is the reproduction, the reading that was
+wrong, the repair, and the two proofs that the repair still refuses what it was built to refuse.</p>
+
+<div class="meta">
+  <div><b>Frozen at</b> 3.96.2 on main - every number quoted below was read on that tree, which is what the page measures; the landing that carries the page writes 3.96.5 (a patch, and main moved twice while this row was open).</div>
+  <div><b>The gate</b> <code>tools/report-landing-version.mjs</code>, read by <code>tools/landing-gates.mjs</code> as
+    the <code>report-versions</code> reading, which <code>npm run test:changed</code> runs before it selects a test file.</div>
+  <div><b>The reproduction</b> <code>.worktrees/20261231_1223_ASSISTANT-3_headTreeCut</code>, a live tree on this host,
+    177 commits behind main and 2 ahead, untouched by this row.</div>
+  <div><b>Files this row touched</b> <code>tools/report-landing-version.mjs</code>,
+    <code>test/landing-gates.test.js</code>, and this page.</div>
+</div>
+
+<h2>1. What it printed</h2>
+<p>On the live tree, the check's own reading before the repair, and the line the landing meets:</p>
+<pre class="bad">report-versions: 616 pages under docs/reports, 67 landing-time reports (1 with no release carrying it yet), judged against origin/main: the release that carries each, or the number this landing will write (3.96.3)
+  DISAGREES  docs/reports/head-tree-cut-2026-12-31.html claims 3.92.7, landed as 3.96.3 (this landing)
+  mismatch   docs/reports/head-tree-cut-2026-12-31.html claims 3.92.7, but this landing will write 3.96.3 - this change adds the page
+FAIL - 1 finding across 67 landing-time reports: a page must name the release that carries it, or the number this landing will write (3.96.3)
+<span class="lbl">exit 1</span></pre>
+<pre class="bad">report-versions: REFUSED - 67 landing-time reports under docs/reports, 66 naming the release that carries them (1 still in flight)
+  mismatch   docs/reports/head-tree-cut-2026-12-31.html claims 3.92.7, but this landing will write 3.96.3 - this change adds the page</pre>
+<p>Row 1807 was filed on that sentence at 3.92.9 (the number the landing would have written that night). The page
+claimed 3.92.7 and <b>main carried it, tagged v3.92.7</b>: the gate was refusing a landing for a page that shipped two
+releases earlier, and it refused it in the landing gates, ahead of the test selection, so the run learned nothing
+about its own code - only that it stood behind main.</p>
+
+<h2>2. Why git called the page "added"</h2>
+<p>The page is not on main because this branch put it there twice. It is there twice because the work that added it
+landed by squash, so the branch kept its own add commit under a sha main has never seen. Two facts, read off the same
+tree:</p>
+<table>
+  <tr><th>Fact</th><th>Reading</th></tr>
+  <tr><td>the branch's position</td><td class="n">177 behind, 2 ahead of origin/main</td></tr>
+  <tr><td>the page's add commit on main</td><td class="n">8d6a7d38, carried by v3.92.7</td></tr>
+  <tr><td>the page's add commit on the branch</td><td class="n">f4663c09 - a different object</td></tr>
+  <tr><td>the page's blob, main vs the branch</td><td class="n">6077f02f, both sides</td></tr>
+  <tr><td><code>git diff --diff-filter=A origin/main...HEAD -- docs/reports</code></td>
+      <td class="n">docs/reports/head-tree-cut-2026-12-31.html</td></tr>
+</table>
+<p>The three dot diff is <code>merge-base(base, HEAD)..HEAD</code>. The merge base is the branch's cut point, which
+predates the page, so the branch's own add commit reads as an ADDITION against main - and the page then looks like a
+page this landing is about to write, so its claim is compared with the number this landing will write instead of with
+the release that carries it. <b>"This change adds the page" was a statement about the branch's position, not about the
+merge:</b> merging this branch onto main adds no page, it restores bytes main already has.</p>
+<div class="note">The diff is not the only door, and the row's own words name the second one: a tree that stands behind
+main can hold main's page on disk without carrying it at HEAD. The check's working tree reading called every such page
+added by this change too. Both doors are closed by the same question.</div>
+
+<h2>3. The repair</h2>
+<p>The addition is now decided against the base the landing merges onto. Four readings, in
+<code>tools/report-landing-version.mjs</code>:</p>
+<table>
+  <tr><th>#</th><th>Reading</th><th>Where</th></tr>
+  <tr><td class="n">1</td><td>What the base carries, asked once of the base's own tree
+    (<code>git ls-tree -r base -- docs/reports</code>) and never of the branch's position.</td>
+    <td class="n">:815 basePageSet</td></tr>
+  <tr><td class="n">2</td><td>A diff "added" page the base carries is removed from the added set; when the base's
+    blob and this tree's blob are the same bytes it leaves the touched set too, because the merge changes nothing.</td>
+    <td class="n">:737-741 changedPages</td></tr>
+  <tr><td class="n">3</td><td>The working tree reading skips a page the base carries: it is the base's copy sitting in a
+    tree that stands behind, not a file this branch wrote.</td>
+    <td class="n">:751 changedPages</td></tr>
+  <tr><td class="n">4</td><td>The release that carries the page is read from the base's add commit, so the page is
+    judged against v3.92.7 - not against the number this landing will write. The inherited wording reads the owner
+    the same way, so a page nobody touches is still named with the landing that shipped it.</td>
+    <td class="n">:979, :899</td></tr>
+  <tr><td class="n">5</td><td><code>landingPages</code> - the set the lander stamps - excludes pages the base carries,
+    so a landing can no longer restamp a page it is not the first to carry.</td>
+    <td class="n">:835 landingPages</td></tr>
+</table>
+<p>Nothing about a page the base has never seen changed: no base entry, no blob to compare, and the reading is the one
+that was there before. The refusal for a page this change really does add is kept, word for word.</p>
+
+<h2>4. The same command, same tree, after</h2>
+<pre class="good">report-versions: 616 pages under docs/reports, 67 landing-time reports, judged against origin/main: the release that carries each, or the number this landing will write (3.96.3)
+  agrees     docs/reports/head-tree-cut-2026-12-31.html claims 3.92.7, landed as 3.92.7 (v3.92.7)
+PASS
+  each one names the release that carries it, so a reader following a tag finds the page that measured it
+<span class="lbl">exit 0</span></pre>
+<pre class="good">report-versions: green - 67 landing-time reports under docs/reports, 67 naming the release that carries them</pre>
+<p>Note what changed in the first line: "1 with no release carrying it yet" and "(1 still in flight)" are gone. The
+page is no longer a page in flight; it is a page with a release, and the reading says which one.</p>
+
+<h2>5. The refusals that must stay</h2>
+<p>Built as a fixture of the same shape - main carries the page and its tag, the branch stands behind it and holds its
+own add commit of the same bytes, and the branch declares the number the landing would write. Three readings on that
+one fixture:</p>
+<pre class="bad">=== a genuinely new page, committed, with a stale claim ===
+  DISAGREES  docs/reports/mine.html claims 3.92.0, landed as 3.92.9 (this landing)
+  mismatch   docs/reports/mine.html claims 3.92.0, but this landing will write 3.92.9 - this change adds the page
+FAIL - 1 finding across 2 landing-time reports
+<span class="lbl">exit 1 - a page that really is new, with the wrong number, still refuses</span></pre>
+<pre class="bad">=== a page main carries, EDITED on the branch with a stale claim ===
+  mismatch   docs/reports/head-tree-cut.html claims 3.91.0, but the version it landed as is 3.92.7 (the release that carries it, v3.92.7 at c4d2d2bdcd) - this change touches the page
+FAIL - 1 finding across 1 landing-time report
+<span class="lbl">exit 1 - the page is not this change's to ADD, but this change rewrites it, so its number is still judged</span></pre>
+<pre class="good">=== a page main carries, byte-identical, on a branch that stands behind ===
+  agrees     docs/reports/head-tree-cut.html claims 3.92.7, landed as 3.92.7 (v3.92.7)
+PASS
+<span class="lbl">exit 0 - the false refusal, gone</span></pre>
+
+<h2>6. The tests</h2>
+<p>Four tests in <code>test/landing-gates.test.js</code>, one fixture, named for this row:</p>
+<table>
+  <tr><th>Test</th><th>What it pins</th></tr>
+  <tr><td>a page main already carries is not added by a branch that stands behind main</td>
+      <td>the fixture's own diff is asserted to report the page as ADDED, so the test cannot pass on a fixture that
+      says nothing; then the gate reads green and the page is judged as v3.92.7's, not "in flight".</td></tr>
+  <tr><td>a page on disk that main carries is not this change's page either</td>
+      <td>the second door: a page at HEAD's parent on disk, carried by main, is not this branch's refusal.</td></tr>
+  <tr><td>a genuinely new page with a stale claim still refuses behind main</td>
+      <td>the true refusal, through the whole gate set, with the exact sentence and both numbers.</td></tr>
+  <tr><td>a page main carries, rewritten by this change, is still judged on its own release</td>
+      <td>the guard against loosening it one step too far: an edit to a base page with a wrong claim is still red.</td></tr>
+</table>
+<pre class="good">&#10004; a page main already carries is not added by a branch that stands behind main (row 1807)
+&#10004; a page on disk that main carries is not this change's page either (row 1807)
+&#10004; a genuinely new page with a stale claim still refuses behind main (row 1807)
+&#10004; a page main carries, rewritten by this change, is still judged on its own release (row 1807)
+tests 4 - pass 4 - fail 0</pre>
+<p>The file the gate lives under holds 28 tests and all 28 pass; <code>npm run test:changed</code> selects 13 files
+against this diff - the diff's own test, six by name and six by import - and is the run this landing answers with.</p>
+
+<h2>7. What this row did not touch</h2>
+<p>The lander's merge path is unchanged, and every file the outside agent landed on 2026-12-31 (the backend stall
+work, the off-loop collision probe, the done-gate read-back, the turnover refusal) is untouched: the repair is four
+readings inside the report-versions check, and the only other file it moves is its own test.</p>
+
+<div class="sig">Row 1807 - agent-worktree-gui - frozen at 3.96.2 on main, landing as 3.96.5.</div>
+</main>
+</body>
+</html>
