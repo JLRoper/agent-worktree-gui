@@ -105,9 +105,9 @@ test("a supersededBy is a PR number or a ref, and a bad value is refused by name
 test("a repo the edit door cannot read is refused by name, not stored as nothing", () => {
   const { tasks } = editTask([{ id: 1, title: "a row", state: "queued", detail: "" }], 1, { title: "a row" });
   assert.throws(
-    () => editTask(tasks, 1, { repo: "C:/ProjectDevelopment/agent-worktree-gui" }),
+    () => editTask(tasks, 1, { repo: "agent-worktree-gui/.worktrees/tree" }),
     (err) => err.code === "queue-repo" && /<owner>\/<repo>/.test(err.message) && /the edit wrote nothing/.test(err.message),
-    "a path is not a repository name",
+    "a path with more than one segment is not a repository name",
   );
   assert.equal(editTask(tasks, 1, { repo: `${REPO}.git` }).task.repo, REPO, "a clone URL's name is read, not taken literally");
   assert.equal(editTask(tasks, 1, { repo: null }).task.repo, null, "null clears it");
