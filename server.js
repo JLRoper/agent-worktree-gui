@@ -102,7 +102,6 @@ import {
   probePairMergeAsync,
   probeSharedFilesAsync,
   probeVersionOnlyAsync,
-  registeredWorktreesAsync,
 } from "./lib/collision-merge.js";
 import { COLLISIONS_PATH, createCollisionsRoutes } from "./routes/collisions.js";
 import { Hosts, docOf, prListing, proposeMapping, renderTemplate } from "./lib/hosts.js";
@@ -1536,7 +1535,6 @@ function retainedSizes() {
     jobStatusSeen: smallMapBytes(jobStatusSeen),
     jobTreeMisses: smallMapBytes(jobTreeMisses),
     heldFailureLogged: smallMapBytes(heldFailureLogged),
-    collisionRegisteredCache: smallMapBytes(collisionRegisteredCache),
     clientRowPrints: { bytes: smallMapBytes(clientRowPrints), count: clientRowPrints.size, cap: store.rows.size },
   };
   retainedMemo = { at: now, value };
@@ -6719,56 +6717,12 @@ function collisionMainBranch(name) {
   const first = list.map((b) => String((b && b.branch) || b || "").trim()).filter(Boolean)[0];
   return first ? first.replace(/^origin\//, "") : "main";
 }
-// THE TREES GIT REGISTERS, per repository, cached for half a minute. A leftover directory is a real shape on this
-// board: a tree whose branch was deleted, whose `git worktree remove` refused with "Permission denied" because a dead
-// run's child still holds a file, and which no longer appears in `git worktree list`. It cannot stand down, land or
-// answer a ruling, so a pair standing on it is absent rather than a question - and telling it from a live tree takes the
-// registration, not the folder. One list per repository per half minute, and nothing is ever removed by a sweep.
-const collisionRegisteredCache = new Map();
-// One entry per repository, so this is naturally small (a project count). The cap is a backstop for a registry
-// that churns paths; the oldest entry is evicted and its next read just re-lists git.
-const COLLISION_REGISTERED_CACHE_MAX = 256;
-const collisionRegisteredInflight = new Map();
-async function collisionRegisteredPaths(treePath) {
-  const project = projectOfTree(treePath);
-  const repo = String(project?.path || "").trim();
-  if (!repo) return null;
-  const key = guardPathKey(repo);
-  const hit = collisionRegisteredCache.get(key);
-  if (hit && Date.now() - hit.at < 30_000) return hit.paths;
-  if (collisionRegisteredInflight.has(key)) return collisionRegisteredInflight.get(key);
-  const promise = (async () => {
-    let paths = null;
-    try {
-      const got = await registeredWorktreesAsync(repo);
-      paths = got.ok ? got.paths : null;
-    } catch (err) {
-      log(`collisions: could not list the worktrees of ${repo} (${String((err && err.message) || err)})`);
-      paths = null;
-    }
-    if (!collisionRegisteredCache.has(key) && collisionRegisteredCache.size >= COLLISION_REGISTERED_CACHE_MAX) {
-      const oldest = collisionRegisteredCache.keys().next().value;
-      if (oldest !== undefined) collisionRegisteredCache.delete(oldest);
-    }
-    collisionRegisteredCache.set(key, { at: Date.now(), paths });
-    return paths;
-  })();
-  collisionRegisteredInflight.set(key, promise);
-  try {
-    return await promise;
-  } finally {
-    if (collisionRegisteredInflight.get(key) === promise) collisionRegisteredInflight.delete(key);
-  }
-}
-// Is this path a tree git still registers? `true`/`false` when the repository answered, `null` when the question was not
-// asked (no project owns the path, or git could not list the worktrees). The sweep treats only an explicit `false` as
-// an absence, so a failed read never drops a live question.
-async function collisionTreeRegistered(treePath) {
-  const paths = await collisionRegisteredPaths(treePath);
-  if (!Array.isArray(paths)) return null;
-  const key = guardPathKey(treePath);
-  return paths.includes(key);
-}
+// THE TREES GIT REGISTERS IS NOT A QUESTION THIS FILE ANSWERS (queue row 1824). It used to: one function listed
+// `git worktree list` per repository behind a 30 s cache, and a second read that cache for one path. Row 1818 moved the
+// question into lib/collision-flow.js (`registeredWorktreeOf`), whose list is invalidated by the sorted names under
+// `<repo>/.git/worktrees` and by the tree's own `.git` mtime, and left the composition root's copy wired into the sweep -
+// a second cache of one fact, with a staleness rule of its own, reached by nobody. Both functions, the map and its
+// inflight map are gone. The sweep asks the flow, and the flow asks git.
 // The queues and rows a worker's COLLISION note is resolved against, read at the moment the note is filed: a note that
 // names a queue row (#12, or the thread it was carried on) and a note that names this same tree both need the board as
 // it stands, not the board as it stood when the panel booted.
@@ -6999,9 +6953,10 @@ async function sweepCollisionsNow() {
       // whose trees are all gone leaves the count by itself (lib/collision-flow.js step 3b), so the badge cannot
       // outlive the work it was about.
       treeExists: (treePath) => existsSync(treePath),
-      // ... AND IS IT STILL A TREE GIT REGISTERS? A leftover directory passes the disk check and fails this one, and it
-      // has no worker behind it: one such side is enough to close the pair instead of asking the reader about it.
-      treeRegistered: (treePath) => collisionTreeRegistered(treePath),
+      // ... AND WHETHER GIT STILL REGISTERS IT IS THE FLOW'S OWN QUESTION (queue row 1824). It used to be wired from
+      // here, as a one-path read over this file's own 30 s list. The flow reads the list itself now
+      // (`registeredWorktreeOf`), so the door is left unwired - a path the flow cannot name a repository for answers
+      // `null` ("not asked"), and a record is never closed on a question nobody put to git.
       // THE VERSION LINE: two landings claiming the next patch above main share package.json and nothing else. That is a
       // land order the land step settles, not a file fight, so the sweep names it and asks nobody.
       probeVersionOnly: (pair) => probeVersionOnlyAsync(pair),

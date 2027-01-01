@@ -4,18 +4,42 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.93.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.94.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1641 releases from v0.1.0 (2026-10-20) to v3.93.2 (2026-12-31), 4643 commits listed between the tags. The landing's own version bump
+1643 releases from v0.1.0 (2026-10-20) to v3.94.1 (2027-01-01), 4647 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.94.1 — 2027-01-01 · 2 commits
+
+[`ef7c797`](https://github.com/JLRoper/agent-worktree-gui/commit/ef7c797b03e6b8a59562fa6f0d6296e1613e5a0d) · [compare v3.94.0...v3.94.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.94.0...v3.94.1)
+
+### Fixed
+
+- fix(initiatives): key the sorted-list cache on the array the writes replace ([`a86a968`](https://github.com/JLRoper/agent-worktree-gui/commit/a86a968de4980eb35c39149bc39d90bf717dd1ef))
+
+### Docs & tests
+
+- docs: render the changelog - 1642 releases ([`82988f1`](https://github.com/JLRoper/agent-worktree-gui/commit/82988f18acc99e64af7d7e805159bde05d423453))
+
+## v3.94.0 — 2027-01-01 · 2 commits
+
+[`ea9c1fe`](https://github.com/JLRoper/agent-worktree-gui/commit/ea9c1fe3169c9a39747875a9585555135a9ad6e2) · [compare v3.93.2...v3.94.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.93.2...v3.94.0)
+
+### Added
+
+- feat(cleanup): archive-remove stale unlanded trees and respect open queue rows ([`9a0ee83`](https://github.com/JLRoper/agent-worktree-gui/commit/9a0ee831d8b60507d11601df52c36a36635a66cf))
+
+### Docs & tests
+
+- docs: render the changelog - 1641 releases ([`a0fde1f`](https://github.com/JLRoper/agent-worktree-gui/commit/a0fde1f342878c0288122ae047812830066d39cf))
 
 ## v3.93.2 — 2026-12-31 · 2 commits
 
