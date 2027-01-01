@@ -130,7 +130,10 @@ test("auto true and a met exit gate opens the next wave, and the record names wh
   assert.match(second.why, /wave_01 has auto on and its exit gate reads met/);
   assert.match(second.why, /holds the recorded sha's content/, "the evidence sentence rides the record, so the reader can check it");
   assert.match(second.why, /opened by itself on this read/);
-  assert.match(second.why, /nothing was started/, "an open is not a start, and the record says so");
+  // THE OPEN IS THE HAND-OFF (queue row 1795): it names the one card it starts, through the door a press uses.
+  assert.deepEqual(second.start, { taskId: 2 }, "the open names its first queued card, and the performer starts it");
+  assert.match(second.why, /starts #2, its first queued card/, "the record says what the open does, not that it did nothing");
+  assert.doesNotMatch(second.why, /nothing was started/, "an open that starts nothing is the defect this change removes");
 });
 
 test("auto true and a gate that cannot tell opens nothing, and the reason names the unreadable evidence", () => {
@@ -194,7 +197,8 @@ test("no exit gate: the wave closes on membership and then its switch opens the 
   assert.equal(afterMembership.gate.state, "none");
   assert.match(afterMembership.why, /names no exit gate/);
   assert.match(afterMembership.why, /reads done on membership/);
-  assert.match(afterMembership.why, /nothing was started/, "an open is not a start, and the record says so");
+  assert.deepEqual(afterMembership.start, { taskId: 2 }, "the membership close hands off the next wave's first card");
+  assert.match(afterMembership.why, /starts #2, its first queued card/);
 
   // A wave that still holds a queued member has not closed, so its switch opens nothing, however the gate reads.
   const stillOpen = view(wave("wave_01", 1, { auto: true, exitGate: null }), [member(1, "queued")]);
