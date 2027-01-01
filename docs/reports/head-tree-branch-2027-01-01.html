@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.96.8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1806 - the busy-head check only ran when the caller passed branch=: the cut resolves the branch itself - 2027-01-01</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1806 - the busy-head check only ran when the caller passed <code>branch=</code>: the cut resolves the branch itself</h1>
+<p class="sub">
+Measured against agent-worktree-gui <b>3.96.3</b>, base <code>origin/main</code> at <code>30d380d6</code>, in the turnover
+tree <code>20270101_1026_ASSISTANT-3_busyHead</code>. Frozen at that version: a later main is a new page, never an edit
+to this one. Scratch paths are shown as <code>&lt;SCRATCH&gt;</code> - the probe's fixture root, one directory per run.
+</p>
+
+<div class="cards">
+  <div class="card"><b>0 of 44</b><span>branches checked out in two trees, in this repository - so the check was a tautology</span></div>
+  <div class="card"><b class="bad">ok: true</b><span>the hand-written line, before: no head tree, nothing said</span></div>
+  <div class="card"><b class="ok">head_tree_locked</b><span>the same line after, with the branch and its source named</span></div>
+  <div class="card"><b>23/23</b><span>the cut's own test file, after</span></div>
+</div>
+
+<h2>1. What row 1738 left owed, in its own words</h2>
+<p>
+Row 1738 asked the head-tree question at the cut. Its landing wrote the limit down rather than hiding it
+(<code>docs/reports/head-tree-cut-2026-12-31.html</code>, section 7):
+</p>
+<pre>Which branch. The head branch is the one the query names with branch=, or the named tree's own
+branch. A tree that owns the branch it is on has no second holder, so a landing cut elsewhere must name the branch
+it is landing. Teaching the SPAWN caller to pass it is a change in the caller, not in these two files, and is named
+as owed in the close.</pre>
+<p>
+<code>treeOnBranch({rows, branch, exclude: asked})</code> (<code>lib/spawn-target.js:116</code>) is a correct resolver:
+it names the checkout whose HEAD is that branch, skipping the tree that asked. The hole is that the two facts cannot
+both be true. git refuses to check one branch out in two worktrees, so "the named tree's own branch, held by some
+<i>other</i> tree" is <b>nobody, always</b>. Measured in this repository, the one the panel runs in: 44 registered
+worktrees, every branch unique -
+</p>
+<pre>git worktree list --porcelain | awk '/^branch /{print $2}' | sort | uniq -c | sort -rn | head -1
+      1 refs/heads/wtgui/turnCollapseMap-8cf0ed
+git worktree list --porcelain | grep -c '^worktree '
+44</pre>
+<p>
+So with no <code>branch=</code> the route asked about the named tree's branch and then excluded the only tree that
+could hold it, and answered "nobody". The check ran only when the caller remembered the parameter, which the common
+hand-written line does not - which is the row.
+</p>
+
+<h2>2. The reproduction on current main, before a line was written</h2>
+<p>
+The probe (<code>&lt;SCRATCH&gt;/probe-head-branch.mjs</code>) builds a real repository - a primary checkout on
+<code>main</code> and four linked worktrees - a real <code>Jobs</code> store and a real <code>Assistant</code>, and
+asks the real route (<code>createSpawnCheckRoutes</code>) with <b>no injected reads at all</b>, so the worktree list,
+the lock file and the job store are the panel's own. It was run against a <code>git archive</code> of
+<code>origin/main</code> (<code>30d380d6</code>) and against this tree.
+</p>
+<pre>node probe-head-branch.mjs &lt;SCRATCH&gt;/main-tree &lt;SCRATCH&gt;/before</pre>
+<p>Case A - a query with <b>no</b> <code>branch=</code>, into a tree that holds its own head branch and is locked:</p>
+<pre>{ "case": "A query, no branch=, LOCKED tree that holds its branch",
+  "ok": true,
+  "headTree": null,
+  "headCheck": null,
+  "reason": null }</pre>
+<p>Case D - the common hand-written <b>line</b>, same tree, same silence:</p>
+<pre>SPAWN IN &lt;SCRATCH&gt;/before/repo/.worktrees/landing | land the feature
+{ "case": "D LINE form, no branch=, LOCKED tree", "ok": true, "headTree": null, "headCheck": null, "reason": null }</pre>
+<p>Case E - a tree whose HEAD is detached, so there is no branch to read, and nothing says so:</p>
+<pre>{ "case": "E LINE form, no branch=, DETACHED tree", "ok": true, "headTree": null, "headCheck": null, "reason": null }</pre>
+<p>Case F - the same landing with <code>branch=</code> named, which is the only path that worked:</p>
+<pre>{ "case": "F query, branch= named, LOCKED tree",
+  "ok": false,
+  "headTree": { "branch": "featureLanding", "code": "head_tree_locked", "judgedBy": "the tree's own lock" },
+  "reason": "the tree that holds the head branch featureLanding, ...\\.worktrees\\landing, is locked (the probe holds
+              it) - nothing may be written there, so a landing cannot re-align the branch in place" }</pre>
+<p>
+That is the defect, quoted: <b>the branch the cut could not see was <code>featureLanding</code></b>, read by nobody
+because nobody had to name it.
+</p>
+
+<h3>The outside agent's commits, checked one by one</h3>
+<p>
+The row named four landings that touched the panel's backend broadly. None of them touched this resolution:
+</p>
+<table>
+  <tr><th>commit</th><th>what it changed</th><th>why the defect survived it</th></tr>
+  <tr><td><code>bb1a4d40</code></td><td>event-loop stalls, async collision probes, cache gzip/ETag</td><td>the head-tree step is not on its path</td></tr>
+  <tr><td><code>1ce64a45</code></td><td>the collision registration probe reads git's worktree list off the loop, cached</td><td>it caches a <i>different</i> read; the head-tree route calls <code>worktreeRowsOf</code></td></tr>
+  <tr><td><code>31bc149b</code></td><td>a row whose deliverable is an instance closes on a read-back</td><td>queue rows, not the cut</td></tr>
+  <tr><td><code>e45d9a49</code></td><td>the landed-container refusal, "both doors judge one branch"</td><td>that is the turnover container's branch, not the head-tree resolution</td></tr>
+</table>
+<p>
+<code>git log -L 105,120:routes/assistant-spawn-check.js</code> names one commit for those lines - <code>8d6a7d38</code>,
+row 1738's own landing. The tautology is structural, so no neighbouring repair could have reached it.
+</p>
+
+<h2>3. The fix: three sources, in order, and the tree that holds the branch is judged</h2>
+<ul>
+  <li><b>The branch, in order</b> (<code>routes/assistant-spawn-check.js:130</code>): the caller's
+    <code>branch=</code>, then the named tree's row in the worktree list the check already reads, then <b>one</b>
+    <code>git rev-parse --abbrev-ref HEAD</code> inside that tree
+    (<code>lib/spawn-target.js:374</code> <code>treeHeadBranch</code>) - asked only when neither of the first two
+    answered. A caller's word stays authoritative; on the LINE form <code>treeState.branch</code> is passed as the
+    tree's own reading, because that door measured it there.</li>
+  <li><b>The holder, the asking tree included</b> (<code>:183</code>): <code>treeOnBranch({rows, branch})</code>
+    without the <code>exclude</code>, so a hand-written line is judged on the branch the tree it names actually
+    holds. <code>headTreeBusy</code> itself is untouched - the four judgements, their codes and their sentences are
+    the landed ones.</li>
+  <li><b>What it leaned on, in the sentence</b> (<code>:244</code> <code>leanSentence</code>): "the caller named
+    &lt;branch&gt;" versus "the head branch of that tree reads &lt;branch&gt; from the worktree list", and the same
+    for the tree's own HEAD. The machine answer carries <code>branchSource</code>
+    (<code>caller</code> / <code>list</code> / <code>tree</code>).</li>
+  <li><b>A tree with no branch to read is said</b> (<code>:167</code>): code
+    <code>head_tree_no_branch</code>, a NOTE (<code>allowed: true</code>) - the line is taken and the answer says the
+    check had nothing to ask. A detached checkout answers <code>HEAD</code>, and <code>branchName</code>
+    (<code>lib/spawn-target.js:295</code>) normalises that to "no branch" rather than judging a branch by that name.</li>
+  <li><b>No "start the cut in that tree instead" when that tree is the one you named</b>
+    (<code>:259</code> <code>sameTreeRemedy</code>): the one judgement that can reach a holder that IS the asking tree
+    is its lock, and its remedy names the unlock instead of a SPAWN IN into the tree you are already in.</li>
+</ul>
+
+<h2>4. The same five lines, after</h2>
+<pre>node probe-head-branch.mjs &lt;this tree&gt; &lt;SCRATCH&gt;/after</pre>
+<table>
+  <tr><th>case</th><th>before</th><th>after</th></tr>
+  <tr><td>A query, no <code>branch=</code>, locked tree that holds its branch</td><td class="bad">ok true, nothing said</td><td class="ok">ok false - <code>head_tree_locked</code>, "the head branch of that tree reads featureLanding from the worktree list"</td></tr>
+  <tr><td>B query, no <code>branch=</code>, tree with a live run</td><td class="warn">ok false - the held-tree answer only</td><td class="ok">ok false - the held-tree answer, unchanged (see 4a)</td></tr>
+  <tr><td>C query, no <code>branch=</code>, free tree</td><td class="ok">ok true</td><td class="ok">ok true, nothing added</td></tr>
+  <tr><td>D the line form, locked tree</td><td class="bad">ok true, nothing said</td><td class="ok">ok false - <code>head_tree_locked</code>, from the tree's own HEAD</td></tr>
+  <tr><td>E the line form, detached tree</td><td class="bad">ok true, nothing said</td><td class="ok">ok true, with <code>head_tree_no_branch</code> saying why there was nothing to ask</td></tr>
+  <tr><td>G query, detached tree</td><td class="bad">ok true, nothing said</td><td class="ok">ok true, with the same note</td></tr>
+  <tr><td>F query, <code>branch=</code> named</td><td class="ok">ok false - <code>head_tree_locked</code></td><td class="ok">unchanged, plus "the caller named featureLanding"</td></tr>
+</table>
+<p>The refusal, after, in full - the branch, the fact, and the source, in one sentence:</p>
+<pre>the tree that holds the head branch featureLanding, &lt;SCRATCH&gt;/after/repo/.worktrees/landing, is locked
+(the probe holds it) - nothing may be written there, so a landing cannot re-align the branch in place
+- the head branch of that tree reads featureLanding from the worktree list</pre>
+
+<h3>4a. The line the gate refused, and what it taught this landing</h3>
+<p>
+The first cut of this change judged the asking tree with every fact <code>headTreeBusy</code> reads, the job store
+included. <code>npm run test:changed</code> caught it in a suite this table does not show -
+<code>test/reuse-policy.test.js:200</code>, "a disruption re-issue goes into the SAME tree only on the runs API's DEAD
+answer":
+</p>
+<pre>AssertionError: a dead run does not hold the tree: {"ok":false,"reason":"...the tree that holds the head branch
+wtgui/held-tree-aaaaaa ... has a live run in it (job job-old on thread t-old, running)..."}</pre>
+<p>
+The cut's own rule (rows 989 and 323) lets a NEW agent into the same tree once the runs API calls the old run DEAD, and
+<code>headTreeBusy</code>'s job-store read cannot see that verdict - so the same-tree judgement refused a line the cut
+deliberately allows. The fix: for the tree the cut is in, the head-tree check contributes <b>only the lock</b>, the one
+fact no other check reads, and the live-run question stays the cut's own. Case B above is that correction, and the pin
+for it is <code>test/spawn-head-tree.test.js:398</code>.
+</p>
+
+<h2>5. The tests, and what they pin</h2>
+<p>
+<code>test/spawn-head-tree.test.js</code> - six pins added, each of them a line that passes <b>no</b>
+<code>branch=</code>, because a check that only runs when told is the defect:
+</p>
+<table>
+  <tr><th>line</th><th>test</th></tr>
+  <tr><td>369</td><td>a hand-written SPAWN with NO <code>branch=</code> into a locked tree that holds its head branch is refused, and the branch and its source are named</td></tr>
+  <tr><td>398</td><td>a live run in the tree the cut names is the cut's OWN rule's question: no head check is added, so a dead-run re-issue stays allowed</td></tr>
+  <tr><td>429</td><td>with no row for the tree in the worktree list, the branch comes from one git read in the tree and the sentence says so</td></tr>
+  <tr><td>448</td><td>a tree with no branch to read is told, not passed over</td></tr>
+  <tr><td>469</td><td>a free tree with no <code>branch=</code> still cuts normally, and nothing is added to the answer</td></tr>
+  <tr><td>480</td><td>a caller's <code>branch=</code> stays authoritative: judged as the caller's word</td></tr>
+  <tr><td>501</td><td>the branch is read from the tree itself by git, and a detached checkout answers no branch (real repository, real <code>git</code>)</td></tr>
+</table>
+<pre>node --test test/spawn-head-tree.test.js
+# tests 23 / pass 23 / fail 0 - 7.9 s
+node --test test/reuse-policy.test.js
+# tests 8 / pass 8 / fail 0 - 20.2 s
+node --test test/spawn-check.test.js test/spawn-check-parity.test.js test/spawn-check-wiring.test.js \
+          test/spawn-line-dry-run.test.js test/spawn-target-branch-owner.test.js \
+          test/turnover-landed-container.test.js test/spawn-lane.test.js test/spawn-lane-project.test.js \
+          test/assistant-attachment-spawn.test.js
+# tests 69 / pass 69 / fail 0 - 48.5 s</pre>
+<p>
+The four pins row 1738 landed are unchanged and still green, including the two that say what the answer must not do:
+a branch no tree holds leaves the answer exactly as it was, and an unreadable worktree list adds nothing rather than
+guessing.
+</p>
+
+<h2>6. What the extra read costs, measured</h2>
+<table>
+  <tr><th>read</th><th>cost on this host</th><th>when it is paid</th></tr>
+  <tr><td><code>headTreeBusy</code> (the judgement, in memory)</td><td>0.001 ms</td><td>every call</td></tr>
+  <tr><td><code>treeLockOf</code> (one fs read)</td><td class="warn">1.600 ms*</td><td>every call</td></tr>
+  <tr><td><code>treeHeadBranch</code> (one <code>git rev-parse</code>)</td><td class="warn">645 ms*</td><td>only when neither the caller nor the list answered</td></tr>
+  <tr><td><code>worktreeRowsOf</code> (the list the check already read)</td><td class="warn">633 ms*</td><td>every call, before this change too</td></tr>
+</table>
+<p class="muted">
+* Measured while this host was running the landing gate's own suite, so both process-spawning reads carry the
+contention. The comparison is the point and the numbers move with the load: the added read is one git child, the same
+order as the worktree-list child the check already pays, and it is never on the path where a list row answers.
+<code>git -C &lt;tree&gt; rev-parse --abbrev-ref HEAD</code> alone measures 268 ms in this repository.
+</p>
+
+<h2>7. Limits, stated rather than hidden</h2>
+<ul>
+  <li><b>A landing cut in a tree that does not hold the branch it lands still needs <code>branch=</code>.</b> That is
+    row 1738's limit and it is unchanged: git can speak for the branch a tree is checked out on, not for the branch a
+    pull request carries. What changed is that the check no longer needs telling in the case the hand-written line
+    actually produces - the cut in the tree that holds it.</li>
+  <li><b>One new refusal: a locked tree the cut names.</b> Before, <code>SPAWN IN</code> a locked tree answered ok
+    and the landing discovered at the lander that it could not write there. Now it is refused at the cut with the
+    branch named. A live run in that tree is NOT this check's question - the cut's own one-worker-per-tree rule owns
+    it, including the dead-run re-issue exception (4a).</li>
+  <li><b>The worktree list is still the asking row's project.</b> A branch held by a tree of another project is not
+    asked, which is the scope every other check at the cut uses.</li>
+  <li><b>The line form's branch is <code>treeState.branch</code>.</b> That door measures the tree with git first and
+    falls back to the board's scanned row; the check treats it as the tree's own reading either way, which is what it
+    is.</li>
+</ul>
+
+<footer>
+Written in the turnover tree <code>20270101_1026_ASSISTANT-3_busyHead</code> for queue row 1806, against
+<code>origin/main</code> at <code>30d380d6</code> (3.96.3). Files:
+<code>lib/spawn-target.js</code>, <code>routes/assistant-spawn-check.js</code>,
+<code>test/spawn-head-tree.test.js</code>, this page. The head-tree check itself - row 1738's four judgements, their
+codes and their sentences - is not reopened by this landing.
+</footer>
+
+</main>
+</body>
+</html>
