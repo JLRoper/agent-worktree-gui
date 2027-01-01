@@ -249,7 +249,7 @@ import { PRUNE_ALLOW_PATH, createPruneAllowRoutes } from "./routes/prune-allow.j
 // the plan and an apply that runs it. The planner, the measuring and the report are lib/cleanup-*.js; this file only
 // hands the route the board's own remover and the events a removed row needs.
 import { CLEANUP_PREFIX, createProjectCleanupRoutes } from "./routes/project-cleanup.js";
-import { applyCleanup, orphanSweepLine, readCleanup, sweepOrphanWorktrees, sweepStandingRemovals } from "./lib/cleanup-run.js";
+import { applyCleanup, archiveAndDeleteBranch, orphanSweepLine, readCleanup, sweepOrphanWorktrees, sweepStandingRemovals } from "./lib/cleanup-run.js";
 import { autoCleanupLine } from "./lib/auto-cleanup.js";
 // The container teardown's on-demand action: the same stop-and-remove the settle runs, for a tree somebody names.
 import { CONTAINERS_PATH, createContainerRoutes } from "./routes/containers.js";
@@ -12005,11 +12005,25 @@ const server = createServer(async (req, res) => {
       // Drop by the path the STORE knows, not by `path.resolve(target)`: rows are keyed by the scanned path with
       // forward slashes, so a resolved Windows path is a different key and the row survived its own deletion.
       scheduler.store.dropRow(projectName, row.path);
+      // A cleanup drop carries the proof that lets the branch go as well: archive its tip under refs/archive/ and
+      // delete the local head by compare-and-set. The row's x stays tree-only (no `cleanup` flag).
+      let branchCleanup = null;
+      if (body.cleanup === true && row.branch) {
+        const repoDir = String(project.path || "").trim();
+        if (repoDir) {
+          try {
+            branchCleanup = await archiveAndDeleteBranch({ repo: repoDir, branch: row.branch, onLog: log });
+          } catch (e) {
+            branchCleanup = { ok: false, deleted: false, ref: "", error: String((e && e.message) || e) };
+          }
+          if (branchCleanup && branchCleanup.error) log(`cleanup: ${projectName}: ${branchCleanup.error}`);
+        }
+      }
       // A snapshot only refreshes the rows it carries - it never retracts one - so the removal needs its own event
       // or the row sits on every open board for a worktree that no longer exists.
       broadcast({ type: "drop", project: projectName, path: row.path });
       broadcastSnapshot();
-      return sendJson(res, 200, out);
+      return sendJson(res, 200, branchCleanup ? { ...out, branchCleanup } : out);
     }
 
     // The same pass on demand, so an orphan can be taken without a bounce: `{ dryRun: true }` is the default and

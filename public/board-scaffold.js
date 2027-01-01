@@ -2841,7 +2841,7 @@ async function answerCleanupCall(kind, button) {
     const res = await apiFetch("/api/worktree/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: name, path: treePath, branch: button.dataset.cleanupBranch || null }),
+      body: JSON.stringify({ project: name, path: treePath, branch: button.dataset.cleanupBranch || null, cleanup: true }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) throw new Error(body.error || `HTTP ${res.status} from the panel`);
@@ -2985,7 +2985,7 @@ function cleanupDropOne(name) {
     const res = await apiFetch("/api/worktree/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: name, path: row.path, branch: row.branch || null }),
+      body: JSON.stringify({ project: name, path: row.path, branch: row.branch || null, cleanup: true }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) return { ok: false, why: String(body.error || `HTTP ${res.status} from the panel`) };

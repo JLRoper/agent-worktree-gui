@@ -220,6 +220,34 @@ test("an orphan member's row carries its ahead count, and an unread count is the
   void unread;
 });
 
+test("a released leaf container with no child row folds like a remote-only orphan; a child row keeps it visible", () => {
+  reset([orphanFacts(LOCAL, { local: true })]);
+  // The turnover registry marks it released: its tree went, the branch ref stands as a local head.
+  state.projects.get("demo").turnoverBranches = [{ branch: LOCAL, key: null, state: "no-tree", treeReleasedAt: "2027-01-01T04:44:46.469Z" }];
+  applyTurnoverRows("demo");
+  const leafKey = keyOf("demo", `turnover:${LOCAL}`);
+  const leaf = state.rows.get(leafKey);
+  assert.equal(leaf.containerState, "no-tree");
+  assert.equal(isOrphanContainer(leaf), true, "a released container with no child row is a dead leaf and folds");
+  const groupKey = keyOf("demo", orphanGroupPath("demo"));
+  assert.ok(state.rows.get(groupKey), "the group row is created for the leaf");
+  assert.equal(state.rows.get(groupKey).orphanCount, 1);
+
+  // A real worktree row hangs under the branch now: the container is in use as a parent and stays visible.
+  reset([orphanFacts(LOCAL, { local: true })]);
+  state.projects.get("demo").turnoverBranches = [{ branch: LOCAL, key: null, state: "no-tree", treeReleasedAt: "2027-01-01T04:44:46.469Z" }];
+  state.rows.set(keyOf("demo", `${ROOT}/.worktrees/kid`), {
+    project: "demo",
+    path: `${ROOT}/.worktrees/kid`,
+    branch: "wtgui/kid",
+    parent: LOCAL,
+    parentLine: { kind: "recorded", parent: LOCAL },
+  });
+  applyTurnoverRows("demo");
+  assert.equal(isOrphanContainer(state.rows.get(leafKey)), false, "a container with a child worktree row keeps its row");
+  assert.equal(state.rows.get(groupKey), undefined, "and no orphan group is created");
+});
+
 test("the fold says what it hides, in the group's own words", () => {
   reset([orphanFacts(TEAM)]);
   const group = { orphanGroup: true, branch: "" };
