@@ -46,7 +46,10 @@
 //      bar - read as DOM order and as geometry, at 1440 and at 768, with a later chip present and without one
 //  16. A VERDICT STILL BEING COMPUTED IS THE BAR'S CLEAR PENDING SHARE (row 1159): no "N reclassifying" chip, a
 //      pending segment drawn last and weighted by its count, a never-classified row in NO verdict count, the card's
-//      own pixel inside that share, and an all-pending project as a hollow pill with a working hover
+//      own pixel inside that share, and an all-pending project as a hollow pill with a working hover - with BOTH
+//      doors that can replace the board held for the section, the 30 s net and the stream's snapshot apply, because
+//      a frame landing between the bar read and the hover read reds the denominator check on a bar that is right
+//      (row 1772)
 //  17. THE CHART'S FOLD IS THE TREE CAPSULE'S OWN SENTENCE (row 1388): with the page's own top-N setting holding rows
 //      back, no "N more hidden" chip is drawn anywhere in the strip, the tree capsule's title ends with the number held
 //      back and the rule, its accessible name is that same sentence on a role=img capsule, the capsule's own number
@@ -1406,19 +1409,25 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
 
   // ---- 16. A ROW STILL BEING CLASSIFIED IS THE BAR'S CLEAR SHARE, NOT A CHIP ------------------------------------
   section("16. a verdict still being computed is the bar's clear pending share, never an 'N reclassifying' chip");
-  // THE PAGE'S OWN RESYNC IS HELD FOR THIS SECTION (row 1264, met on a loaded run). The page replaces `state.rows`
-  // from the server whenever it decides its snapshot is stale (public/core/liveness.js shouldResync, asked from
-  // public/app.js:9404), and a quiet stream makes that answer true on every tick. This section mutates the page's rows
-  // to draw a pending share and then reads the bar its repaint drew; a resync landing between the flip and a read puts
-  // the tree back to MERGED, and the hover below then describes a board this section did not build. That is the same
-  // shape as the race this row removes, a check judging a board that moved, so the resync is held for the section and
-  // handed back after it, and this check says the hold was really installed.
+  // THE PAGE'S OWN RESYNC IS HELD FOR THIS SECTION (row 1264, met on a loaded run), AND SO IS THE STREAM (row 1772).
+  // The board can be replaced from the server by two doors, and only one of them asks anything. The 30 s anti-entropy
+  // net asks `wtLive.shouldResync` (public/core/liveness.js, answered in public/board/second-hand.js tickAntiEntropy);
+  // the stream does not - public/core/sse.js hands every frame straight to `applySnapshot` (public/settings.js), which
+  // rebuilds `state.rows` from the server without consulting the net at all. This section mutates the page's rows to
+  // draw a pending share and then reads the bar its repaint drew; a frame landing between the flip and a read puts the
+  // tree back to MERGED and the bar this section built is gone. That is the shape the denominator check below failed
+  // in (queue row 1772): measured on an idle box, a frame forced between the hollow pill's header read and its hover
+  // read turned "…1 counted row, 1 still classifying" into "…1 counted row" - the denominator right, the bar right,
+  // and the check red because it was judging one page turn against the next. Both doors are held here and handed back
+  // after the section, and this check says the holds were really installed.
   const resyncHeld = await page.evaluate(() => {
     const live = globalThis.wtLive;
     if (!live || typeof live.shouldResync !== "function") return false;
     globalThis.__gateResync = live.shouldResync;
     live.shouldResync = () => false;
-    return live.shouldResync() === false;
+    globalThis.__gateApply = globalThis.applySnapshot;
+    globalThis.applySnapshot = () => {};
+    return live.shouldResync() === false && globalThis.applySnapshot !== globalThis.__gateApply;
   });
   ok("the page's background resync is held while this section draws its own pending share", resyncHeld);
   // THE DEFECT THIS ROW REMOVES, measured: a never-classified row used to fall through the unmerged predicate and paint
@@ -1522,6 +1531,27 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     return picked.length;
   });
   eq("the clean project's counted tree was made pending", cleanFlipped, 1);
+  // THE HOLD, MEASURED WITH A REAL FRAME (row 1772): the payload the panel itself serves is fed through the door the
+  // stream uses, and the flipped row must still be the one this section made. A read-back of the assignment would say
+  // only that the gate replaced a property; this says the replacement stops a frame, which is the frame that reds the
+  // denominator check on a loaded box.
+  const frameHeld = await page.evaluate(async () => {
+    const pending = () => [...state.rows.values()].filter((r) => r.project === "chip-clean" && r.verdictStale === true).length;
+    const before = pending();
+    const res = await fetch("/api/state?shape=full");
+    const snap = await res.json();
+    globalThis.applySnapshot(snap && snap.data ? snap.data : snap);
+    const after = pending();
+    const done = [...state.rows.values()]
+      .filter((r) => r.project === "chip-clean" && /chip-done-dddd$/i.test(String(r.path || "")))
+      .map((r) => ({ verdict: String(r.verdict || ""), stale: r.verdictStale === true }));
+    return { before, after, done, got: res.status };
+  });
+  ok(
+    "…so a real snapshot frame cannot put the flipped rows back under the section",
+    frameHeld.before === 1 && frameHeld.after === 1,
+    JSON.stringify(frameHeld),
+  );
   const hollow = await header("chip-clean");
   ok("an all-pending project draws ONE clear segment and no verdict ink", hollow.bar?.segs.length === 1 && /tal-pending/.test(hollow.bar.segs[0].cls), JSON.stringify(hollow.bar?.segs));
   ok("…weighted to fill the capsule, so the pill keeps its width", Number(hollow.bar?.segs[0]?.w) >= 55, `${hollow.bar?.segs[0]?.w}px`);
@@ -1541,15 +1571,19 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   await page.locator(`${headerSel("chip-clean")}`).screenshot({ path: path.join(shots, "chips-16-hollow-pill-1440.png") });
   await page.mouse.move(4, 4);
 
-  // The hold is handed back, so the rest of the page's life (and a later section) keeps the page's own resync.
+  // BOTH HOLDS ARE HANDED BACK, so the rest of the page's life (and a later section) keeps the page's own resync and
+  // its own snapshot apply.
   const resyncBack = await page.evaluate(() => {
     const live = globalThis.wtLive;
     if (!live || typeof globalThis.__gateResync !== "function") return false;
     live.shouldResync = globalThis.__gateResync;
     delete globalThis.__gateResync;
-    return typeof live.shouldResync === "function";
+    const applyBack = typeof globalThis.__gateApply === "function";
+    if (applyBack) globalThis.applySnapshot = globalThis.__gateApply;
+    delete globalThis.__gateApply;
+    return typeof live.shouldResync === "function" && applyBack;
   });
-  ok("…and the page's resync is back after the section", resyncBack);
+  ok("…and the page's resync and its snapshot apply are back after the section", resyncBack);
 
   eq("no page error was raised while driving the board", pageErrors.length, 0, pageErrors.slice(0, 3).join(" | "));
   return { checks, failures, shots };

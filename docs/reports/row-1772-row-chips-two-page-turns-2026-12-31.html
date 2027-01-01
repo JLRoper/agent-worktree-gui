@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="landing-version" content="3.92.22">
+<title>Row 1772 - the row-chips gate was right, and it was reading two pages</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1772 - the row-chips gate was right, and it was reading two pages</h1>
+<p class="sub">agent-worktree-gui, the turnover tree <code>20261231_1945_KEY-741984_rowChipsBaseRead</code>, cut from origin/main <code>16b7e624</code> (package.json 3.92.21), measured 2026-12-31. The base read was taken on <code>ddbdd43b</code>, the commit PR 1844 branched from. The release that carries this page is the number in its own <code>landing-version</code> field, written by the landing in its bump commit; this prose names no release number, so it cannot go stale when another lane spends one first.</p>
+
+<div class="cards">
+  <div class="card"><b>188 of 188</b><span>on the base commit <code>ddbdd43b</code>: the denominator check PASSES, so the fault was not inherited</span></div>
+  <div class="card"><b>188 of 188</b><span>on origin/main <code>16b7e624</code>, three runs, so PR 1844 did not regress it either</span></div>
+  <div class="card"><b>1 frame</b><span>between the bar read and the hover read reds that one check, and nothing else about the bar changes</span></div>
+  <div class="card"><b>189 of 189</b><span>the fixed gate, and again with the same frame forced: the check now reads the turn it judges</span></div>
+  <div class="card"><b>0 weakened</b><span>assertions: the regex under test is byte-identical before and after</span></div>
+</div>
+
+<h2>What the row asked</h2>
+<p>Row 1772 came out of row 1764's closing TODO, and it was an ORDER, not a licence to edit the check:</p>
+<ul>
+  <li>run <code>verify:row-chips</code> on the base commit PR 1844 branched from, and quote both lines, so "inherited or new" is answered rather than assumed;</li>
+  <li>if inherited, say so plainly and fix it here only if the fix is small and local;</li>
+  <li>if new, treat it as a regression from PR 1844 and find the cause before touching the assertion;</li>
+  <li>and do not weaken the check to make it pass: the denominator right and the bar wrong means fix the bar; the bar right and the assertion stale means say what it should assert and why.</li>
+</ul>
+<p>The reading behind the row was 187 of 188 on merged main, failing <code>…and states the denominator with the pending count inside it</code> on the worktrees bar's still-classifying share.</p>
+
+<h2>1. The base read, as it came back</h2>
+<p>The base is <code>ddbdd43b</code>: <code>git merge-base 8d0f6848 7dcf67e8</code>, where <code>8d0f6848</code> is PR 1844's own head and <code>7dcf67e8</code> is the main tip its squash merge <code>d12c87a2</code> was replayed onto. The base tree was exported with <code>git archive</code> into scratch (no worktree was cut for it, per the brief) and the gate run there, from that tree's own code:</p>
+<pre>cd &lt;scratch&gt;/base-ddbdd43b &amp;&amp; npm run verify:row-chips</pre>
+<p>The two lines, verbatim:</p>
+<pre>PASS  …and states the denominator with the pending count inside it: the bar is each count's share of the 1 counted row, 1 still classifying; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict
+
+-- 188 checks, 0 failed</pre>
+<p class="note"><b>So the fault is not inherited.</b> The check that row 1772 names passes on the commit PR 1844 branched from, with the pending clause present in the rendered sentence. The row's first question is answered, and it is not the answer the row expected to have to weigh.</p>
+
+<h2>2. It is not a regression from PR 1844 either</h2>
+<p>The same gate on origin/main <code>16b7e624</code> (which carries PR 1844 as <code>d12c87a2</code>) read <span class="ok">188 checks, 0 failed</span> three times in a row, each run building its own fixture in its own throwaway panel. Neither branch of the row's fork applies as stated.</p>
+<p>And PR 1844 could not have reached this check even if it had failed: <code>git diff --stat ddbdd43b HEAD -- public lib tools test</code> touches <code>lib/assistant*</code>, <code>lib/jobs.js</code>, <code>lib/spawn-check.js</code>, two <code>public/board/</code> files, one settings file, and their tests. It does not touch <code>public/core/project-tally.js</code> (the sentence), <code>public/board-scaffold.js</code> (the chip), <code>tools/row-chips-read.mjs</code> (the read) or <code>tools/verify-row-chips.mjs</code> itself: those four files are byte-identical between the base and main, and the assertion's regex is identical too.</p>
+
+<h2>3. The bar is right, and so is the assertion</h2>
+<p>The sentence under test is built in one place, from the counts the bar drew:</p>
+<pre>public/core/project-tally.js:156  function barNote(c) {
+public/core/project-tally.js:157    const total = counted(c);
+public/core/project-tally.js:160    const share = pending ? `, ${pending} still classifying` : "";
+public/core/project-tally.js:161    return `the bar is each count's share of the ${plural(total, "counted row", "counted rows")}${share}; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict`;</pre>
+<p>On the hollow pill (chip-clean's one counted tree flipped to <code>…</code>) <code>counted(c)</code> is 1 and <code>pending</code> is 1, so the sentence reads exactly what the check asserts. The check is the last line of section 16:</p>
+<pre>tools/verify-row-chips.mjs:1568  ok("…and states the denominator with the pending count inside it", /each count's share of the 1 counted row, 1 still classifying/.test(hollowHover.text), hollowHover.text);</pre>
+<p>Everything about the pair is right: the denominator is right, the pending share is right, and the assertion states them. What is wrong is the DISTANCE between them. The bar is read in one page turn (<code>const hollow = await header("chip-clean")</code>, one <code>page.evaluate</code> that returns the strip, the aria, the segments and the rows together) and the sentence is read in the NEXT turn, after <code>page.hover(...)</code>. Between those two turns the board can be replaced from the server, and then the check judges one board against another.</p>
+
+<h2>4. What replaces the board, and which door the section was not holding</h2>
+<p>Section 16 already holds the page's background resync, and says so in its own comment. But the board has two doors, and only one of them asks anything:</p>
+<table>
+  <thead><tr><th>door</th><th>asks</th><th>what it does</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>the 30 s anti-entropy net</td>
+      <td><code>wtLive.shouldResync</code> (<code>public/core/liveness.js:24</code>), asked from <code>public/board/second-hand.js:163</code> inside <code>tickAntiEntropy</code> (<code>:155</code>)</td>
+      <td>this is the one the section held, and holding it is real: the gate replaces the function and reads it back</td>
+    </tr>
+    <tr>
+      <td>the stream</td>
+      <td>nothing</td>
+      <td><code>public/core/sse.js:300</code> (and <code>:307</code> for a delta) hands every frame straight to <code>applySnapshot</code> (<code>public/settings.js:562</code>), which rebuilds <code>state.rows</code> and repaints every project's chips. A frame landing mid-section puts the flipped rows back to what the server has.</td>
+    </tr>
+  </tbody>
+</table>
+<p>The section's comment named the wrong asker for the net as well: it cited <code>public/app.js:9404</code>, which does not consult <code>shouldResync</code> at all. The single caller in <code>public/</code> is <code>public/board/second-hand.js:163</code>, and that is now what the comment says.</p>
+<p>Why a frame is possible at all mid-section: section 11 presses the panel's own per-row read for every tree still classifying (<code>POST /api/refresh/row</code>), and those reads answer before they finish. A read landing later during section 16 pushes a frame, and that frame is enough.</p>
+
+<h2>5. The experiment that produced the reported line</h2>
+<p>Rather than argue the race, it was forced. A scratch copy of the gate (built from the tree, imports rewritten to file URLs, nothing committed) applied the panel's own <code>/api/state?shape=full</code> payload through the page's own <code>applySnapshot</code> between the <code>header("chip-clean")</code> turn and the hover turn, which is exactly what one stream frame does. On the UNFIXED gate that run read <span class="bad">188 checks, 5 failed</span>, and the first of them is the row's check, with the sentence it was given:</p>
+<pre>FAIL  …and states the denominator with the pending count inside it - the bar is each count's share of the 1 counted row; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict</pre>
+<p>Compare the two sentences. The denominator is <b>1 counted row in both</b>, because the server's own row for that tree is <code>MERGED (1 commit)</code>, so the total does not move either way; the only difference is that the restored board has nothing pending, so the <code>, 1 still classifying</code> clause is gone. That is the whole of the reported failure: not a wrong denominator, not a stale assertion, but a sentence read after the state it described was replaced.</p>
+<p>The same frame red four more checks in that same run, all of them the same shape (a page turn judged against a page turn), which is why the fault was not one check's to fix:</p>
+<pre>FAIL  a never-classified row is in NO verdict count: the three counts fell by the two flipped rows - {"rows":4,"merged":0,"noCommits":0,"unmerged":3,"dirty":2,"pending":0} -> {"merged":0,"noCommits":0,"unmerged":2,"pending":1}
+FAIL  …so two trees reading … add nothing to the amber unmerged count - unmerged 3 -> 2 with 1 pending, want 1
+FAIL  the pixel inside the pending share is the card's own pixel, so the card shows through it - rgb(248, 81, 73) inside vs rgb(29, 35, 43) beside
+FAIL  …and it is none of the inks the bar draws with, nor the dark trough it used to be - rgb(248, 81, 73)</pre>
+<p class="note warnbox">And the drift is not only reachable by forcing it. In the experiment run itself, BEFORE its forced frame was applied, the chip-proj half of the same section had already read <code>2 unmerged, 2 dirty, 1 still classifying</code> over two flipped rows: one row had been put back by a frame nobody asked for. That is one run in five on an idle box, which is how a merged main comes to read 187 of 188 for one reporter and 188 of 188 for the next.</p>
+
+<h2>6. The fix, and why it does not weaken the check</h2>
+<p>Section 16 now holds BOTH doors for the length of the section, and hands both back after it:</p>
+<pre>tools/verify-row-chips.mjs:1412  // THE PAGE'S OWN RESYNC IS HELD FOR THIS SECTION (row 1264, met on a loaded run), AND SO IS THE STREAM (row 1772).
+tools/verify-row-chips.mjs:1428    globalThis.__gateApply = globalThis.applySnapshot;
+tools/verify-row-chips.mjs:1429    globalThis.applySnapshot = () => {};
+tools/verify-row-chips.mjs:1581    const applyBack = typeof globalThis.__gateApply === "function";
+tools/verify-row-chips.mjs:1582    if (applyBack) globalThis.applySnapshot = globalThis.__gateApply;</pre>
+<p>The hold is MEASURED, not asserted. After the hollow pill's row is flipped and before the bar is read, the gate fetches the payload the panel itself serves and feeds it through the door the stream uses, then checks the flipped row is still the one the section made (<code>tools/verify-row-chips.mjs:1534-1554</code>). A read-back of a replaced property would prove nothing, which was the shape of the old check; this proves the replacement stops a frame:</p>
+<pre>PASS  …so a real snapshot frame cannot put the flipped rows back under the section: {"before":1,"after":1,"done":[{"verdict":"…","stale":true}],"got":200}</pre>
+<p>No assertion changed. The regex at <code>tools/verify-row-chips.mjs:1568</code> is byte-identical to the base's, the sentence it reads still comes from the rendered <code>.chip-hover</code> of the rendered bar, and the hover is still opened by a real pointer (<code>:1560-1566</code>) and still proved open and on screen. What changed is which page turn the sentence is read in: the same one its bar was.</p>
+<p>The header index at the top of the gate now names the holds among what section 16 drives, so the next reader does not have to rediscover that a frame can red a bar that is right.</p>
+
+<h2>7. What ran</h2>
+<table>
+  <thead><tr><th>run</th><th>tree</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run verify:row-chips</code></td><td>base <code>ddbdd43b</code>, from <code>git archive</code></td><td><span class="ok">188 checks, 0 failed</span> - the named check PASSES</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>origin/main <code>16b7e624</code>, run 1</td><td><span class="ok">188 checks, 0 failed</span></td></tr>
+    <tr><td><code>node tools/verify-row-chips.mjs</code></td><td>origin/main <code>16b7e624</code>, runs 2 and 3</td><td><span class="ok">188 checks, 0 failed</span> both</td></tr>
+    <tr><td>the gate with one frame forced between the two reads</td><td>main's own gate, scratch copy</td><td><span class="bad">188 checks, 5 failed</span> - the reported line, reproduced</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>this tree, fixed</td><td><span class="ok">189 checks, 0 failed</span></td></tr>
+    <tr><td>the FIXED gate with the same frame forced</td><td>this tree, scratch copy</td><td><span class="ok">189 checks, 0 failed</span> - the forced frame is now a no-op</td></tr>
+    <tr><td><code>node --test test/row-chips.test.js</code></td><td>this tree</td><td><span class="ok">20 of 20 pass</span></td></tr>
+  </tbody>
+</table>
+<p>The count moves 188 to 189 because the measured hold is one new check; the frozen pages that quote 188 are records of their own runs and were not edited.</p>
+
+<h2>8. What this does not do</h2>
+<ul>
+  <li>It does not change the bar, the sentence, the assertion or any product code. The denominator was right on every reading taken here, the pending share was right, and the check states both correctly.</li>
+  <li>It does not claim the gate can never go red. It claims the one door section 16 was not holding is held and measured, so a stream frame can no longer split a read from the counts it is judged against.</li>
+  <li>It does not repair the other sections' two-turn reads, which were not in this row's scope. If a frame lands between two turns in another section, that section can still read a bar that moved; the difference is that those checks do not compare a sentence against a count from a different turn.</li>
+</ul>
+
+<h2>9. Where the truth lives</h2>
+<ul>
+  <li>the gate and the fix: <code>tools/verify-row-chips.mjs</code> section 16 (from <code>:1410</code>), the holds at <code>:1423-1432</code>, the measured frame at <code>:1534-1554</code>, the denominator check at <code>:1568</code>;</li>
+  <li>the sentence: <code>public/core/project-tally.js:156-162</code>;</li>
+  <li>the two doors: <code>public/core/sse.js:300</code> and <code>public/board/second-hand.js:163</code>, into <code>applySnapshot</code> at <code>public/settings.js:562</code>;</li>
+  <li>re-run the base read: <code>git archive ddbdd43b | tar -x -C &lt;empty dir&gt;</code>, then <code>npm run verify:row-chips</code> there.</li>
+</ul>
+
+<footer>
+  Measured on <code>20261231_1945_KEY-741984_rowChipsBaseRead</code> at its landing commit, against base <code>ddbdd43b</code> and origin/main <code>16b7e624</code>, on 2026-12-31. This page is frozen at the version it measured: a later main is a new page, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
