@@ -109,6 +109,14 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
   // tags), which the tab draws as no filter row rather than as "no tags".
   const tagDoc = tagStore && typeof tagStore.statusOf === "function" ? tagsView(tagStore) : null;
   const tagIdsOf = (init) => (Array.isArray(init.tagIds) ? init.tagIds.slice() : []);
+  const rowCache = new Map();
+  const rowLookup = (project, treePath) => {
+    const key = `${String(project ?? "")}\0${normTreePath(treePath)}`;
+    if (rowCache.has(key)) return rowCache.get(key);
+    const row = typeof rowFor === "function" ? rowFor(project, treePath) || null : null;
+    rowCache.set(key, row);
+    return row;
+  };
   const board = timeSync("fold.queues", () =>
     assistants.map((rec) => {
       let view = null;
@@ -139,7 +147,7 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
       initiatives.treesFor(init.id).map((rec) => {
         const found = projectForPath(rec.path) || null;
         const project = String(found?.name || "").trim();
-        const row = project ? rowFor(project, rec.path) : null;
+        const row = project ? rowLookup(project, rec.path) : null;
         return {
           key: rec.key,
           path: rec.path,
@@ -230,7 +238,7 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
         // A tree attached to two initiatives puts the SAME row under both - each initiative's document is built from
         // its own tree keys, and a queue row is one entry in each, never two within one.
         taskRows: mine
-          .map((task) => taskRowOf(task, now, rowFor))
+          .map((task) => taskRowOf(task, now, rowLookup))
           .sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")) || Number(y.id) - Number(x.id)),
         // The row's own clock when it has one; a recorded assistant whose only filing is on this card keeps the
         // filing's time rather than drawing as an assistant with no stamped work at all.
@@ -263,7 +271,7 @@ export function initiativesView({ initiatives, projectForPath, rowFor, assistant
     // answer for THIS read about the switch on the wave before it - so the tab and GET /api/waves evaluate the auto
     // switch in the same fold, at the same moment, from the same evidence map.
     const lane = waves
-      ? timeSync("fold.lanes", () => waveLane({ waves, initiativeId: init.id, tasks: waveTasks, rowFor, templateExists, evidenceFor }))
+      ? timeSync("fold.lanes", () => waveLane({ waves, initiativeId: init.id, tasks: waveTasks, rowFor: rowLookup, templateExists, evidenceFor }))
       : { waves: [], skipped: [], currentId: null };
     return {
       id: init.id,
