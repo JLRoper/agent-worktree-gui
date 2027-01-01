@@ -194,7 +194,8 @@ test("recoveryTreeOf reads the cut's own fitness measurement, and only that shap
 // Measured 2026-12-04 14:12: row 935's tree held SEVEN modified files and no commit after a panel restart, and the
 // scanned row still said NO COMMITS with dirty 0. The pre-flight answered "already finished ... cut a FRESH tree",
 // which would have left the seven files behind. The split must be decided on git's answer, and a genuinely empty
-// tree must still read finished.
+// tree must still refuse a line that NAMES it - now as a tree that HOLDS NOTHING, told apart from landed work, with
+// a remedy the plain line performs (queue row 1817).
 test("a dirty tree with nothing committed RESUMES, and a genuinely empty one still REFUSES (queue row 952)", () => {
   const scanned = noCommits(); // the cheap read: NO COMMITS, dirty 0, ahead 0
   const sevenFiles = { read: true, dirty: 7, ahead: 0, behind: 0, branch: "wtgui/killed-tree" };
@@ -210,10 +211,12 @@ test("a dirty tree with nothing committed RESUMES, and a genuinely empty one sti
   const empty = { read: true, dirty: 0, ahead: 0, behind: 0, branch: "wtgui/killed-tree" };
   const finished = landedTreeOf(scanned, { measured: empty });
   assert.equal(finished.recovery, false, "zero modified and zero commits is a tree with nothing in it");
+  assert.equal(finished.empty, true, "and it is told apart from a landed branch: it HOLDS NOTHING (queue row 1817)");
   const refuse = landedTreeCut({ row: scanned, measured: empty, taskId: 952, mainBranch: "main" });
   assert.equal(refuse.refusal?.code, "tree_landed", "and a row aimed at it is still refused");
-  assert.match(refuse.refusal.reason, /already finished \(NO COMMITS/);
-  assert.match(refuse.refusal.remedy, /cut row #952 a FRESH tree/);
+  assert.match(refuse.refusal.reason, /holds nothing \(NO COMMITS/);
+  assert.match(refuse.refusal.remedy, /write the SPAWN for row #952 without IN/);
+  assert.match(refuse.refusal.remedy, /makes a FRESH tree from main/);
 });
 
 test("the measurement never overrules what makes a tree held or landed (queue row 952)", () => {
