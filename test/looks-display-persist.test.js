@@ -142,14 +142,15 @@ test("the margin and the add-agent bar's place survive a node restart", async (t
   const bootOptions = { dir, keep: true, config: { threads: 1, worktreeSeconds: 60 } };
 
   const first = await boot(bootOptions);
-  const saved = await post(first.base, "/api/settings/looks", { body: { addBarBright: 85, addBarTop: false, cmdLook: CARD } });
+  const saved = await post(first.base, "/api/settings/looks", { body: { addBarBright: 85, addBarTop: false, cmdLook: CARD, theme: "nordic-frost" } });
   assert.equal(saved.status, 200, saved.text);
   assert.equal(saved.json.looks.addBarBright, 85);
   assert.equal(saved.json.looks.addBarTop, false);
   assert.deepEqual(saved.json.looks.cmdLook, CARD);
+  assert.equal(saved.json.looks.theme, "nordic-frost");
   // The four the record already had are completed from the defaults, because a record is whole (lib/looks.js).
   assert.equal(saved.json.looks.termSize, 11.5);
-  assert.deepEqual(saved.json.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook"]);
+  assert.deepEqual(saved.json.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook", "theme"]);
   await first.stop();
 
   // THE RESTART. Same folder, new process: the record is read from config.json, not from the process that wrote it.
@@ -159,12 +160,14 @@ test("the margin and the add-agent bar's place survive a node restart", async (t
     assert.equal(file.looks.addBarBright, 85, "config.json holds the green");
     assert.equal(file.looks.addBarTop, false, "and the bar's place");
     assert.deepEqual(file.looks.cmdLook, CARD, "and the card's seven numbers, both margins included");
+    assert.equal(file.looks.theme, "nordic-frost", "and the panel theme");
 
     const settings = (await (await fetch(`${second.base}/api/state`)).json()).settings;
     assert.equal(settings.looks.addBarBright, 85, "/api/state carries it after the restart");
     assert.equal(settings.looks.addBarTop, false);
     assert.deepEqual(settings.looks.cmdLook, CARD);
-    assert.equal(settings.looksHeld.length, 7, "and the file is known to hold all seven now");
+    assert.equal(settings.looks.theme, "nordic-frost");
+    assert.equal(settings.looksHeld.length, 8, "and the file is known to hold all eight now");
 
     // A page with an EMPTY cache - another origin, another browser - paints the record it is handed.
     const page = makePage({ stored: {} });
@@ -262,7 +265,7 @@ test("the route refuses a value it cannot store, naming the box the reader moved
   });
   const panel = await boot({ dir, keep: false, config: { threads: 1, worktreeSeconds: 60 } });
   try {
-    const good = await post(panel.base, "/api/settings/looks", { body: { addBarBright: 60, addBarTop: true, cmdLook: { side: 20 } } });
+    const good = await post(panel.base, "/api/settings/looks", { body: { addBarBright: 60, addBarTop: true, cmdLook: { side: 20 }, theme: "espresso-amber" } });
     assert.equal(good.status, 200, good.text);
 
     const bad = [
@@ -276,6 +279,8 @@ test("the route refuses a value it cannot store, naming the box the reader moved
       [{ cmdLook: { rows: 9 } }, /the command card's preview rows must be a whole number from 1 to 8/],
       [{ cmdLook: { margin: 4 } }, /the command card's look has no field "margin"/],
       [{ cmdLook: 30 }, /the command card's look must be an object/],
+      [{ theme: "neon-disco" }, /the panel theme must be one of slate, nordic-frost, espresso-amber, catppuccin-mocha, linear-oled, paper-daylight/],
+      [{ theme: 42 }, /the panel theme must be one of slate, nordic-frost, espresso-amber, catppuccin-mocha, linear-oled, paper-daylight/],
     ];
     for (const [body, needle] of bad) {
       const refused = await post(panel.base, "/api/settings/looks", { body });
@@ -284,6 +289,7 @@ test("the route refuses a value it cannot store, naming the box the reader moved
     }
     const file = JSON.parse(await readFile(panel.configPath, "utf8"));
     assert.equal(file.looks.addBarBright, 60, "a refused write leaves the last good value");
+    assert.equal(file.looks.theme, "espresso-amber", "and the last good theme");
     assert.deepEqual(file.looks.cmdLook, { ...CMD_LOOK_DEFAULTS, side: 20 }, "and the half-saved card keeps its other six");
   } finally {
     await panel.stop();

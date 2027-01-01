@@ -116,7 +116,7 @@ window.WMApp.settings = {
   applyProjectHue, applyFlashTime,
   applyColumnWidths, applyFitMode, applyStabilize,
   applyJobSnapshot, applySnapshot,
-  applyZoom, applyFont, applyTermStyle, applyTextStyle, applyContrast,
+  applyZoom, applyFont, applyTermStyle, applyTextStyle, applyTheme, applyContrast,
   applyAddBarBrightness, applyAddBarTop, applyGreyFlash,
   applySkillsFold, applyProviderProfile, applyScanRootsAnswer, applySettings,
 };
@@ -9197,6 +9197,10 @@ for (const b of document.querySelectorAll("[data-stream-lines-set]")) {
 }
 paintStreamSpeed();
 
+$("theme")?.addEventListener("change", (e) => applyTheme(e.target.value));
+for (const b of document.querySelectorAll("[data-theme-set]")) {
+  b.addEventListener("click", () => applyTheme(b.dataset.themeSet));
+}
 $("contrast")?.addEventListener("input", (e) => applyContrast(Number(e.target.value)));
 $("addbar-bright")?.addEventListener("input", (e) => applyAddBarBrightness(Number(e.target.value)));
 $("addbar-top")?.addEventListener("change", (e) => applyAddBarTop(Boolean(e.target.checked)));
@@ -9333,6 +9337,7 @@ initCommandCardLook();
 // second hand (clockTick below, registered on public/core/panel-clock.js).
 applyGreyFlash(greyFlashOn());
 if ($("stabilize-reorder")) $("stabilize-reorder").checked = stabilizeOn();
+applyTheme(themeSetting(), { save: false });
 applyContrast(contrastSetting(), { save: false });
 applyAddBarBrightness(addBarBrightnessSetting(), { save: false });
 applyAddBarTop(addBarAtTop(), { save: false });

@@ -65,6 +65,15 @@
        (public/queue-cards.js taskCardHtml, mode "compact"), so the few rules that mode adds live beside it rather
        than inside style.css, where every card's shared block is owned by all of them. -->
   <link rel="stylesheet" href="/core/task-card.css" />
+  <link rel="stylesheet" href="/core/themes.css" />
+  <script>
+    try {
+      var _t = localStorage.getItem("wtgui.theme");
+      if (_t === "nordic-frost" || _t === "espresso-amber" || _t === "catppuccin-mocha" || _t === "linear-oled" || _t === "paper-daylight") {
+        document.documentElement.dataset.theme = _t;
+      }
+    } catch (_) {}
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -724,7 +733,45 @@
         </div>
         <div class="settings-preview mono" id="stream-preview">…</div>
 
-        <label class="settings-row settings-gap" for="contrast" title="How far apart the layered panels sit: 0% makes every layer one neutral, 100% pushes the page to near-black and lifts the panels.">
+        <label class="settings-row settings-gap" for="theme" title="The panel-wide colour theme. Slate is the default resting palette; the other five apply full surface, ink, and semantic palettes. Kept in this panel's config.json (looks.theme) so every browser draws it, and applied at once.">
+          <span>Theme <span class="settings-info">ⓘ</span></span>
+          <select id="theme">
+            <option value="slate">Slate (default)</option>
+            <option value="nordic-frost">Nordic Frost</option>
+            <option value="espresso-amber">Espresso Amber</option>
+            <option value="catppuccin-mocha">Catppuccin Mocha</option>
+            <option value="linear-oled">Graphite OLED</option>
+            <option value="paper-daylight">Paper Daylight</option>
+          </select>
+        </label>
+        <div class="theme-swatches" id="theme-swatches" role="group" aria-label="Theme presets">
+          <button type="button" class="theme-swatch" data-theme-set="slate" aria-pressed="true" title="Slate (default)">
+            <span class="theme-swatch-chip"><span style="background:#0f1115"></span><span style="background:#161a21"></span><span style="background:#4a90d9"></span></span>
+            <span class="theme-swatch-label">Slate</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-set="nordic-frost" aria-pressed="false" title="Nordic Frost">
+            <span class="theme-swatch-chip"><span style="background:#242933"></span><span style="background:#2e3440"></span><span style="background:#88c0d0"></span></span>
+            <span class="theme-swatch-label">Nordic</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-set="espresso-amber" aria-pressed="false" title="Espresso Amber">
+            <span class="theme-swatch-chip"><span style="background:#141210"></span><span style="background:#1c1915"></span><span style="background:#e0a43b"></span></span>
+            <span class="theme-swatch-label">Espresso</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-set="catppuccin-mocha" aria-pressed="false" title="Catppuccin Mocha">
+            <span class="theme-swatch-chip"><span style="background:#181825"></span><span style="background:#1e1e2e"></span><span style="background:#89b4fa"></span></span>
+            <span class="theme-swatch-label">Mocha</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-set="linear-oled" aria-pressed="false" title="Graphite OLED">
+            <span class="theme-swatch-chip"><span style="background:#09090b"></span><span style="background:#101014"></span><span style="background:#6366f1"></span></span>
+            <span class="theme-swatch-label">Graphite</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-set="paper-daylight" aria-pressed="false" title="Paper Daylight">
+            <span class="theme-swatch-chip"><span style="background:#f4f6f8"></span><span style="background:#ffffff"></span><span style="background:#0969da"></span></span>
+            <span class="theme-swatch-label">Paper</span>
+          </button>
+        </div>
+
+        <label class="settings-row settings-gap" id="contrast-row" for="contrast" title="How far apart the layered panels sit: 0% makes every layer one neutral, 100% pushes the page to near-black and lifts the panels. Applies to the Slate theme.">
           <span>Panel contrast <span class="settings-info">ⓘ</span></span>
           <input id="contrast" type="range" min="0" max="100" step="5" value="15">
           <span class="settings-unit mono" id="contrast-pct">15%</span>
@@ -732,6 +779,7 @@
         <div class="settings-preview contrast" id="contrast-preview" title="the layers this controls, darkest to lightest">
           <span style="background: var(--console)"></span><span style="background: var(--bg)"></span><span style="background: var(--surface)"></span><span style="background: var(--panel)"></span><span style="background: var(--card)"></span><span style="background: var(--band)"></span><span style="background: var(--panel-2)"></span>
         </div>
+        <div class="theme-contrast-note" id="theme-contrast-note" hidden>Panel contrast applies to Slate. Switch back to Slate to adjust it.</div>
         <label class="settings-row settings-gap" for="addbar-bright" title="The green of the + bar in a worktree's agents — the button that starts another agent in that worktree. It is meant to be bright and solid, but bright is not the same number on every screen. This scale moves its lightness and saturation together: 0% is a deep, quiet green, 100% the vivid one. Kept in this panel's config.json (looks.addBarBright) so every browser draws it, and applied at once.">
           <span>Add-agent bar <span class="settings-info">ⓘ</span></span>
           <input id="addbar-bright" type="range" min="0" max="100" step="5" value="40">

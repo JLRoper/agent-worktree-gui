@@ -41,7 +41,7 @@
 (function (root) {
   "use strict";
 
-  // The seven values, and the key this browser has cached each under. The hue key is the one public/app.js has always
+  // The eight values, and the key this browser has cached each under. The hue key is the one public/app.js has always
   // written (`PROJECT_HUE_KEY`), and the rest are the Display tab's own keys.
   const KEYS = Object.freeze({
     projectHues: "wm.projectHues",
@@ -51,6 +51,7 @@
     addBarBright: "wtgui.addbar",
     addBarTop: "wtgui.addbarTop",
     cmdLook: "wtgui.cmdLook",
+    theme: "wtgui.theme",
   });
   const FIELDS = Object.freeze(Object.keys(KEYS));
   const ROUTE = "/api/settings/looks";
@@ -62,6 +63,7 @@
     addBarBright: 40,
     addBarTop: true,
     cmdLook: CMD_LOOK_DEFAULTS,
+    theme: "slate",
   });
 
   // A storage that refuses to be read is no storage at all (a locked-down browser throws on the property itself).
@@ -118,13 +120,14 @@
       addBarBright: looks.addBarBright,
       addBarTop: looks.addBarTop,
       cmdLook: cmdLookOf(looks.cmdLook),
+      theme: looks.theme,
     };
   }
 
   /**
    * What this browser is painting right now: the hue map out of the cache, and the numbers out of the same readers
-   * the paint uses (`termSize`, `termWeight`, `conRowSpace`, `addBarBrightnessSetting`, `addBarAtTop` and `cmdLook` in
-   * public/app.js). `has` is whether the cache carries ANY of the seven keys - a browser that has never been used
+   * the paint uses (`termSize`, `termWeight`, `conRowSpace`, `addBarBrightnessSetting`, `addBarAtTop`, `cmdLook` and
+   * `themeSetting` in public/app.js / public/settings.js). `has` is whether the cache carries ANY of the eight keys - a browser that has never been used
    * must adopt nothing, or a fresh tab would freeze the defaults onto a server another browser's values were about
    * to fill.
    */
@@ -141,6 +144,7 @@
         addBarBright: typeof addBarBrightnessSetting === "function" ? addBarBrightnessSetting() : DEFAULTS.addBarBright,
         addBarTop: typeof addBarAtTop === "function" ? addBarAtTop() : DEFAULTS.addBarTop,
         cmdLook: typeof cmdLook === "function" ? cmdLook() : { ...CMD_LOOK_DEFAULTS },
+        theme: typeof themeSetting === "function" ? themeSetting() : DEFAULTS.theme,
       },
     };
   }
@@ -152,14 +156,15 @@
       if (field === "projectHues") out.projectHues = Object.fromEntries(values.projectHues);
       else if (field === "termWeight") out.termWeight = String(values.termWeight);
       else if (field === "cmdLook") out.cmdLook = cmdLookOf(values.cmdLook);
+      else if (field === "theme") out.theme = String(values.theme || DEFAULTS.theme);
       else out[field] = values[field];
     }
     return out;
   }
 
   /**
-   * A stable line for a record, so a snapshot that says the same thing costs no repaint. It describes ALL seven values
-   * whatever names a paint is speaking about: two frames that carry the same seven draw the same screen, so there is
+   * A stable line for a record, so a snapshot that says the same thing costs no repaint. It describes ALL eight values
+   * whatever names a paint is speaking about: two frames that carry the same eight draw the same screen, so there is
    * nothing to repaint between them.
    */
   function signature(values) {
@@ -170,7 +175,7 @@
       .join(",");
     const card = cmdLookOf(values.cmdLook);
     const cardLine = Object.keys(card).map((key) => `${key}:${card[key]}`).join(",");
-    return `${values.termSize}|${values.termWeight}|${values.conRowSpace}|${values.addBarBright}|${values.addBarTop ? 1 : 0}|${cardLine}|${hues}`;
+    return `${values.termSize}|${values.termWeight}|${values.conRowSpace}|${values.addBarBright}|${values.addBarTop ? 1 : 0}|${cardLine}|${values.theme || DEFAULTS.theme}|${hues}`;
   }
 
   // The record this page last painted, and how many saves it has asked for. `seq` is what keeps a slow answer from
@@ -188,6 +193,7 @@
     if (speaking.has("addBarBright")) writeKey(KEYS.addBarBright, values.addBarBright, storage);
     if (speaking.has("addBarTop")) writeKey(KEYS.addBarTop, values.addBarTop ? "1" : "0", storage);
     if (speaking.has("cmdLook")) writeKey(KEYS.cmdLook, JSON.stringify(cmdLookOf(values.cmdLook)), storage);
+    if (speaking.has("theme")) writeKey(KEYS.theme, values.theme || DEFAULTS.theme, storage);
   }
 
   /**
@@ -223,6 +229,9 @@
     }
     if (speaking.has("cmdLook") && typeof applyCommandCardLook === "function") {
       applyCommandCardLook(cmdLookOf(values.cmdLook), { save: false });
+    }
+    if (speaking.has("theme") && typeof applyTheme === "function") {
+      applyTheme(values.theme, { save: false });
     }
     if (keepCache) cacheLocally(values, storage, names);
     return true;
@@ -277,6 +286,9 @@
       cmdLook: overrides.cmdLook !== undefined
         ? overrides.cmdLook
         : typeof cmdLook === "function" ? cmdLook() : { ...CMD_LOOK_DEFAULTS },
+      theme: overrides.theme !== undefined
+        ? String(overrides.theme)
+        : typeof themeSetting === "function" ? themeSetting() : DEFAULTS.theme,
     };
     return post(serialise(values, names), false, names);
   }

@@ -104,9 +104,10 @@ test("every settings surface survives a node restart", async (t) => {
       addBarBright: 75,
       addBarTop: false,
       cmdLook: CARD,
+      theme: "linear-oled",
     });
-    const LOOKS = { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65, addBarBright: 75, addBarTop: false, cmdLook: CARD };
-    assert.deepEqual(looks.looks, LOOKS, "the answer is the whole record, the three new names included");
+    const LOOKS = { projectHues: { demo: 123 }, termSize: 13, termWeight: "600", conRowSpace: 1.65, addBarBright: 75, addBarTop: false, cmdLook: CARD, theme: "linear-oled" };
+    assert.deepEqual(looks.looks, LOOKS, "the answer is the whole record, the theme included");
 
     // The project row waits for discovery: the board merges config.projects onto the repository it scanned.
     const board = await waitForState(first.base, (s) => (s.projects || []).some((p) => p.name === "demo"), "demo to be discovered");
@@ -216,10 +217,11 @@ test("every settings surface survives a node restart", async (t) => {
         addBarBright: 75,
         addBarTop: false,
         cmdLook: { rows: 3, side: 18, pad: 8, padTop: 0, padBottom: 0, blank: 0, con: 14 },
+        theme: "linear-oled",
       },
-      "the panel's looks - the colours, the console's size and leading, the add-agent bar, the command card",
+      "the panel's looks - the colours, the console's size and leading, the add-agent bar, the command card, the theme",
     );
-    assert.deepEqual(state.settings.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook"], "and the file holds all seven after the restart");
+    assert.deepEqual(state.settings.looksHeld, ["projectHues", "termSize", "termWeight", "conRowSpace", "addBarBright", "addBarTop", "cmdLook", "theme"], "and the file holds all eight after the restart");
 
     // Push: the repository defaults with their force-override, and the project's own row. The project row resolves
     // on the first discovery sweep after a boot, not at the moment /api/state first answers (the board opens on the
