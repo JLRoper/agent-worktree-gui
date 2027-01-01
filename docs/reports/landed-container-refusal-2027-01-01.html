@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.95.10">
+<title>A landed container is cleared by the branch, not the record - queue row 1794</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 62rem; margin: 2.5rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin-bottom: 0.25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2.25rem; border-bottom: 1px solid #8884; padding-bottom: 0.25rem; }
+  .sub { color: #6b7280; margin: 0 0 1.5rem; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; }
+  pre { background: #8881; border-left: 3px solid #8886; padding: 0.7rem 0.9rem; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 0.75rem 0 1rem; font-size: 0.9rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid #8883; }
+  th { font-weight: 600; }
+  .yes { font-weight: 600; }
+  .note { background: #8881; padding: 0.8rem 1rem; border-left: 3px solid #8886; margin: 1rem 0; }
+  ul { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<h1>A landed container is cleared by the branch, not by the record</h1>
+<p class="sub">Queue row 1794 · the panel's container refusal and the pre-flight that disagreed with it · measured on
+<span class="v">v3.95.9</span> (main <code>4101b560</code>), written on the <span class="v">3.95.10</span> landing ·
+2027-01-01</p>
+
+<h2>The one sentence this report answers</h2>
+<p class="yes">Yes - an operator can now clear a landed-container refusal from the message alone: the refusal names the
+branch, the exact command that deletes it on the remote (or the local delete when it was never pushed), the alternative
+of a new container, and - when the project's turnover list does not name the branch - says plainly that the list is not
+the cause.</p>
+
+<h2>What was measured, 2027-01-01 11:41Z</h2>
+<p>Two runs of row 1726 (jobs <code>44c9c0b3</code> and <code>560661cf</code>) died 13 and 33 seconds in, each with no
+tree, no commit and no final message. The journal carries the same refusal twice:</p>
+<pre>refused, no tree cut: the feature's turnover branch `20270101_0546_KEY-741984_governanceSuiteTruth4`
+has already landed on origin/main - a landed branch is not a container, so a KIND turnover cut cannot
+stand on it. File the work under a new task id, or remove `20270101_0546_KEY-741984_governanceSuiteTruth4`
+from the project's turnover branches.</pre>
+<ul>
+  <li>The project's <code>turnoverBranches</code> read empty to the operator, and
+      <code>GET /api/assistant/spawn-check</code> on the same row answered <code>ok</code> a minute before the cut.</li>
+  <li>The branch was still on <strong>origin</strong>, and git showed it merged into main through its merge commit.</li>
+  <li><code>git push origin --delete</code> on that branch made the very next cut stand and cut a tree. Nothing in the
+      project record was touched.</li>
+</ul>
+<p>So the wall is the BRANCH, and the sentence sent the operator at a field.</p>
+
+<h2>Why the two doors disagreed</h2>
+<p>Two mechanisms, both read out of the build before the change:</p>
+<table>
+  <tr><th>the cut</th><th>the pre-flight</th></tr>
+  <tr>
+    <td>The container branch a <code>KIND turnover</code> cut stands on is resolved through
+        <code>jobs.turnoverBranchFor</code> (<code>lib/project-turnover.js</code> <code>turnoverLookup</code>), which
+        answers the project's single keyless entry for an unkeyed cut
+        (<code>lib/project-turnover.js:882</code>). <code>makeWorktree</code> then measured THAT branch
+        (<code>lib/jobs.js</code> container block) and the cut on it was refused.</td>
+    <td>The pre-flight planned the container from the row's KEY alone
+        (<code>planTurnoverCut</code> then <code>turnoverBranchForKey</code>), and a keyless single entry answers
+        <code>""</code> for any key - so it planned a brand-new derived branch, which by construction cannot have
+        landed, and answered <code>ok</code>.</td>
+  </tr>
+  <tr>
+    <td><code>turnoverStartRefOf</code> materialises a local branch from the remote-tracking ref before the container is
+        measured, so the branch looked LOCAL to the measurement even when the checkout had never carried it
+        (<code>lib/jobs.js</code>, the base-ref step).</td>
+    <td><code>landedTurnoverBranch</code> read <code>refs/heads</code> only, so a branch that stood only on the remote
+        was invisible to it - and a local delete alone would not have cleared the wall either.</td>
+  </tr>
+</table>
+<p>The old remedy named neither the branch's place nor the record's own answer, so the operator's only route was the
+one they found by hand, four times in one night.</p>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong>One function, both doors.</strong> <code>jobs.containerPlanFor</code> (<code>lib/jobs.js:3384</code>)
+      resolves the container in the cut's own order - the branch named for this cut
+      (<code>turnoverBranchFor</code>), then the plan for the feature's key, then a fresh name - measures whether it has
+      landed, and answers whether the project's list still names it. The cut (<code>lib/jobs.js:4294</code>) and the
+      pre-flight (<code>Assistant#cutContainerCheck</code>, <code>lib/assistant.js:2221</code> -> 
+      <code>jobs.turnoverContainerCheck</code>, <code>lib/jobs.js:3423</code>) call it with the same arguments.</li>
+  <li><strong>The measurement reads the remote too.</strong> <code>landedTurnoverBranch</code>
+      (<code>lib/jobs.js:3330</code>) reads the local branch first and the remote-tracking ref second, and reports
+      <code>where</code>. A remote-only branch has no local reflog, so its proof is the merge
+      (<code>rev-list --ancestry-path --merges</code> from the tip to main) - "main took this branch in".</li>
+  <li><strong>The sentence names the act.</strong> <code>turnoverLandedRefusal</code>
+      (<code>lib/spawn-check.js:1268</code>) now reads
+      <code>git push origin --delete &lt;branch&gt;</code> for a branch standing on the remote, or
+      <code>git branch -D &lt;branch&gt;</code> for one that was never pushed, offers a new container with a new task
+      id, and then states the record's own answer: <em>still name it - remove it there too</em>, or
+      <em>do NOT name it, so that field is not the cause</em>. The whole sentence is 406 characters for the measured
+      branch, so the console's 500-character clip no longer eats the record half.</li>
+  <li><strong>The key a ROW line files under.</strong> A <code>ROW &lt;id&gt;</code> line files under no campaign
+      key, so the check needed the same fact: <code>?rowToken=1</code> on the task form
+      (<code>routes/assistant-spawn-check.js:317</code>) and <code>cutContainerCheck</code>'s own key rule.</li>
+</ul>
+
+<h2>The four fixture pairs</h2>
+<p>One real repository with a real bare remote per test (<code>test/turnover-landed-container.test.js</code>), the
+panel's own <code>Jobs</code>, <code>Assistant</code> and route handler. Each pair is printed by the test itself, cut
+first and the route's own <code>spawn-check</code> beside it on the same state:</p>
+<pre>pair 1 - cut refused(turnover-landed) / check refused(turnover-landed) - one sentence, both doors | both name `git push origin --delete 20270101_0546_KEY-741984_governanceSuiteTruth4`; cut's sentence 406 chars
+pair 2 - cut allowed / check allowed | cut made 20270101_0546_KEY-741984_governanceSuiteTruth4 after `git push origin --delete 20270101_0546_KEY-741984_governanceSuiteTruth4`; the record was not touched
+pair 3 - cut allowed / check allowed | record keeps `20270101_0900_KEY-741984_unmergedContainer`; nothing was refused
+pair 4 - cut refused(turnover-landed) / check refused(turnover-landed) - one sentence, both doors | both name `git branch -D 20270101_1000_KEY-741984_localOnlyContainer`</pre>
+<table>
+  <tr><th>#</th><th>state</th><th>cut</th><th>spawn-check beside it</th></tr>
+  <tr><td>1</td><td>merged, and still on the remote; the record names it</td><td>refused, <code>turnover-landed</code>, the remote delete named</td><td>refused, the same reason AND remedy, character for character</td></tr>
+  <tr><td>2</td><td>the same project after <code>git push origin --delete</code> and a prune; the record untouched</td><td>allowed - it cuts a tree on the record's own name</td><td>ok</td></tr>
+  <tr><td>3</td><td>the container is not merged</td><td>allowed, and the cut writes the branch to the project's list</td><td>ok</td></tr>
+  <tr><td>4</td><td>merged, but it only ever stood on this checkout</td><td>refused with the LOCAL delete, and no remote command is offered</td><td>refused, the same sentence</td></tr>
+</table>
+<p>The sentence for the state the 11:41Z refusal could not describe (a list that does not name the branch), printed by
+the same test file:</p>
+<pre>delete it on the remote - `git push origin --delete 20270101_0546_KEY-741984_governanceSuiteTruth4`; or cut a new
+container with a new task id. The project's turnover branches do NOT name it, so that field is not the cause</pre>
+
+<h2>What was run, and what it answered</h2>
+<ul>
+  <li><code>node --test test/turnover-landed-container.test.js</code> - <strong>5 pass, 0 fail</strong>; it prints the
+      four pairs above and asserts each check's sentence equals the cut's
+      (<code>assert.equal(`${reason}. ${remedy}.`, cut.message)</code>).</li>
+  <li><code>node --test test/spawn-check*.test.js test/project-turnover.test.js test/landing-cut.test.js</code> -
+      <strong>70 pass, 0 fail</strong>. This includes <code>test/spawn-check-parity.test.js</code>, whose fixture now
+      wires <code>jobs.projectRecordFor</code> the way <code>server.js:3106</code> does, so its cut-versus-check
+      comparison is judged on the same record.</li>
+  <li><code>node --test test/turnover-*.test.js test/container-*.test.js test/orphan-containers.test.js</code> -
+      <strong>135 pass, 0 fail, 4 skipped</strong> (139 tests) after the merge of <code>origin/main</code>.</li>
+  <li><code>npm run test:changed -- --list</code> - the gate's own selection for this diff is <strong>457 files, 52 to
+      88 minutes</strong>, which its own print calls over budget; <code>--only self,text</code> still selects 427. The
+      changed file plus the families that name or import the three touched modules were run instead, and the exact
+      sets are the two lines above. That is the honest reading: the configured gate could not be afforded on this
+      host, and nothing below claims it was green.</li>
+  <li><code>node tools/docs-shape-scan.mjs --check docs/using-the-board.md docs/tree-kinds.md</code> - clean.</li>
+</ul>
+
+<h2>What a later main changes</h2>
+<p>This page measured <code>4101b560</code> (v3.95.9) and states the release that carries it, v3.95.10. A later main is
+a new report, not an edit to this one.</p>
+</body>
+</html>

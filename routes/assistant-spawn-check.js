@@ -310,6 +310,11 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       // row that records one) is the container cut, whose branch may already have landed; a standing tree's recorded
       // kind is compared to it. Absent, the row's own kind answers, and a SPAWN with neither is checked as before.
       kind: String(url.searchParams.get("kind") || "").trim() || null,
+      // THE ROW FORM THE LINE WOULD USE (queue row 1794). A `ROW <id>` line links the row and files under NO campaign
+      // key, so the container it would stand on is the project's own branch for an UNKEYED cut - and a check that
+      // asked for `task <assistant>#<id>` planned a different container and answered ok (measured 2027-01-01 11:41Z).
+      // `rowToken=1` says the line carries `ROW`, exactly as the line form reads it out of the parsed line.
+      rowToken: String(url.searchParams.get("rowToken") || "").trim() === "1",
     });
     // THE HEAD TREE: which OTHER tree is on the branch this cut is about, and is it busy at this moment. `branch=`
     // names the head branch when it is not the named tree's own (a landing started here for a PR whose head a

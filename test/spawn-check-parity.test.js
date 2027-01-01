@@ -79,6 +79,10 @@ function board(t, { dir, project: extra = {} } = {}) {
   // The cut's own plan for a feature's container, wired the way server.js wires it (a lookup by project NAME, so the
   // project's turnover list is read on every call and the check cannot answer from a captured copy).
   jobs.turnoverCutFor = (name, key = "", opts = {}) => planTurnoverCut({ project: project.name === name ? project : null, key, name: opts?.name || "", landing: false });
+  // …AND THE RECORD A NAME STANDS FOR (queue row 1794), the second injection server.js makes. The cut reaches the
+  // project by NAME and the check by RECORD, so without this the two would word the record half of the refusal from
+  // different sources - the drift that run is about.
+  jobs.projectRecordFor = (name) => (project.name === name ? project : null);
   const rows = [];
   const assistant = new Assistant({
     config,

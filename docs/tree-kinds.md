@@ -210,7 +210,10 @@ read leaves the row running until the PR reads MERGED or a person closes the row
 - `lib/spawn-check.js` - `rowRefusal`: a foreign id is refused with every queue that holds it, each row and its tree.
   Also the four reasons both the pre-flight and the cut answer with, chosen by `cutRefusalFor`: `treeKindRefusal` (a
   standing tree keeps its recorded kind) and `turnoverLandedRefusal` (a landed turnover branch is not a container),
-  beside `laneRefusal`, `treeCapRefusal` and `rowRefusal`.
+  beside `laneRefusal`, `treeCapRefusal` and `rowRefusal`. `turnoverLandedRefusal` names the act that clears the
+  refusal (`git push origin --delete <branch>`, or the local delete when the branch was never pushed) and says whether
+  the project's turnover list still names the branch, so an operator is never sent at a field that is already empty
+  (queue row 1794).
 - `lib/assistant/landed.js` - `localCommit`: the commit a branch holds that its parent does not.
 - `lib/assistant/queue-read.js` - `settleTasks`: the research done rule, the review wait, `parseReviewPr`.
 - `lib/assistant/queue.js` - the row schema: `reviewPr` and the settle's `reviewWait` record.
@@ -229,6 +232,7 @@ brief is still read for a kind, and it writes `statedKind: null` with a `by` tha
 | `test/spawn-from.test.js` | the `FROM <ref>` line and grammar, the parent record, the sha refusal, `origin/main` recorded as `main`, and the `KIND` token in the preamble |
 | `test/fresh-base.test.js` | the pure decision and the git read: current, ahead, fast-forward, dirty and diverged, and the card's two write routes |
 | `test/landing-cut.test.js` | a stated implementation at the root is refused; a stated turnover cuts the container itself |
+| `test/turnover-landed-container.test.js` | a landed container is refused by the cut and by the pre-flight in one sentence, the delete named; the same project cuts once the branch leaves the remote; an unmerged container is allowed and written to the list; a merged local-only container is refused with the local delete |
 | `test/backfill-branch-kinds.test.js` | the backfill's heuristics are unchanged and write a null kind with a reason |
 | `test/spawn-row-scope.test.js` | a spawn id is read against the asking assistant's queue: two queues resolve to that row, a foreign id refuses naming both rows and both trees, a unique id is unchanged, a keyless line still cuts, and the card answer and the campaign key obey the same scope |
 | `test/assistant-queue.test.js` | a research row closes on its commit, a review row waits on OPEN and closes on MERGED |
