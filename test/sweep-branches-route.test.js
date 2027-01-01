@@ -154,6 +154,14 @@ test("the board's dry run is the command's text, the first press removes nothing
   assert.ok(squash, "the squash landing was measured");
   assert.equal(squash.deletable, "sweep", squash.why);
   assert.ok(lines.includes(`  ${BRANCHES.squash}: ${squash.why}`), "the line names the branch with its proof beside it");
+  // ---- 1b. THE WARM READ IS THE SAME ANSWER OVER HTTP (queue row 1849) --------------------------------------------
+  // The cache is a read-path fact and never a payload field: the second press of the same chip answers the same rows
+  // and the same text, because the answer is the plan and the plan did not move.
+  const again = await get();
+  assert.equal(again.status, 200, again.json.error || "the second dry run answered");
+  assert.deepEqual(again.json.rows, dry.json.rows, "a warm read answers the same rows");
+  assert.deepEqual(again.json.lines, dry.json.lines, "and the same plan text, line for line");
+  assert.deepEqual(again.json.counts, dry.json.counts, "and the same counts");
   // ---- 6. A KEPT BRANCH'S REFUSAL IS VERBATIM, on the dirty tree and on the worktree ------------------------------
   const dirtyLine = lines.find((one) => one.startsWith(`  ${BRANCHES.dirty}:`));
   assert.ok(dirtyLine, "the dirty branch is listed with its reason");
