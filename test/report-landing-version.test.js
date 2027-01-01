@@ -36,6 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 
 import {
   DECLARATION_FILE,
@@ -49,6 +50,7 @@ import {
   readReleaseLine,
   removeClaim,
   repairLandingVersions,
+  stampablePage,
   writeClaim,
   writeLandingVersions,
 } from "../tools/report-landing-version.mjs";
@@ -61,6 +63,39 @@ const page = (version, extra = "") =>
   `<!doctype html>\n<html lang="en"><head>\n<meta charset="utf-8">\n${landingField(version)}\n<title>t</title>\n</head><body>\n${extra}\n</body></html>\n`;
 
 const prosePage = (extra) => `<!doctype html>\n<html lang="en"><head>\n<meta charset="utf-8">\n<title>t</title>\n</head><body>\n${extra}\n</body></html>\n`;
+
+// A REAL PNG, AND A SMALL ONE (row 1770): signature, IHDR, IDAT, IEND, built here so the fixture's bytes are this
+// test's own statement rather than a blob nobody can read. Its signature carries 0x89, and its compressed stream
+// carries bytes above 0x7f - which is exactly what a UTF-8 round trip destroys: each one becomes U+FFFD, three bytes
+// where there was one, which is the 78 percent growth the three landed captures were found with.
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const byte of bytes) {
+    c ^= byte;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const typed = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(typed), 0);
+  return Buffer.concat([length, typed, crc]);
+}
+
+function png(width = 3, height = 2, rgb = [0x89, 0x40, 0xff]) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // truecolour
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => rgb).flat())]);
+  const idat = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk("IHDR", ihdr), pngChunk("IDAT", idat), pngChunk("IEND", Buffer.alloc(0))]);
+}
 
 // A repository shaped like a landing: a base, a page written against the number the branch carries, the bump commit
 // that declares that number, and the annotated release tag on it. The page and the bump are separate commits because
@@ -291,6 +326,106 @@ test("the write rewrites only the pages git carries, leaves a private copy byte-
   assert.deepEqual([...named.changed, ...named.added], []);
   assert.deepEqual(named.skipped, ["docs/reports/private-copy.html"]);
   assert.equal(await hash(priv), privBefore);
+});
+
+// THE LANDING COPIES A FILE'S BYTES, NEVER ITS CHARACTERS (row 1770). A landing rewrote three PNG captures under
+// docs/reports/assets/bugs-page-grouped/ into text: the correct file starts 89 50 4E 47, the landed one started
+// EF BF BD 50 4E 47, and each was 78 percent larger. The pass that did it reads a file as text and writes it back,
+// and its candidate list was a DIRECTORY PREFIX - `docs/reports/` - which `docs/reports/assets/` is under. This pins
+// both halves of the fix: the extension check refuses a capture outright, and the content check refuses a file that
+// is NAMED like a page whose bytes are not text. Nothing is written to either, and the bytes are the same bytes.
+test("a capture under docs/reports is never decoded: the stamping pass refuses it by name and writes nothing (row 1770)", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-version-binary-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  git(root, "config", "core.excludesFile", fixtureExcludes());
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.48.0" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.48.0 - the version this landing carries");
+  const assetDir = path.join(root, "docs", "reports", "assets", "bugs-page-grouped");
+  await mkdir(assetDir, { recursive: true });
+  const capture = png();
+  const captureAt = path.join(assetDir, "grouped-before.png");
+  await writeFile(captureAt, capture);
+  // THE SAME BYTES UNDER A NAME THAT PASSES THE EXTENSION CHECK: the content test is the only thing between this file
+  // and the write, which is why the fix is two checks and not one.
+  const misnamedAt = path.join(root, "docs", "reports", "looks-like-a-page.html");
+  await writeFile(misnamedAt, capture);
+  // AND THE PAGE THIS LANDING DOES CARRY, so the case also shows the pass still stamps what it is for.
+  await writeFile(path.join(root, "docs", "reports", "the-sweep-report.html"), page("3.47.0"));
+  git(root, "add", "-f", "--", "docs/reports");
+  git(root, "commit", "-q", "-m", "docs(reports): the report, the capture it links, and a mis-named copy");
+
+  const hash = async (file) => createHash("sha256").update(await readFile(file)).digest("hex");
+  const captureBefore = await hash(captureAt);
+  const misnamedBefore = await hash(misnamedAt);
+  assert.equal(capture.subarray(0, 4).toString("hex"), "89504e47", "the fixture really is a PNG");
+
+  // THE GUARDS, READ DIRECTLY: the extension answers first, the bytes second, and each refusal names its reason.
+  assert.deepEqual(stampablePage("docs/reports/assets/bugs-page-grouped/grouped-before.png", capture), {
+    ok: false,
+    text: null,
+    why: "it is not a report page - the landing-version field belongs in a .html page, and a file that is not one is carried by git, never decoded and rewritten as characters",
+  });
+  const bytesVerdict = stampablePage("docs/reports/looks-like-a-page.html", capture);
+  assert.equal(bytesVerdict.ok, false);
+  assert.equal(bytesVerdict.text, null);
+  assert.match(bytesVerdict.why, /its bytes are not valid UTF-8 \(byte 0 is 0x89\), so rewriting it as text would replace it with U\+FFFD and change the file/);
+  assert.equal(stampablePage("docs/reports/the-sweep-report.html", Buffer.from(page("3.48.0"))).ok, true);
+
+  const out = writeLandingVersions({
+    root,
+    version: "3.48.0",
+    base: "HEAD~1",
+    only: ["docs/reports/assets/bugs-page-grouped/grouped-before.png", "docs/reports/looks-like-a-page.html", "docs/reports/the-sweep-report.html"],
+  });
+  assert.equal(out.ok, true, out.error);
+  assert.deepEqual(out.changed, ["docs/reports/the-sweep-report.html"], "the landing's own page is still stamped");
+  assert.deepEqual([...out.added, ...out.skipped], [], "the captures are neither pages to add nor paths git lacks");
+  assert.deepEqual(
+    out.refused.map((r) => r.path),
+    ["docs/reports/assets/bugs-page-grouped/grouped-before.png", "docs/reports/looks-like-a-page.html"],
+    "each file that is not a text page is refused BY NAME",
+  );
+  assert.match(out.refused[0].why, /it is not a report page/);
+  assert.match(out.refused[1].why, /not valid UTF-8 \(byte 0 is 0x89\)/);
+  assert.match(await readFile(path.join(root, "docs", "reports", "the-sweep-report.html"), "utf8"), /content="3\.48\.0"/);
+
+  // NOTHING WAS WRITTEN TO EITHER, and the signature still reads 89 50 4E 47 - the before and after, quoted.
+  assert.equal(captureBefore, await hash(captureAt), "the capture is byte-identical: the pass copied neither its bytes nor its characters");
+  assert.equal(misnamedBefore, await hash(misnamedAt), "the mis-named capture is byte-identical too");
+  const after = await readFile(captureAt);
+  assert.equal(after.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(after.length, capture.length);
+  assert.equal(createHash("sha256").update(after).digest("hex"), createHash("sha256").update(capture).digest("hex"));
+
+  // WHAT THE OLD PATH DID TO THESE VERY BYTES, so this case cannot pass on a tree that regressed quietly: a decode and
+  // re-encode is what the landing wrote, and it starts with the replacement character. The fixture is small, so the
+  // growth here is one byte per high byte rather than the 78 percent the three 85-99 KB captures were found with -
+  // the signature and the length are the two facts that do not depend on size.
+  const asText = Buffer.from(capture.toString("utf8"), "utf8");
+  assert.equal(asText.subarray(0, 8).toString("hex"), "efbfbd504e470d0a");
+  assert.ok(asText.length > capture.length, "the round trip grew the file the way the three landed captures were found");
+
+  // THE CLI FAILS LOUDLY, naming the file and saying nothing was written. Its own candidate list is landingPages
+  // (`.html` only, git's diff), so the capture reaches the writer through the LANDER's list, not this flag - the
+  // mis-named page is the one this door can still hand over, and it is refused by name with nothing written.
+  let code = 0;
+  let stdout = "";
+  let stderr = "";
+  try {
+    stdout = execFileSync(process.execPath, [TOOL, "--write", "3.48.0", "--base", "HEAD~1"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    code = e.status;
+    stdout = String(e.stdout || "");
+    stderr = String(e.stderr || "");
+  }
+  assert.equal(code, 1, `a file it refused is a failure, not a silent skip: ${stdout}${stderr}`);
+  assert.match(stderr, /refused\s+docs\/reports\/looks-like-a-page\.html was not stamped - its bytes are not valid UTF-8 \(byte 0 is 0x89\)/);
+  assert.match(stderr, /nothing was written/);
+  assert.equal(await hash(captureAt), captureBefore, "the CLI wrote nothing to the capture either");
+  assert.equal(await hash(misnamedAt), misnamedBefore, "nor to the mis-named one");
 });
 
 test("a landing that adds one report writes that page and no other page in the folder", async (t) => {

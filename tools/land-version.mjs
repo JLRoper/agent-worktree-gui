@@ -44,7 +44,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { githubRepoUrl, renderRepo } from "./changelog.mjs";
-import { REPORT_DIR, landingPages, writeLandingVersions } from "./report-landing-version.mjs";
+import { REPORT_DIR, isPagePath, landingPages, writeLandingVersions } from "./report-landing-version.mjs";
 import { resolveStateDir } from "../lib/landing-receipt.js";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
@@ -879,6 +879,10 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
   // A PAGE A RELEASE ALREADY CARRIES IS NAMED, NEVER RESTAMPED (row 1694): the release's number is the page's, and the
   // step goes on - it is not this landing's page to relabel.
   for (const f of wrotePages.foreign || []) notes.push(`${f.path} was not restamped - ${f.why}`);
+  // A FILE THAT IS NOT A TEXT PAGE IS REFUSED BY NAME AND LEFT BYTE-IDENTICAL (row 1770), and the line is on the
+  // landing's transcript: the capture that was decoded and rewritten here is what three PNG assets were, and the
+  // refusal is the answer a reader needs rather than a silent skip.
+  for (const f of wrotePages.refused || []) notes.push(`${f.path} was not stamped - ${f.why}; nothing was written`);
   for (const rel of [...(wrotePages.changed || []), ...(wrotePages.added || [])]) carriers.add(rel);
   const claimed = (wrotePages.changed || []).length + (wrotePages.added || []).length;
   if (claimed) notes.push(`${claimed} page${claimed === 1 ? "" : "s"} now name${claimed === 1 ? "s" : ""} v${version}`);
@@ -1012,8 +1016,16 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   // write now decides per page from git instead: a page a RELEASE carries keeps that release's number, and a page no
   // release carries yet is stamped with the number this landing writes. The pull request's own added pages (from the
   // branch diff) and the record are therefore named even when the merge above already carries them.
-  const declaredPages = [...new Set([...pages, ...recordedPages])].filter((rel) => String(rel).startsWith(`${REPORT_DIR}/`));
-  const mergedAdded = mergedPages.filter((rel) => rel.startsWith(`${REPORT_DIR}/`) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null);
+  // THE CANDIDATES ARE PAGES, AND ONLY PAGES (row 1770). Both lists below are built from a DIRECTORY PREFIX, and
+  // `docs/reports/assets/` is under that prefix: the landing that carried three PNG captures handed them to the
+  // stamping pass, which read each capture as text and wrote it back, replacing `0x89` with U+FFFD and growing the
+  // file 78 percent. A prefix says where a file lives; it says nothing about what it is. The extension does, and
+  // report-landing-version.mjs's own writer refuses anything else again - two checks, because a mis-named binary
+  // would pass this one.
+  const declaredPages = [...new Set([...pages, ...recordedPages])].filter((rel) => String(rel).startsWith(`${REPORT_DIR}/`) && isPagePath(rel));
+  const mergedAdded = mergedPages.filter(
+    (rel) => rel.startsWith(`${REPORT_DIR}/`) && isPagePath(rel) && gitOk(root, ["cat-file", "-e", `${merged}^1:${rel}`]) === null,
+  );
   const ownPages = [...new Set([...declaredPages, ...mergedAdded])].filter((rel) => existsSync(path.join(root, rel)));
   const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, ownWrite: Boolean(record && record.status === "written"), date, previous: tipVersion });
   if (!wrote.ok) {

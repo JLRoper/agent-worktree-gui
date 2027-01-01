@@ -171,6 +171,56 @@ import { levelChoice, suggestLevel, versionFor } from "./land-version.mjs";
 
 export const FIELD = "landing-version";
 export const REPORT_DIR = "docs/reports";
+// WHAT THIS PASS MAY REWRITE: A REPORT PAGE, AND NOTHING ELSE (row 1770). The stamping pass reads a file's TEXT and
+// writes it back as text, so any file whose bytes are not text is destroyed by the round trip - and a capture under
+// `docs/reports/assets/` IS under `docs/reports/`, which is the only test the candidate list used to apply. On
+// 2026-12-31 that cost three PNGs: the landing rewrote each capture's 0x89 (the PNG signature's first byte) as
+// U+FFFD, EF BF BD, and grew the files 78 percent, and nothing in the diff a reader reviews said so. The rule is two
+// checks, and both are needed: the PATH must be a page (extension), and the BYTES must survive a UTF-8 round trip
+// (content). A path alone cannot answer it - a mis-named binary is still a binary - and content alone would let a
+// .txt or a .json under the folder be stamped.
+export const PAGE_EXT = ".html";
+
+/** Is this path a page the landing may stamp? The extension, lower-cased, and nothing about the content. This is the
+ * SAME rule tools/verify-landing.mjs applies as REPORT_PAGE (`^docs/reports/.*\.html$`) with the directory half left to
+ * the caller, so a caller can say which half a path failed: this one, or the folder. */
+export function isPagePath(rel) {
+  return String(rel || "").toLowerCase().endsWith(PAGE_EXT);
+}
+
+/**
+ * The file at `rel`, read as text, or the reason it must not be touched. `bytes` is the file as git holds it, never a
+ * decoded string: a string has already lost the answer this asks. A refusal is a NAME and a REASON, so the caller
+ * can print both and write nothing.
+ *
+ * @returns {{ok: boolean, text: string|null, why: string|null}}
+ */
+export function stampablePage(rel, bytes) {
+  if (!isPagePath(rel)) {
+    return {
+      ok: false,
+      text: null,
+      why: `it is not a report page - the ${FIELD} field belongs in a ${PAGE_EXT} page, and a file that is not one is carried by git, never decoded and rewritten as characters`,
+    };
+  }
+  const raw = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes == null ? [] : bytes);
+  const text = raw.toString("utf8");
+  const back = Buffer.from(text, "utf8");
+  if (!back.equals(raw)) {
+    let at = 0;
+    const n = Math.min(back.length, raw.length);
+    while (at < n && back[at] === raw[at]) at += 1;
+    const byte = at < raw.length ? raw[at] : null;
+    return {
+      ok: false,
+      text: null,
+      why:
+        `its bytes are not valid UTF-8 (byte ${at} is ${byte == null ? "missing" : `0x${byte.toString(16).padStart(2, "0")}`}), ` +
+        `so rewriting it as text would replace it with U+FFFD and change the file`,
+    };
+  }
+  return { ok: true, text, why: null };
+}
 // THE REPOSITORY'S OWN DECLARATION, for a repository whose docs carry no release line at all (queue row 1563).
 // A page gate that answers "package.json in the tree being judged has no readable version" refuses EVERY page in a
 // repository that has no package.json - IA/ai-pipeline-gui and IA/ai-development-factory are two, and three green
@@ -1027,8 +1077,12 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
         unresolved.push({ path: rel, claimed: finding.claimed || null, why: "it is neither in the index nor on disk, so no commit and no release carries it", query });
         continue;
       }
-      const before = readFileSync(file, "utf8");
-      const out = removeClaim(before);
+      const judged = stampablePage(rel, readFileSync(file));
+      if (!judged.ok) {
+        unresolved.push({ path: rel, claimed: finding.claimed || null, why: judged.why, query });
+        continue;
+      }
+      const out = removeClaim(judged.text);
       if (apply && out.removed) writeFileSync(file, out.html);
       removed.push({
         path: rel,
@@ -1058,7 +1112,12 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
       finding.claimed && SEMVER.test(String(finding.claimed)) && refExists(root, `v${finding.claimed}`) ? `v${finding.claimed}` : null;
     if (apply) {
       const file = path.join(root, rel);
-      const out = writeClaim(readFileSync(file, "utf8"), release.version);
+      const judged = stampablePage(rel, readFileSync(file));
+      if (!judged.ok) {
+        unresolved.push({ path: rel, claimed: finding.claimed || null, why: judged.why, query: answer });
+        continue;
+      }
+      const out = writeClaim(judged.text, release.version);
       if (out.changed) writeFileSync(file, out.html);
     }
     repaired.push({
@@ -1123,9 +1182,9 @@ export function repairLandingVersions({ root = process.cwd(), base = null, ref =
 // counted and said in one line, so a caller that names a private copy is answered rather than obeyed.
 export function writeLandingVersions({ root = process.cwd(), version, base = null, ref = null, only = null } = {}) {
   if (!SEMVER.test(String(version || ""))) {
-    return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [], kept: [], foreign: [], skipped: [], note: null };
+    return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [], kept: [], foreign: [], skipped: [], refused: [], note: null };
   }
-  if (ref) return { ok: false, error: "--write writes this working tree; it cannot write another ref's files", changed: [], added: [], kept: [], foreign: [], skipped: [], note: null };
+  if (ref) return { ok: false, error: "--write writes this working tree; it cannot write another ref's files", changed: [], added: [], kept: [], foreign: [], skipped: [], refused: [], note: null };
   const baseRef = resolveBase(root, base);
   // A CALLER THAT KNOWS WHICH PAGES THIS LANDING CARRIED SAYS SO, INCLUDING WHEN THE ANSWER IS "NONE": an empty list
   // is a landing with no report page and writes nothing, never "the list was empty, so read the folder". Without a
@@ -1140,6 +1199,7 @@ export function writeLandingVersions({ root = process.cwd(), version, base = nul
       kept: [],
       foreign: [],
       skipped: [],
+      refused: [],
       note: null,
     };
   }
@@ -1150,6 +1210,10 @@ export function writeLandingVersions({ root = process.cwd(), version, base = nul
   const kept = [];
   const foreign = [];
   const skipped = [];
+  // A FILE THIS PASS MAY NOT REWRITE, NAMED WITH ITS REASON AND LEFT BYTE-IDENTICAL (row 1770). It is not the same
+  // finding as `skipped` (a path git does not carry) or `foreign` (a page another release owns): these are candidates
+  // the caller named - or the merge's own diff named - that are not text, and the answer is that nothing was written.
+  const refused = [];
   // THE RELEASE INDEX IS BUILT ON FIRST USE AND ONLY WHEN A PAGE IS NAMED (row 1694): a landing with no report page
   // pays nothing for it, and the folder is never read either way. It answers one question per candidate - does a
   // RELEASE already carry this page? - before a byte is written.
@@ -1170,7 +1234,17 @@ export function writeLandingVersions({ root = process.cwd(), version, base = nul
       skipped.push(rel);
       continue;
     }
-    const before = readFileSync(file, "utf8");
+    // THE TWO GUARDS, IN THIS ORDER (row 1770): the path must be a page, and its BYTES must survive a UTF-8 round
+    // trip. Read with no encoding - a decoded string has already thrown away the answer - and a file that fails
+    // either test is named in `refused` and left exactly as it was on disk. This is the write that corrupted three
+    // PNG captures into `EF BF BD 50 4E 47` and grew them 78 percent; it can no longer reach a file that is not text.
+    const raw = readFileSync(file);
+    const judged = stampablePage(rel, raw);
+    if (!judged.ok) {
+      refused.push({ path: rel, why: judged.why });
+      continue;
+    }
+    const before = judged.text;
     const claims = parseClaims(before);
     // A PAGE A RELEASE ALREADY CARRIES IS NEVER RESTAMPED (row 1694). The release's number is the page's first
     // release - the claim a reader follows from the tag - so rewriting it to THIS landing's number would make it
@@ -1209,6 +1283,7 @@ export function writeLandingVersions({ root = process.cwd(), version, base = nul
     kept,
     foreign,
     skipped,
+    refused,
     note: skipped.length ? skippedNote(root, skipped) : null,
   };
 }
@@ -1419,11 +1494,14 @@ function main(argv) {
     // relabelled with this write's number.
     for (const p of out.kept) console.log(`  kept       ${p.path} names ${p.version}${p.tag ? ` (${p.tag})` : ""} - ${p.why}`);
     for (const p of out.foreign) console.log(`  refused    ${p.path} claims ${p.claimed || "nothing"}, but ${p.why}`);
+    // A FILE THAT IS NOT A TEXT PAGE IS REFUSED BY NAME, AND THE RUN FAILS: this is the guard that would have stopped
+    // three PNG captures from being rewritten as characters (row 1770). Nothing was written to any path named here.
+    for (const p of out.refused) console.error(`  refused    ${p.path} was not stamped - ${p.why}; nothing was written`);
     // ONE LINE, COUNTED, WHEN THE SWEEP LEFT A PAGE ALONE: a private copy in a checkout is not this repository's
     // page, and the person reading is told so once rather than handed twenty paths they cannot act on.
     if (out.note) console.log(`  ${out.note}`);
-    if (!total && !out.skipped.length) console.log(`  no page under ${REPORT_DIR} was added or changed by this change, so nothing was written`);
-    return 0;
+    if (!total && !out.skipped.length && !out.refused.length) console.log(`  no page under ${REPORT_DIR} was added or changed by this change, so nothing was written`);
+    return out.refused.length ? 1 : 0;
   }
 
   const result = checkReportVersions({ root, ref, base, limit, landingVersion, noReleaseLine });
