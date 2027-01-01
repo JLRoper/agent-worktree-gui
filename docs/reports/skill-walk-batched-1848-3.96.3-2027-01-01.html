@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The skills read on 3.96.1: the sampler's leaf was parseSkillText, the cost was the walk around it (row 1848)</title>
+<style>
+:root { --bg:#0f1216; --panel:#161b22; --line:#2a323c; --ink:#e6edf3; --dim:#9aa7b4; --acc:#7cc4ff; --bad:#ff8b7c; --good:#7ee2a8; --warn:#ffd479; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:32px 22px 90px; }
+h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+h2 { font-size:19px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+h3 { font-size:15px; margin:22px 0 6px; color:var(--acc); }
+.dim { color:var(--dim); }
+.stamp { color:var(--dim); font-size:13px; margin-bottom:18px; }
+.lead { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--acc); padding:14px 16px; border-radius:6px; }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:14px 0; }
+.box.bad { border-left:3px solid var(--bad); }
+.box.good { border-left:3px solid var(--good); }
+.box.warn { border-left:3px solid var(--warn); }
+pre { background:#0b0e12; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#d7e2ee; }
+code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:#0b0e12; padding:1px 4px; border-radius:3px; }
+table { border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:600; background:var(--bg); }
+td.path { font:11.5px/1.35 ui-monospace,Consolas,monospace; color:#cfe3ff; word-break:break-all; }
+td.num { text-align:right; white-space:nowrap; font:11.5px/1.35 ui-monospace,Consolas,monospace; }
+.kpi { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0; }
+.kpi div { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; min-width:150px; }
+.kpi b { display:block; font-size:22px; color:var(--acc); }
+.kpi span { color:var(--dim); font-size:12px; }
+ul.tight li { margin:3px 0; }
+.bad-ink { color:var(--bad); } .good-ink { color:var(--good); } .warn-ink { color:var(--warn); }
+</style>
+<meta name="landing-version" content="3.96.3"></head>
+<body><main>
+
+<h1>The skills read on 3.96.1: the sampler's leaf was <code>parseSkillText</code>, the cost was the walk around it</h1>
+<div class="stamp">Queue row 1848, project agent-worktree-gui, turnover branch <code>20270101_0933_ASSISTANT-3_skillTextCache</code> cut from
+<code>origin/main da207869</code> (package.json 3.96.1), rebased onto <code>origin/main 42a28a61</code> (3.96.2, whose <code>lib/skills.js</code> and
+<code>test/skills.test.js</code> are byte-identical to the base arm measured here). Base arm: <code>git show HEAD~1:lib/skills.js</code>, the shipped module. Head arm: this branch's
+<code>271afdbb</code>. Every number below was taken 2027-01-01 between 14:34Z and 15:06Z on this host, Node v26.3.0. The landing carries
+<b>3.96.3</b>. A later main is a new page, never an edit to this one. Paths are relative to their project root because this repository's own gate,
+<code>tools/absolute-paths.mjs</code>, refuses a drive-letter path in a landed file.</div>
+
+<div class="lead">
+<p><b>The answer in one sentence.</b> Of the two calls row 1843 left untouched, one no longer exists and one is not what its number said:
+<code>stripAge</code> was removed by row 1834 and the print pass that replaced it costs <b>4.95 ms p50</b> for all 746 rows of this board, and
+<b><code>parseSkillText</code> is 0.02 ms p50 for one call</b> and <b>3.14 ms</b> for all 121 SKILL.md files this profile holds - so the
+<b>514 ms</b> leaf frame the hold finder reported was the field around the leaf, not the leaf: the whole of
+<code>GET /api/settings/skills</code>'s disk half ran inside <b>one synchronous block</b> (304 <code>readdirSync</code>, 304
+<code>realpathSync</code>, 121 <code>readFileSync</code> calls), <b>66.3 ms p50 / 87.5 ms max</b> on this profile in the window measured here, during
+which a 1 ms timer fired <b>zero</b> times.</p>
+<p><b>And what this landing did about it.</b> One fix, in the module the row named (<code>lib/skills.js</code>): the walk now reads its directories
+in <b>waves of 32</b> and the SKILL.md files a wave found in <b>one batch of the same width</b>, and applies every result in the order the
+one-at-a-time walk produced - so the realpath dedupe, the source order, the junction sources and the reasons are unchanged. That takes the
+synchronous block to <b>6.25 ms p50 / 8.81 ms max</b>, the wall from <b>66.34 to 38.39 ms p50</b>, and the same single call now <b>serves the
+1 ms timer 32 to 36 times</b> where it served it none. It is row 1843's method (batching, not caching) and it keeps <b>no cache</b>: an edit to an
+existing SKILL.md moves that file's mtime and no directory's. The answer is byte-identical on the live profile and on a fixture, and the
+freshness test that guards it is shown failing when the key is loosened.</p>
+</div>
+
+<div class="kpi">
+<div><b>66.3 &rarr; 6.25 ms</b><span>synchronous block, p50</span></div>
+<div><b>10.6x</b><span>smaller block, 15 reps per arm</span></div>
+<div><b>0 &rarr; 32-36</b><span>1 ms ticks served during the call</span></div>
+<div><b>0.02 ms</b><span>parseSkillText, one call, p50</span></div>
+<div><b>4.95 ms</b><span>the row-print pass, 746 rows</span></div>
+<div><b>0</b><span>answers cached between calls</span></div>
+</div>
+
+<h2>1. The two calls the row named, measured on the current build</h2>
+
+<p>Both were measured first, before anything was changed, on the shipped module. The board fixture is the live panel's own
+<code>GET /api/state</code> (746 rows, 141 projects, 3.22 MB of row print text), saved to scratch and held in memory - the same fixture shape row
+1834 measured against. The skills fixture is this profile's real tree: <b>121 SKILL.md files</b> under 304 directories, plus the 141 projects
+the route passes in.</p>
+
+<table>
+<tr><th>call</th><th>sample count</th><th>p50</th><th>max</th><th>what it is</th></tr>
+<tr><td class="path">rowFingerprint x 746 rows<br>(<code>lib/snapshot-delta.js:144</code>)</td><td class="num">15 passes</td><td class="num">4.95 ms</td><td class="num">8.76 ms</td><td>the pass that replaced <code>stripAge</code>; <code>stripAge</code> itself is <b>not exported and not present</b> any more</td></tr>
+<tr><td class="path">parseSkillText, ONE call<br>(<code>lib/skills.js:119</code>)</td><td class="num">500 calls</td><td class="num">0.02 ms</td><td class="num">0.22 ms</td><td>largest text met: 98.8 KB; mean 0.03 ms</td></tr>
+<tr><td class="path">parseSkillText over all 121 texts</td><td class="num">15 passes</td><td class="num">3.14 ms</td><td class="num">6.86 ms</td><td>3,637 KB of frontmatter and prose, every file the profile holds</td></tr>
+<tr><td class="path">readFileSync x 121 SKILL.md</td><td class="num">15 passes</td><td class="num">8.98 ms</td><td class="num">11.85 ms</td><td>the syscall half, warm disk - already 3x the parse</td></tr>
+<tr><td class="path">readSkillsIndex, disk half<br>(<code>lib/skills.js:517</code>)</td><td class="num">15 calls</td><td class="num">89.88 ms</td><td class="num">122.88 ms</td><td>one synchronous block, everything in section 3 inside it</td></tr>
+</table>
+
+<div class="box good">
+<p><b>So: one of the two needs no code, and the other needs code for a reason the row did not have.</b>
+<code>stripAge</code> was named at 1,323 ms and row 1834 landed the fix that removed it
+(<code>docs/reports/row-1834-row-print-one-pass-2027-01-01.html</code>); what is left of that pass on this board is 4.95 ms p50, 8.76 ms max,
+15 passes. <code>parseSkillText</code> is a pure string function over at most 99 KB and answers in 0.02 ms; a cache for it would be a cache for
+something 20 times cheaper than the read that feeds it. Neither is the 514 ms the hold finder recorded - and section 3 shows what was.</p>
+</div>
+
+<h2>2. What the row asked to be carried, and how it was carried</h2>
+
+<p>Row 1843's lesson was that its 1,749 ms became 68.7 ms by <b>batching awaits</b>, and that a cache keyed on a directory's mtime is wrong on
+NTFS because an edit to an existing file moves the file's mtime and no directory's. That is exactly the shape here: a skill's text changes by an
+edit to an existing SKILL.md, so a cache of this walk would answer from before the commonest write there is. <b>No cache was added.</b> The fix
+batches, and the test that would have caught a directory-keyed cache is in section 7 and is shown failing in section 8.</p>
+
+<p>A second thing row 1843 established carries straight over: measure the call, not the frame. The hold finder names the innermost frame it
+sampled, and here that frame was <code>parseSkillText</code> - a function that costs 0.02 ms. What it was inside is what the loop could not
+serve.</p>
+
+<h2>3. Where the block actually goes</h2>
+
+<p>Each component timed on its own over the same tree, 15 passes each, this host:</p>
+
+<table>
+<tr><th>component</th><th>calls</th><th>p50</th><th>max</th><th>in the shipped walk?</th></tr>
+<tr><td class="path">realpathSync, per directory (the loop guard)</td><td class="num">304</td><td class="num">18.68 ms</td><td class="num">21.34 ms</td><td>yes - <code>realOrNull(dir)</code></td></tr>
+<tr><td class="path">readdirSync withFileTypes, per directory</td><td class="num">304</td><td class="num">18.65 ms</td><td class="num">19.68 ms</td><td>yes - <code>lib/skills.js</code> at <code>HEAD~1:282</code></td></tr>
+<tr><td class="path">realpathSync, per SKILL.md (the dedupe key)</td><td class="num">121</td><td class="num">7.46 ms</td><td class="num">8.14 ms</td><td>yes - <code>realOrNull(full)</code></td></tr>
+<tr><td class="path">readFileSync, per SKILL.md</td><td class="num">121</td><td class="num">8.98 ms</td><td class="num">11.85 ms</td><td>yes - <code>HEAD~1:356</code></td></tr>
+<tr><td class="path">statSync, per project directory probe</td><td class="num">282</td><td class="num">4.75 ms</td><td class="num">6.23 ms</td><td>yes - <code>skillSources</code>, not this fix</td></tr>
+<tr><td class="path">readSkillsConfig + skillSources</td><td class="num">15</td><td class="num">6.78 ms</td><td class="num">7.65 ms</td><td>yes - the 8 ms that remains (section 9)</td></tr>
+<tr><td class="path"><b>the whole disk half, as one block</b></td><td class="num">15</td><td class="num"><b>89.88 ms</b></td><td class="num"><b>122.88 ms</b></td><td>the hold</td></tr>
+</table>
+
+<p>The per-directory half is the surprise, and it is why batching the file reads alone would not have been enough: <b>304 directories cost
+more than 121 files</b> (37.3 ms against 16.4 ms). A skill directory holds one SKILL.md, so a batch "per directory" would have had a width of
+one; the walk has to be restructured to gather work across directories before it can be issued in a batch.</p>
+
+<div class="box bad">
+<p><b>The proof that it was a hold and not just slow.</b> A <code>setInterval(1 ms)</code> running beside one shipped call fired
+<b>0 times</b> across 15 interleaved reps - the loop was inside the block for the whole call, every time. That is the same signature row 1843
+recorded for its tree walk, and it is what a hold finder samples: not 514 ms of parsing, but 66 to 143 ms of a loop that cannot answer anything
+else.</p>
+</div>
+
+<h2>4. The change, in the module the row named</h2>
+
+<p>The traversal, the pruning, the depth cap, the junction handling and the dedupe order are all unchanged. The waiting moved:
+directories come off the stack in a <b>wave</b> and are read together; the SKILL.md files a wave found are read in <b>one batch</b>; and every
+result is applied in the order the one-at-a-time walk met it, so <code>seen</code> is claimed in the same sequence and a source's reason is
+concatenated in the same sequence.</p>
+
+<pre>// lib/skills.js:284
+const WALK_WIDTH = 32;
+
+// lib/skills.js:434
+async function walkSource(source, { seen, duplicates, children }) {
+  const rows = [];
+  const stack = [{ dir: source.path, depth: 0 }];
+  const visited = new Set();
+  const found = [];
+  while (stack.length) {
+    const wave = [];
+    while (stack.length &amp;&amp; wave.length &lt; WALK_WIDTH) wave.push(stack.pop());
+    // Applied in POP order, not completion order: the answer, a source's reason and the order its children are
+    // scanned in are the sequence a one-directory-at-a-time walk produced, wave or no wave.
+    for (const got of await Promise.all(wave.map(readDir))) {
+      applyDir(source, got, { stack, visited, children, found });
+    }
+  }
+  for (let at = 0; at &lt; found.length; at += WALK_WIDTH) {
+    const batch = found.slice(at, at + WALK_WIDTH);
+    const reads = await Promise.all(batch.map(readSkillFile));
+    for (let i = 0; i &lt; batch.length; i++) applySkill(source, batch[i], reads[i], { seen, duplicates, rows });
+  }
+  rows.sort((a, b) =&gt; (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name));
+  return rows;
+}</pre>
+
+<p>Four helpers carry the halves: <code>readDir</code> (<code>lib/skills.js:287</code>) takes a directory's real path and its entries without
+holding the loop, <code>readSkillFile</code> (<code>:302</code>) takes a SKILL.md's real path and text, and <code>applyDir</code>
+(<code>:321</code>) and <code>applySkill</code> (<code>:400</code>) are the pure-apply halves - the same lines the shipped walk ran inline, now
+run in the same order after the waiting. <code>scanOne</code> becomes async (<code>:539</code>) and the roots are awaited in order
+(<code>:554</code>), which keeps the cross-source order the realpath dedupe depends on: the profile first, a junction immediately after the
+source that found it.</p>
+
+<p>The one sync pair left in the walk is the symlink branch - <code>statSync</code> plus <code>realOrNull</code> on an entry that is a link.
+A source meets a handful of those (none at all on a tree with no junctions) and batching a lone entry buys a callback, not a saving; the
+comment says so at <code>lib/skills.js:344</code>.</p>
+
+<h2>5. Before and after, over the same window</h2>
+
+<p>Base and head loaded in <b>one process</b>, calls <b>interleaved</b> rep by rep on the same profile, same project list, same disk. Three
+runs, because this host's disk is not a lab:</p>
+
+<table>
+<tr><th>run</th><th>arm</th><th>sync block p50</th><th>block max</th><th>wall p50</th><th>wall max</th><th>1 ms ticks served</th></tr>
+<tr><td>15 reps/arm</td><td>base</td><td class="num">66.31 ms</td><td class="num">87.53 ms</td><td class="num">66.34 ms</td><td class="num">87.80 ms</td><td class="num bad-ink">0</td></tr>
+<tr><td></td><td>head</td><td class="num good-ink">6.25 ms</td><td class="num good-ink">8.81 ms</td><td class="num">38.39 ms</td><td class="num">44.77 ms</td><td class="num good-ink">32-36</td></tr>
+<tr><td>15 reps/arm</td><td>base</td><td class="num">86.97 ms</td><td class="num">117.94 ms</td><td class="num">87.00 ms</td><td class="num">117.99 ms</td><td class="num bad-ink">0</td></tr>
+<tr><td></td><td>head</td><td class="num good-ink">8.23 ms</td><td class="num good-ink">12.52 ms</td><td class="num">46.41 ms</td><td class="num">75.58 ms</td><td class="num good-ink">39-59</td></tr>
+<tr><td>15 reps/arm</td><td>base</td><td class="num">91.17 ms</td><td class="num">142.85 ms</td><td class="num">91.22 ms</td><td class="num">142.93 ms</td><td class="num bad-ink">0</td></tr>
+<tr><td></td><td>head</td><td class="num good-ink">8.49 ms</td><td class="num good-ink">14.21 ms</td><td class="num">51.88 ms</td><td class="num">66.89 ms</td><td class="num good-ink">47-49</td></tr>
+</table>
+
+<p>The <b>block</b> is the time from calling <code>readSkillsIndex</code> to the moment it first returns control to the loop, measured exactly
+(the disk half runs before the first <code>await</code>), so it needs no sampler. The <b>ticks</b> column is how many times a 1 ms timer was
+served while the call was in flight - 0 in every base rep, 32 to 59 in every head rep. The ratio is 8.1x to 11.5x on the block and 1.7x on the
+wall; the spread across runs is this host's disk, and the direction does not move.</p>
+
+<p>On the live route - the panel still running 3.96.1's code, so it pays the base arm - <code>GET /api/settings/skills</code> answered in
+<b>0.146, 0.222, 0.297, 0.303, 0.304 s</b> (n=5, each after the ten-second memo had expired) and in <b>2.4, 2.7, 3.7 ms</b> inside the memo's
+window (n=3). That is context, not the proof: it is the old module, and it carries the gateway round trip and the HTTP framing the paired arms
+above do not.</p>
+
+<h2>6. The answer is the same answer</h2>
+
+<p>Two fixtures, compared byte for byte (<code>checkedAt</code> aside, which is a clock):</p>
+
+<table>
+<tr><th>fixture</th><th>result</th><th>what it holds</th></tr>
+<tr><td class="path">this profile's real skills tree</td><td class="num good-ink">IDENTICAL</td><td>96 KB of answer, 108 skills, 2 sources, 0 duplicates</td></tr>
+<tr><td class="path">a sandbox with every trap the walk has</td><td class="num good-ink">IDENTICAL</td><td>7 skills, 5 sources, 1 duplicate: a junction inside the profile, an external dir pointing at the same target, a folded description, a quoted name, a description that falls back to prose, a skill two levels down, a project checkout carrying <code>.hermes/skills</code> that is not trusted</td></tr>
+</table>
+
+<p>The fixture's rows, both arms:</p>
+<pre>-/flat  alpha/one  alpha/two  beta/four  beta/three  deeper/six  linked/five
+duplicates: 1 (five, kept by the junction source; the external dir that points at the same target lists nothing)</pre>
+
+<p>And the direction the row asked to be pinned shut - <b>a write after the read must be fresh</b>:</p>
+<pre>after an edit to an existing file: base reads "EDITED after the read." / head reads "EDITED after the read."</pre>
+
+<h2>7. The tests, and what they pin</h2>
+
+<p>Two, both in <code>test/skills.test.js</code>, both new with this landing:</p>
+
+<table>
+<tr><th>test</th><th>what a broken batching does to it</th></tr>
+<tr><td class="path"><code>test/skills.test.js:343</code><br>the walk reads a tree wider than one wave: no skill past the first batch is lost</td><td>40 skill directories under one category, so the wave that finds them cannot hold them in one 32-wide batch. A loop bounded to a single batch answers 32 skills; this asserts 40 rows, the source's own count, and the drawn order.</td></tr>
+<tr><td class="path"><code>test/skills.test.js:363</code><br>an edit to an existing SKILL.md is what the next read answers, with no window behind it</td><td>the two descriptions are <b>the same length</b> and the edit moves only the file's mtime: a directory key answers the old text, and so does a size-only key. This is the freshness guard the row asked for, on a walk that keeps no cache.</td></tr>
+</table>
+
+<p><code>npm run test:changed</code> - 12 tests in the file, 12 pass, 0 fail, plus the three tree-wide landing checks. <code>npm run
+verify:row-chips</code> - 189 checks, 0 failed.</p>
+
+<h2>8. The invalidation test shown to fail when the key is loosened</h2>
+
+<p>A guard nobody has seen fail is a guard that may not fire. So the loosened key was actually installed, in the working copy, and reverted:
+a cache on the SOURCE DIRECTORY's own mtime - the shape row 1843 refused - wrapped around the batched walk.</p>
+
+<pre>// injected into lib/skills.js for this proof only, then reverted
+const looseStamp = `${source.path}|${(() => { try { return statSync(source.path).mtimeMs; } catch { return null; } })()}`;
+const looseHit = looseWalk.get(source.path);
+if (looseHit &amp;&amp; looseHit.stamp === looseStamp) { ...; return looseHit.rows.map((r) =&gt; ({ ...r })); }
+const looseOut = await walkSourceBatched(source, { seen, duplicates, children });
+looseWalk.set(source.path, { stamp: looseStamp, rows: looseOut.map((r) =&gt; ({ ...r })) });</pre>
+
+<p>With that in place, on this tree:</p>
+<pre>✔ the walk reads a tree wider than one wave: no skill past the first batch is lost (65.9484ms)
+✖ an edit to an existing SKILL.md is what the next read answers, with no window behind it (7.104ms)
+  AssertionError [ERR_ASSERTION]: the next read is the edited file, not the one before it
+  + 'Read before any edit.'
+  - 'Read after the edit!!'
+    actual: 'Read before any edit.',
+    expected: 'Read after the edit!!'
+ℹ fail 1</pre>
+
+<p>Note which one stayed green: the wide-tree test is not a freshness test and should not have failed. The escape hatch was then removed
+(<code>looseWalk</code> and <code>walkSourceBatched</code> both gone from the file, checked by grep) and the file run again - 12 of 12 pass.
+The shipped walk overrides <code>readFile</code>'s result every call, so with no cache there is nothing to invalidate; the test is there for the
+next editor who thinks a cache belongs here.</p>
+
+<h2>9. What this page does not claim</h2>
+
+<ul class="tight">
+<li><b>It does not claim the 514 ms hold was reproduced as one hold.</b> The panel state that produced it was not re-creatable from here. What was
+measured is the call itself, in one process, on this profile: 66.3 to 91.2 ms p50 of block, 87.5 to 142.9 ms max, 0 timer ticks served. That is
+the shape of the hold; the exact 514 ms was a reading on a different afternoon.</li>
+<li><b>It does not claim the leaf frame's function is the cost.</b> <code>parseSkillText</code> is 0.02 ms p50 for one call, 3.14 ms for all 121
+files, and no code was written for it.</li>
+<li><b>It does not claim the block is gone.</b> 6.25 ms p50 remains, and it is <code>skillSources</code>: 282 <code>statSync</code> calls, two per
+project, over the 141 projects the route passes in. That is a different function with an exported, synchronous contract of its own, and it is a
+different row's decision; here it is 8 percent of what it was and it does not grow with the number of skills.</li>
+<li><b>It does not claim the route is cheap now.</b> The route also merges the gateway's <code>GET /v1/skills</code> (222 skills served, async,
+never the block) and serialises 135 KB. The async half is out of scope and was not the hold.</li>
+<li><b>It does not claim the ten-second memo should go.</b> <code>readSkillsIndexCached</code> (<code>lib/skills.js:613</code>,
+<code>SKILLS_INDEX_TTL_MS</code> at <code>:610</code>) is the route's deliberate window and stays; the freshness test above is about the walk,
+which reads the disk every call.</li>
+</ul>
+
+<h2>10. The landing</h2>
+
+<p>One module and its test: <code>lib/skills.js</code> (the batched walk) and <code>test/skills.test.js</code> (two tests). No other file is
+touched by the fix. <code>node tools/version.mjs suggest</code> read the one commit and named the level <b>patch</b>; the landing carries
+<b>3.96.3</b>. Gate run: <code>npm run test:changed</code> (12 pass) and <code>npm run verify:row-chips</code> (189 checks, 0 failed). The full
+suite was not run: this is not a turnover landing's container job.</p>
+
+</main></body></html>
