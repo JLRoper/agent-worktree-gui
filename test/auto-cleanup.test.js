@@ -63,7 +63,7 @@ test("the stamps file round-trips per project, and a corrupt file reads as never
 test("the journal line says what it WOULD remove when the switch is off, and what it removed when it is on", () => {
   const off = autoCleanupLine({ project: "agent-worktree-gui", plan: PLAN(2, 3), applied: false });
   assert.match(off, /^cleanup: agent-worktree-gui: would remove 2 /);
-  assert.match(off, /2 of 7 worktrees past the 24 h floor and proved landed/);
+  assert.match(off, /2 of 7 worktrees past the 24 h floor \(landed, or stale and archived\)/);
   assert.match(off, /3 merge rows not run/);
   assert.match(off, /autoCleanup is off, nothing was touched/);
   const on = autoCleanupLine({ project: "demo", plan: PLAN(1, 0), applied: true, removed: 1 });

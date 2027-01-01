@@ -4081,7 +4081,7 @@ async function sweepOrphanWorktreesAtBoot() {
 }
 
 async function autoCleanupForProject(project) {
-  const read = await readCleanup({ project, jobs, locks, ownPath: process.cwd() });
+  const read = await readCleanup({ project, jobs, locks, ownPath: process.cwd(), queueTasks: cleanupQueueTasks() });
   if (!read.ok) {
     const why = `the plan could not be read: ${read.error}`;
     journalAutoCleanup(`cleanup: ${project.name}: ${why}`);
@@ -5441,6 +5441,7 @@ const PREFIX_MOUNTS = [
       // env var is the only way a test reaches it through the HTTP route; nothing in a normal run sets it.
       platform: process.env.WTGUI_TEST_PLATFORM || process.platform,
       onApplied: cleanupAppliedToBoard,
+      queueTasks: cleanupQueueTasks,
     }),
   },
   // The containers prefix (routes/containers.js): the labelled containers a tree left behind, and the on-demand
@@ -6701,6 +6702,40 @@ function collisionQueues() {
     }
   }
   return out;
+}
+
+// THE QUEUE ROWS THE CLEANUP CHIP READS. A task still open (queued, running, ready or parked) holds its worktree
+// against cleanup; a done or abandoned row does not, so a completed task no longer blocks its old tree from being
+// cleaned. The same raw queue files the collision sweep reads, one stat-cached read per assistant. NULL when any
+// queue could not be read: the planner must not claim "no open queue row" it could not see.
+function cleanupQueueTasks() {
+  try {
+    if (!assistant || typeof assistant.roster !== "function") return null;
+    const out = [];
+    for (const rec of assistant.roster()) {
+      try {
+        const corner = assistant.queuePathOf(rec);
+        if (!corner) continue;
+        const view = readQueueFile(corner);
+        for (const t of Array.isArray(view.tasks) ? view.tasks : []) {
+          if (!t) continue;
+          out.push({
+            id: t.id != null ? t.id : null,
+            state: String(t.state || "").trim().toLowerCase(),
+            worktree: t.worktree || null,
+            assistantId: rec.id || null,
+          });
+        }
+      } catch (err) {
+        log(`cleanup: could not read ${rec.id}'s queue this pass (${String((err && err.message) || err)}) - open queue rows are not named`);
+        return null;
+      }
+    }
+    return out;
+  } catch (err) {
+    log(`cleanup: the queues could not be listed this pass (${String((err && err.message) || err)}) - open queue rows are not named`);
+    return null;
+  }
 }
 // THE BRANCH A PROJECT'S WORK LANDS ON, for the landing check: `projects[].mainBranch` when it names one, else the
 // first base branch the reader listed (a project laid out env by env has no single main), else `main`. The row's own
