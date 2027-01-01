@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.95.12 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.96.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1656 releases from v0.1.0 (2026-10-20) to v3.95.12 (2027-01-01), 4683 commits listed between the tags. The landing's own version bump
+1657 releases from v0.1.0 (2026-10-20) to v3.96.0 (2027-01-01), 4687 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.96.0 — 2027-01-01 · 4 commits
+
+[`9a1cb58`](https://github.com/JLRoper/agent-worktree-gui/commit/9a1cb5834d371f0f2743c09f2b86daf232928409) · [compare v3.95.12...v3.96.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.95.12...v3.96.0)
+
+### Added
+
+- feat(done-gate): a row whose deliverable is an instance closes on a re-checkable read-back (row 1775) ([`31bc149`](https://github.com/JLRoper/agent-worktree-gui/commit/31bc149bce55fce6abdabc50ba0cc6ebe0e55561))
+
+### Docs & tests
+
+- docs: render the changelog - 1656 releases ([`960f7a3`](https://github.com/JLRoper/agent-worktree-gui/commit/960f7a3947b2454d68f101eab7cb11482d62f7cc))
+- docs(reports): the instance read-back measured, with the four fixtures as they printed (row 1775) ([`fa35773`](https://github.com/JLRoper/agent-worktree-gui/commit/fa357738d1e274137e2b93ccc37d8a43bb5fb138))
+- docs: the landing version the page now names ([`f742a99`](https://github.com/JLRoper/agent-worktree-gui/commit/f742a99af3a129591df2549886fc5ac62d6b5691))
 
 ## v3.95.12 — 2027-01-01 · 3 commits
 
