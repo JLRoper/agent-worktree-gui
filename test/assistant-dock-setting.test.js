@@ -127,7 +127,9 @@ test("a knob, a prompt, or a stale per-assistant dock cannot write the retired f
 test("the geometry reads the one key — no id, no map, so two assistants cannot be drawn two ways", () => {
   const found = code.match(/const dockModeOf = (.+);\n/);
   assert.ok(found, "no dockModeOf in the page");
-  const read = (state) => new Function("state", `return ${found[1]};`)(state);
+  // The page reads the panel's state through one accessor (bug #23), so the harness hands the same one in: the
+  // geometry is still driven with a state object, it just arrives the way the page hands it to a pane.
+  const read = (panel) => new Function("assistantStateHome", `return ${found[1]};`)(() => panel);
   const floating = read({
     settings: { dockMode: "floating" },
     // Every retired per-assistant value says the opposite. If the reader still asked the map, this would answer docked.
@@ -224,14 +226,18 @@ test("the pane re-frames on load, on a save and on another tab's settings change
   // The paths that have to land here: the boot, an open, a resize, every render, and the settings event that carries
   // a pick made in another tab. The assistant's own tab no longer changes the frame.
   // The corner gesture's deferral comes first: a paint under the hand is drawn at the release, and that paint runs
-  // this same function from the top. Everything after the guard still re-frames from the panel's key.
-  assert.match(code, /function renderAssistant\(\) \{\n\s*if \(globalThis\.outGripLive\?\.\(\)\) \{\n\s*deferHeadPaint\(\);\n\s*return;\n\s*\}\n\s*const a = state\.assistant;\n\s*applyFrame\(\);/,
+  // this same function from the top. Everything after the guard still re-frames from the panel's key, and the
+  // assistant's record is read through the page's one accessor. The comment blocks between those three steps are
+  // the page's own; the pin is the order, not the absence of prose.
+  assert.match(code, /function renderAssistant\(\) \{\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*if \(globalThis\.outGripLive\?\.\(\)\) \{\n\s*deferHeadPaint\(\);\n\s*return;\n\s*\}\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*const a = assistantStateHome\(\)\.assistant;\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*applyFrame\(\);/,
     "every render re-frames from the panel's key — a save and the first snapshot both land here");
-  assert.match(code, /el\.hidden = !state\.assistantOpen;\n\s*as\$\("btn-assistant"\)\?\.classList\.toggle\("is-on", state\.assistantOpen\);\n\s*applyFrame\(true\);/,
+  // The open flag lives on the page's state, read through the one accessor (bug #23) - `state.` here was the old
+  // spelling of the same read, so these three pins name the accessor and keep the sequence each one is about.
+  assert.match(code, /el\.hidden = !assistantStateHome\(\)\.assistantOpen;\n\s*as\$\("btn-assistant"\)\?\.classList\.toggle\("is-on", assistantStateHome\(\)\.assistantOpen\);\n\s*applyFrame\(true\);/,
     "the boot applies the frame the panel's file asks for");
-  assert.match(code, /if \(state\.assistantOpen\) \{\n\s*applyFrame\(true\);/,
+  assert.match(code, /if \((?:page|assistantStateHome\(\))\.assistantOpen\) \{\n\s*applyFrame\(true\);/,
     "opening the pane places it in whichever mode is in force");
-  assert.match(code, /window\.addEventListener\("resize", \(\) => \{\n\s*if \(!state\.assistantOpen\) return;\n\s*applyFrame\(true\);/,
+  assert.match(code, /window\.addEventListener\("resize", \(\) => \{\n\s*if \(!assistantStateHome\(\)\.assistantOpen\) return;\n\s*applyFrame\(true\);/,
     "a resize re-measures the frame it is in");
   assert.match(code, /window\.__assistantFrame = \(\) => applyFrame\(\)/,
     "the General tab's save calls this painter by name");
@@ -241,7 +247,9 @@ test("the pane re-frames on load, on a save and on another tab's settings change
   assert.match(code, /const FLOAT_KEY = "wm\.assistantFloat"/);
   assert.match(code, /localStorage\.setItem\(FLOAT_KEY, JSON\.stringify\(r\)\)/);
   assert.match(code, /const DOCK_KEY = "wm\.assistantWidth"/);
-  assert.match(code, /state\.assistantFloat = state\.assistantFloat \?\? readFloatRect\(\)/);
+  // The float's rect is read once at boot into the page's own state, under its own key (the accessor form of the
+  // `state.assistantFloat` this pin used to name).
+  assert.match(code, /page\.assistantFloat = page\.assistantFloat \?\? readFloatRect\(\)/);
   // The gestures follow the mode rather than the element: the rail's edge sizes the column, the float's bar moves
   // it and the same grab is its corner.
   assert.match(code, /onDown\(e, floating\(\) \? "float-size" : "dock-width", split\)/);

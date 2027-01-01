@@ -107,6 +107,9 @@ const pane = ({ roles = [MANAGER.role, REVIEWER.role], payloads = { "assistant-a
     "asPost",
     "asPut",
     "SUBTABS",
+    // The page hands the state accessor to the pane it builds (bug #23); renderAssistantRole and the loaders read
+    // the page's state through it.
+    "assistantStateHome",
     `${region}
 return { renderAssistantRole, loadRoleText, roleShown, roleValues, roleDirty, roleForm, roleSaveSentence, noteRoleInput, roleDefault };`,
   )(
@@ -126,6 +129,7 @@ return { renderAssistantRole, loadRoleText, roleShown, roleValues, roleDirty, ro
     async () => ({}),
     async () => ({}),
     ["chat"],
+    () => state,
   );
   const flush = async () => {
     for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));

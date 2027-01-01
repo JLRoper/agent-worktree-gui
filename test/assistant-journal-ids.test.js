@@ -250,9 +250,12 @@ function padPane({ notes, lines, journal }) {
     "sessionById",
     "FIRST_ASSISTANT",
     "apiFetch",
+    // The page hands each pane it builds the state accessor (bug #23); the eval'd body reads it, so the harness
+    // must hand the same one in or the first read throws.
+    "assistantStateHome",
     `${sliceRegion(page, "scratchpad")}
 return { renderAssistantPad };`,
-  )(state, () => host, escHtml, () => false, () => host, paneIdFor, () => "assistant-1", () => "assistant-1", recordFor, "assistant-1", () => Promise.resolve({ ok: true, json: async () => ({}) }));
+  )(state, () => host, escHtml, () => false, () => host, paneIdFor, () => "assistant-1", () => "assistant-1", recordFor, "assistant-1", () => Promise.resolve({ ok: true, json: async () => ({}) }), () => state);
   api.renderAssistantPad(true, "assistant-1");
   return host.innerHTML;
 }

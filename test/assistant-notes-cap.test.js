@@ -396,9 +396,12 @@ function padPane({ who, notes, lines, noteCap, cap = NOTES_CAP }) {
     "sessionById",
     "FIRST_ASSISTANT",
     "apiFetch",
+    // The page hands each pane it builds the state accessor (bug #23); the eval'd body reads it, so the harness
+    // must hand the same one in or the first read throws.
+    "assistantStateHome",
     `${sliceRegion(page, "scratchpad")}
 return { renderAssistantPad };`,
-  )(state, (id) => hosts.get(id) || null, escHtml, () => false, (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who, () => who, recordFor, "assistant-1", () => Promise.resolve({ ok: true, json: async () => ({}) }));
+  )(state, (id) => hosts.get(id) || null, escHtml, () => false, (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who, () => who, recordFor, "assistant-1", () => Promise.resolve({ ok: true, json: async () => ({}) }), () => state);
   api.renderAssistantPad(true, who);
   return host.innerHTML;
 }
@@ -471,8 +474,10 @@ function padSaver({ who = "assistant-2", text, status = 413, error = "" }) {
     "sessionById",
     "FIRST_ASSISTANT",
     "apiFetch",
+    // Same accessor the page hands the pad pane; `savePad` lives in the same region and reads it too.
+    "assistantStateHome",
     `${serverTalk}\n${sliceRegion(page, "scratchpad")}\nreturn { savePad };`,
-  )(state, (id) => nodes.get(id) || null, escHtml, () => false, () => null, () => "", () => who, () => who, () => null, "assistant-1", apiFetch);
+  )(state, (id) => nodes.get(id) || null, escHtml, () => false, () => null, () => "", () => who, () => who, () => null, "assistant-1", apiFetch, () => state);
   return { api, err: nodes.get(`as-pad-err${suffix}`), box: nodes.get(`as-notes${suffix}`) };
 }
 

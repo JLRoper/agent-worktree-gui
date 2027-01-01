@@ -54,14 +54,19 @@ const picker = new Function(
   "state",
   "gatewayServed",
   "gatewayField",
+  // The page reads its own state through one accessor (bug #23) and the cut functions read it that way, so the
+  // harness hands the same one in: `state` stays the object the picker is driven with, reached the page's way.
+  "assistantStateHome",
   `${sliceFunction(page, "gatewayProfileValue")}
 ${sliceFunction(page, "gatewayOptionsHtml")}
 ${sliceFunction(page, "gatewayServedLine")}
 return { gatewayProfileValue, gatewayOptionsHtml, gatewayServedLine };`,
 );
 
-const make = ({ stored = "", served = [], keyed = {}, field = new Map() } = {}) =>
-  picker(esc, { assistant: { gatewayProfile: { "assistant-2": stored } } }, { served, keyed, listener: "http://127.0.0.1:8642", error: "", at: 1 }, field);
+const make = ({ stored = "", served = [], keyed = {}, field = new Map() } = {}) => {
+  const state = { assistant: { gatewayProfile: { "assistant-2": stored } } };
+  return picker(esc, state, { served, keyed, listener: "http://127.0.0.1:8642", error: "", at: 1 }, field, () => state);
+};
 
 test("the options are the served names, plus the listener's own profile by rule", () => {
   const { gatewayOptionsHtml } = make({ served: ["default", "alpha", "beta"] });

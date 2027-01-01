@@ -76,6 +76,9 @@ const build = (src) =>
     "document",
     "as$",
     "renderAssistant",
+    // The page hands the accessor to every pane it builds (bug #23); the two painters and setView read the page's
+    // state through it, so the harness hands the same one in.
+    "assistantStateHome",
     `${src}
 return { readView, writeView, legacyView, setView, syncSessionTabs, paintAssistantTabs, isAssistant,
   sessionRecords, sessionById, assistantIds, tabsNow, activeSessionId, paneIdFor, hostFor,
@@ -186,7 +189,7 @@ const page = ({
   const api = build(src)(state, localStorage, document, (id) => document.getElementById(id), () => {
     renders += 1;
     repaint();
-  });
+  }, () => state);
 
   // The DOM the served markup describes: one button per row key, one pane per key, a session's two sub-panes inside
   // its own pane. Ids come from the page's own `paneIdFor`, so a second assistant's ids are the page's, not a copy.

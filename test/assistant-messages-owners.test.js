@@ -160,6 +160,8 @@ async function messagesPane({ board, who = "assistant-1" }) {
     "hostFor",
     "paneIdFor",
     "selectedSessionId",
+    // The page hands the state accessor to the pane it builds (bug #23); the eval'd body reads it.
+    "assistantStateHome",
     `${sliceRegion(page, "messages")}
 return {
   loadMessages,
@@ -169,7 +171,7 @@ return {
   setDir: (v) => { msgDir = v; },
 };`,
   )(state, (id) => hosts.get(id) || null, esc, () => "1m", (p) => p, (n) => String(n), apiFetch, assistantIds, sessionById, PRIMARY_ASSISTANT,
-    (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who);
+    (id, sub) => hosts.get(paneIdFor(id, sub)) || null, paneIdFor, () => who, () => state);
   await api.loadMessages(true);
   api.renderAssistantMessages(who);
   return { host: hosts.get(paneIdFor(who, "messages")), api, hosts, paneIdFor };
