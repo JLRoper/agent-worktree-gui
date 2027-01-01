@@ -12725,6 +12725,8 @@ const server = createServer(async (req, res) => {
 // write — so it runs on its own slow clock over the trees the board is actually showing, never on a scan tick, and
 // never in the boot path (the board must come up before this).
 let parentsWarmAt = 0;
+const nonGitBackfillWarned = new Set();
+
 async function warmParents() {
   if (Date.now() - parentsWarmAt < config.stewardRefreshSeconds * 1000) return;
   // A pass with nothing to look at must not spend the whole window: the first one fires 20 s in, and on a slow boot
@@ -12741,6 +12743,15 @@ async function warmParents() {
   // parent books, keyed by repository, so the three stores that name a tree can be judged without a second git pass.
   const branchFacts = new Map();
   for (const project of projects) {
+    if (!project?.path || !existsSync(path.join(project.path, ".git"))) {
+      const key = String(project?.path || project?.name || "");
+      if (key && !nonGitBackfillWarned.has(key)) {
+        if (nonGitBackfillWarned.size >= 200) nonGitBackfillWarned.clear();
+        nonGitBackfillWarned.add(key);
+        log(`parent backfill skipped for ${project?.name || key}: not a git repository (${project?.path || "no path"})`);
+      }
+      continue;
+    }
     // The whole REPO, never the rows the board happens to be showing: this pass exists to fill in every legacy tree,
     // and a board that has only scanned the project's own checkout so far used to hand it [`master`] — one branch,
     // resolved, window spent, and every other tree still reading "unknown" five minutes later. `refresh()` starts from
