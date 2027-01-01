@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.96.17 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.97.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1674 releases from v0.1.0 (2026-10-20) to v3.96.17 (2027-01-01), 4733 commits listed between the tags. The landing's own version bump
+1675 releases from v0.1.0 (2026-10-20) to v3.97.0 (2027-01-01), 4736 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.97.0 — 2027-01-01 · 3 commits
+
+[`11eec70`](https://github.com/JLRoper/agent-worktree-gui/commit/11eec7041336bab49c9c23f304f69f2370fdf192) · [compare v3.96.17...v3.97.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.96.17...v3.97.0)
+
+### Added
+
+- feat(watchdog): a status record and a notifier outside the panel, so a frozen board can raise a signal (row 1809) ([`90ae18e`](https://github.com/JLRoper/agent-worktree-gui/commit/90ae18e07dd415bcc9fca745652118be3ad88af8))
+
+### Docs & tests
+
+- docs: render the changelog - 1674 releases ([`583d1dd`](https://github.com/JLRoper/agent-worktree-gui/commit/583d1dd2c6f7afc23dcac5da9557b6e40519bf3a))
+- docs(report): the frozen-panel page declares the release it lands in (row 1809) ([`6d288db`](https://github.com/JLRoper/agent-worktree-gui/commit/6d288db3fe649d49976f12a2f6bc720e3ab14bb9))
 
 ## v3.96.17 — 2027-01-01 · 2 commits
 
