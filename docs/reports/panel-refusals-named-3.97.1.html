@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.98.0">
+<title>Every refusal names what it found: the panel's gates swept (row 1753)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:38px 28px 90px; }
+  h1{ font-size:27px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  p{ margin:8px 0; }
+  .sub{ color:var(--muted); margin:0 0 18px; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow-x:auto; font:12.5px/1.55 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-word; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:14px 16px; margin:16px 0; background:var(--sunk); }
+  .box h2{ margin:0 0 8px; border:0; padding:0; font-size:16px; }
+  .bad-box{ border-color:#4a2622; background:#241615; }
+  .bad-box h2{ color:var(--bad); }
+  .ok-box{ border-color:#22402f; background:#16241c; }
+  .ok-box h2{ color:var(--ok); }
+  .muted{ color:var(--muted); }
+  .bad{ color:var(--bad); }
+  .ok{ color:var(--ok); }
+  .warn{ color:var(--warn); }
+  .small{ font-size:12.5px; color:var(--muted); }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:5px 0; }
+  .tag{ font:11px ui-monospace,Consolas,monospace; padding:1px 6px; border-radius:9px; border:1px solid var(--rule); color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Every refusal names what it found: the panel's gates swept</h1>
+<p class="sub">Measured at <b>3.97.1</b>, carried by the release <b>3.98.0</b>, on 2027-01-01, in the turnover worktree <code>20270101_1835_KEY-741984_panelAbortSweep</code>, against queue row 1753. Every before-and-after pair below was produced by running one probe file against two checkouts: an archive of this branch's base (<code>git archive HEAD</code> of <code>212cf9a</code>, unpacked in the run's scratch folder) and this tree. No worktree was cut for the comparison.</p>
+
+<h2>What the row asked, and what this panel was hiding</h2>
+<p>The row comes from a Python panel where <code>except Exception: abort(403)</code> turned five different faults into one bare refusal. This repository is a different panel, and the same SHAPE was here in two places: the write gate and the panel's own file route. Neither was a catch-all - both were a single sentence (or a single word) answering several distinct faults, with the distinguishing fact written only to the log, or nowhere at all.</p>
+
+<table>
+  <thead><tr><th>Surface</th><th>Before</th><th>Faults it hid</th></tr></thead>
+  <tbody>
+    <tr><td>The write gate, every write route</td><td><code>403 {"error":"bad or missing x-panel-token"}</code> (<code>server.js</code> and 24 route modules; 164 call sites)</td><td>the panel holds no token at all; the request sent no header; the header is not the token; and a route that takes no token at all</td></tr>
+    <tr><td>The static file route</td><td><code>403 forbidden</code>, <code>404 not found</code> (twice), <code>500 could not read that file</code> (<code>lib/http/static.js</code>)</td><td>a climb out of the root; a path that is a directory; a missing path; a stat refused; a read refused; a handle limit</td></tr>
+    <tr><td>The panel-wide catch for an escaped exception</td><td><code>the panel could not answer that: &lt;message&gt;</code> (<code>server.js</code>)</td><td>which exception class threw it</td></tr>
+  </tbody>
+</table>
+
+<h2>The write gate: four sentences instead of one</h2>
+<p>Every write route now answers through one call, <code>refuseWrite(req, res, token, authorised, sendJson)</code> (<code>lib/http/transport.js:294</code>), which asks the gate the route was given and words the refusal with <code>writeRefusal()</code> (<code>lib/http/transport.js:251</code>). The route's own injected gate and writer are passed back in, so a route module's contract (and a test's stub) still decides who is admitted and how the answer is written.</p>
+
+<table>
+  <thead><tr><th>Fault injected</th><th>Before (status, body)</th><th>After (status, body)</th></tr></thead>
+  <tbody>
+    <tr><td>the panel holds no <code>PANEL_TOKEN</code></td><td class="bad">403 <code>{"error":"bad or missing x-panel-token"}</code></td><td class="ok">403 <code>the write from 192.168.8.150 was refused: this panel has no PANEL_TOKEN set, so no token can be accepted and every write from off this machine is off - the token-configured check failed and nothing was compared (set PANEL_TOKEN in the panel's environment to open writes from other machines)</code> <span class="tag">panel-token-unset</span></td></tr>
+    <tr><td>no <code>x-panel-token</code> header</td><td class="bad">403 <code>{"error":"bad or missing x-panel-token"}</code></td><td class="ok">403 <code>the write from 192.168.8.150 was refused: the request carried no x-panel-token header (or carried it empty) - the header-present check failed, so nothing was compared with this panel's PANEL_TOKEN (send it in x-panel-token, or write from the machine the panel runs on)</code> <span class="tag">panel-token-absent</span></td></tr>
+    <tr><td>the header is not the token</td><td class="bad">403 <code>{"error":"bad or missing x-panel-token"}</code></td><td class="ok">403 <code>the write from 192.168.8.150 was refused: the x-panel-token header does not match this panel's PANEL_TOKEN - the token-match check failed (neither the token sent nor the one configured is echoed here)</code> <span class="tag">panel-token-mismatch</span></td></tr>
+    <tr><td>a route that never takes a token (<code>authorised(req)</code>: steward, todos, review, worktree child/turnover-start/kind-lift/rollup/parent-question, hold-probe)</td><td class="bad">403 <code>{"error":"bad or missing x-panel-token"}</code> - and it claimed a missing token on a panel that held one</td><td class="ok">403 <code>the write from 192.168.8.150 was refused: this route answers only from the machine the panel runs on - the loopback check failed, and no token was compared because this route does not accept one (make the call from the panel's own host)</code> <span class="tag">loopback-only</span></td></tr>
+  </tbody>
+</table>
+<p class="small">The status never moved: all four are 403, which is what a caller already matched on. The <code>code</code> field is additive, and neither the token that was sent nor the one this panel holds appears in any sentence (pinned by <code>test/write-refusal.test.js</code>).</p>
+
+<h2>The static file route: four refusals, six codes, a log line for each</h2>
+<p><code>serveRefusal()</code> (<code>lib/http/serve-refusal.js:60</code>) classifies what the route caught into a status, a code and a sentence; <code>lib/http/static.js</code> answers with it at the containment check (<code>:176</code>), the not-a-file answer (<code>:190</code>) and the catch (<code>:252</code>), and now logs every one of them - <code>warn</code> for a refusal on purpose and for a fault, <code>debug</code> for a path that is simply not there.</p>
+
+<table>
+  <thead><tr><th>Fault injected</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /docs/../config.json</code> - climbs out of the root it named</td><td class="bad">403 <code>forbidden</code>, nothing logged</td><td class="ok">403 <code>refused 403: the request for "/docs/../config.json" leaves the root it named (&lt;repo&gt;\docs) - the containment check failed for &lt;repo&gt;\config.json, so nothing was read and nothing beside the root was opened</code> <span class="tag">path-outside-root</span> + a warn line</td></tr>
+    <tr><td><code>GET /docs/reports</code> - a real directory</td><td class="bad">404 <code>not found</code>, nothing logged</td><td class="ok">404 <code>refused 404: &lt;repo&gt;\docs\reports is not a file - the stat check answered isFile() false, so nothing was read</code> <span class="tag">not-a-file</span> + a debug line</td></tr>
+    <tr><td><code>GET /docs/no-such-file.html</code> - ENOENT</td><td class="bad">404 <code>not found</code>, nothing logged</td><td class="ok">404 <code>refused 404: &lt;repo&gt;\docs\no-such-file.html cannot be served - the stat check answered ENOENT (Error), so there is no such path, and nothing was read</code> <span class="tag">no-such-file</span></td></tr>
+    <tr><td>EISDIR / ENOTDIR - the other two ways a path is not a file</td><td class="bad">404 <code>not found</code> (the same words)</td><td class="ok">404, one sentence each, naming <code>EISDIR (Error)</code> / <code>ENOTDIR (Error)</code> <span class="tag">path-is-a-directory</span> <span class="tag">path-not-a-directory</span></td></tr>
+    <tr><td>the read itself is refused (EACCES) on a file stat can see</td><td class="bad">500 <code>could not read that file</code></td><td class="ok">500 <code>refused 500: &lt;repo&gt;\public\app.js could not be read - the read check answered EACCES (Error), which is this panel's own file and not the caller's mistake (the stack is in the panel's log)</code> <span class="tag">unreadable</span> + a warn line with the stack</td></tr>
+    <tr><td>a stat refused (EPERM/EACCES), a handle limit (EMFILE), or a throw after the read</td><td class="bad">500 <code>could not read that file</code></td><td class="ok">500, naming the step (<code>stat</code> / <code>serve</code>) and the class</td></tr>
+  </tbody>
+</table>
+
+<h2>How the before-and-after was measured</h2>
+<p>One probe file, run twice: once against <code>git archive HEAD</code> (the base, <code>212cf9a</code>) unpacked in the run's scratch folder, once against this tree. It answers three static requests, three write-gate requests over a socket that is not loopback (this host's own LAN address, as <code>test/auth.test.js</code> does), and three requests that must NOT move: two successful writes and one 400 the gate never sees. The two successful writes and the 400 came back byte-identical between the two checkouts once absolute paths are masked - the only difference is where each checkout happens to sit:</p>
+<pre>SAME    | 200 | SUCCESS: the token matches (must not move)
+SAME    | 200 | SUCCESS: a second write route (must not move)
+SAME    | 400 | a 400 the gate never sees (must not move)
+CHANGED | 403 | the header is absent, PANEL_TOKEN is set
+CHANGED | 403 | the header is wrong, PANEL_TOKEN is set
+CHANGED | 403 | a `..` that leaves the root it named
+CHANGED | 404 | a path that is a directory, not a file
+CHANGED | 404 | a path that is not there (ENOENT)
+CHANGED | 403 | PANEL_TOKEN is not set at all</pre>
+<p>One class could not be produced on the base at all: an EACCES on a file the process owns and can stat. That is why <code>serveStatic</code> takes its two filesystem calls as an injected pair (<code>lib/http/static.js:154</code>) - the 500 leg is proved through that seam, and the seam has no other caller.</p>
+
+<h2>The proof in the suite</h2>
+<table>
+  <thead><tr><th>File</th><th>What it pins</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/write-refusal.test.js</code></td><td>each of the four checks gets its own sentence and its own code and the status stays 403; neither token is echoed; <code>refuseWrite</code> writes once and admits loopback; <b>every one of the 126 write routes the panel dispatches</b> (87 guarded inline in <code>server.js</code>, 39 in route modules, enumerated from the source) answers the named refusal for three fault shapes over the wire on one boot; and no source file carries the retired sentence</td><td class="ok">5 tests, all pass - 378 refused requests asked</td></tr>
+    <tr><td><code>test/serve-refusal.test.js</code></td><td>ten fault classes through the pure classifier (containment, not-a-file, ENOENT, EISDIR, ENOTDIR, stat EACCES, read EACCES, EMFILE, a non-Error, a failure after the read), the four 404 shapes saying four different things, and the 500 leg through the injected read</td><td class="ok">5 tests, all pass</td></tr>
+    <tr><td><code>test/static-page-roots.test.js</code></td><td>the three served refusals name the check, the path and the exception; the bare words are gone; the success paths are untouched</td><td class="ok">7 tests, all pass</td></tr>
+    <tr><td><code>test/auth.test.js</code>, <code>bugs-route.test.js</code>, <code>cleanup-route.test.js</code>, <code>clarify-relative-base.test.js</code>, <code>cleanup-chip.test.js</code>, <code>worktree-prune-allow.test.js</code>, <code>card-deliverables.test.js</code>, <code>deliverables.test.js</code></td><td>the six tests that pinned the retired sentence now pin the check and its code; three source assertions that read <code>authorised(req, config.token)</code> now read the <code>refuseWrite</code> call, which still passes the token</td><td class="ok">all pass</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td>this project's recorded verify for the row's surface</td><td class="ok">189 checks, 0 failed</td></tr>
+  </tbody>
+</table>
+
+<h2>What is red, and what was already red</h2>
+<p>The project gate is <code>npm run test:changed</code>. Six tests fail in this checkout and fail identically in the unpacked base archive, so they are <b>pre-existing reds</b>, not this change:</p>
+<ul>
+  <li><code>test/assistant-queue-head.test.js</code> - <code>row #1 carries \`repo\` - add it to QUEUE_HEAD_KEEP</code></li>
+  <li><code>test/bounced-run-card.test.js</code> - <code>the pass probed the pid it named, once</code></li>
+  <li><code>test/jobs-part-commit.test.js</code> - <code>the move built no text: the board build did not land on the write's turn</code></li>
+  <li><code>test/settings-keys.test.js</code> - three: <code>every ref in the table resolves</code>, <code>one broken ref is a red</code>, and <code>public/app.js:2681 tests [Enter,Escape] ... in no row of Settings &gt; Keys</code></li>
+</ul>
+<p class="small">The same six names and the same six messages came out of <code>node --test</code> run inside the base archive with none of this change present. The targeted set that covers everything this diff touches (the nine files above) answered <b>96 tests, 96 pass, 0 fail</b>.</p>
+
+<h2>What this page does not prove</h2>
+<ul>
+  <li><b>The full suite was not run.</b> This is a turnover tree, so <code>npm run test:full</code> is the container's job and a run past twenty minutes is cancelled by this project's own rule. What is proved here is the project gate and the targeted set for the files this diff touches, not 591 processes.</li>
+  <li><b>The row's second paragraph is not in this repository.</b> It asks to correct an <code>AGENTS.md</code> line that says the repo "publishes as IA/ai-gateway" because the checkout's origin is <code>ia/ai-provider-control</code>. This checkout's origin is <code>git@github.com:JLRoper/agent-worktree-gui.git</code> (<code>gh api repos/JLRoper/agent-worktree-gui</code> answers <code>full_name JLRoper/agent-worktree-gui</code>, id <code>1426906745</code>), its first prose line reads "A repo AGENTS.md reaches a worker only when its brief names it...", and no file in it mentions <code>ai-gateway</code> or <code>ai-provider-control</code>. The sentence the row names, and the five faults it lists (per-process signing key, CA path, TLS secret, certificate, and the fifth), belong to the Python panel in a checkout of that panel on this machine, which is a different repository with its own landing rules. Nothing was edited there.</li>
+  <li><b>Route refusals that already named their cause were not touched.</b> The inventory counted 703 refusal sites; 374 of them answer a constant sentence, and 172 of those were the single token sentence swept here. The remainder name a missing field or a caller's mistake by design ("a query (q) is required", "only POST"), which is the naming this row asks for.</li>
+  <li><b>A missing file logs at <code>debug</code> only.</b> A browser asking for a favicon that is not there must not fill the panel's log; the sentence is still in the body, so the caller always has it.</li>
+</ul>
+
+<div class="box ok-box">
+  <h2>The one sentence</h2>
+  <p>When a route refuses now, it says what it found: the check that failed, the path or header it was reading, the exception's class and code where there was one - and the status a caller already matched on has not moved.</p>
+</div>
+
+<p class="small" style="margin-top:26px">Written at 3.97.1 on 2027-01-01, carried by 3.98.0. A later main is a new report, never an edit to this one.</p>
+
+</main>
+</body>
+</html>
