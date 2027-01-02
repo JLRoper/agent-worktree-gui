@@ -31,6 +31,7 @@ import path from "node:path";
 import { COLLISION_STATES, CollisionBook, stateOf, waitingOf } from "../lib/collisions.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
 import { probePairMergeAsync } from "../lib/collision-merge.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 export const COLLISIONS_PATH = "/api/collisions";
 // The history the header's Collisions button reads: every record the book holds, waiting ones first, filtered by row,
@@ -232,8 +233,7 @@ export function createCollisionsRoutes({ book, getConfig = () => ({}), sweep = n
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, (getConfig() || {}).token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, (getConfig() || {}).token, authorised, sendJson)) {
       return true;
     }
     let body;

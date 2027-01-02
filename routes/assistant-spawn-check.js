@@ -84,6 +84,7 @@ import {
   worktreeRowsOf,
 } from "../lib/spawn-target.js";
 import { SPAWN_LINE_SHAPE } from "../lib/spawn-line.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 export const SPAWN_CHECK_PATH = "/api/assistant/spawn-check";
 
@@ -314,8 +315,7 @@ export function createSpawnCheckRoutes({ assistant, getProjects = null, config =
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     // ---- the LINE form: one raw SPAWN line, read exactly as the harvest reads it --------------------------------

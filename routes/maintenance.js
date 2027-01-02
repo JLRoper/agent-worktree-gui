@@ -26,6 +26,7 @@ import {
   readMaintenanceTargets,
 } from "../lib/maintenance.js";
 import { processCensus } from "../lib/process-census.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The prefix the server's mount table matches on. */
 export const MAINTENANCE_PATH = "/api/maintenance";
@@ -107,8 +108,7 @@ export function createMaintenanceRoutes({
 
     if (route === MAINTENANCE_CLEAN_PATH && req.method === "POST") {
       const config = getConfig() || {};
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = (await readBody(req).catch(() => ({}))) || {};

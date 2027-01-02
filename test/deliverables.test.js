@@ -526,7 +526,7 @@ test("POST /api/deliverables/seen is a token-carrying write beside the open, and
   assert.ok(at_ > 0, "POST /api/deliverables/seen is not wired");
   const block = server.slice(at_, server.indexOf('route === "/api/deliverables/open"', at_));
   assert.match(block, /req\.method === "POST"/);
-  assert.match(block, /authorised\(req, config\.token\)/, "the token must be passed, not omitted");
+  assert.match(block, /refuseWrite\(req, res, config\.token/, "the token must be passed, not omitted");
   // The board's watermark is still the store's, keyed by the seq the page sent; the scope rides beside it, because a
   // task line's open must not move the board's mark (nor the board's move a task's).
   assert.match(block, /deliverables\.markSeen\(body\.seq, \{ scope: body\.scope/, "the watermark is the store's, and the scope is handed over with it");
@@ -563,7 +563,7 @@ test("server.js serves the list without a token, and opens with one (authorised(
   const openAt = source.indexOf('route === "/api/deliverables/open"');
   assert.ok(openAt > 0, "POST /api/deliverables/open is not wired");
   const openBlock = source.slice(openAt, source.indexOf('route === "/api/worktree/delete"', openAt));
-  assert.match(openBlock, /authorised\(req, config\.token\)/, "the token must be passed, not omitted (M1)");
+  assert.match(openBlock, /refuseWrite\(req, res, config\.token/, "the token must be passed, not omitted (M1)");
   assert.doesNotMatch(openBlock, /authorised\(req\)/, "the one-argument form refuses every off-machine write");
   assert.match(openBlock, /deliverables\.get\(body\.seq\)/, "the target comes from the store, never from the page");
   assert.match(openBlock, /chromeFor\(entry\.target\)/, "a link goes to Chrome");

@@ -238,6 +238,8 @@ test("the token guard still refuses a caller from off this machine", async (t) =
   const outside = path.join(panel.dir, "outside.html").split(path.sep).join("/");
   const anon = await post(`http://${lan}:${panel.port}`, "/api/open-file", { body: { path: outside } });
   assert.equal(anon.status, 403, `HTTP ${anon.status}: ${anon.json?.error || anon.text.slice(0, 120)}`);
-  assert.equal(anon.json?.error, "bad or missing x-panel-token", "the panel's one refusal sentence");
+  // The refusal names the check (queue row 1753) rather than the panel's old sentence for three faults at once.
+  assert.match(anon.json?.error || "", /carried no x-panel-token header/, "the refusal names the check that refused it");
+  assert.equal(anon.json?.code, "panel-token-absent");
   assert.ok(!anon.json?.path, "and nothing was opened");
 });

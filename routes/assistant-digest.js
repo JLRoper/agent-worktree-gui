@@ -11,6 +11,7 @@
 // the thread (`lib/assistant/digest-tail.js` owns that rule, and its test pins it), which is what makes a pointer
 // worth carrying in the first place.
 import { DIGEST_TAIL_CAP } from "../lib/assistant/digest-tail.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 export const DIGEST_PATH = "/api/assistant/digest";
 export const READ_PATH = "/api/assistant/read";
@@ -30,8 +31,7 @@ export function createDigestRoutes({ assistant, config = {}, sendJson, authorise
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     if (route === READ_PATH) {

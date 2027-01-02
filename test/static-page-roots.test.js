@@ -77,15 +77,34 @@ test("a `..` out of the named root is a 403, never a read beside it", async () =
   ]) {
     const answer = await serve(route);
     assert.equal(answer.code, 403, `${route} is refused (got ${answer.code})`);
-    assert.equal(String(answer.body), "forbidden", `${route} says why`);
+    // Queue row 1753: one word ("forbidden") became the three facts a repair needs - the check that failed, the root
+    // the path was mapped onto and the path it resolved to. The status is the one it always was.
+    const body = String(answer.body);
+    assert.match(body, /^refused 403: the request for /, `${route} opens with the status it answered`);
+    assert.match(body, /the containment check failed/, `${route} names the check that refused it`);
+    assert.ok(body.includes(route), `${route} names the path as it arrived`);
+    assert.ok(!/forbidden/i.test(body), `${route} no longer answers the bare word`);
   }
 });
 
-test("a missing page is a 404 and never a 500", async () => {
+test("a missing page is a 404 and never a 500, and the refusal names the stat that said so", async () => {
   for (const route of ["/docs/no-such-file.html", "/reviews/no-such-file.html", "/docs/reports/no-such-file.html"]) {
     const answer = await serve(route);
     assert.equal(answer.code, 404, `${route} is missing, not a server fault (got ${answer.code})`);
+    const body = String(answer.body);
+    assert.match(body, /^refused 404: /, `${route} says what it answered`);
+    assert.match(body, /the stat check answered ENOENT \(Error\)/, `${route} names the exception and its class`);
+    assert.ok(body.includes(path.basename(route)), `${route} names the file it looked for`);
+    assert.ok(body.includes(DOCS_DIR) || body.includes(REVIEWS_DIR), `${route} names the root it read from`);
   }
+});
+
+test("a directory is a 404 whose refusal says the path is not a file", async () => {
+  // `docs/reports` is a real directory: stat succeeds and answers isFile() false, which used to be the same two
+  // words as a missing page (queue row 1753).
+  const answer = await serve("/docs/reports");
+  assert.equal(answer.code, 404);
+  assert.match(String(answer.body), /^refused 404: .*is not a file - the stat check answered isFile\(\) false/);
 });
 
 test("the panel shell and its own assets still answer beside the page roots", async () => {

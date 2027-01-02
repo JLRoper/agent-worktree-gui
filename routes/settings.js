@@ -92,6 +92,7 @@ import { hermesHome } from "../lib/jobs.js";
 // The assistant pane's frame vocabulary: the same validator the config loader uses, so a save cannot put a frame
 // into config.json that the next boot would refuse.
 import { DOCK_MODES, pickDock } from "../lib/assistant/config.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The prefix every path below sits under, and the row the mount table in server.js matches on. */
 export const SETTINGS_PATH = "/api/settings";
@@ -219,8 +220,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/sessions" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -259,8 +259,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/approvals" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -303,8 +302,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/provider" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -351,8 +349,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/provider/profiles" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -374,8 +371,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/provider/profiles/delete" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -401,8 +397,7 @@ export function createSettingsRoutes({
     // Apply writes the chosen pair through the SAME function the URL/key rows use, so there is one writer of
     // model.base_url and model.api_key in this process and one set of checks on the way in.
     if (route === "/api/settings/provider/apply" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -454,8 +449,7 @@ export function createSettingsRoutes({
     // written block is the whitelist. An empty roomId is saved as "no room set": start and self-test refuse loudly
     // rather than launching the bridge into nothing.
     if (route === "/api/settings/matrix" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -483,8 +477,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/matrix/start" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const out = await matrixBridge.start();
@@ -494,8 +487,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/matrix/stop" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const out = await matrixBridge.stop();
@@ -505,8 +497,7 @@ export function createSettingsRoutes({
     }
 
     if (route === "/api/settings/matrix/test" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       // The self-test's own answer is the `ok`/`output`/`exitCode` triple the bridge defines; the state rides
@@ -521,8 +512,7 @@ export function createSettingsRoutes({
     // repo force-override is a 409 naming the repository, because that select is rendered disabled and a hand-written
     // request must not slip past the same rule the page shows.
     if (route === "/api/settings/push-project" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -549,8 +539,7 @@ export function createSettingsRoutes({
     // through this route, because they are one record in config.json and two writers would be two chances to lose a
     // key. The answer carries the settings again so every open tab repaints from the server's copy.
     if (route === "/api/settings/push-repo" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -591,8 +580,7 @@ export function createSettingsRoutes({
     // Refresh everything, or only what is on screen. Server-side: the scans happen here, so the choice has to
     // outlive a tab and apply to whichever browser is open.
     if (route === "/api/settings/scan" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -624,8 +612,7 @@ export function createSettingsRoutes({
     // after it repaints the board with one card per folder. A discovery that throws is logged, not turned into a 500:
     // the file is already written, and the next sweep will read it.
     if (route === "/api/settings/scan-roots" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -664,8 +651,7 @@ export function createSettingsRoutes({
     // delete; off closes every project at once. Only a literal boolean in the body is written — a body that names
     // no `agentCleanup` writes OFF, because a delete permission that is assumed is not one.
     if (route === "/api/settings/cleanup" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -689,8 +675,7 @@ export function createSettingsRoutes({
     // applies to whichever browser is open - and to the workers, which have no browser at all. The route reads the live
     // config on every request, so a save takes effect on the next change rather than at the next boot.
     if (route === "/api/settings/initiative-tier" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -724,8 +709,7 @@ export function createSettingsRoutes({
     // applies to whichever browser is open, and the tab reads it on the document it already draws. A value outside the
     // two is refused by name rather than stored as a third, unreadable mode.
     if (route === "/api/settings/initiative-order" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -761,8 +745,7 @@ export function createSettingsRoutes({
     // they narrow which rows are drawn, and this decides the order those rows are drawn in. A value outside the two is
     // refused by name rather than stored as a third, unreadable mode.
     if (route === "/api/settings/links-sort" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -795,8 +778,7 @@ export function createSettingsRoutes({
     // config.json, so it survives a restart and applies to whichever browser is open — and it is the config.json the
     // reader edits by hand. `count: 0` draws every tree.
     if (route === "/api/settings/chart-top" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -821,8 +803,7 @@ export function createSettingsRoutes({
     // disables the cascade — a collapsed parent then leaves its children's folds alone, which is what the panel did
     // before this row existed.
     if (route === "/api/settings/collapse-after" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -854,8 +835,7 @@ export function createSettingsRoutes({
     // route does not lean on the boot normaliser's default for a bad value: a typo in this box must never quietly switch
     // the warning back on at ten dollars while the reader believes they set something else.
     if (route === "/api/settings/task-price-limit" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -906,8 +886,7 @@ export function createSettingsRoutes({
     // while the reasoning is drawn at another. The boot normaliser (server.js conThoughtSideFrom) is the forgiving half,
     // for a file edited by hand.
     if (route === "/api/settings/con-thought-side" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -952,8 +931,7 @@ export function createSettingsRoutes({
     // the caps follow. The boot normaliser (server.js conThoughtMeasureFrom) is the forgiving half, for a file edited
     // by hand.
     if (route === "/api/settings/con-thought-measure" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -993,8 +971,7 @@ export function createSettingsRoutes({
     // than one that says no. Both halves are validated before either is written, so a request naming a good
     // perAssistant and a bad perBranch stores nothing.
     if (route === "/api/settings/tree-caps" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -1091,8 +1068,7 @@ export function createSettingsRoutes({
     // to that file; this route names it only so one Save can carry all three. It is forwarded there and reported
     // back in the same answer, and a refused value leaves the other two unwritten only when it is refused first.
     if (route === "/api/settings/general" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -1186,8 +1162,7 @@ export function createSettingsRoutes({
     // the columns to HIDE, not the ones to show, so a column added to the chart later arrives visible for every
     // reader; lib/chart-columns.js is the one place that decides which ids are real.
     if (route === "/api/settings/columns" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -1225,8 +1200,7 @@ export function createSettingsRoutes({
     // it did not touch. Every field is validated BY NAME before anything is written (lib/looks.js), so a refused
     // value leaves the file exactly as it was rather than half saved.
     if (route === "/api/settings/looks" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));

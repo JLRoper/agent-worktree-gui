@@ -249,8 +249,8 @@ test("POST /api/deliverables/forget forgets the row and never deletes the report
   assert.equal(before.entries[0].thread, "t-route", "the store carries the thread the card filters on");
 
   // A loopback request is the panel's own reader and needs no token, so the gate is read from the route's source
-  // rather than asserted as a status here: a write carries `authorised(req, config.token)`.
-  assert.match(SERVER, /route === "\/api\/deliverables\/forget"[\s\S]{0,160}?authorised\(req, config\.token\)/, "the forget route is a token-carrying write");
+  // rather than asserted as a status here: a write carries the token into `refuseWrite` (queue row 1753).
+  assert.match(SERVER, /route === "\/api\/deliverables\/forget"[\s\S]{0,160}?refuseWrite\(req, res, config\.token/, "the forget route is a token-carrying write");
   assert.equal(existsSync(report), true);
 
   const gone = await fetch(`${panel.base}/api/deliverables/forget`, {

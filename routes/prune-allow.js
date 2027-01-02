@@ -20,6 +20,7 @@
 // grant the reader's is that the press is the reader's, and the document says so.
 import path from "node:path";
 import { ALLOW_FILE, ALLOW_GRANTOR, mintAllow, readAllow, writeAllow } from "../lib/prune-allow.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this module answers, and the row the mount table in server.js matches on. */
 export const PRUNE_ALLOW_PATH = "/api/prune/allow";
@@ -58,8 +59,7 @@ export function createPruneAllowRoutes({ sendJson, readBody, authorised, getConf
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, ask())) {
-        sendJson(res, 403, { ok: false, error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, ask(), authorised, sendJson)) {
         return true;
       }
       let body;

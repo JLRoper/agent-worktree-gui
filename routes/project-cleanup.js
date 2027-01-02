@@ -18,6 +18,7 @@
 // the platform and the panel's own switches), and the page is lib/cleanup-report.js.
 import { applyCleanup, readCleanup } from "../lib/cleanup-run.js";
 import { renderCleanupReport, reportRelPath, writeCleanupReport } from "../lib/cleanup-report.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The prefix the server's mount table matches on, and the one path this module answers. */
 export const CLEANUP_PREFIX = "/api/projects/";
@@ -55,8 +56,7 @@ export function createProjectCleanupRoutes({
     }
     const name = decodeURIComponent(match[1]);
     // The live config, asked for per request: POST /api/reload replaces the object and the token lives on it.
-    if (!authorised(req, (getConfig() || {}).token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, (getConfig() || {}).token, authorised, sendJson)) {
       return true;
     }
     const body = await readBody(req).catch(() => ({}));

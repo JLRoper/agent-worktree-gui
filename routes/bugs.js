@@ -33,6 +33,7 @@
 // that, never a guess.
 import { BUGS_PER_PROJECT_CAP, BUG_BODY_MAX, BUG_LINKS_MAX, BUG_LINK_LABEL_MAX, BUG_LINK_URL_MAX, BUG_NOTE_MAX, BUG_NOTES_MAX, BUG_REPRO_MAX, BUG_SEVERITIES, BUG_STATUSES, BUG_TITLE_MAX, BUG_AUTHOR_ONLY_FIELDS, bugCountsOf } from "../lib/bugs.js";
 import { BUG_ANCHOR_FILE_MAX, BUG_ANCHOR_SNIPPET_MAX, BUG_CHECK_STATES, recheckAnchor } from "../lib/bug-anchor.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The path the reads and the create share, and the two writes that amend an entry or re-check it. */
 export const BUGS_PATH = "/api/bugs";
@@ -172,8 +173,7 @@ export function createBugRoutes({ bugs, assistants = null, projectKnown = null, 
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     let body;

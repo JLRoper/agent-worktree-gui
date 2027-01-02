@@ -384,7 +384,7 @@ import {
 // HTTP framing lives in lib/http/: respond.js writes the answer and reads the body, transport.js
 // decides who may write and attaches the SSE reader, and static.js serves public/. All three are
 // handed the state they used to read by closure.
-import { authorised, handleStream, pageCaller } from "./lib/http/transport.js";
+import { LOOPBACK_ONLY, authorised, handleStream, pageCaller, refuseWrite } from "./lib/http/transport.js";
 import { acceptsGzip, gzip, readBody, readRawBody, sendJson, sendJsonText } from "./lib/http/respond.js";
 import { serveStatic, PUBLIC_DIR } from "./lib/http/static.js";
 import { createBuild } from "./lib/build-version.js";
@@ -8927,7 +8927,7 @@ const server = createServer(async (req, res) => {
     // reader's own panel has no such door and the sandbox has to be told to keep it.
     if (route === "/api/diagnostics/hold-probe" && req.method === "POST") {
       if (config.holdProbe !== true) return sendJson(res, 404, { error: "this panel was not booted with holdProbe: true" });
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const ms = Math.max(100, Math.min(5_000, Number(body?.ms) || 600));
       const phase = body?.phase ? String(body.phase).slice(0, 40) : null;
@@ -9111,7 +9111,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/matrix/policy" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => null);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return sendJson(res, 400, { error: "send a JSON object with a string `text` — that is the whole policy" });
@@ -9137,7 +9137,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/matrix/reminders" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => null);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return sendJson(res, 400, {
@@ -9171,7 +9171,7 @@ const server = createServer(async (req, res) => {
     // come back with the reply, because "the press did something" is otherwise indistinguishable
     // from "the page re-read the same bytes".
     if (route === "/api/models/refresh" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       try {
         const result = await refreshModelCatalogue({
           home: hermesHome(),
@@ -9222,7 +9222,7 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { charter: assistant.charterPayload(), assistant: assistant.state() });
     }
     if (route === "/api/assistant/charter" && req.method === "PUT") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       let body;
       try {
         body = await readBody(req);
@@ -9269,7 +9269,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/role" && req.method === "PUT") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       let body;
       try {
         body = await readBody(req);
@@ -9307,7 +9307,7 @@ const server = createServer(async (req, res) => {
     // 413 over the cap, 409 when the role moved since the read, 404 unknown, 400 anything else; every refusal is
     // the lib/roles.js writer's own message, so the tab and the store never disagree about why a save did not land.
     if (route === "/api/assistant/role/charter" && req.method === "PUT") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       let body;
       try {
         body = await readBody(req);
@@ -9332,7 +9332,7 @@ const server = createServer(async (req, res) => {
     // Picking a role changes the job title; `adopt` also replaces that assistant's copy of the charter with the
     // role's text. Two presses in the tab, one route: the server never decides to overwrite a reader's edit.
     if (route === "/api/assistant/role/pick" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.pickRole(body.assistantId, body.roleId, { adopt: Boolean(body.adopt) });
@@ -9345,7 +9345,7 @@ const server = createServer(async (req, res) => {
     // the charter, the board digest and the queue digest go in full again — with no panel restart and no gateway call.
     // A POST because it changes state, and the whole assistant state rides back so the pane repaints from one answer.
     if (route === "/api/assistant/role/restart" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.restartRole(body.assistantId);
@@ -9361,7 +9361,7 @@ const server = createServer(async (req, res) => {
     // under a live run. The whole assistant state rides back, the way every other assistant route answers, so the
     // pane repaints from one truth.
     if (route === "/api/assistant/hard-restart" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.hardRestart(body.assistantId || undefined);
@@ -9381,7 +9381,7 @@ const server = createServer(async (req, res) => {
     // these keys (its knobs stay in assistant.json). The two whitelists this route used to carry are gone: the
     // SPAWN switch is the only gate, and a tree's owner is the assistant whose turn wrote the SPAWN.
     if (route === "/api/assistant/profile" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.saveProfile(body.assistantId || undefined, {
@@ -9420,7 +9420,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/roles" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.createRole({ name: body.name, description: body.description, prompt: body.prompt, from: body.from, charter: body.charter });
@@ -9432,7 +9432,7 @@ const server = createServer(async (req, res) => {
     // "New assistant from this role": the next number, its own thread, its own rules and its own copy of the
     // role's charter. It starts no turn — the reader talks to it in its own tab, and the first message starts one.
     if (route === "/api/assistant/assistants" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.createAssistant({ roleId: body.roleId, name: body.name });
@@ -9459,7 +9459,7 @@ const server = createServer(async (req, res) => {
     // word - and the line is re-labelled with that answer. Assistant #1's page keeps the block only for an unknown
     // owner, a switched-off owner, or an owner that escalates.
     if (route === "/api/assistant/watchdog" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = await assistant.announceWatchdog(body && body.alerts);
@@ -9476,7 +9476,7 @@ const server = createServer(async (req, res) => {
     // a 409 on a live turn is the one-worker rule holding at the door, and `card-empty` is a card with nothing to
     // offer.
     if (route === "/api/assistant/directive" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = await assistant.sendIdleDirective(body && body.assistantId, body || {});
@@ -9488,7 +9488,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/parked-card" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = assistant.fileParkedCard(body && body.card);
@@ -9505,7 +9505,7 @@ const server = createServer(async (req, res) => {
     // stamp as the reader. The origin is the shape lib/assistant/apply.js already writes for a MESSAGE line, so one
     // seat reads the same however it arrived.
     if (route === "/api/assistant/say" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const text = String(body.text || "").trim();
       if (!text) return sendJson(res, 400, { error: "text is required" });
@@ -9540,7 +9540,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/assistant/settings" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       // Which assistant these knobs belong to. No `assistantId` means Assistant #1 — the route, the file and the
       // answer the page's own Settings pane has always posted to, unchanged; any other id is that assistant's own
@@ -9569,7 +9569,7 @@ const server = createServer(async (req, res) => {
     // changed:false with a reason instead of silently pretending it did something. The whole assistant state
     // rides with the answer so the float repaints from one response.
     if (route === "/api/assistant/aggressive" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const wanted = body.on === undefined ? !assistant.aggressive.on : Boolean(body.on);
       const out = assistant.setAggressive(wanted);
@@ -9579,7 +9579,7 @@ const server = createServer(async (req, res) => {
     // Dismiss an alert, or hand it to the assistant (one digest, rate limited). Nothing here answers an
     // approval: that stays on the agent's own card, where the gateway validates the choice.
     if (route === "/api/assistant/alert" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const alert = assistant.alertAction(String(body.id || ""), String(body.action || ""));
@@ -9591,7 +9591,7 @@ const server = createServer(async (req, res) => {
 
     // The reader pressing Send on a draft: the one path that posts into a worker's thread by hand.
     if (route === "/api/assistant/answer" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const job = await assistant.answerThread(String(body.thread || ""), body.text, {
@@ -9615,7 +9615,7 @@ const server = createServer(async (req, res) => {
     // Re-send the record whose send failed. The SAME record — a press here can never become a second copy in
     // the room, which is what a "resend everything" button would do.
     if (route === "/api/assistant/element/retry" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const out = await element.retry(body && body.id ? String(body.id) : null);
@@ -9628,7 +9628,7 @@ const server = createServer(async (req, res) => {
     // Answer a question the run is parked on (the `clarify` tool). Not a reply: it settles the prompt the
     // gateway is holding, so the turn resumes where it stopped.
     if (route === "/api/assistant/answer-question" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const result = await assistant.answerParked(String(body.id || ""), body.answer);
@@ -9646,7 +9646,7 @@ const server = createServer(async (req, res) => {
     // it in the project's repo and refuses one that is not a ref there, and `makeWorktree` records it as the cut
     // parent with the commit it resolved to.
     if (route === "/api/assistant/spawn" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const spec = body.id ? assistant.pendingSpawn(String(body.id)) : body;
@@ -9660,7 +9660,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/assistant/watch" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const watch = assistant.addWatch(body, "reader");
@@ -9670,13 +9670,13 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/watch/remove" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       return sendJson(res, 200, { watches: assistant.removeWatch(String(body.id || "")), assistant: assistant.state() });
     }
 
     if (route === "/api/assistant/rule" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const rules = assistant.addRuleFor(body.assistantId, body.text);
@@ -9686,7 +9686,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/rule/remove" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       return sendJson(res, 200, { rules: assistant.removeRuleFor(body.assistantId, String(body.id || "")), assistant: assistant.state() });
     }
@@ -9696,7 +9696,7 @@ const server = createServer(async (req, res) => {
     // `consolidate` is one plan being validated, snapshotted and applied. The grant is the only door onto a write,
     // so a plan posted without it answers 403 with the module's own sentence rather than 400.
     if (route === "/api/assistant/consolidate/grant" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const grant = assistant.setConsolidationGrant(body.assistantId, body.granted === true);
@@ -9706,7 +9706,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/consolidate" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const consolidation = assistant.consolidateRulesFor(body.assistantId, { plan: body.plan, dryRun: body.dryRun === true });
@@ -9730,7 +9730,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (route === "/api/assistant/notes" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const notes = assistant.setNotesFor(body.assistantId, body.text);
@@ -9750,7 +9750,7 @@ const server = createServer(async (req, res) => {
     // One sentry pass on demand. Used by the page after a change that should be judged at once, and by
     // the verification probes instead of waiting for the clock.
     if (route === "/api/assistant/check" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       assistant.tick();
       return sendJson(res, 200, { assistant: assistant.state() });
     }
@@ -9760,7 +9760,7 @@ const server = createServer(async (req, res) => {
     // `locked` omitted means flip. The answer carries the checked state so the button can paint what the server now
     // holds rather than what the page hoped; every open board repaints from the snapshot the write broadcasts.
     if (route === "/api/worktree/lock" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const projectName = String(body.project || "").trim();
       const project = scheduler.getProjects().find((p) => p.name === projectName);
@@ -9817,7 +9817,7 @@ const server = createServer(async (req, res) => {
     // a typo would otherwise store an owner the row could not name, and the next read would quietly show Assistant #1
     // with no trace of the mistake.
     if (route === "/api/worktree/assistant" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       if (!pageCaller(req)) {
         return sendJson(res, 403, {
           error:
@@ -9859,7 +9859,7 @@ const server = createServer(async (req, res) => {
     // reassign the tree it is working in. `from` is how a reader's board that has gone stale is told so instead of
     // overwriting somebody else's answer; omitting it is the deliberate "whatever it is now" move.
     if (route === "/api/worktree/transfer" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       if (!pageCaller(req)) {
         return sendJson(res, 403, {
           error:
@@ -9930,7 +9930,7 @@ const server = createServer(async (req, res) => {
     // `paths`). These two routes are the only things that touch them: one opens a folder, one empties the
     // scratch directory. Both are writes, so both are authorised.
     if (route === "/api/paths/open" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const which = String(body.which || "data").trim().toLowerCase();
       const target =
@@ -9971,7 +9971,7 @@ const server = createServer(async (req, res) => {
     // process holding the files, and the agent would be left with a tree that no longer adds up. The refusal names the
     // reason, and the reader fixes the setting, stops the run, or cleans it by hand.
     if (route === "/api/scratch/clean" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const out = await cleanScratch({
         scratchDir: config.scratchDir,
         jobs: jobs.list(),
@@ -10044,7 +10044,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/hosts/propose" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = registry.projects.find((p) => p.name === String(body.project || "").trim());
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10058,7 +10058,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/hosts/mapping" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = registry.projects.find((p) => p.name === String(body.project || "").trim());
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10099,7 +10099,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/steward" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const name = String(body.project || "").trim();
       const out = await stewardProject(name);
@@ -10112,7 +10112,7 @@ const server = createServer(async (req, res) => {
     // The only writer. A dry run is the default: `confirm: true` alone is not enough — the body must name the plan
     // the reader was looking at (`planAt`), and the entries are re-read from git before anything is touched.
     if (route === "/api/steward/apply" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const name = String(body.project || "").trim();
       const out = await stewardProject(name);
@@ -10182,7 +10182,7 @@ const server = createServer(async (req, res) => {
     // panel derives one from the parent's branch and always keeps its own -<hex6> tag, which is every later
     // rename's identity.
     if (route === "/api/worktree/child" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = (registry.projects || []).find((p) => p.name === String(body.project || "").trim()) || null;
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10350,7 +10350,7 @@ const server = createServer(async (req, res) => {
     // cut from, and adopts the row. Nothing is pushed, nothing is landed and no pull request is opened - reconciliation
     // is local by definition, and the branch's own landing stays the project's decision.
     if (route === "/api/worktree/turnover-start" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = (registry.projects || []).find((p) => p.name === String(body.project || "").trim()) || null;
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10438,7 +10438,7 @@ const server = createServer(async (req, res) => {
     // on the same record (lib/jobs.js `liftKind`) so a restart keeps it: the one thing that lets its push meet the
     // ordinary controls. Nothing is pushed here and no branch moves - it only changes what a later push meets.
     if (route === "/api/worktree/kind-lift" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const path = String(body.path || "").trim();
       const branch = String(body.branch || "").trim();
@@ -10469,7 +10469,7 @@ const server = createServer(async (req, res) => {
     // than a recorded cut, or when the parent branch is the project's production branch (that is a worker's or a TO's
     // job, never a merge run from here).
     if (route === "/api/worktree/rollup" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = (registry.projects || []).find((p) => p.name === String(body.project || "").trim()) || null;
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10513,7 +10513,7 @@ const server = createServer(async (req, res) => {
     // proof (the commits a replay would move must belong to this branch alone) and aborts a conflicted replay back to
     // the state it started from. `{dryRun: true}` answers with the plan and writes nothing.
     if (route === "/api/worktree/rebase" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const asked = String(body.path || "").trim();
       if (!asked) return sendJson(res, 400, { error: "path is required" });
@@ -10600,7 +10600,7 @@ const server = createServer(async (req, res) => {
     // "Where should this go?" — the chip's third outcome, and the only thing it does: write the question down and
     // start nothing. It lands in the ledger the steward's plan reads, so the next plan lists it under "needs you".
     if (route === "/api/worktree/parent-question" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req).catch(() => ({}));
       const project = (registry.projects || []).find((p) => p.name === String(body.project || "").trim()) || null;
       if (!project) return sendJson(res, 404, { error: `unknown project: ${body.project || "(none)"}` });
@@ -10667,7 +10667,7 @@ const server = createServer(async (req, res) => {
     // `clarify` names the card that presented the file when one did: a key alone is resolved against this panel's own
     // clarify history, so a row can never claim a card the panel cannot open.
     if (route === "/api/deliverables" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const payload = body && typeof body === "object" ? body : {};
       const target = String(payload.path ?? payload.target ?? "").trim();
@@ -10748,7 +10748,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/approvals" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       try {
         const request = approvals.present(body || {});
@@ -10760,7 +10760,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/approvals/answer" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       // A RUN's own approval comes FIRST: the card the reader sees is drawn from the job and was never presented to
       // the CLI transport below, so its press belongs to `jobs.approve`, the same call the board's own box makes. Its
@@ -10803,7 +10803,7 @@ const server = createServer(async (req, res) => {
     // process will collect; dismissing it says so in the record and takes the card off every page. A LIVE request is
     // refused by name: dismissing it would deny a writer that is still waiting without telling it anything.
     if (route === "/api/approvals/dismiss" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const id = String(body?.id || "").trim();
       if (!id) return sendJson(res, 400, { error: "a dismiss needs the request id" });
@@ -10843,7 +10843,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/todos" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req);
       const op = String(body?.op || "").toLowerCase();
       const args = {
@@ -10888,7 +10888,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/review" && req.method === "POST") {
-      if (!authorised(req)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, LOOPBACK_ONLY)) return;
       const body = await readBody(req);
       const op = String(body?.op || "reviewed").toLowerCase();
       const treePath = body?.path || body?.tree || null;
@@ -10987,7 +10987,7 @@ const server = createServer(async (req, res) => {
     // down must never hold up a push its policy already permits. Nothing is drawn here: the record is confirmed
     // against the remote and only then broadcast as a review card.
     if (route === "/api/remote-write/report" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const worktree = String(body.worktree || "");
       const branch = String(body.branch || "");
@@ -11013,7 +11013,7 @@ const server = createServer(async (req, res) => {
     //   refused:true          — no, and no question to ask (the control is never)
     //   id + deadline         — a question is parked in the dock; the hook polls the status route for the answer
     if (route === "/api/remote-write/request" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const worktree = String(body.worktree || "");
       // The project that owns this tree decides, from ITS two controls: a new branch and an existing one can carry
@@ -11091,7 +11091,7 @@ const server = createServer(async (req, res) => {
     // once / this session / always (which IS the setting) / deny. Anything the question was parked on is resumed
     // here — the panel's own merge flow starts only after a yes.
     if (route === "/api/remote-write/answer" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const id = String(body.id || "");
       // Read the resumable action BEFORE the answer clears the request, and never twice: a second press finds
@@ -11119,7 +11119,7 @@ const server = createServer(async (req, res) => {
 
     // KEEP an auto-allowed write: the record goes, the write stands. Nothing is run.
     if (route === "/api/remote-write/review" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const out = remoteWrites.keepReview(String(body.id || ""));
       return sendJson(res, out.ok ? 200 : 404, out);
@@ -11131,7 +11131,7 @@ const server = createServer(async (req, res) => {
     // pressed spelled it out — and nothing else is runnable: a write with no safe inverse only ever offers a drafted
     // message, which the reader sends (or does not). Nothing auto-executes.
     if (route === "/api/remote-write/unwind" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const id = String(body.id || "");
       const rec = remoteWrites.reviewFor(id);
@@ -11187,7 +11187,7 @@ const server = createServer(async (req, res) => {
     // knows. The automatic path is the panel's own worktree creation; this is the deliberate one, for trees that
     // were cut before the guard existed.
     if (route === "/api/remote-write/guard" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const action = String(body.action || "install").toLowerCase();
       const one = String(body.path || "").trim();
@@ -11233,13 +11233,13 @@ const server = createServer(async (req, res) => {
     }
     // Preview the exact request that would be sent — the confirm affordance.
     if (route === "/api/agents/preview" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       return sendJson(res, 200, await spawnFeature.previewPayload(body));
     }
 
     if (route === "/api/agents" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       // Which project, and which directory: the directory is the ground truth, so a stale project
       // picker is corrected here, before anything downstream reads it.
@@ -11264,7 +11264,7 @@ const server = createServer(async (req, res) => {
     // refuses with that reason. This is the one-line fix that reason asks for: an EMPTY commit, so no
     // file is invented for the repo, and never a push — the commit stays local.
     if (route === "/api/repo/first-commit" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const target = path.resolve(String(body.path || "").trim());
       const info = await stat(target).catch(() => null);
@@ -11303,7 +11303,7 @@ const server = createServer(async (req, res) => {
     // gateway's runs API has no attachment field, but the agent has file tools — and an absolute path
     // is independent of the run's cwd, which this gateway does not honour anyway.
     if (route === "/api/attachments" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const LIMIT = 25 * 1024 * 1024;
       let bytes;
       try {
@@ -11336,7 +11336,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/threads/model" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const thread = String(body.thread || "").trim();
       if (!thread) return sendJson(res, 400, { error: "thread is required" });
@@ -11344,7 +11344,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/threads/context" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const thread = String(body.thread || "").trim();
       if (!thread) return sendJson(res, 400, { error: "thread is required" });
@@ -11352,7 +11352,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/agents/reply" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const text = String(body.text || "").trim();
       if (!text) return sendJson(res, 400, { error: "reply text is required" });
@@ -11385,7 +11385,7 @@ const server = createServer(async (req, res) => {
     // panel also replays it on boot (see `replayHeldReplies`), which is why the answer to `add` is a RECORD and not a
     // turn: nothing starts until the thread is free.
     if (route === "/api/held-replies" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       const view = heldReplies.view();
       return sendJson(res, 200, {
@@ -11396,7 +11396,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/held-replies" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const action = String(body.action || "add");
       const id = String(body.id || "").trim();
@@ -11477,7 +11477,7 @@ const server = createServer(async (req, res) => {
     // it — never automatically, because a tree accumulates every session ever run in it and the
     // board must not refill with all of them at once.
     if (route === "/api/thinking" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       if (!thread) return sendJson(res, 400, { error: "thread is required" });
       const from = Number(url.searchParams.get("from"));
@@ -11500,7 +11500,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/tool-results" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       const tool = String(url.searchParams.get("tool") || "").trim();
       const from = Number(url.searchParams.get("from")) || 0;
@@ -11531,7 +11531,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/subagents/collect" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       if (!thread) return sendJson(res, 400, { error: "thread is required" });
       const from = Number(url.searchParams.get("from"));
@@ -11546,7 +11546,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/subagents/console" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const session = String(url.searchParams.get("session") || "").trim();
       if (!session) return sendJson(res, 400, { error: "session is required" });
       const out = childTranscript(session, { dbPath: path.join(hermesHome(), "state.db") });
@@ -11560,7 +11560,7 @@ const server = createServer(async (req, res) => {
     if (route === "/api/tool-calls" && req.method === "GET") {
       // Same rule as the child-console read: this returns transcript text, so it is behind the panel token when one
       // is configured.
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       const tool = String(url.searchParams.get("tool") || "").trim();
       const limit = Math.max(1, Math.min(20, Number(url.searchParams.get("n")) || 8));
@@ -11590,7 +11590,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/subagents" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const thread = String(url.searchParams.get("thread") || "").trim();
       // Children the run delegated: their sessions, their state and the last thing each one did. Polled while a
       // card is working, because the gateway does not put a child's work on the parent's event stream.
@@ -11618,7 +11618,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/sessions/revive" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const sessionId = String(body.sessionId || "").trim();
       const target = cleanPath(body.path);
@@ -11659,7 +11659,7 @@ const server = createServer(async (req, res) => {
     // repo is re-probed once and its rows re-read, instead of waiting for its next hourly slice. The read runs in
     // the background (the page repaints from the SSE row frames), so this answers at once with whether one began.
     if (route === "/api/project/open" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const name = String(body.project || "").trim();
       const project = (registry?.projects || []).find((p) => p.name === name);
@@ -11686,7 +11686,7 @@ const server = createServer(async (req, res) => {
       // Every POST goes through authorised(): with the panel reachable off this machine, "this route
       // forgot to check" is not a thing the next route should be able to repeat. Loopback is exempt, so
       // the local board is unaffected.
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       await scheduler.fastPass();
       return sendJson(res, 200, { ok: true });
     }
@@ -11696,7 +11696,7 @@ const server = createServer(async (req, res) => {
     // visible set, so it is a write like any other: a route does not get to decide that the panel token does
     // not apply to it.
     if (route === "/api/visible" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const known = new Set(registry.projects.map((p) => p.name));
       const names = (Array.isArray(body.projects) ? body.projects : [])
@@ -11710,7 +11710,7 @@ const server = createServer(async (req, res) => {
     // URL is handed to the opener as a single argv element: no shell, no `cmd.exe /c start`, so a query
     // string cannot become a second command. See lib/open-url.js for what that cost before.
     if (route === "/api/open-url" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const { url, error } = safeUrl(body.url);
       if (!url) return sendJson(res, 400, { error });
@@ -11736,12 +11736,12 @@ const server = createServer(async (req, res) => {
     // GET answers the NAME and nothing else (no launch): the page asks once at boot, and the answer is cached for a
     // minute because a registry read is a subprocess and the card asks on every paint.
     if (route === "/api/open-file" && req.method === "GET") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const found = await defaultBrowserName();
       return sendJson(res, 200, { browser: found.browser, progId: found.progId, bin: found.bin });
     }
     if (route === "/api/open-file" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const raw = String(body.path || "").trim();
       if (!raw) return sendJson(res, 400, { error: "no path to open" });
@@ -11800,7 +11800,7 @@ const server = createServer(async (req, res) => {
     // a non-integer, and only moves the watermark forward. The answer is the watermark plus what is left, so a page
     // paints from the POST without a second GET.
     if (route === "/api/deliverables/seen" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       // `scope` names WHICH list the reader has now seen: the board (the default, the header's watermark), a
       // session, a task line or a wave head. The store keeps one mark per scope, so a task's open cannot clear the
@@ -11824,7 +11824,7 @@ const server = createServer(async (req, res) => {
     // The two refusals are the store's own sentences: a seq that is not an integer (400) and one the list no longer
     // carries (404). A write that could not land is a 500 and says the row is only forgotten here.
     if (route === "/api/deliverables/forget" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const out = deliverables.forget(body.seq);
       if (out.error && !out.removed) return sendJson(res, out.why === "gone" ? 404 : 400, { error: out.error });
@@ -11847,7 +11847,7 @@ const server = createServer(async (req, res) => {
     // form refuses every off-machine write even when the request carries a correct `x-panel-token`, so a reader on
     // another machine got a 403 that read like a bad token (the review's M1).
     if (route === "/api/deliverables/open" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const entry = deliverables.get(body.seq);
       if (!entry) {
@@ -11982,7 +11982,7 @@ const server = createServer(async (req, res) => {
     // the same removal and has to pass through the same guards - the lock, the live-agent check and what git still
     // lists are enforced there, so a second caller cannot arrive one guard short of this one.
     if (route === "/api/worktree/delete" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const projectName = String(body.project || "").trim();
       const target = path.resolve(String(body.path || "").trim());
@@ -12031,7 +12031,7 @@ const server = createServer(async (req, res) => {
     // on the board when the body names none. The guards are lib/cleanup-run.js's (registered is untouchable, an
     // unmerged branch keeps its folder, a non-worktree folder is reported), and the act is the board's own remover.
     if (route === "/api/worktree/sweep-orphans" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const dryRun = body?.dryRun !== false;
       const wanted = String(body?.project || "").trim();
@@ -12060,7 +12060,7 @@ const server = createServer(async (req, res) => {
 
     // Open a file an agent produced for the reader. Not a URL: a real path, opened in an editor.
     if (route === "/api/open-path" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const target = path.resolve(String(body.path || "").trim());
       const info = await stat(target).catch(() => null);
@@ -12091,7 +12091,7 @@ const server = createServer(async (req, res) => {
     // One route with two depths, not a second refresh endpoint: the ring's cheap read is untouched, and there is
     // nothing here for a later change to keep in step.
     if (route === "/api/refresh/row" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const projectName = String(body.project || "").trim();
       const rowPath = String(body.path || "").trim();
@@ -12231,7 +12231,7 @@ const server = createServer(async (req, res) => {
     // gate the reconcile did (the row is still there, nothing live holds the tree, the gateway is usable), so a card
     // that sat on the page for a minute cannot start a run in a tree that no longer needs one.
     if (route === "/api/refresh/row/agent" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const asked = String(body.path || "").trim();
       if (!asked) return sendJson(res, 400, { error: "path is required" });
@@ -12258,7 +12258,7 @@ const server = createServer(async (req, res) => {
     // claims is re-read here, from git, before a run exists. The prompt is lib/merge-prompt.js (the script the agent
     // is held to); `dryRun` hands it back for a preview without starting anything.
     if (route === "/api/worktree/merge" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const asked = String(body.path || "").trim();
       if (!asked) return sendJson(res, 400, { error: "path is required" });
@@ -12409,7 +12409,7 @@ const server = createServer(async (req, res) => {
     // uses, so a locked tree, a tree with a live agent and a tree with uncommitted work are all still refused.
     // `dryRun` hands the script back without starting anything, the way the merge route does.
     if (route === "/api/worktree/verify-landed" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const asked = String(body.path || "").trim();
       if (!asked) return sendJson(res, 400, { error: "path is required" });
@@ -12496,7 +12496,7 @@ const server = createServer(async (req, res) => {
     // already named (replacing a name is the point), and it writes down who asked and when - the naming ledger's
     // record is what stops every later automatic rename of this tree.
     if (route === "/api/worktree/rename" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       const out = await renameWorktree({
         projectName: String(body.project || "").trim(),
@@ -12519,7 +12519,7 @@ const server = createServer(async (req, res) => {
     // Responds as soon as git finishes; discovery picks the new repo up on the next pass (the refresh below is
     // deliberately not awaited - probing 94 repos would stall the response).
     if (route === "/api/clone" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const norm = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
       const rootNorm = norm(body.root);
@@ -12573,7 +12573,7 @@ const server = createServer(async (req, res) => {
     // init` on `main` plus ONE commit, because a repo with an unborn HEAD scans as NO BASE REF and
     // every spawn off it is refused until something is committed.
     if (route === "/api/project/new" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req);
       const norm = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
       const rootNorm = norm(body.root);
@@ -12631,7 +12631,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/fetch" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       await readBody(req).catch(() => ({}));
       // Fire and forget: a sweep across every project is minutes of git work, and the button must not
       // hold the request open for it. Rows update over SSE as each fetch lands.
@@ -12643,7 +12643,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/reload" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       await readBody(req).catch(() => ({}));
       const canReuseBoot = bootPassCanSatisfyReload && (!bootPassFinishedAt || Date.now() - bootPassFinishedAt < 1500);
       bootPassCanSatisfyReload = false;
@@ -12700,7 +12700,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (route === "/api/restart" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       // The HTTP boundary refuses a null or missing reason, so no such entry can reach the queue and later be
       // written into restart.json as `"reason": null`. The controller refuses it too — this is the boundary half,
@@ -12721,7 +12721,7 @@ const server = createServer(async (req, res) => {
     // shape of answer: 200 with the queue that remains, or 404 when the id is not one this panel is holding. A
     // cancel is only ever about a WAIT — a restart already running answers 409 and is left alone.
     if (route === "/api/restart/cancel" && req.method === "POST") {
-      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token)) return;
       const body = await readBody(req).catch(() => ({}));
       try {
         const dropped = restart.cancel(body.id || body.restartId);
@@ -12748,10 +12748,15 @@ const server = createServer(async (req, res) => {
     }
     // A caller's mistake is one the handler named (HttpError). Everything else is a bug in this
     // process: 500 and a log line, instead of the 400 that used to make it invisible.
+    // The EXCEPTION'S CLASS is named too (queue row 1753): `the panel could not answer that: registry.list is not a
+    // function` said nothing about what threw or where it came from, and a TypeError from a bad call and a failure
+    // from a module this process owns read the same. The status, the log's stack and the sentence's opening are
+    // unchanged; the class is the one fact the body was missing.
     const status = errorStatus(e);
     const detail = String((e && e.message) || e);
-    if (status >= 500) log(`${req.method} ${route} failed (${status}): ${detail}${e?.stack ? `\n${e.stack}` : ""}`);
-    return sendJson(res, status, { error: status >= 500 ? `the panel could not answer that: ${detail}` : detail });
+    const kind = String((e && e.constructor && e.constructor.name) || "Error");
+    if (status >= 500) log(`${req.method} ${route} failed (${status}, ${kind}): ${detail}${e?.stack ? `\n${e.stack}` : ""}`);
+    return sendJson(res, status, { error: status >= 500 ? `the panel could not answer that (${kind}): ${detail}` : detail });
   }
 });
 

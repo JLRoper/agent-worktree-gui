@@ -33,6 +33,7 @@ import { LINK_DESCRIPTION_MAX, LINK_KINDS, LINK_TITLE_MAX, LINK_URL_MAX, LINKS_M
 import { tagsView } from "../lib/initiative-tags.js";
 import { inheritedTagSources } from "../lib/links.js";
 import { deriveTaskRef } from "../lib/link-task.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const LINKS_PATH = "/api/links";
@@ -220,8 +221,7 @@ export function createLinksRoutes({ links, initiatives, tags = null, owners = nu
         sendJson(res, 405, { error: `${method} is not allowed on ${route} - the tag registry under the links prefix answers GET and POST` });
         return true;
       }
-      if (!authorised(req, getConfig()?.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, getConfig()?.token, authorised, sendJson)) {
         return true;
       }
       let body;
@@ -274,8 +274,7 @@ export function createLinksRoutes({ links, initiatives, tags = null, owners = nu
       });
       return true;
     }
-    if (!authorised(req, getConfig()?.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, getConfig()?.token, authorised, sendJson)) {
       return true;
     }
     let body;

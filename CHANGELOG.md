@@ -4,18 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.97.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.97.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1676 releases from v0.1.0 (2026-10-20) to v3.97.1 (2027-01-01), 4739 commits listed between the tags. The landing's own version bump
+1677 releases from v0.1.0 (2026-10-20) to v3.97.2 (2027-01-01), 4743 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.97.2 — 2027-01-01 · 4 commits
+
+[`0e436ee`](https://github.com/JLRoper/agent-worktree-gui/commit/0e436eedc09a3fd38b05f68de35a11dc1a1711fc) · [compare v3.97.1...v3.97.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.97.1...v3.97.2)
+
+### Docs & tests
+
+- docs: render the changelog - 1676 releases ([`212cf9a`](https://github.com/JLRoper/agent-worktree-gui/commit/212cf9a7411dbb0b84fcb7ce7f132f0bb710b4fe))
+- test(lanes): the landing lane's four guards, each able to go red on its own (row 1823) ([`234aff8`](https://github.com/JLRoper/agent-worktree-gui/commit/234aff84a27fb12c93459427e7ad037c38524357))
+- docs(reports): the lane's four guards, twelve tests and four sabotages, each red then restored (row 1823) ([`e8add9a`](https://github.com/JLRoper/agent-worktree-gui/commit/e8add9acadbbc9e7b891b9ac5487375ea0cb3847))
+- test(lanes): the lane fixtures name their trees relatively, so the absolute-paths gate passes (row 1823) ([`13a2858`](https://github.com/JLRoper/agent-worktree-gui/commit/13a2858411c8a682b19efc5345796f36dd472416))
 
 ## v3.97.1 — 2027-01-01 · 3 commits
 

@@ -14,6 +14,7 @@
 // repository's default decides again. That is why the writer is `setProjectLanding` in the composition root - it
 // owns the atomic config writer - and this module owns the status codes and the wire shape.
 import { DEFAULT_LANDING_MODE, LANDING_MODES, LANDING_MODE_INFO, LANDING_REPO_DEFAULTS, landingChipLabel, resolveLanding, validateLanding } from "../lib/landing-policy.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const LANDING_PATH = "/api/project-landing";
@@ -89,8 +90,7 @@ export function createProjectLandingRoutes({ getConfig, registry, setProjectLand
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;

@@ -400,13 +400,13 @@ test("a 403 on the apply is the token sentence, drawn in the popup, not a crash"
     answer: (n) =>
       n === 1
         ? { body: { ok: true, dryRun: true, plan: PLAN, report: { path: "p1", absPath: "/repos/demo/p1" } } }
-        : { ok: false, status: 403, body: { error: "bad or missing x-panel-token" } },
+        : { ok: false, status: 403, body: { error: "the write from 10.0.0.9 was refused: the request carried no x-panel-token header (or carried it empty) - the header-present check failed", code: "panel-token-absent" } },
   });
   await h.runCleanupChip("demo");
   await h.runCleanupChip("demo");
   const bar = h.cleanupBarHtml("demo");
   const page = text(bar);
-  assert.match(page, /demo: cleanup failed in the apply: the panel refused the write \(403\): bad or missing x-panel-token/);
+  assert.match(page, /demo: cleanup failed in the apply: the panel refused the write \(403\): the write from 10\.0\.0\.9 was refused: the request carried no x-panel-token header/);
   assert.match(page, /open the panel once with its \?token= link, then press again/);
   assert.match(h.seen.banners.join(" "), /cleanup failed in the apply/);
 });

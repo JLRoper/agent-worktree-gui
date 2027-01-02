@@ -17,6 +17,7 @@
 // token passes (the same door as the rest).
 import { labelledFor, labelTree, listLabelled, teardownPlan, teardownTree } from "../lib/container-teardown.js";
 import { normTree } from "../lib/push-guard.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The read, and the one write under it. */
 export const CONTAINERS_PATH = "/api/containers";
@@ -64,8 +65,7 @@ export function createContainerRoutes({
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route} - use POST with { tree, dryRun }` });
       return true;
     }
-    if (!authorised(req, (getConfig() || {}).token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, (getConfig() || {}).token, authorised, sendJson)) {
       return true;
     }
     const body = await readBody(req).catch(() => ({}));
