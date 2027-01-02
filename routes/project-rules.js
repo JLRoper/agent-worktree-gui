@@ -19,6 +19,7 @@
 // The caps travel with the read so the editor's `maxlength`, its "add" refusal and this route's 400 are the same two
 // numbers (`RULE_MAX_CHARS`, `RULES_MAX` in lib/project-rules.js) rather than three copies.
 import { RULES_MAX, RULE_MAX_CHARS, rulesFrom } from "../lib/project-rules.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const RULES_PATH = "/api/project-rules";
@@ -65,8 +66,7 @@ export function createProjectRulesRoutes({ getConfig, registry, setProjectRules,
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;

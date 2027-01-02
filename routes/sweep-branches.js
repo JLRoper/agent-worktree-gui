@@ -33,6 +33,7 @@
 import { applySweepPlan, readSweepPlan, sweepNorm, sweepPressPlan } from "../lib/sweep-landed-branches.js";
 import { gitIn } from "../lib/scan.js";
 import { noTreeSplit, worktreeBranches } from "../lib/turnover-prune.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this module answers, and the row the mount table in server.js matches on. */
 export const SWEEP_PATH = "/api/sweep/branches";
@@ -179,8 +180,7 @@ export function createSweepBranchRoutes({ registry, sendJson, readBody, authoris
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, ask())) {
-        sendJson(res, 403, { ok: false, error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, ask(), authorised, sendJson)) {
         return true;
       }
       let body;

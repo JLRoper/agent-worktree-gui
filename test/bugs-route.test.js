@@ -255,7 +255,10 @@ test("the write guard is the panel's own: a non-loopback POST with no token is a
   const handled = await handler(req, {}, BUGS_PATH, new URL(`http://127.0.0.1${BUGS_PATH}`));
   assert.equal(handled, true);
   assert.equal(sent[0].status, 403);
-  assert.equal(sent[0].body.error, "bad or missing x-panel-token");
+  // Queue row 1753: the sentence names the check and the field it was reading, not the retired one-liner that fitted
+  // three different faults.
+  assert.match(sent[0].body.error, /carried no x-panel-token header/);
+  assert.equal(sent[0].body.code, "panel-token-absent");
   assert.deepEqual(bugs.list("p").bugs, [], "nothing was written by a refused request");
 });
 

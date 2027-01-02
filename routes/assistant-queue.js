@@ -91,6 +91,7 @@
 import { QUEUE_HEAD_DONE, QUEUE_HEAD_MAX } from "../lib/assistant/queue-ops.js";
 import { profileReport, timeSync, withProfile } from "../lib/read-profile.js";
 import { steerLiveRun } from "../lib/assistant/steer.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const QUEUE_PATH = "/api/assistant/queue";
@@ -299,8 +300,7 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;

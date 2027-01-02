@@ -1,4 +1,5 @@
 import { permissionReaskQuoteCheck, permissionReaskText } from "../lib/permissions-history.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 // The header's Permissions popup: every permission request this panel has held, newest first, with the live ones the
 // popup may answer and the honest total beside the page of rows. The store is
@@ -129,8 +130,7 @@ export function createPermissionsHistoryRoutes({
       sendJson(res, 501, { error: "this build has no permissions re-ask sender wired, so nothing was sent" });
       return true;
     }
-    if (typeof authorised === "function" && !authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (typeof authorised === "function" && refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     const body = await readBody(req).catch(() => ({}));

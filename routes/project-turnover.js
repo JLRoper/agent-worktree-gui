@@ -51,6 +51,7 @@ import {
   validateTurnoverBranches,
 } from "../lib/project-turnover.js";
 import { BASE_REF_KIND_LABELS } from "../lib/base-ref-kind.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const TURNOVER_PATH = "/api/project-turnover";
@@ -125,8 +126,7 @@ export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTur
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;

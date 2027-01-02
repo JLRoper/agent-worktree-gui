@@ -2759,7 +2759,7 @@ async function runCleanupChip(name) {
     const body = await res.json().catch(() => ({}));
     // A 403 is its own sentence, not a bare status: the panel is readable without a token and writable only with one,
     // so a page that lost its token after a reload can still draw the whole board and can never write.
-    if (res.status === 403) throw new Error(`the panel refused the write (403): ${body.error || "bad or missing x-panel-token"}`);
+    if (res.status === 403) throw new Error(`the panel refused the write (403): ${body.error || "it gave no reason"}`);
     if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status} from the panel`);
     const at = new Date().toLocaleTimeString();
     // An apply answers 200 even when a single row failed: the plan ran, and one tree refused it. That is an ERROR

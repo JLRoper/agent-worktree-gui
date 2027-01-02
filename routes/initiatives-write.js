@@ -19,6 +19,7 @@ import { initiativeAsks } from "../lib/initiative-permissions.js";
 import { moveTreeWithTier } from "../lib/initiative-attach.js";
 // The read's own phase clock, used by the GET's ?profile=1 branch.
 import { profileReport, withProfile } from "../lib/read-profile.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The write half of /api/initiatives, composed by createInitiativesRoutes with the read it answers with. */
 export function createInitiativeWrites({
@@ -79,8 +80,7 @@ export function createInitiativeWrites({
         sendJson(res, 405, { error: `${req.method} is not allowed on ${route} - the registry answers GET, POST, PATCH and DELETE` });
         return true;
       }
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;
@@ -222,8 +222,7 @@ export function createInitiativeWrites({
         sendJson(res, 405, { error: `${method} is not allowed on ${route} - links answer POST to add or reorder, PATCH to edit and DELETE to remove` });
         return true;
       }
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let linkBody;
@@ -324,8 +323,7 @@ export function createInitiativeWrites({
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     let body;

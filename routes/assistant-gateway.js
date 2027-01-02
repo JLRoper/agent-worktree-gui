@@ -39,6 +39,7 @@ import {
   servedProfiles,
 } from "../lib/gateway-profile.js";
 import { hermesHome } from "../lib/hermes-runtime.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 export const GATEWAY_PROFILES_PATH = "/api/assistant/gateway-profiles";
 export const GATEWAY_TEST_PATH = "/api/assistant/gateway-test";
@@ -157,8 +158,7 @@ export function createGatewayRoutes({ assistant = null, config = {}, sendJson, r
       sendJson(res, 405, { error: `${req.method} is not allowed on ${route}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
 

@@ -40,7 +40,10 @@ test("the four POSTs that skipped authorised() refuse a caller from off this mac
   for (const route of [...PROTECTED, ALWAYS]) {
     const anon = await post(base, route, { body: {} });
     assert.equal(anon.status, 403, `${route} must refuse a caller with no token`);
-    assert.equal(anon.json?.error, "bad or missing x-panel-token", `${route} uses the panel's one refusal sentence`);
+    // Queue row 1753: the refusal NAMES the check that refused it instead of the panel's old one sentence for three
+    // faults. A caller with no header gets the header-present sentence, and the code says which check it was.
+    assert.match(anon.json?.error || "", /carried no x-panel-token header/, `${route} names the check that refused it`);
+    assert.equal(anon.json?.code, "panel-token-absent", `${route} carries the refusing check's code`);
 
     const wrong = await post(base, route, { body: {}, token: "wrong" });
     assert.equal(wrong.status, 403, `${route} must refuse a wrong token`);

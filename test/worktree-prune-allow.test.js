@@ -241,5 +241,7 @@ test("the press with no paths is a 400, never 'everything', and a bad token is a
   assert.match(out.body.error, /must name at least one path or ledger record/);
   await handle({ method: "POST", headers: { "x-panel-token": "wrong" }, body: { paths: ["repo/.worktrees/one"] } }, {}, PRUNE_ALLOW_PATH);
   assert.equal(out.status, 403);
-  assert.match(out.body.error, /bad or missing x-panel-token/);
+  // The writer sent a token and it is not this panel's, so that is what the refusal names (queue row 1753).
+  assert.match(out.body.error, /the token-match check failed/);
+  assert.equal(out.body.code, "panel-token-mismatch");
 });

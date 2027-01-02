@@ -76,6 +76,7 @@
 
 import { CLARIFY_HEAD_DEFAULT, CLARIFY_HEAD_MAX, clarifyItems, collapseKey, fourDirectionsOf, readerReplies, reaskQuoteCheck, reaskText, resolveCard } from "../lib/clarify-history.js";
 import { isLiveJobStatus } from "../lib/live-status.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The read the popup makes, and the prefix the mount table in server.js matches on. */
 export const CLARIFY_HISTORY_PATH = "/api/clarify/history";
@@ -139,8 +140,7 @@ export function createClarifyHistoryRoutes({
       sendJson(res, 501, { error: "this build has no clarify re-ask sender wired, so nothing was sent" });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     const body = await readBody(req).catch(() => ({}));

@@ -347,10 +347,13 @@ test("cleanup route refusals keep their own code and sentence: 403, 404 and 405"
   const path_ = "/api/projects/fixture/cleanup";
   const url = new URL(`http://127.0.0.1${path_}`);
 
-  // 403: the token gate runs before the body is read, and its sentence is the one the chip draws.
+  // 403: the token gate runs before the body is read, and its sentence is the one the chip draws. A token WAS sent and
+  // it is not this panel's, so the refusal says that (queue row 1753) instead of the old sentence that also fitted a
+  // request with no header at all and a panel with no token configured.
   assert.equal(await route({ method: "POST", headers: { "x-panel-token": "bad" } }, {}, path_, url), true);
   assert.equal(seen.at(-1).code, 403);
-  assert.equal(seen.at(-1).body.error, "bad or missing x-panel-token");
+  assert.match(seen.at(-1).body.error, /the token-match check failed/);
+  assert.equal(seen.at(-1).body.code, "panel-token-mismatch");
 
   // 404: a token that passes, a project name that is not on the board.
   assert.equal(await route({ method: "POST", headers: { "x-panel-token": "good" } }, {}, "/api/projects/nope/cleanup", new URL("http://127.0.0.1/api/projects/nope/cleanup")), true);

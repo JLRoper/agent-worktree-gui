@@ -54,6 +54,7 @@ import { isLiveJobStatus, JOB_TAIL, UNKNOWN_JOB_STATUS } from "../lib/jobs.js";
 // The one answer to "may this run take a steer right now?", the same file the page loads as a classic script and
 // lib/jobs.js imports for its own status guard (public/core/steerable.js, published on globalThis).
 import "../public/core/steerable.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 const { PARKED: STEER_PARKED, PAST_BOUNDARY: STEER_PAST_BOUNDARY, GONE: STEER_GONE } = globalThis.wtSteerable;
 
@@ -132,8 +133,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     }
 
     if (route === "/api/jobs/cancel" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -147,8 +147,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // park is withdrawn and its tree stops being held - and every answer is one fact: 404 unknown id, 409 already
     // settled, 400 a body this route cannot act on, 200 the settled card with the gateway's own answer beside it.
     if (route === "/api/jobs/stop" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -161,8 +160,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // Steer a turn that is already running: the text is injected at the agent's next tool boundary,
     // so it can change course without ending the turn. 409 means it crossed the last boundary.
     if (route === "/api/jobs/steer" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -190,8 +188,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // looked up only here, because only this answer leaves the reader with nothing left to click: a run the gateway
     // has forgotten settles as interrupted, and the card has to name the tree the work is in and its PR.
     if (route === "/api/jobs/reattach" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -210,8 +207,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // what the queue decided, so the chip can say the ask landed or say why it did not; a card this route cannot ask
     // about (unknown, or no longer `done`) is a 400 with the reason.
     if (route === "/api/jobs/ask-complete" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -226,8 +222,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // Answer a parked run's approval. The gateway validates the choice a second time, so a stale
     // card cannot widen what the host allows.
     if (route === "/api/jobs/approve" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -249,8 +244,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // explicit gear change and mints a new session in the same tree; it is never the default. The composition
     // root's assistant owns that choice, so a route built without one keeps the plain parked-run answer.
     if (route === "/api/jobs/answer" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -283,8 +277,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // own card). A refused wake is a 400 with the reason, and the card goes back to `ready` rather than claiming a
     // wait that never started.
     if ((route === JOBS_ASK_OWNER_PATH || route === "/api/jobs/ask-owner") && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -314,8 +307,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     }
 
     if (route === "/api/jobs/attach" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req);
@@ -381,8 +373,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     }
 
     if (route === "/api/jobs/label" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -407,8 +398,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     }
 
     if (route === "/api/jobs/clear" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));
@@ -439,8 +429,7 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
     // Delete a deliverable. The confirmation lives in the UI; this only acts on a path or URL the panel
     // itself recorded, so a stray string from the page can never delete an arbitrary file.
     if (route === "/api/jobs/artifact/delete" && req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       const body = await readBody(req).catch(() => ({}));

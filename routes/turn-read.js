@@ -16,6 +16,7 @@
 // handle, the job and the lid. The model that reads a 404 knows the handle did not resolve; a model that read an empty
 // 200 would answer from nothing.
 import { turnRead, turnStubRead } from "../lib/turn-read.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The prefix this module answers. Everything after it is the handle. */
 export const TURN_READ_PATH = "/api/turn";
@@ -42,8 +43,7 @@ export function createTurnReadRoutes({ jobs, config = {}, sendJson, authorised }
       sendJson(res, 405, { ok: false, error: "method", message: `${req.method} is not allowed on ${TURN_READ_PATH} - a turn read is a GET` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { ok: false, error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     // The turn is resolved here and handed to the reader, so lib/turn-read.js stays a leaf that never imports the store.

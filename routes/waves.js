@@ -53,6 +53,7 @@
 // own `by`), and `none` asks nothing. The tier decides only whether the panel asks - never what the change does - and
 // an answered question's resume is the same store call the unasked path makes.
 import { statSync } from "node:fs";
+import { refuseWrite } from "../lib/http/transport.js";
 
 import { normTreePath } from "../lib/initiatives.js";
 import { initiativeAsks, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
@@ -335,8 +336,7 @@ export function createWavesRoutes({
       return true;
     }
     const config = getConfig() || {};
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     let body;

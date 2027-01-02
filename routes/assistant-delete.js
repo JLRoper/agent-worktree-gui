@@ -12,6 +12,7 @@
 // second press will remove, and it throws the SAME refusal the real press would, so the pane can show
 // "stop job X first" or "row #12 is still open" before arming anything.
 import { deleteAssistant } from "../lib/assistant/remove.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const DELETE_PATH = "/api/assistant/delete";
@@ -35,8 +36,7 @@ export function createDeleteRoutes({ assistant, config = {}, sendJson, readBody,
       sendJson(res, 405, { error: `${req.method} is not allowed on ${DELETE_PATH}` });
       return true;
     }
-    if (!authorised(req, config.token)) {
-      sendJson(res, 403, { error: "bad or missing x-panel-token" });
+    if (refuseWrite(req, res, config.token, authorised, sendJson)) {
       return true;
     }
     let body;

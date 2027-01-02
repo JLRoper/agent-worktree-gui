@@ -24,6 +24,7 @@ import {
   gateFrom,
   validateGate,
 } from "../lib/project-gate.js";
+import { refuseWrite } from "../lib/http/transport.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const GATE_PATH = "/api/project-gate";
@@ -83,8 +84,7 @@ export function createProjectGateRoutes({ getConfig, registry, setProjectGate, s
     }
 
     if (req.method === "POST") {
-      if (!authorised(req, config.token)) {
-        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      if (refuseWrite(req, res, config.token, authorised, sendJson)) {
         return true;
       }
       let body;
