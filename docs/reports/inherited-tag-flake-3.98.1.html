@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The INHERITED tag case: one tree, one sha, no move (row 1872)</title>
+<style>
+:root{--bg:#14161a;--panel:#1b1f26;--ink:#e8eaed;--dim:#9aa2ad;--line:#2a3038;--red:#e0605f;--amber:#d7a13b;--green:#5aa979;--blue:#6d9dd7}
+*{box-sizing:border-box}body{margin:0;padding:32px 28px 80px;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p{margin:8px 0;max-width:1040px}.lede{color:var(--dim);max-width:1040px}
+code{font-family:Consolas,monospace;font-size:13px;background:#22272f;padding:1px 5px;border-radius:3px}
+pre{background:#0f1115;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;font-size:12.5px;max-width:1040px}
+table{border-collapse:collapse;width:100%;margin:12px 0 8px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--dim);font-weight:600}
+td.num{text-align:right;white-space:nowrap}
+.red{color:var(--red)}.green{color:var(--green)}.amber{color:var(--amber)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:14px 0;max-width:1040px}
+.kpi{display:flex;gap:26px;flex-wrap:wrap;margin:16px 0}
+.kpi div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 16px}
+.kpi b{display:block;font-size:22px}
+small{color:var(--dim)}
+</style></head><body>
+
+<h1>The INHERITED tag case: one tree, one sha, no move</h1>
+<p class="lede">Queue row 1872, project agent-worktree-gui. Frozen at the tree that lands as 3.98.1. Paths are relative to the project root and every count below was printed by a run, not estimated.</p>
+
+<div class="kpi">
+  <div><b class="red">64 / 1</b><small>whole file, before the fix (572 s)</small></div>
+  <div><b class="green">62 / 0</b><small>whole file, after the fix (516 s, 502 s)</small></div>
+  <div><b class="amber">4 in 12</b><small>fixture builds that collapsed the two commits</small></div>
+</div>
+
+<h2>What was filed, verbatim</h2>
+<p>The landing that stopped was refused on the file's own pre-flight, and the refusal was correct: a red pre-flight is never merged on. The receipt read:</p>
+<pre>landing-receipt: RED - test/land-pr-repo.test.js FAILS (64 pass, 1 fail)
+  AssertionError [ERR_ASSERTION]: []
+  0 !== 1
+land-pr: refused - the pre-flight is RED on 1 finding ...: a red pre-flight is never merged on,
+whatever the base re-read then says; nothing was merged</pre>
+<p><code>0 !== 1</code> is <code>assert.equal(out.inherited.length, 1, JSON.stringify(out.inherited))</code> in <code>test/land-pr-repo.test.js</code>: the gate answered that nothing was inherited from another landing, and the case said the fixture held one.</p>
+
+<h2>It was not shared state between cases</h2>
+<p>The case's repository is its own <code>mkdtemp</code> root, its tags live in that repository, and its gate runs as a separate <code>node</code> process (<code>test/land-pr-repo.test.js:3098</code>). Nothing another case writes can reach it, and no variable in the file is mutated between cases. The shared thing was not in the process: it was the WALL CLOCK.</p>
+
+<h2>The mechanism, in one line</h2>
+<div class="box"><code>tagFixture</code> builds main's landing (<code>landed</code>, 1.1.0) and the lane's pre-landing copy (<code>lane</code>, 1.1.0) with the same tree, the same parent (<code>base</code>) and the same message on purpose. Two such commits are ONE commit unless a field separates them, and the date was the only field that did. When both <code>git commit</code>s fall inside one wall-clock second, git answers one sha for both, <code>git tag -f -a v1.1.0 lane</code> moves nothing, and the gate is RIGHT to read <code>v1.1.0</code> as main's own tag and name nothing inherited.</div>
+<p>Measured on this host by rebuilding the fixture exactly as the case does (<code>probe-clock.mjs</code>, twelve builds):</p>
+<pre>{"ms":1913,"landedAt":"2027-01-01 20:27:22 -0500","laneAt":"2027-01-01 20:27:22 -0500","laneIsLanded":true}
+{"ms":1964,"landedAt":"2027-01-01 20:27:24 -0500","laneAt":"2027-01-01 20:27:24 -0500","laneIsLanded":true}
+{"ms":2197,"landedAt":"2027-01-01 20:27:31 -0500","laneAt":"2027-01-01 20:27:31 -0500","laneIsLanded":true}
+{"ms":1960,"landedAt":"2027-01-01 20:27:40 -0500","laneAt":"2027-01-01 20:27:40 -0500","laneIsLanded":true}
+(the other eight builds read laneIsLanded:false, 1 to 2 seconds apart)</pre>
+<p>And a collapsed build handed to the real gate answers exactly the recorded failure (<code>probe-fail.mjs</code>, first attempt):</p>
+<pre>{"landed":"e178ad10...","lane":"e178ad10...","tagNow":"e178ad10...","landedOnMain":true}
+{"gate":{"code":0,"findings":0,"inherited":0,"inheritedHeld":1,"offMain":[]}}</pre>
+
+<h2>Why it passed alone and failed inside the file</h2>
+<p>The two commits are separated by three git spawns. On a cold host those cost 0.5 to 0.7 s each and the commits landed 2 s apart, so the case passed; under the file's ten lanes it passed five times in a row at 35 s a run. This case is the file's LAST test, so inside a whole-file run it starts when the other sixty-one have drained: the spawns are warm and fast (about 0.17 s), the fixture builds in about 2 s, and the two commits collide. That is the whole difference between "passes alone in 11.3 s" and "fails inside the file", and it is why no amount of isolation of the case from its siblings would have fixed it.</p>
+
+<h2>The fix, and what was NOT done</h2>
+<table>
+<tr><th>Change</th><th>Where</th><th>Why</th></tr>
+<tr><td><code>FIXTURE_CLOCK</code>: every fixture commit stamped through <code>GIT_AUTHOR_DATE</code> and <code>GIT_COMMITTER_DATE</code>, a minute apart (base 18:00, pending 18:01, landed 18:02, lane 18:03)</td><td><code>test/land-pr-repo.test.js:3027</code></td><td>the two shas always differ, and the fixture reads the same on every host and every run</td></tr>
+<tr><td>The case proves the move before it asks the gate: the tag names the lane's sha, the lane's sha is not the landing's, both carry one tree</td><td><code>test/land-pr-repo.test.js:3084</code></td><td>a collapsed fixture fails with a sentence naming the premise, never as <code>0 !== 1</code></td></tr>
+<tr><td>A new case pins the fixture's contract: two shas, one tree, one base, exactly 60 s apart, the landing dated at the clock's own minute</td><td><code>test/land-pr-repo.test.js:3058</code></td><td>a fixture that goes back to the wall clock fails here on every run, with a sentence</td></tr>
+</table>
+<p>No assertion was loosened, no case was skipped, and nothing was made tolerant: the assertions above are strictly more than the case had. <code>tools/verify-version-tags.mjs</code> is untouched (row 1867 owns it): the gate was right every time this failed, and the silent-catch sites it carries were examined and are not part of this defect.</p>
+
+<h2>The counts</h2>
+<table>
+<tr><th>Run</th><th>Tree</th><th class="num">Tests</th><th class="num">Pass</th><th class="num">Fail</th><th class="num">Wall</th></tr>
+<tr><td>whole file, before the fix</td><td>PR #1891's tree (4 extra cases)</td><td class="num">65</td><td class="num">64</td><td class="num red">1</td><td class="num">572 s</td></tr>
+<tr><td>whole file, before the fix, repeat</td><td>PR #1891's tree, gate calls instrumented</td><td class="num">66</td><td class="num">66</td><td class="num">0</td><td class="num">557 s</td></tr>
+<tr><td>whole file, after the fix</td><td>this branch</td><td class="num">62</td><td class="num">62</td><td class="num green">0</td><td class="num">516 s</td></tr>
+<tr><td>whole file, after the fix, repeat</td><td>this branch</td><td class="num">62</td><td class="num">62</td><td class="num green">0</td><td class="num">502 s</td></tr>
+</table>
+<p><small>The pre-fix pair is the flake itself: the same unmodified file on the same tree went red once and green once, 572 s and 557 s. The two post-fix runs are the whole-file evidence this row carries; a third run was queued and had not finished when this page was written, and is not claimed here. The four tag cases (the new pin included) ran green three times over on the idle host that collapses the old fixture, in 2.8 to 3.2 s for the pin and 10.7 to 11.9 s for the INHERITED case.</small></p>
+
+<h2>The check that separates a repair from a silencing</h2>
+<p>With the branch's own number changed to 1.1.0 (so <code>v1.1.0</code> is the branch's anchor and NOT another landing's inherited move) the gate answers a wrong-commit finding, and the case goes red on its very first assertion about findings:</p>
+<pre>✖ a tag another landing moved after the cut reads INHERITED, named, and fails nothing (4833.1351ms)
+  AssertionError [ERR_ASSERTION]: {
+  1 !== 0
+ℹ pass 0
+ℹ fail 1</pre>
+<p>The deliberate change was then reverted and the working copy restored to the committed bytes (the file's sha1 after the revert equalled the sha1 of the fixed file, and <code>git status</code> is clean for it), so the red above is the case failing a verdict that is actually wrong, not the case being tolerant of one.</p>
+
+<h2>What this opens</h2>
+<p>PR #1891 (row 1825, "the landing survives a base that moves under it") was refused on this file and on nothing else. Its pre-flight runs the branch rebased onto main, so this fix reaches it: the four new cases it adds are the same shape and the tag case they broke is now dated by its own clock. Nothing in row 1867's file was touched, so that row's defect stands exactly as filed.</p>
+
+</body></html>
