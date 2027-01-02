@@ -3013,30 +3013,57 @@ test("--check judges the committed changelog, not a staged copy in the primary c
 // The measured shape in a throwaway repository: main lands 1.1.0 after `work` is cut at 1.0.0, and `lane` holds the
 // release's pre-landing copy with the tag on it (the state the parallel landing left while the other branch's run was
 // live). `pending` is the branch's own 1.2.0, above main, so it is PENDING and not a finding of its own.
+//
+// THE CLOCK IS AN INPUT, NEVER THE WALL CLOCK (row 1872). `landed` and `lane` carry the SAME tree, the SAME parent and
+// the SAME message on purpose - that is exactly what a rebase landing leaves behind, "the same tree on a new sha".
+// Byte-identical commits are ONE commit, and the date is the only field that can tell the two apart: measured on an
+// idle host, four runs in twelve put both `git commit`s inside one wall-clock second, git answered one sha for both,
+// `git tag -f -a v1.1.0 lane` moved nothing, and the gate - correctly - read the tag as main's own and named nothing
+// inherited. The case then failed as `0 !== 1` with no sentence, which is the receipt a landing refused on. On a warm,
+// quiet host (the whole-file run, where this case is the last one) the fixture builds fast enough to collide; run
+// alone it is cold and the two commits land seconds apart, which is why it passed alone and failed inside the file.
+// Every commit here is stamped from FIXTURE_CLOCK a minute apart, so the two shas always differ and the fixture reads
+// the same on every run and every host.
+const FIXTURE_CLOCK = "2026-11-27T18:00:00Z";
 function tagFixture(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-tagbase-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
   git(dir, "init", "-q", "-b", "main");
   configureRepo(dir);
+  const at = (minute) => new Date(Date.parse(FIXTURE_CLOCK) + minute * 60_000).toISOString();
   const write = (version) =>
     writeFileSync(path.join(dir, "package.json"), `{\n  "name": "tag-fixture",\n  "version": "${version}"\n}\n`, "utf8");
-  const commit = (version, message) => {
+  const commit = (version, message, minute) => {
     write(version);
     git(dir, "add", "-A");
-    git(dir, "commit", "-q", "-m", message);
+    git(dir, ["commit", "-q", "-m", message], { env: { GIT_AUTHOR_DATE: at(minute), GIT_COMMITTER_DATE: at(minute) } });
     return git(dir, "rev-parse", "HEAD");
   };
-  const base = commit("1.0.0", "chore: 1.0.0 - the version this landing carries");
+  const base = commit("1.0.0", "chore: 1.0.0 - the version this landing carries", 0);
   git(dir, "tag", "-a", "v1.0.0", base, "-m", "v1.0.0");
   git(dir, "checkout", "-q", "-b", "work");
-  const pending = commit("1.2.0", "chore: 1.2.0 - the version this landing carries");
+  const pending = commit("1.2.0", "chore: 1.2.0 - the version this landing carries", 1);
   git(dir, "checkout", "-q", "main");
-  const landed = commit("1.1.0", "chore: 1.1.0 - the version this landing carries");
+  const landed = commit("1.1.0", "chore: 1.1.0 - the version this landing carries", 2);
   git(dir, "tag", "-a", "v1.1.0", landed, "-m", "v1.1.0");
   git(dir, "checkout", "-q", "-b", "lane", base);
-  const lane = commit("1.1.0", "chore: 1.1.0 - the version this landing carries");
+  const lane = commit("1.1.0", "chore: 1.1.0 - the version this landing carries", 3);
   return { dir, base, pending, landed, lane };
 }
+
+// THE FIXTURE'S OWN CONTRACT, PINNED (row 1872). Two commits that are one tree, one parent and one message are one
+// commit unless their date separates them, and every case below rests on `landed` and `lane` being two shas. The dates
+// are asserted against the fixture clock's own seconds, so a fixture that goes back to the wall clock fails here on
+// every run and on every host, with a sentence - instead of leaving the INHERITED case to fail as `0 !== 1`.
+test("the tag fixture is one tree at two shas, dated by its own clock (row 1872)", (t) => {
+  const { dir, base, landed, lane } = tagFixture(t);
+  assert.notEqual(lane, landed, "the lane's copy of the 1.1.0 landing is a different sha, or the tag move this file proves is a no-op");
+  assert.equal(git(dir, "rev-parse", `${lane}^{tree}`), git(dir, "rev-parse", `${landed}^{tree}`), "and it carries the landing's own tree, which is what a rebase landing leaves");
+  assert.equal(git(dir, "rev-parse", `${lane}^`), base, "the lane's copy is cut from the same base the landing was");
+  assert.equal(git(dir, "rev-parse", `${landed}^`), base);
+  assert.equal(git(dir, "show", "-s", "--format=%ct", lane) - git(dir, "show", "-s", "--format=%ct", landed), 60, "the fixture's clock dates the lane a minute after the landing, never the wall clock");
+  assert.match(git(dir, "show", "-s", "--format=%aI", landed), /^2026-11-27T18:02:00/, "the date is the fixture clock's own minute, not the wall clock's second");
+});
 
 function gateRun(dir, args) {
   const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "verify-version-tags.mjs"), ...args], {
@@ -3053,6 +3080,13 @@ test("a tag another landing moved after the cut reads INHERITED, named, and fail
   const { dir, landed, lane } = tagFixture(t);
   // The lane's pre-landing copy, re-created with the landing's tree at a new sha: what a rebase landing produces.
   git(dir, "tag", "-f", "-a", "v1.1.0", lane, "-m", "v1.1.0");
+
+  // THE MOVE IS PROVED BEFORE THE GATE IS ASKED (row 1872). If both 1.1.0 commits ever read one sha, this re-tag moves
+  // nothing, the tag stays on main's own landing, and "nothing inherited" is the RIGHT answer - the case, not the gate,
+  // would be wrong. Said here, with the sha, so the failure names the premise instead of arriving as `0 !== 1`.
+  assert.equal(git(dir, "rev-parse", "v1.1.0^{commit}"), lane, "the tag names the lane's sha after the move");
+  assert.notEqual(lane, landed, "the lane's sha is not the landing's, so the tag really moved");
+  assert.equal(git(dir, "rev-parse", `${lane}^{tree}`), git(dir, "rev-parse", `${landed}^{tree}`), "and it is the landing's own tree at a new sha");
 
   const r = gateRun(dir, ["--ref", "work", "--main", "main", "--offline", "--json"]);
   assert.equal(r.code, 0, `${r.out}${r.err}`);
