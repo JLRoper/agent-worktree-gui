@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.98.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.98.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1678 releases from v0.1.0 (2026-10-20) to v3.98.0 (2027-01-01), 4745 commits listed between the tags. The landing's own version bump
+1679 releases from v0.1.0 (2026-10-20) to v3.98.1 (2027-01-01), 4750 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.98.1 — 2027-01-01 · 5 commits
+
+[`b371f5c`](https://github.com/JLRoper/agent-worktree-gui/commit/b371f5c9319fc07d98914740f1e181193cf22a2b) · [compare v3.98.0...v3.98.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.98.0...v3.98.1)
+
+### Fixed
+
+- fix(test): the INHERITED tag case dates its own commits, so one tree is two shas and the tag move is real (row 1872) ([`2cb6f57`](https://github.com/JLRoper/agent-worktree-gui/commit/2cb6f57c0d5154c7cbae857b7447a87b79ad2399))
+
+### Docs & tests
+
+- docs: render the changelog - 1678 releases ([`d68ae20`](https://github.com/JLRoper/agent-worktree-gui/commit/d68ae2020f11451c6fc61bc038f5025028e7fc3f))
+- docs(report): every refusal names what it found, measured at 3.97.1 and carried by 3.98.0 (row 1753) (#1892) ([`49617ec`](https://github.com/JLRoper/agent-worktree-gui/commit/49617ec5e48e6bfa71e79a6cb850b8879bddacda))
+- docs(report): the INHERITED tag case was one tree read as one sha, measured at 3.98.1 (row 1872) ([`fb45de3`](https://github.com/JLRoper/agent-worktree-gui/commit/fb45de3d5159ef461f0d71ef62e0930283c25f94))
+- docs(report): the third whole-file run is green too, 62 pass and 0 fail in 523 s (row 1872) ([`fc85eba`](https://github.com/JLRoper/agent-worktree-gui/commit/fc85eba8fd495d2dfc4a1ef483a9285232918e61))
 
 ## v3.98.0 — 2027-01-01 · 2 commits
 
