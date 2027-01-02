@@ -24,7 +24,7 @@ small{color:var(--dim)}
 
 <div class="kpi">
   <div><b class="red">64 / 1</b><small>whole file, before the fix (572 s)</small></div>
-  <div><b class="green">62 / 0</b><small>whole file, after the fix (516 s, 502 s)</small></div>
+  <div><b class="green">62 / 0</b><small>whole file, after the fix (516 s, 502 s, 523 s)</small></div>
   <div><b class="amber">4 in 12</b><small>fixture builds that collapsed the two commits</small></div>
 </div>
 
@@ -71,8 +71,9 @@ whatever the base re-read then says; nothing was merged</pre>
 <tr><td>whole file, before the fix, repeat</td><td>PR #1891's tree, gate calls instrumented</td><td class="num">66</td><td class="num">66</td><td class="num">0</td><td class="num">557 s</td></tr>
 <tr><td>whole file, after the fix</td><td>this branch</td><td class="num">62</td><td class="num">62</td><td class="num green">0</td><td class="num">516 s</td></tr>
 <tr><td>whole file, after the fix, repeat</td><td>this branch</td><td class="num">62</td><td class="num">62</td><td class="num green">0</td><td class="num">502 s</td></tr>
+<tr><td>whole file, after the fix, third run</td><td>this branch</td><td class="num">62</td><td class="num">62</td><td class="num green">0</td><td class="num">523 s</td></tr>
 </table>
-<p><small>The pre-fix pair is the flake itself: the same unmodified file on the same tree went red once and green once, 572 s and 557 s. The two post-fix runs are the whole-file evidence this row carries; a third run was queued and had not finished when this page was written, and is not claimed here. The four tag cases (the new pin included) ran green three times over on the idle host that collapses the old fixture, in 2.8 to 3.2 s for the pin and 10.7 to 11.9 s for the INHERITED case.</small></p>
+<p><small>The pre-fix pair is the flake itself: the same unmodified file on the same tree went red once and green once, 572 s and 557 s. The three post-fix runs are the whole-file evidence this row carries: 516 s, 502 s and 523 s, all green. The four tag cases (the new pin included) ran green three times over on the idle host that collapses the old fixture, in 2.8 to 3.2 s for the pin and 10.7 to 11.9 s for the INHERITED case.</small></p>
 
 <h2>The check that separates a repair from a silencing</h2>
 <p>With the branch's own number changed to 1.1.0 (so <code>v1.1.0</code> is the branch's anchor and NOT another landing's inherited move) the gate answers a wrong-commit finding, and the case goes red on its very first assertion about findings:</p>
