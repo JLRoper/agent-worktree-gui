@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BASE_REREAD_ROUNDS, alignRoute, baseMoveClaim, baseMoveClaimed, baseRereadVerdict, changelogOnlyDelta, changelogLine, conflictDetail, foldSentence, foreignPathsRefusal, ghRebaseable, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readBackLine, readBackMerged, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, unrebaseableRefusal, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP, READBACK_ATTEMPTS, READBACK_WAIT_MS, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
+import { BASE_REREAD_ROUNDS, CONFLICT_ATTEMPTS, MERGE_COMPUTE_WAITS_MS, SETTLE_WAITS_MS, alignRoute, baseMoveClaim, baseMoveClaimed, baseRereadVerdict, changelogOnlyDelta, changelogLine, computeWaitLine, conflictDetail, conflictRepair, foldSentence, foreignPathsRefusal, ghRebaseable, landPrPlan, landingReportRefusal, landingVerdict, mergeCarriesBranch, mergeRead, mergeUnknown, parseArgs, prHeadRefusal, preflightVerdict, primaryGuard, primaryStanding, readBackLine, readBackMerged, readPullRequest, realignNextMove, rebaseRefused, releaseCount, renderState, restoreIndex, rewriteParents, salvageFoldPlan, settleSentence, stepLine, strandedTagRefusal, tagState, unrebaseableRefusal, verifyMergedTree, waitForMergeable, RENDER_STEP, TAG_STEP, CHECK_STEP, READBACK_ATTEMPTS, READBACK_WAIT_MS, allLandingOwned, droppedBranchPaths } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -1077,4 +1077,195 @@ test("the read-back after the merge retries a stated number of times, a stated w
   const first = readBackMerged({ read: () => merged, sleep: () => assert.fail("a first read that answered must not wait") });
   assert.equal(first.ran, 1);
   assert.equal(readBackLine(first), null);
+});
+
+// ---------- the base that moves under a landing (queue row 1825) ----------
+//
+// Two decisions close this row and both are pure, so both are pinned here: the wait an UNKNOWN answer earns, and the
+// repair a CONFLICTING one earns. The repository half - a stand-in host whose field flips UNKNOWN to MERGEABLE while
+// the run waits, a base that moves over the branch's number after the lander's own realignment, a real conflict and
+// the bound - is in test/land-pr-repo.test.js, driven through a real `node tools/land-pr.mjs` in a real repository.
+
+// A host read plus a fake clock, so a wait is arithmetic instead of a sleep: every read costs `ms`, every sleep is
+// recorded, and the trail the landing prints is built from exactly these two.
+const fakeHost = (views, { ms = 250 } = {}) => {
+  const clock = { t: 0 };
+  const sleeps = [];
+  let at = 0;
+  const host = {
+    sleeps,
+    get reads() {
+      return at;
+    },
+    now: () => clock.t,
+    sleep: (wait) => {
+      sleeps.push(wait);
+      clock.t += wait;
+    },
+    read: () => {
+      const view = views[Math.min(at, views.length - 1)];
+      at += 1;
+      clock.t += ms;
+      return view;
+    },
+  };
+  return host;
+};
+
+const viewAt = (mergeable, mergeStateStatus, over = {}) => ({
+  number: 7,
+  url: "https://github.com/JTest/sandbox/pull/7",
+  state: "OPEN",
+  merged: false,
+  mergeCommit: null,
+  base: "main",
+  head: "feature",
+  headCommit: "c".repeat(40),
+  mergeable,
+  mergeStateStatus,
+  ...over,
+});
+
+// THE JOB'S FIRST HALF: an UNKNOWN answer is waited on, on a stated interval, until a verdict arrives or the bound is
+// spent - and the landing says which happened. The bound is the post-push settle's own backoff, reused rather than
+// invented, so one stated interval is stated once.
+test("an UNKNOWN answer is waited on: the wait ends on the first verdict or at the stated bound, and it says what it read", () => {
+  assert.deepEqual([...MERGE_COMPUTE_WAITS_MS], [2000, 4000, 8000], "the stated interval: 2 s, 4 s, 8 s - 14 s in all");
+  assert.equal(MERGE_COMPUTE_WAITS_MS, SETTLE_WAITS_MS, "one interval for the field, taken from the settle it already had");
+
+  // 1. UNKNOWN, UNKNOWN, MERGEABLE: the answer arrives while the landing waits, and the wait stops there.
+  const host = fakeHost([viewAt("UNKNOWN", "UNKNOWN"), viewAt("UNKNOWN", "UNKNOWN"), viewAt("MERGEABLE", "CLEAN")]);
+  const settled = waitForMergeable({ read: host.read, sleep: host.sleep, now: host.now });
+  assert.deepEqual(host.sleeps, [2000, 4000], "the backoff, and nothing more once a verdict arrived");
+  assert.equal(host.reads, 3, "three reads: the first, and two on the backoff");
+  assert.equal(settled.unknown, false);
+  assert.equal(settled.waited, true);
+  assert.equal(settled.settled, true);
+  assert.equal(settled.wroteHead, false, "this wait is not about a head this run wrote");
+  assert.deepEqual(settled.polls.map((p) => p.mergeable), ["UNKNOWN", "UNKNOWN", "MERGEABLE"]);
+  // AND THE LINE SAYS WHAT IT WAITED FOR, on the same trail the refusal uses.
+  const line = computeWaitLine(settled);
+  assert.match(line, /^land-pr: GitHub had not computed PR #7's mergeability, so this run waited on it rather than refusing: 3 reads over \d\.\ds \(backoff 2s, 4s, 8s\):/);
+  assert.match(line, /UNKNOWN for head ccccccc, .*MERGEABLE \(mergeStateStatus CLEAN\) for head ccccccc$/);
+
+  // 2. STILL UNKNOWN WHEN THE BOUND IS SPENT: the whole 14 s, and the plan's own refusal then quotes exactly this.
+  const stuck = fakeHost([viewAt("UNKNOWN", "UNKNOWN")]);
+  const spent = waitForMergeable({ read: stuck.read, sleep: stuck.sleep, now: stuck.now });
+  assert.deepEqual(stuck.sleeps, [2000, 4000, 8000], "three waits and no more: a wait with no bound is a sleep-poll");
+  assert.equal(stuck.reads, 4, "the first read plus one after each wait");
+  assert.equal(spent.unknown, true);
+  assert.equal(spent.settled, true);
+  assert.equal(computeWaitLine(spent), null, "no verdict is not a success line");
+  const refused = landPrPlan({ pr: viewAt("UNKNOWN", "UNKNOWN"), base: "main", settle: spent, branch: "feature" });
+  assert.equal(refused.action, "refuse");
+  assert.equal(refused.code, "unknown");
+  assert.match(refused.why, /has not finished computing whether PR #7 can merge/);
+  assert.match(refused.why, /pushed no head; it waited on GitHub's own computation - 4 reads over \d+\.\ds \(backoff 2s, 4s, 8s\)/);
+  assert.doesNotMatch(refused.why, /read once, with no waiting/, "a wait that happened is never reported as no wait");
+
+  // 3. A FIRST READ THAT IS ALREADY A VERDICT WAITS NOT AT ALL, and a verdict that refuses ends the wait just as fast:
+  //    the wait is for the field to be COMPUTED, never for it to say yes.
+  const quick = fakeHost([viewAt("MERGEABLE", "CLEAN")]);
+  const none = waitForMergeable({ read: quick.read, sleep: quick.sleep, now: quick.now });
+  assert.deepEqual(quick.sleeps, [], "a computed answer is not waited on");
+  assert.equal(none.waited, false);
+  assert.equal(computeWaitLine(none), null, "a first read that agreed is not news");
+  for (const [mergeable, state] of [["CONFLICTING", "DIRTY"], ["MERGEABLE", "DIRTY"]]) {
+    const verdict = fakeHost([viewAt(mergeable, state), viewAt("MERGEABLE", "CLEAN")]);
+    const got = waitForMergeable({ read: verdict.read, sleep: verdict.sleep, now: verdict.now });
+    assert.deepEqual(verdict.sleeps, [], `${mergeable}/${state} is an answer, so it is not waited on`);
+    assert.equal(got.unknown, false);
+    assert.equal(verdict.reads, 1);
+  }
+
+  // 4. THE SAME RECORD, TOLD AS THE PLAN'S REFUSAL TELLS IT: the sentence names every read and the head each described.
+  const sentence = settleSentence(spent);
+  assert.match(sentence, /^this run pushed no head; it waited on GitHub's own computation - 4 reads over \d+\.\ds \(backoff 2s, 4s, 8s\): 0\.3s UNKNOWN for head ccccccc/);
+  assert.equal(settleSentence(null), "that answer was read once, with no waiting: this run pushed no head, so a CONFLICTING answer served before GitHub recomputed cannot be told from a real conflict");
+});
+
+// THE JOB'S SECOND HALF: a conflict over the files the landing rewrites is re-aligned and retried, against one stated
+// bound, with what moved named both ways; a conflict over anything else is refused and is NEVER re-aligned; and the
+// last attempt is a refusal that names the bound, the shas and the remedy.
+test("a conflict over the files the landing writes re-aligns to the bound, and a real conflict refuses instead", () => {
+  assert.equal(CONFLICT_ATTEMPTS, 3, "the stated bound: three realignments for the whole run");
+  assert.equal(CONFLICT_ATTEMPTS, BASE_REREAD_ROUNDS, "the same judgement the receipt-time realignment makes");
+  const FROM = "a".repeat(40);
+  const TO = "b".repeat(40);
+  const moved = { pr: 7, movedFrom: FROM, movedTo: TO, baseRef: "origin/main" };
+
+  // 1. THE LANDING'S OWN TWO FILES: realign, and say which attempt this is and what moved.
+  const first = conflictRepair({ ...moved, code: "CONFLICTING", paths: ["package.json"], attempt: 0 });
+  assert.equal(first.action, "realign");
+  assert.equal(first.attempt, 1);
+  assert.match(first.why, /PR #7 is CONFLICTING over package\.json, which is a file this landing rewrites itself/);
+  assert.match(first.why, /origin\/main moved from aaaaaaa to bbbbbbb/);
+  assert.match(first.why, /attempt 1 of 3/);
+  assert.match(first.why, /re-derived from the base as it now is/, "the number is re-derived on every realign, and never written here");
+  const both = conflictRepair({ ...moved, paths: ["CHANGELOG.md", "package.json"], attempt: 1 });
+  assert.equal(both.action, "realign");
+  assert.equal(both.attempt, 2);
+  assert.match(both.why, /are files this landing rewrites itself/);
+  // A DIRTY branch is the same conflict read from the other field, and its sentence says which field.
+  assert.match(conflictRepair({ ...moved, code: "DIRTY", paths: ["package.json"] }).why, /is DIRTY \(mergeStateStatus DIRTY\) over package\.json/);
+
+  // 2. THE BOUND, SPENT: refused by name - the attempts, the bound, both shas and the exact remedy.
+  const spent = conflictRepair({ ...moved, paths: ["package.json"], attempt: CONFLICT_ATTEMPTS });
+  assert.equal(spent.action, "refuse");
+  assert.equal(spent.code, "attempts");
+  assert.match(spent.why, /still reads CONFLICTING over package\.json after 3 re-alignments \(the bound is 3\)/);
+  assert.match(spent.why, /origin\/main moved from aaaaaaa to bbbbbbb/);
+  assert.match(spent.why, /nothing was merged/);
+  assert.match(spent.why, /Remedy: git fetch origin main/);
+  assert.match(spent.why, /git log --oneline HEAD\.\.origin\/main/);
+  assert.match(spent.why, /npm run land:pr -- 7 again/);
+  assert.match(conflictRepair({ ...moved, paths: ["package.json"], attempt: 99 }).why, /after 99 re-alignments \(the bound is 3\)/);
+
+  // 3. A REAL CONFLICT: the same lines changed on both sides, refused with the paths and the remedy, at any attempt -
+  //    including the first, which is the whole of the hard limit: nothing is forced and no attempt is spent.
+  for (const attempt of [0, 1, CONFLICT_ATTEMPTS]) {
+    const real = conflictRepair({ ...moved, paths: ["lib/capability.js"], attempt });
+    assert.equal(real.action, "refuse", `attempt ${attempt}`);
+    assert.equal(real.code, "real-conflict");
+    assert.match(real.why, /PR #7 is CONFLICTING over lib\/capability\.js, and lib\/capability\.js is not a file this landing rewrites/);
+    assert.match(real.why, /the same lines changed on both sides/);
+    assert.match(real.why, /will not force one \(origin\/main moved from aaaaaaa to bbbbbbb\)/);
+    assert.match(real.why, /rebase the branch onto origin\/main by hand, resolve lib\/capability\.js/);
+  }
+  // ONE foreign path is enough, and only it is named as the one to resolve - the landing's own files are not the work.
+  const mixed = conflictRepair({ ...moved, paths: ["package.json", "lib/x.js", "CHANGELOG.md"] });
+  assert.equal(mixed.code, "real-conflict");
+  assert.match(mixed.why, /resolve lib\/x\.js, push it and run this again/);
+
+  // 4. A CONFLICT THIS CLONE CANNOT SEE: its own merge of the base and the branch is clean, so the answer is the
+  //    host's stale one and a realignment would spend an attempt proving nothing.
+  const clean = conflictRepair({ ...moved, paths: [] });
+  assert.equal(clean.action, "refuse");
+  assert.equal(clean.code, "clean-locally");
+  assert.match(clean.why, /this clone's own merge of origin\/main and the re-aligned branch is clean and names no conflicting path/);
+  assert.match(clean.why, /gh pr view 7/);
+
+  // 5. NO PATHS AT ALL BECAUSE GIT COULD NOT ANSWER: never a realign on a guess.
+  const unread = conflictRepair({ ...moved, paths: null, readError: "git merge-tree did not run - fatal: bad object" });
+  assert.equal(unread.action, "refuse");
+  assert.equal(unread.code, "unreadable-conflict");
+  assert.match(unread.why, /paths it conflicts over could not be read - git merge-tree did not run/);
+  assert.match(unread.why, /does not re-align a branch on a guess/);
+
+  // 6. WHAT MOVED, WHEN IT DID NOT MOVE OR CANNOT BE COMPARED: the sentence says which, from the shas it was given.
+  assert.match(conflictRepair({ pr: 7, paths: ["package.json"], movedFrom: TO, movedTo: TO }).why, /origin\/main is still bbbbbbb/);
+  assert.match(conflictRepair({ pr: 7, paths: ["package.json"] }).why, /origin\/main could not be compared with the base this branch was cut from/);
+  assert.match(conflictRepair({ pr: 7, paths: ["package.json"], movedFrom: FROM, movedTo: TO, baseRef: "upstream/trunk" }).why, /upstream\/trunk moved from/);
+  // The fetch the remedy names follows the ref spelling it was read at, rather than inventing "origin".
+  assert.match(conflictRepair({ pr: 7, paths: ["package.json"], attempt: 3, movedFrom: FROM, movedTo: TO, baseRef: "upstream/trunk" }).why, /Remedy: git fetch upstream trunk/);
+
+  // 7. AND THE PLAN IS UNTOUCHED BY ANY OF THIS: its conflict refusals still carry their own code, so the alignment
+  //    still runs for the one it settles and a real conflict still refuses before the merge.
+  const plan = landPrPlan({ pr: viewAt("CONFLICTING", "DIRTY"), base: "main", branch: "feature" });
+  assert.equal(plan.code, "conflicting");
+  assert.match(plan.why, /rebase it onto main, force-push and run this again/);
+  assert.equal(mergeUnknown(viewAt("UNKNOWN", "CLEAN")), true, "either field reading UNKNOWN is not-yet");
+  assert.equal(mergeUnknown(viewAt("MERGEABLE", "UNKNOWN")), true);
+  assert.equal(mergeUnknown(viewAt("MERGEABLE", "CLEAN")), false);
+  assert.equal(mergeUnknown(viewAt("CONFLICTING", "DIRTY")), false);
 });

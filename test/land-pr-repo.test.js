@@ -364,6 +364,74 @@ if (argv[0] === "pr" && argv[1] === "view") {
     const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
     if (head !== view.headRefOid) view = { ...view, ...state.recomputeOnPush, headRefOid: head };
   }
+  // THE HOST HAS NOT COMPUTED MERGEABILITY YET (queue row 1825), which is what GitHub answers for a head pushed a
+  // moment ago: the first "unknownReads" reads say UNKNOWN for the head the pull request carries, and only the reads
+  // after that say what the case's view says. A lander that refuses at once never reaches the MERGEABLE answer, so
+  // this is the fixture that fails on the old code and lands on the new one. The count is kept in a marker file, which
+  // is what makes it a count of THIS run's reads rather than of the process's.
+  if (state.unknownReads) {
+    const marker = path.join(state.merge.dir, "unknown-reads.json");
+    const seen = existsSync(marker) ? JSON.parse(readFileSync(marker, "utf8")) : { reads: 0 };
+    seen.reads += 1;
+    writeFileSync(marker, JSON.stringify(seen), "utf8");
+    if (seen.reads <= state.unknownReads) {
+      view = { ...view, mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" };
+    } else {
+      // A HOST ALWAYS REPORTS THE HEAD IT CARRIES, and a view that kept the pre-alignment sha would send the receipt
+      // to rebase a commit the branch no longer points at - a fixture defect, not a landing one.
+      view = { ...view, headRefOid: gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch) };
+    }
+  }
+  // THE BASE MOVES OVER THE BRANCH'S OWN NUMBER AFTER THE LANDER'S REALIGNMENT (queue row 1825). Row 1816's landing
+  // lost exactly this: the lander realigned, main moved again over package.json, and the answer for the head it had
+  // just pushed was CONFLICTING - which the old code refused at once. After a head write, main here takes a patch
+  // bump (package.json, the file the landing rewrites) and the view answers CONFLICTING for the PUSHED head; after
+  // "moves" such heads the answer settles to MERGEABLE, which is the branch being clean on the base that last moved.
+  // The moved heads are recorded in a marker file, so a second run in the same fixture does not replay the move.
+  if (state.conflictOnPush) {
+    const head = gitOut("-C", state.merge.bare, "rev-parse", "refs/heads/" + state.merge.branch);
+    if (head !== view.headRefOid) {
+      const marker = path.join(state.merge.dir, "conflict-on-push.json");
+      const seen = existsSync(marker) ? JSON.parse(readFileSync(marker, "utf8")) : { moved: [] };
+      if (!seen.moved.includes(head) && seen.moved.length < (state.conflictOnPush.moves || 1)) {
+        const bare = state.merge.bare;
+        const baseSha = gitOut("-C", bare, "rev-parse", "refs/heads/main");
+        const index = path.join(state.merge.dir, "conflict-move.index");
+        const env = { ...process.env, GIT_INDEX_FILE: index };
+        // The file the base moves over decides which conflict the lander has to judge: package.json is the file the
+        // landing rewrites itself (the moved-base conflict), and any other file the branch also carries is a REAL one.
+        const file = state.conflictOnPush.file || "package.json";
+        try { rmSync(index, { force: true }); } catch {}
+        gitEnv(["-C", bare, "read-tree", baseSha + "^{tree}"], env);
+        // A FILE MAIN DOES NOT CARRY YET IS AN ADD/ADD CONFLICT, which is the same real conflict read from the
+        // other side: the branch added this path and the base added it too, so an absent file is not an error.
+        let before = "";
+        try { before = gitEnv(["-C", bare, "cat-file", "-p", baseSha + ":" + file], env); } catch {}
+        let after;
+        let subject;
+        if (file === "package.json") {
+          const was = (before.match(/\"version\":\\s*\"([^\"]+)\"/) || [])[1] || "1.0.0";
+          const bits = was.split(".").map((n) => Number(n) || 0);
+          const next = bits[0] + "." + bits[1] + "." + (bits[2] + 1);
+          after = before.replace(/\"version\":\\s*\"[^\"]*\"/, '\"version\": \"' + next + '\"');
+          subject = "chore: " + next + " - the version this landing carries";
+        } else {
+          after = before + (state.conflictOnPush.line || "a line the sibling landing wrote, on the same file\\n");
+          subject = "docs: the sibling landing that moved the base over " + file;
+        }
+        const blob = gitEnv(["-C", bare, "hash-object", "-w", "--stdin"], env, after);
+        gitEnv(["-C", bare, "update-index", "--add", "--cacheinfo", "100644," + blob + "," + file], env);
+        const tree = gitEnv(["-C", bare, "write-tree"], env);
+        try { rmSync(index, { force: true }); } catch {}
+        const sibling = gitOut("-C", bare, "commit-tree", tree, "-p", baseSha, "-m", subject);
+        gitOut("-C", bare, "update-ref", "refs/heads/main", sibling);
+        seen.moved.push(head);
+        writeFileSync(marker, JSON.stringify(seen), "utf8");
+      }
+      if (seen.moved.includes(head)) view = { ...view, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY", headRefOid: head };
+      else view = { ...view, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", headRefOid: head };
+    }
+  }
   // A WORKER PUSHES TO THE HEAD WHILE THE LANDING IS ALIGNING IT (queue row 1720). A real race, and the one the lease
   // exists for: the answer above is the truth at the moment it was read, and the push lands in the window between that
   // read and the aligner's force-with-lease - so the lease is refused as stale, and the refusal has to name the next
@@ -2536,6 +2604,137 @@ test("a head write whose field never settles is refused inside the ceiling, and 
     assert.match(waited[3], /UNKNOWN( \(mergeStateStatus UNKNOWN\))? for head [0-9a-f]{7}$/, waited[3]);
     assert.ok(Date.now() - started < 120_000, "a settle that never settles must still be bounded");
     assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), []);
+  } finally {
+    box.done();
+  }
+});
+
+// ---------- the base that moves under a landing (queue row 1825) ----------
+//
+// Row 1816's landing (PR #1837, 3.92.18) was refused twice by this tool while its worker waited: first on
+// `mergeable UNKNOWN`, which is GitHub saying "not yet" rather than "no", and then on `CONFLICTING` AFTER the lander's
+// own realignment, because main had moved over the branch's number a second time. The worker reset onto main,
+// re-cherry-picked, re-bumped and landed by hand. The four cases below are the four facts that make that impossible,
+// each one a real `node tools/land-pr.mjs` run against a real repository and a stand-in host: the wait, the retry,
+// the conflict that is really a conflict, and the bound.
+
+test("an UNKNOWN answer is waited on until GitHub computes MERGEABLE, and the landing that follows finishes", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" },
+    { baseBumped: "1.0.1", unknownReads: 3 },
+  );
+  try {
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // THE WAIT, QUOTED: the field GitHub had not computed, the stated backoff, and the head each read described.
+    const waited = text.match(/^land-pr: GitHub had not computed PR #7's mergeability.*$/m);
+    assert.ok(waited, `the landing must say what it waited for:\n${text}`);
+    assert.match(waited[0], /3 reads over \d+\.\ds \(backoff 2s, 4s, 8s\):/);
+    assert.match(
+      waited[0],
+      /UNKNOWN for head [0-9a-f]{7}, \d+\.\ds UNKNOWN for head [0-9a-f]{7}, \d+\.\ds MERGEABLE \(mergeStateStatus CLEAN\)/,
+    );
+    assert.doesNotMatch(text, /land-pr: refused/, "an UNKNOWN answer is waited on, never refused");
+
+    // AND THE LANDING THAT FOLLOWS: one merge, and main carries the branch and the number above the moved base.
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), ["pr merge 7 --rebase --admin"]);
+    assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.1.0");
+  } finally {
+    box.done();
+  }
+});
+
+// THE ROW'S OWN REPRODUCTION, in a repository: the branch reads CONFLICTING over the file the landing rewrites, the
+// lander realigns, and main moves over that same file AGAIN while the answer to the lander's own push is being read.
+// The old code refused there and sent the worker to a hand rebase; the loop realigns a second time, re-derives the
+// number from the base as it now is, and lands.
+test("a CONFLICTING caused by a base that moves under the realignment is realigned again and lands, both attempts named (row 1825)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", conflictOnPush: { moves: 1 } },
+  );
+  try {
+    // THE FIXTURE IS THE DEFECT, read from git: the conflict really is over the file the landing rewrites.
+    assert.deepEqual(conflictedPaths({ root: box.linked, base: "origin/main", tip: "feature" }).paths, ["package.json"]);
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // BOTH ATTEMPTS, NAMED, IN ORDER, AND BOTH BEFORE THE MERGE.
+    const first = text.indexOf("attempt 1 of 3");
+    const second = text.indexOf("attempt 2 of 3");
+    const mergedAt = text.indexOf("land-pr: merged - PR #7");
+    assert.ok(first >= 0, `the first realignment must name its attempt:\n${text}`);
+    assert.ok(second > first, `the second realignment must be named and come after the first:\n${text}`);
+    assert.ok(mergedAt > second, `the merge comes after the retry, not before it:\n${text}`);
+    assert.match(text, /origin\/main moved from [0-9a-f]{7} to [0-9a-f]{7}/);
+    assert.match(text, /the branch was re-aligned onto origin\/main's 1\.0\.2/);
+
+    // THE BASE REALLY MOVED TWICE, AND THE LANDING WROTE ONE NUMBER ABOVE THE LAST MOVE.
+    const subjects = git(box.work, ["log", "--format=%s", "origin/main"]).split("\n");
+    assert.ok(subjects.includes("chore: 1.0.1 - the version this landing carries"), subjects.join(" | "));
+    assert.ok(subjects.includes("chore: 1.0.2 - the version this landing carries"), `the second move is on main:\n${subjects.join("\n")}`);
+    assert.ok(subjects.includes("chore: 1.1.0 - the version this landing carries"), `the landing's own number is on main:\n${subjects.join("\n")}`);
+    assert.equal(box.calls().filter((line) => line.startsWith("pr merge")).length, 1, "one merge, and only after the retry");
+    assert.match(git(box.work, ["show", "origin/main:lib/capability.js"]), /the one this landing carries/);
+  } finally {
+    box.done();
+  }
+});
+
+// THE HARD LIMIT: a conflict the alignment cannot settle is still a refusal, with its own words, and no realignment
+// is spent on it. main here moves over a file the BRANCH also changed - the same lines on both sides - so the answer
+// after the lander's own alignment is CONFLICTING over a path it does not rewrite.
+test("a REAL conflict is still refused with its own words, and no realignment is spent on it (row 1825)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" },
+    { conflictOnPush: { moves: 1, file: "lib/capability.js" } },
+  );
+  try {
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // THE PATH, THE CAUSE AND THE REMEDY, in the refusal's own sentence.
+    assert.match(text, /the branch was aligned and pushed, but the landing stopped - PR #7 is CONFLICTING/, text);
+    assert.match(text, /lib\/capability\.js is not a file this landing rewrites/, text);
+    assert.match(text, /the same lines changed on both sides/, text);
+    assert.match(text, /rebase the branch onto origin\/main by hand, resolve lib\/capability\.js/, text);
+    // NOT ONE REALIGNMENT BEYOND THE FIRST, AND NO MERGE: a real conflict is not something a rewrite settles.
+    assert.doesNotMatch(text, /attempt 1 of 3/, "a real conflict is never re-aligned");
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), []);
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version, "1.0.0", "the base carries nothing this landing wrote");
+  } finally {
+    box.done();
+  }
+});
+
+// THE BOUND, HIT: the base moves over the branch's number after EVERY realignment, so the branch can never be proved
+// on a base that holds still. Three realignments and then a refusal that names the bound, both shas, and the exact
+// remedy - never a fourth attempt, and never a loop with no end.
+test("the attempt bound is hit and the refusal names the bound, what moved and the remedy (row 1825)", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(
+    { state: "OPEN", mergeCommit: null, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" },
+    { baseBumped: "1.0.1", conflictOnPush: { moves: 9 } },
+  );
+  try {
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // THREE ATTEMPTS, AND THE FOURTH ANSWER IS THE REFUSAL - naming the bound, both shas and the remedy.
+    assert.match(text, /attempt 3 of 3/, text);
+    assert.match(text, /still reads CONFLICTING over package\.json after 3 re-alignments \(the bound is 3\)/, text);
+    assert.match(text, /origin\/main moved from [0-9a-f]{7} to [0-9a-f]{7}/, text);
+    assert.match(text, /Remedy: git fetch origin main/, text);
+    assert.match(text, /npm run land:pr -- 7 again/, text);
+    assert.doesNotMatch(text, /attempt 4/, "the loop is bounded, and it must not take a fourth");
+    assert.deepEqual(box.calls().filter((line) => line.startsWith("pr merge")), [], "nothing was merged on a base that never held still");
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/main:package.json"])).version.indexOf("1.0."), 0, "main carries only the sibling bumps");
   } finally {
     box.done();
   }
