@@ -171,6 +171,35 @@
 // anything - and the trail names the sha each answer described. The wait is reported by name - polls, answers, the head
 // each described, elapsed - in the success line and in the refusal, and a refusal that never waited says so, so a stale
 // CONFLICTING can never be read as a real one. This is the defect row 1720 named in its own close and did not fix.
+//
+// THE BASE THAT MOVES UNDER A LANDING, CLOSED IN ONE LOOP WITH A STATED BOUND (queue row 1825). Row 1816's landing
+// (PR #1837, 3.92.18) realigned main twice while its worker waited - 3.92.15 and then 3.92.16 landed underneath it -
+// and the lander refused twice: first on `mergeable UNKNOWN` (which is "not yet", not "no"), then on `CONFLICTING`
+// AFTER its own realignment. The worker reset onto main, re-cherry-picked, re-bumped and landed by hand. The lane
+// serialises the landings THIS repository makes; it cannot serialise the ones other assistants make against the same
+// base, and this repository now takes a landing every few minutes. So the landing survives a moving base on its own:
+//
+//   1. AN UNKNOWN ANSWER IS WAITED ON, NOT REFUSED (`waitForMergeable`): it is re-read on the same named backoff the
+//      post-push settle uses (2 s, 4 s, 8 s - 14 s in all), and only an answer still UNKNOWN after that bound is a
+//      refusal. The plan's own UNKNOWN refusal is unchanged and still names it, so what changed is WHEN it is asked.
+//   2. A CONFLICTING OR DIRTY ANSWER READS THE PATHS ITSELF (`conflictRepair`): when every path git's own merge names
+//      is a file this landing rewrites, the base moved over the branch's number or its entry and the alignment is what
+//      removes it - so the branch is re-aligned onto the base as it now is and GitHub is asked again, up to
+//      `CONFLICT_ATTEMPTS` (3) realignments for the whole run. When any path is a file the alignment does not rewrite,
+//      or the clone's own merge of the base and the branch is clean, the conflict is REAL and is refused with its own
+//      words - nothing is forced, and no realign is spent on a guess.
+//   3. EVERY REALIGN RE-DERIVES THE NUMBER from the base as it NOW is (`versionFor` with the fresh target and the
+//      fetched tags), which is the same call the receipt-time realignment makes. This is the whole of the number
+//      rule: the number is written at the merge by tools/land-version.mjs's `applyTakeover`, never here, so a realign
+//      never bumps and nothing double-bumps - it only makes sure the number this run announces is above the base it
+//      will actually land on.
+//   4. AFTER THE LAST ATTEMPT THE REFUSAL IS BY NAME: what moved (both shas), how many attempts were spent, the
+//      bound, and the exact remedy. Never a generic message, and never an unbounded loop - the loop is three
+//      realignments, the same judgement `BASE_REREAD_ROUNDS` makes about a base that will not hold still.
+//
+// The hard limits are the ones the row states: a PR whose conflicts are REAL still refuses rather than forcing
+// anything; a force-push is only ever the lease the alignment already uses, never over another assistant's commits;
+// and the head a merge is asked for is always the head this run just re-read.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -359,6 +388,15 @@ export function mergeRefusal(pr) {
   if (read.mergeable === "UNKNOWN") return { field: "mergeable", value: "UNKNOWN", unknown: true };
   if (read.mergeStateStatus === "UNKNOWN") return { field: "mergeStateStatus", value: "UNKNOWN", unknown: true };
   return null;
+}
+
+// IS THIS ANSWER THE HOST SAYING "NOT YET"? (queue row 1825.) UNKNOWN is the field GitHub serves while it has not
+// computed mergeability for a head - after a push, after a force-push, after a branch is created - and it is neither a
+// no nor a yes. It is the one answer the lander WAITS on rather than refuses (`waitForMergeable`), so the test for it
+// is named once, here, and read by the wait and by the caller that decides whether to wait at all.
+export function mergeUnknown(pr) {
+  const blocked = mergeRefusal(pr);
+  return Boolean(blocked && blocked.unknown);
 }
 
 // A HEAD THAT CANNOT BE LINEARISED, REFUSED BEFORE THE MERGE IS ATTEMPTED (queue row 1855). PR #1876 read
@@ -743,6 +781,124 @@ export function landingOwnedDelta(statusLines = []) {
 export function allLandingOwned(paths = []) {
   const list = (Array.isArray(paths) ? paths : []).map((at) => String(at ?? "").trim()).filter(Boolean);
   return list.length > 0 && list.every((at) => LANDING_OWNED_DELTA.includes(at));
+}
+
+// ---------- the conflict a moved base makes, and the conflict it cannot (queue row 1825) ----------
+//
+// The exact fetch a remedy names, from the spelling the base was read at: `origin/main` is one fetch of one branch,
+// and a bare `main` has no remote to name.
+const fetchLine = (baseRef) => {
+  const parts = String(baseRef || "").split("/").filter(Boolean);
+  return parts.length > 1 ? `git fetch ${parts[0]} ${parts.slice(1).join("/")}` : "git fetch";
+};
+
+// HOW MANY TIMES ONE LANDING WILL RE-ALIGN THE BRANCH FOR A CONFLICTING ANSWER. The same bound the receipt-time
+// realignment uses (`BASE_REREAD_ROUNDS`, three), because it is the same judgement: a base that will not hold still
+// for one landing cannot be landed on, and a fourth attempt is no more likely to be quiet than the third. The count is
+// for the WHOLE run - every realignment made because GitHub answered CONFLICTING or DIRTY draws on it - so no path
+// through this file can loop: after the third, the refusal below is the only answer left.
+export const CONFLICT_ATTEMPTS = 3;
+
+/**
+ * THE DECISION A CONFLICTING OR DIRTY ANSWER EARNS, AND THE WHOLE OF THE MOVED-BASE RETRY (queue row 1825).
+ *
+ * Row 1816's landing realigned main twice under its worker and the lander refused on CONFLICTING AFTER its own
+ * realignment; the worker then reset, re-cherry-picked, re-bumped and landed by hand. The distinction the refusal was
+ * missing is the one git can answer: WHICH PATHS the conflict is over.
+ *
+ *   - every path is a file this landing rewrites (`package.json`, `CHANGELOG.md`): the base moved over the branch's
+ *     number or its entry, and the alignment - which pins both to the base's own copies - is exactly what removes it.
+ *     So the branch is re-aligned onto the base AS IT NOW IS and the host is asked again, and the answer says which
+ *     attempt this is and how many there are.
+ *   - any path is a file the alignment does not rewrite: the same lines changed on both sides. A realignment would
+ *     force a resolution nobody chose, so it is refused with the paths named, the base's own movement quoted, and the
+ *     remedy in the same sentence. This is the hard limit the row states, kept as the first branch that is not owned.
+ *   - no path at all, because this clone's own merge of the base and the branch is clean: the answer is the host's
+ *     stale one (row 1737's window, one layer out), and it is refused as that - it is not a conflict a realign could
+ *     settle, and pretending to realign would spend an attempt proving nothing.
+ *   - the paths could not be read: refused as unreadable. A realign on a guess is the one thing this must not do.
+ *
+ * `attempt` is how many realignments this run has ALREADY spent on conflicts; the bound is `maxAttempts`. The
+ * refusals are pure: no git, no clock, no host, so every branch above is pinned in test/land-pr.test.js.
+ *
+ * WHERE THE NUMBER FITS, EXACTLY (the row's third requirement): this function never writes a number and never bumps.
+ * The number is written at the merge, by tools/land-version.mjs's `applyTakeover`, from the base the merge landed on;
+ * every caller of this function re-derives the number it ANNOUNCES with `versionFor` against the FRESH base before it
+ * re-aligns, so a number another landing spent cannot be the one this run carries. Nothing here can double-bump.
+ */
+export function conflictRepair({
+  pr = null,
+  code = "CONFLICTING",
+  paths = null,
+  readError = null,
+  attempt = 0,
+  maxAttempts = CONFLICT_ATTEMPTS,
+  movedFrom = null,
+  movedTo = null,
+  baseRef = "origin/main",
+} = {}) {
+  const said = code === "DIRTY" ? "DIRTY (mergeStateStatus DIRTY)" : "CONFLICTING";
+  const list = Array.isArray(paths) ? paths.map((at) => String(at ?? "").trim()).filter(Boolean) : null;
+  const whatMoved =
+    movedFrom && movedTo && String(movedFrom) !== String(movedTo)
+      ? `${baseRef} moved from ${short(movedFrom)} to ${short(movedTo)}`
+      : movedFrom && movedTo
+        ? `${baseRef} is still ${short(movedTo)}`
+        : `${baseRef} could not be compared with the base this branch was cut from`;
+  if (list === null) {
+    return {
+      action: "refuse",
+      code: "unreadable-conflict",
+      why:
+        `PR #${pr} reads ${said} and the paths it conflicts over could not be read - ${readError || "git merge-tree answered nothing"} - ` +
+        `so whether a re-alignment could settle it cannot be said; this run does not re-align a branch on a guess - ` +
+        `read the conflict yourself (git merge-tree ${baseRef} HEAD), resolve it, and run this again`,
+    };
+  }
+  const beyond = list.filter((at) => !LANDING_OWNED_DELTA.includes(at));
+  if (beyond.length) {
+    return {
+      action: "refuse",
+      code: "real-conflict",
+      why:
+        `PR #${pr} is ${said} over ${list.join(", ")}, and ${beyond.join(", ")} ${beyond.length === 1 ? "is" : "are"} not ` +
+        `${beyond.length === 1 ? "a file" : "files"} this landing rewrites - the same lines changed on both sides, so a re-alignment ` +
+        `cannot settle it and this run will not force one (${whatMoved}); rebase the branch onto ${baseRef} by hand, resolve ` +
+        `${beyond.join(", ")}, push it and run this again`,
+    };
+  }
+  if (!list.length) {
+    return {
+      action: "refuse",
+      code: "clean-locally",
+      why:
+        `PR #${pr} reads ${said}, but this clone's own merge of ${baseRef} and the re-aligned branch is clean and names no ` +
+        `conflicting path - so the answer is the host's own, served for a head this run already replaced, and a re-alignment ` +
+        `has nothing left to remove (${whatMoved}); re-read the pull request (gh pr view ${pr}) and run this again`,
+    };
+  }
+  if (attempt >= maxAttempts) {
+    return {
+      action: "refuse",
+      code: "attempts",
+      why:
+        `PR #${pr} still reads ${said} over ${list.join(", ")} after ${attempt} re-alignment${attempt === 1 ? "" : "s"} ` +
+        `(the bound is ${maxAttempts}), and ${whatMoved}: each attempt pinned ${LANDING_OWNED_DELTA.join(" and ")} to the base's ` +
+        `own copies, so the base moved over this branch once more than the bound allows; nothing was merged. Remedy: ` +
+        `${fetchLine(baseRef)}, read what moved under the branch (git log --oneline HEAD..${baseRef}), and run ` +
+        `npm run land:pr -- ${pr} again - a quiet base lands on the first pass`,
+    };
+  }
+  return {
+    action: "realign",
+    attempt: attempt + 1,
+    maxAttempts,
+    why:
+      `PR #${pr} is ${said} over ${list.join(", ")}, which ${list.length === 1 ? "is a file" : "are files"} this landing ` +
+      `rewrites itself, and ${whatMoved}; the branch is re-aligned onto ${baseRef}'s own copies (attempt ${attempt + 1} of ` +
+      `${maxAttempts}), the number this landing writes is re-derived from the base as it now is, and the host is asked ` +
+      `again before any merge`,
+  };
 }
 
 /**
@@ -2564,6 +2720,16 @@ export function settleSentence(settle = null) {
   const seconds = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)}s`;
   const polls = Array.isArray(settle && settle.polls) ? settle.polls : [];
   if (!settle || !settle.wroteHead) {
+    // A WAIT WITHOUT A PUSH IS STILL A WAIT (queue row 1825). The compute wait re-reads an UNKNOWN answer for a head
+    // this run did not write, and a refusal that told the reader "read once, with no waiting" would be false. The
+    // sentence is the same fact told once: no push, so nothing was invalidated - and here is what the field did.
+    if (settle && settle.waited && polls.length) {
+      const backoff = (Array.isArray(settle.waitsMs) ? settle.waitsMs : MERGE_COMPUTE_WAITS_MS).map((w) => `${Number(w) / 1000}s`).join(", ");
+      return (
+        `this run pushed no head; it waited on GitHub's own computation - ${polls.length} reads over ${seconds(settle.waitedMs)} ` +
+        `(backoff ${backoff}): ${pollTrail(polls)}`
+      );
+    }
     return "that answer was read once, with no waiting: this run pushed no head, so a CONFLICTING answer served before GitHub recomputed cannot be told from a real conflict";
   }
   const backoff = (Array.isArray(settle.waitsMs) ? settle.waitsMs : SETTLE_WAITS_MS).map((w) => `${Number(w) / 1000}s`).join(", ");
@@ -2584,6 +2750,73 @@ export function settleLine(settle = null) {
   return (
     `land-pr: GitHub's mergeable settled to ${last.mergeable} for head ${String(last.sha || "").slice(0, 7)} on re-read ${polls.length} ` +
     `of ${polls.length} after ${(Number(settle.waitedMs || 0) / 1000).toFixed(1)}s: ${pollTrail(polls)}`
+  );
+}
+
+// ---------- an UNKNOWN answer is a wait, not a verdict (queue row 1825) ----------
+//
+// `mergeable UNKNOWN` IS THE HOST SAYING "NOT YET". GitHub computes mergeability lazily - after a push, after a
+// force-push, after a branch is created - and until it has, the field reads UNKNOWN for a head that is perfectly
+// mergeable. The plan refuses UNKNOWN by name and always will (an answer nobody has computed is not a yes), but a
+// landing that refuses AT ONCE on it sends a worker to reset, re-cherry-pick and re-bump by hand for an answer that
+// would have arrived two seconds later. Row 1816's landing (PR #1837, 3.92.18) lost exactly that way: main moved
+// twice under it, the first pass refused on UNKNOWN, the second on CONFLICTING after its own realignment.
+//
+// SO THE READ IS WAITED ON, BOUNDED, BEFORE THE PLAN IS ASKED. The interval is the post-push settle's own backoff
+// (2 s, 4 s, 8 s - 14 s in all), reused rather than invented: one stated interval for one field. Three waits and no
+// more, because a host that cannot compute an answer in fourteen seconds is not a host this landing should stand
+// behind, and a wait with no bound is the sleep-poll the board pays for. What the wait did is printed either way, so
+// a refusal that ran out of budget says how many reads it spent and which head each described.
+export const MERGE_COMPUTE_WAITS_MS = SETTLE_WAITS_MS;
+
+// `read` is one host read (the caller binds it to `gh pr view <n>`). A verdict - MERGEABLE, CONFLICTING, DIRTY -
+// ends the wait on the first read that carries it; only UNKNOWN is re-read. Returns the same record shape
+// `settleMergeRead` returns, so `settleSentence` and `pollTrail` report both waits in one vocabulary, with
+// `wroteHead: false` because this wait is not about a head this run wrote.
+export function waitForMergeable({ read, waits = MERGE_COMPUTE_WAITS_MS, sleep = sleepSync, now = () => Date.now() } = {}) {
+  const started = now();
+  const polls = [];
+  const take = (view) => {
+    const { mergeable, mergeStateStatus } = mergeRead(view);
+    polls.push({ at: now() - started, mergeable, mergeStateStatus, sha: view.headCommit || null });
+    return view;
+  };
+  let view = take(read());
+  let used = 0;
+  while (mergeUnknown(view) && used < waits.length) {
+    sleep(waits[used]);
+    used += 1;
+    view = take(read());
+  }
+  return {
+    pr: view,
+    polls,
+    waitsMs: waits,
+    waitedMs: now() - started,
+    waited: used > 0,
+    wroteHead: false,
+    headSha: null,
+    // `unknown` is the answer as it stands; `settled` is "the wait is over", which is true because a verdict arrived
+    // or because the named budget was spent. The plan is asked on this view either way: an answer still UNKNOWN is
+    // then refused by the plan's own sentence, which quotes what the wait did.
+    unknown: mergeUnknown(view),
+    settled: !mergeUnknown(view) || used === waits.length,
+  };
+}
+
+// THE SUCCESS LINE OF THAT WAIT, printed only when it really waited and the answer that ended it permits the merge:
+// a first read that already said MERGEABLE is not news. It names the answer GitHub had not computed, the backoff,
+// and every read - so a landing that took an extra six seconds says why, and a reader can tell it from a stall.
+export function computeWaitLine(wait = null) {
+  const polls = Array.isArray(wait && wait.polls) ? wait.polls : [];
+  if (!wait || !wait.waited || !polls.length) return null;
+  const last = polls[polls.length - 1];
+  if (last.mergeable !== "MERGEABLE" || last.mergeStateStatus === "DIRTY" || last.mergeStateStatus === "UNKNOWN") return null;
+  const backoff = (Array.isArray(wait.waitsMs) ? wait.waitsMs : MERGE_COMPUTE_WAITS_MS).map((w) => `${Number(w) / 1000}s`).join(", ");
+  const which = wait.pr && wait.pr.number ? `PR #${wait.pr.number}'s` : "the pull request's";
+  return (
+    `land-pr: GitHub had not computed ${which} mergeability, so this run waited on it rather than refusing: ` +
+    `${polls.length} reads over ${(Number(wait.waitedMs || 0) / 1000).toFixed(1)}s (backoff ${backoff}): ${pollTrail(polls)}`
   );
 }
 
@@ -2889,6 +3122,10 @@ function main(argv) {
   // after the receipt - and they live in different blocks of `main`; it is ASSIGNED once, where the landing's number and
   // its justified page set are known.
   let alignHead = null;
+  // THE MOVED-BASE LOOP IS SHARED THE SAME WAY, AND FOR THE SAME REASON (queue row 1825): the first alignment and the
+  // re-alignment after the receipt live in two different blocks of `main`, and both have to end in the same read and
+  // the same re-plan. One binding, assigned once beside `alignHead`.
+  let alignForConflict = null;
   const alignWhere = () => {
     if (alignAt) return alignAt;
     let rows = [];
@@ -2948,18 +3185,98 @@ function main(argv) {
   const headMerges = () =>
     tipCommit ? String(gitOk(root, ["rev-list", "--merges", `${baseRef}..${tipCommit}`]) || "").split("\n").filter(Boolean) : [];
 
-  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, baseRef, merges: headMerges() });
+  // THE TWO SHAS EVERY CONFLICT REFUSAL QUOTES (queue row 1825): the base this branch was cut from, and the base as it
+  // is NOW. Both are read at the moment of the decision - the whole point of the retry is that they differ - and both
+  // come from git rather than from the host's field, so a refusal that says "main moved" can be checked.
+  const baseShaNow = () => gitOk(root, ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]);
+  const cutBaseNow = () => (tipCommit ? gitOk(root, ["merge-base", baseRef, tipCommit]) : null);
+
+  // ... AND THE PATHS A CONFLICT IS OVER ARE READ AGAINST THAT SAME FRESH BASE. A local origin/main minutes old would
+  // call a moved-base conflict clean and hand the reader "this clone's merge is clean" about a branch that really does
+  // not rebase - the failure mode this whole row exists for, one layer down. So the decision fetches first, once and
+  // bounded, and a fetch that fails does not decide anything: the paths are read from the ref this clone carries, and
+  // the sentence says which read it was.
+  const conflictPathsNow = () => {
+    let fetched = true;
+    if (opt.fetch) {
+      try {
+        git(primary, ["fetch", "--prune", "--force", "--tags", remote, base]);
+      } catch (e) {
+        fetched = false;
+        console.log(
+          `land-pr: the fetch before the conflict read failed - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; ` +
+            `the paths are read from the ${baseRef} this clone already carries`,
+        );
+      }
+    }
+    return { ...conflictedPaths({ root, base: baseRef, tip: tipCommit }), fetched };
+  };
+
+  // The wait the plan's own UNKNOWN refusal quotes, when this run took one. Declared here because the plan below is
+  // built from it, and a name that only exists inside the branch above would be read before it is set.
+  let planWait = null;
+
+  // AN UNKNOWN ANSWER IS WAITED ON BEFORE THE PLAN IS ASKED (queue row 1825). GitHub computes mergeability lazily, so a
+  // head pushed a minute ago - or one this repository's own alignment pushed on a re-run - can read UNKNOWN for a
+  // branch that is perfectly mergeable. Refusing that at once is what sent row 1816's worker to reset, re-cherry-pick
+  // and re-bump by hand. The wait is bounded and the interval is stated (`MERGE_COMPUTE_WAITS_MS`, the settle
+  // backoff: 2 s, 4 s, 8 s - 14 s in all); what it did is printed whether or not it settled. `--check` never waits -
+  // it is a judgement pass that writes nothing, and a judge that sleeps is a judge nobody runs - and a MERGED pull
+  // request has no merge left to gate.
+  if (!opt.check && !pr.merged && mergeUnknown(pr)) {
+    const before = pr;
+    let wait = null;
+    try {
+      wait = waitForMergeable({ read: () => ghView(gh, String(pr.number)) });
+    } catch (e) {
+      console.error(
+        `land-pr: PR #${pr.number} reads UNKNOWN and gh could not re-read it - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged, and no wait was spent`,
+      );
+      return 1;
+    }
+    pr = wait.pr;
+    // `gh pr view` does not carry `rebaseable` (queue row 1855), so the field read above is carried over rather than
+    // dropped by a re-read: the head did not move during the wait, it is the same commit, and losing the field would
+    // quietly unarm the one refusal that reads it.
+    if (typeof before.rebaseable === "boolean" && typeof pr.rebaseable !== "boolean") pr = { ...pr, rebaseable: before.rebaseable };
+    const line = computeWaitLine(wait);
+    if (line) console.log(line);
+    if (wait.unknown) {
+      // The wait spent its bound and the answer is still UNKNOWN. The plan below refuses it by name, and its sentence
+      // quotes exactly these reads (`settleSentence`), so the refusal says what was waited as well as what was seen.
+      planWait = wait;
+    }
+  }
+
+  let plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle: planWait, baseRef, merges: headMerges() });
 
   // BUG #10 (queue row 1596): A CONFLICT OVER THE FILES THE LANDER REWRITES IS THE ALIGNMENT'S TO SETTLE. The plan
   // refuses a CONFLICTING or DIRTY answer, and that refusal used to come BEFORE the alignment - so a branch whose
   // base moved over its version bump could never reach the rewrite that removes exactly that disagreement, and the
   // only way through was a hand rebase and a force-push. When this clone's own merge shows the conflict is over those
   // files alone, the landing aligns first and judges GitHub's next answer; any other conflict is refused here.
+  //
+  // THE DECISION IS `conflictRepair` NOW (queue row 1825), and it is the same decision the re-plan after every
+  // alignment makes: the paths git's own merge names decide, the attempt counts against one stated bound, and a
+  // conflict over a file the alignment does not rewrite is refused with its own words - never aligned away.
+  let conflictAttempt = 0;
   let alignedForConflict = null;
   if (plan.action === "refuse" && (plan.code === "conflicting" || plan.code === "dirty")) {
-    const read = conflictedPaths({ root, base: baseRef, tip: tipCommit });
+    const read = conflictPathsNow();
     const paths = read.ok ? read.paths : [];
-    if (read.ok && allLandingOwned(paths)) {
+    const repair = conflictRepair({
+      pr: pr.number,
+      code: plan.code === "dirty" ? "DIRTY" : "CONFLICTING",
+      paths: read.ok ? paths : null,
+      readError: read.ok ? null : read.why,
+      attempt: conflictAttempt,
+      maxAttempts: CONFLICT_ATTEMPTS,
+      movedFrom: cutBaseNow(),
+      movedTo: baseShaNow(),
+      baseRef,
+    });
+    if (repair.action === "realign" && read.ok && allLandingOwned(paths)) {
+      conflictAttempt += 1;
       alignedForConflict = paths;
       plan = {
         action: "merge",
@@ -2969,11 +3286,14 @@ function main(argv) {
           `(${paths.join(", ")}), read by git merge-tree in ${root}; the branch is aligned onto ${base} first and merged after, and the conflict is the one the alignment removes`,
       };
       console.log(`land-pr: ${plan.why}`);
+      console.log(`land-pr: ${repair.why}`);
     } else {
       // THE REFUSAL NAMES THE FILE AND THE CHECKOUT THAT READ IT (bug 20, requirement 2; queue row 1632). A refusal
       // over nothing a reader can see - the shape that stopped PR #1705 - is a stop nobody can act on, so the paths
-      // git's own merge named and the tree it read them in are appended to the sentence that refuses.
-      plan = withConflictDetail(plan, { root, baseRef, tipCommit, read });
+      // git's own merge named and the tree it read them in are appended to the sentence that refuses. The repair's own
+      // sentence follows it with the fact git alone cannot state: whether a re-alignment could settle it, and why not.
+      const refused = withConflictDetail(plan, { root, baseRef, tipCommit, read });
+      plan = repair.action === "refuse" ? { ...refused, code: repair.code, why: `${refused.why}; ${repair.why}` } : refused;
     }
   }
 
@@ -3325,39 +3645,119 @@ function main(argv) {
       }
       return { ok: true, moved, where };
     };
+
+    // ONE ALIGNMENT, ONE READ, ONE PLAN (queue row 1825). Every alignment this run makes - the first one, the one a
+    // conflict earns, and the one a base that moved during the receipt earns - ends in the same three steps: the push,
+    // the read of GitHub's answer for the head that push wrote (on the named backoff, queue row 1737), and the plan.
+    // They live here once because a second copy of them is exactly how one path reads an answer the other forgets to
+    // wait for. `say` is the sentence this caller prints for its own alignment, given the alignment's facts: the first
+    // alignment and a re-alignment describe themselves differently, and the line has to land where it always did.
+    const alignThenPlan = ({ targetVersion, targetText, say = null, what = "aligned" }) => {
+      const redo = alignHead({ targetVersion, targetText });
+      if (!redo.ok) return { ok: false, error: redo.error, next: redo.next };
+      tipCommit = redo.moved.sha;
+      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
+      takeover = { ...takeover, targetVersion, targetText };
+      if (say) console.log(say(redo));
+      let settle = null;
+      try {
+        settle = settleMergeRead({ gh, pr, headSha: redo.moved.sha });
+        pr = settle.pr;
+        const line = settleLine(settle);
+        if (line) console.log(line);
+      } catch (e) {
+        return {
+          ok: false,
+          unread: true,
+          error:
+            `the branch was ${what} and pushed, but gh could not read the pull request back - ` +
+            `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
+        };
+      }
+      // THE PLAN IS TAKEN WITHOUT ITS CONFLICT DETAIL HERE, and that is deliberate (queue row 1825): the paths a
+      // conflict is over have to be read against the base AS IT NOW IS, and at this instant the base may have moved
+      // since this clone's last fetch - a detail taken here named "no conflicting path ... that merge is clean" about
+      // a branch that was really conflicting, which is the stale-read defect row 1737 fixed one layer up. The detail
+      // is added where the decision is made, on the fresh read `conflictPathsNow` takes.
+      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef, merges: headMerges() });
+      return { ok: true, moved: redo.moved, where: redo.where };
+    };
+
+    // THE MOVED-BASE LOOP (queue row 1825), AND THE WHOLE OF IT. Align, ask the host, and while the answer is a
+    // conflict over the files this landing writes - the base moved over the branch's number or its entry again -
+    // align again onto the base as it now is and ask again. The number this landing will write is re-derived from the
+    // FRESH base before each re-alignment (`versionFor`), so a number another landing spent in the window cannot be
+    // the one this run announces; the number is written at the merge, so nothing here bumps twice. `conflictAttempt`
+    // is the run's one count and `CONFLICT_ATTEMPTS` is its bound: when the last attempt is spent, the refusal is
+    // `conflictRepair`'s own, naming the bound, both base shas and the remedy. A conflict over a path the alignment
+    // does not rewrite is never retried - it returns here with `repair` set, and the caller refuses with its words.
+    alignForConflict = ({ targetVersion, targetText, say = null }) => {
+      let done = alignThenPlan({ targetVersion, targetText, say });
+      while (done.ok && plan.action === "refuse" && (plan.code === "conflicting" || plan.code === "dirty")) {
+        const read = conflictPathsNow();
+        const repair = conflictRepair({
+          pr: pr.number,
+          code: plan.code === "dirty" ? "DIRTY" : "CONFLICTING",
+          paths: read.ok ? read.paths : null,
+          readError: read.ok ? null : read.why,
+          attempt: conflictAttempt,
+          maxAttempts: CONFLICT_ATTEMPTS,
+          movedFrom: cutBaseNow(),
+          movedTo: baseShaNow(),
+          baseRef,
+        });
+        if (repair.action !== "realign") {
+          // THE PLAN'S SENTENCE IS LEFT EXACTLY AS IT WAS, and the decision's own sentence is a second line: the
+          // refusal a reader already knows keeps its wording (and the trail it ends on), and the fact git alone cannot
+          // state - a real conflict, or the bound spent, with what moved and the remedy - is named beside it.
+          plan = { ...plan, code: repair.code };
+          return { ...done, repair };
+        }
+        conflictAttempt += 1;
+        console.log(`land-pr: ${repair.why}`);
+        const atVersion = readVersionAt(root, baseRef);
+        const atText = readAt(root, baseRef, CHANGELOG_FILE);
+        if (atVersion === null || atText === null) {
+          return {
+            ok: false,
+            error: `${baseRef} carries no readable ${atVersion === null ? PACKAGE_FILE : CHANGELOG_FILE} to align the branch onto`,
+          };
+        }
+        const again = versionFor({ targetVersion: atVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
+        if (again.ok) takeover = { ...takeover, version: again.version };
+        const before = tipCommit;
+        done = alignThenPlan({
+          targetVersion: atVersion,
+          targetText: atText,
+          say: (redo) =>
+            `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.moved.sha)}, ` +
+            `pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
+        });
+      }
+      return done;
+    };
     if (alignNeed) {
-      const first = alignHead({ targetVersion: takeover.targetVersion, targetText: takeover.targetText });
+      const first = alignForConflict({
+        targetVersion: takeover.targetVersion,
+        targetText: takeover.targetText,
+        say: (redo) =>
+          `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} are taken from ${baseRef} ` +
+          `(${takeover.targetVersion}), across ${redo.moved.commits} of its own commits; every other byte of its tip is unchanged ` +
+          `(${short(redo.moved.before)} -> ${short(redo.moved.sha)} pushed to ${pr.head}, by the ${redo.where.route} route)`,
+      });
       if (!first.ok) {
         console.error(
           `land-pr: refused - this branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} have to be taken from ${baseRef}, ` +
             `and the branch cannot be re-aligned from here - ${first.error}`,
         );
-        console.error(`land-pr: ${first.next}`);
+        console.error(`land-pr: ${first.next || realignNextMove({ prHead: pr.head, pr: pr.number, primary })}`);
         return 1;
       }
-      console.log(
-        `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} are taken from ${baseRef} ` +
-          `(${takeover.targetVersion}), across ${first.moved.commits} of its own commits; every other byte of its tip is unchanged ` +
-          `(${short(first.moved.before)} -> ${short(first.moved.sha)} pushed to ${pr.head}, by the ${first.where.route} route)`,
-      );
-      let settle = null;
-      try {
-        settle = settleMergeRead({ gh, pr, headSha: first.moved.sha });
-        pr = settle.pr;
-        const line = settleLine(settle);
-        if (line) console.log(line);
-      } catch (e) {
-        console.error(
-          `land-pr: the branch was aligned and pushed, but gh could not read the pull request back - ` +
-            `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
-        );
-        return 1;
-      }
-      tipCommit = first.moved.sha;
-      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef, merges: headMerges() });
       if (plan.action === "refuse") {
+        // A CONFLICT THAT SURVIVED THE LOOP IS REFUSED WITH ITS OWN WORDS (queue row 1825): the plan's sentence first,
+        // then `conflictRepair`'s own - which paths, what moved, the attempts spent, the bound and the remedy.
         console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
+        if (first.repair && first.repair.why) console.error(`land-pr: ${first.repair.why}`);
         return 1;
       }
       // The target can move while the branch is being rewritten, and a branch aligned to a number main has left
@@ -3372,28 +3772,28 @@ function main(argv) {
         // release this landing no longer writes.
         const againNumber = versionFor({ targetVersion: now, level: level.level, tags: tagRead.versions, blocked, baseRef });
         if (againNumber.ok) takeover = { ...takeover, version: againNumber.version };
-        const redo = alignHead({ targetVersion: now, targetText: nowText });
+        const beforeAgain = tipCommit;
+        // THE SAME SHARED STEP (queue row 1825): the second alignment's read waits on the named backoff and its answer
+        // is planned for the head it wrote, so a conflict this alignment exposes is handled by the same loop - the
+        // number was just re-derived from the moved base, and nothing here writes it.
+        const redo = alignForConflict({
+          targetVersion: now,
+          targetText: nowText,
+          say: (moved) =>
+            `land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again ` +
+            `(${short(beforeAgain)} -> ${short(moved.moved.sha)}) and the number this landing writes is ${takeover.version}`,
+        });
         if (!redo.ok) {
-          console.error(`land-pr: refused - ${baseRef} moved to ${now} while the branch was being aligned, and the second alignment failed - ${redo.error}; nothing was merged`);
-          console.error(`land-pr: ${redo.next}`);
+          console.error(
+            `land-pr: refused - ${baseRef} moved to ${now} while the branch was being aligned, and the second alignment failed - ` +
+              `${redo.error}; nothing was merged`,
+          );
+          console.error(`land-pr: ${redo.next || realignNextMove({ prHead: pr.head, pr: pr.number, primary })}`);
           return 1;
         }
-        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.moved.sha)}) and the number this landing writes is ${takeover.version}`);
-        tipCommit = redo.moved.sha;
-        tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-        takeover = { ...takeover, targetVersion: now, targetText: nowText };
-        // THE SECOND PUSH IS A HEAD WRITE TOO, so its read waits on the same named backoff (queue row 1737): a
-        // CONFLICTING answer here can be the one GitHub computed for the head this alignment replaced.
-        try {
-          settle = settleMergeRead({ gh, pr, headSha: redo.moved.sha });
-          pr = settle.pr;
-          const line = settleLine(settle);
-          if (line) console.log(line);
-        } catch (e) {
-          console.error(
-            `land-pr: the branch was aligned a second time and pushed, but gh could not read the pull request back - ` +
-              `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
-          );
+        if (plan.action === "refuse") {
+          console.error(`land-pr: the branch was aligned again onto ${baseRef}'s ${now}, but the landing stopped - ${plan.why}`);
+          if (redo.repair && redo.repair.why) console.error(`land-pr: ${redo.repair.why}`);
           return 1;
         }
       }
@@ -3563,47 +3963,49 @@ function main(argv) {
     // that holds the head, or a scratch tree of the landing's own pushed by lease - so a head this run does not have
     // checked out is no longer a reason to strand a landing. Never a merge on a branch this run could not move.
     const realignForBase = () => {
-      const atVersion = readVersionAt(root, baseRef);
-      const atText = readAt(root, baseRef, CHANGELOG_FILE);
-      if (atVersion === null || atText === null) {
-        return { ok: false, error: `${baseRef} carries no readable ${atVersion === null ? PACKAGE_FILE : CHANGELOG_FILE} to align the branch onto` };
+      // THE SAME MOVED-BASE LOOP, ONE BASE LATER (queue row 1825). A re-alignment made for a base that moved during
+      // the receipt ends in the same read and the same plan, so a base that moved AGAIN over the branch's own number
+      // is the conflict the loop already knows how to close - and the number this landing writes is re-derived from
+      // the fresh base on every pass. A conflict over a path the alignment does not rewrite stops here, refused with
+      // its own sentence, and never merged on.
+      for (;;) {
+        const atVersion = readVersionAt(root, baseRef);
+        const atText = readAt(root, baseRef, CHANGELOG_FILE);
+        if (atVersion === null || atText === null) {
+          return { ok: false, error: `${baseRef} carries no readable ${atVersion === null ? PACKAGE_FILE : CHANGELOG_FILE} to align the branch onto` };
+        }
+        const again = versionFor({ targetVersion: atVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
+        if (again.ok) takeover = { ...takeover, version: again.version };
+        const before = tipCommit;
+        const done = alignForConflict({
+          targetVersion: atVersion,
+          targetText: atText,
+          say: (moved) =>
+            `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(moved.moved.sha)}, ` +
+            `pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
+        });
+        if (!done.ok) return { ok: false, error: done.error, next: done.next };
+        if (plan.action !== "refuse") return { ok: true };
+        if (!(plan.code === "conflicting" || plan.code === "dirty")) return { ok: false, error: plan.why };
+        const read = conflictPathsNow();
+        const repair = conflictRepair({
+          pr: pr.number,
+          code: plan.code === "dirty" ? "DIRTY" : "CONFLICTING",
+          paths: read.ok ? read.paths : null,
+          readError: read.ok ? null : read.why,
+          attempt: conflictAttempt,
+          maxAttempts: CONFLICT_ATTEMPTS,
+          movedFrom: cutBaseNow(),
+          movedTo: baseShaNow(),
+          baseRef,
+        });
+        if (repair.action !== "realign") {
+          const refused = withConflictDetail(plan, { root, baseRef, tipCommit, read });
+          return { ok: false, error: `${refused.why}; ${repair.why}` };
+        }
+        conflictAttempt += 1;
+        console.log(`land-pr: ${repair.why}`);
       }
-      const again = versionFor({ targetVersion: atVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
-      if (again.ok) takeover = { ...takeover, version: again.version };
-      const before = tipCommit;
-      const redo = alignHead({ targetVersion: atVersion, targetText: atText });
-      if (!redo.ok) return { ok: false, error: redo.error, next: redo.next };
-      tipCommit = redo.moved.sha;
-      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
-      takeover = { ...takeover, targetVersion: atVersion, targetText: atText };
-      console.log(
-        `land-pr: the branch was re-aligned onto ${baseRef}'s ${atVersion} (${short(before)} -> ${short(redo.moved.sha)}, pushed to ${pr.head}), and the number this landing writes is ${takeover.version}`,
-      );
-      // THE READ BACK OF THE HEAD THIS RE-ALIGNMENT JUST PUSHED (queue row 1737). It used to be a single read that only
-      // waited on an UNKNOWN answer, so a CONFLICTING one - served for the head this force-push replaced - refused a
-      // branch that was clean. The read now settles on the named backoff and says what it waited; a gh that cannot
-      // answer at all is a refusal that says so, never a plan built on the view from before the push.
-      let settle = null;
-      try {
-        settle = settleMergeRead({ gh, pr, headSha: redo.moved.sha });
-        pr = settle.pr;
-        const line = settleLine(settle);
-        if (line) console.log(line);
-      } catch (e) {
-        return {
-          ok: false,
-          error:
-            `the branch was re-aligned and pushed, but gh could not read the pull request back - ` +
-            `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
-        };
-      }
-      plan = landPrPlan({ pr, base, method: opt.method, branch: branchName, headIsAncestor, headLanded, settle, baseRef, merges: headMerges() });
-      // THE RE-PLAN'S REFUSAL NAMES THE PATHS TOO (bug 20, requirement 2; queue row 1632). GitHub's field alone, read
-      // in the seconds after this run's own force-push, is what refused PR #1736 with no file named while this clone's
-      // merge of the new base and the re-aligned branch was clean.
-      plan = withConflictDetail(plan, { root, baseRef, tipCommit });
-      if (plan.action === "refuse") return { ok: false, error: plan.why };
-      return { ok: true };
     };
 
     let provedBase = null;
